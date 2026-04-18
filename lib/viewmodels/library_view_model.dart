@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
+
 import '../core/di/service_locator.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_item.dart';
@@ -9,9 +11,9 @@ import '../models/library_location.dart';
 import '../models/song_unit.dart';
 import '../models/source_collection.dart';
 import '../models/source_origin.dart';
+import '../models/tag_extensions.dart';
 import '../repositories/library_repository.dart';
 import '../repositories/tag_repository.dart';
-import '../models/tag_extensions.dart';
 import '../services/audio_discovery_service.dart';
 import '../services/configuration_migration_service.dart';
 import '../services/discovery_service.dart';

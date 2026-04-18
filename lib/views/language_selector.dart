@@ -76,7 +76,7 @@ class _LanguageSelectorState extends State<LanguageSelector> {
                   ),
                   const SizedBox(height: 40),
                   DropdownButtonFormField<String>(
-                    value: _selectedCode,
+                    initialValue: _selectedCode,
                     decoration: InputDecoration(
                       border: const OutlineInputBorder(),
                       labelText: context.t.settings.language,

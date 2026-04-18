@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
-import '../../models/tag_extensions.dart';
+
 import '../../models/song_unit.dart';
+import '../../models/tag_extensions.dart';
 import 'queue_display_item.dart';
 import 'tag_view_model_base.dart';
 
@@ -282,15 +283,14 @@ mixin CollectionReorderMixin on TagViewModelBase {
       topLevelDisplaySongs.insert(newIndex, movedDisplay);
 
       final rebuilt = <QueueDisplayItem>[];
-      int songCursor = 0;
-      int flatIdx = 0;
+      var songCursor = 0;
+      var flatIdx = 0;
       for (final item in queueDisplayItemsList) {
         if (item.isSong && item.groupId == null) {
           rebuilt.add(QueueDisplayItem.song(
             songUnit: topLevelDisplaySongs[songCursor].songUnit!,
             flatIndex: flatIdx,
             playlistItemId: topLevelDisplaySongs[songCursor].playlistItemId,
-            groupId: null,
           ));
           songCursor++;
           flatIdx++;

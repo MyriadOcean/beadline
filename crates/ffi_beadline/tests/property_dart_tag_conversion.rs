@@ -1,16 +1,16 @@
-//! Property-based tests for DartTag ↔ Tag conversion functions.
+//! Property-based tests for domain Tag ↔ FFI Tag conversion functions.
 
-use beadline_tags::model::tag::{Tag, TagType};
-use ffi_beadline::api::tag_api::{from_dart_tag, to_dart_tag, DartTag};
+use beadline_tags::model::tag::{Tag as DomainTag, TagType as DomainTagType};
+use ffi_beadline::api::tag_api::{domain_to_ffi, ffi_to_domain, Tag as FfiTag, TagType as FfiTagType};
 use proptest::prelude::*;
 
 // ── Generators ──────────────────────────────────────────────────────────
 
-fn arb_tag_type() -> impl Strategy<Value = TagType> {
+fn arb_domain_tag_type() -> impl Strategy<Value = DomainTagType> {
     prop_oneof![
-        Just(TagType::BuiltIn),
-        Just(TagType::User),
-        Just(TagType::Automatic),
+        Just(DomainTagType::BuiltIn),
+        Just(DomainTagType::User),
+        Just(DomainTagType::Automatic),
     ]
 }
 
@@ -25,12 +25,12 @@ fn arb_alias_names() -> impl Strategy<Value = Vec<String>> {
     prop::collection::vec("[a-z0-9]{1,15}", 0..5)
 }
 
-fn arb_tag() -> impl Strategy<Value = Tag> {
+fn arb_domain_tag() -> impl Strategy<Value = DomainTag> {
     (
         "[a-f0-9\\-]{8,36}",
         arb_optional_string(),
         "[a-z0-9]{1,30}",
-        arb_tag_type(),
+        arb_domain_tag_type(),
         arb_optional_string(),
         arb_alias_names(),
         any::<bool>(),
@@ -40,7 +40,7 @@ fn arb_tag() -> impl Strategy<Value = Tag> {
     )
         .prop_map(
             |(id, key, value, tag_type, parent_id, alias_names, include_children, is_group, is_locked, display_order)| {
-                Tag {
+                DomainTag {
                     id, key, value, tag_type, parent_id, alias_names,
                     include_children, is_group, is_locked, display_order,
                     collection_metadata: None,
@@ -49,20 +49,20 @@ fn arb_tag() -> impl Strategy<Value = Tag> {
         )
 }
 
-fn arb_tag_type_string() -> impl Strategy<Value = String> {
+fn arb_ffi_tag_type() -> impl Strategy<Value = FfiTagType> {
     prop_oneof![
-        Just("builtIn".to_string()),
-        Just("user".to_string()),
-        Just("automatic".to_string()),
+        Just(FfiTagType::BuiltIn),
+        Just(FfiTagType::User),
+        Just(FfiTagType::Automatic),
     ]
 }
 
-fn arb_dart_tag() -> impl Strategy<Value = DartTag> {
+fn arb_ffi_tag() -> impl Strategy<Value = FfiTag> {
     (
         "[a-f0-9\\-]{8,36}",
         "[a-z0-9]{1,30}",
         arb_optional_string(),
-        arb_tag_type_string(),
+        arb_ffi_tag_type(),
         arb_optional_string(),
         arb_alias_names(),
         any::<bool>(),
@@ -72,64 +72,70 @@ fn arb_dart_tag() -> impl Strategy<Value = DartTag> {
     )
         .prop_map(
             |(id, name, key, tag_type, parent_id, alias_names, include_children, is_group, is_locked, display_order)| {
-                DartTag {
+                FfiTag {
                     id, name, key, tag_type, parent_id, alias_names,
                     include_children, is_group, is_locked, display_order,
-                    has_collection_metadata: false,
+                    metadata: None,
                 }
             },
         )
 }
 
-fn expected_tag_type_str(tt: &TagType) -> &'static str {
-    match tt {
-        TagType::BuiltIn => "builtIn",
-        TagType::User => "user",
-        TagType::Automatic => "automatic",
-    }
+fn ffi_tag_type_matches_domain(ffi: &FfiTagType, domain: &DomainTagType) -> bool {
+    matches!(
+        (ffi, domain),
+        (FfiTagType::BuiltIn, DomainTagType::BuiltIn)
+            | (FfiTagType::User, DomainTagType::User)
+            | (FfiTagType::Automatic, DomainTagType::Automatic)
+    )
 }
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(100))]
 
     #[test]
-    fn tag_to_dart_tag_preserves_all_fields(tag in arb_tag()) {
-        let dt = to_dart_tag(tag.clone());
-        prop_assert_eq!(&dt.id, &tag.id);
-        prop_assert_eq!(&dt.name, &tag.value);
-        prop_assert_eq!(&dt.key, &tag.key);
-        prop_assert_eq!(dt.tag_type.as_str(), expected_tag_type_str(&tag.tag_type));
-        prop_assert_eq!(&dt.parent_id, &tag.parent_id);
-        prop_assert_eq!(&dt.alias_names, &tag.alias_names);
-        prop_assert_eq!(dt.include_children, tag.include_children);
-        prop_assert_eq!(dt.is_group, tag.is_group);
-        prop_assert_eq!(dt.is_locked, tag.is_locked);
-        prop_assert_eq!(dt.display_order, tag.display_order);
-        prop_assert_eq!(dt.has_collection_metadata, tag.collection_metadata.is_some());
+    fn domain_to_ffi_preserves_all_fields(tag in arb_domain_tag()) {
+        let ffi = domain_to_ffi(tag.clone());
+        prop_assert_eq!(&ffi.id, &tag.id);
+        prop_assert_eq!(&ffi.name, &tag.value);
+        prop_assert_eq!(&ffi.key, &tag.key);
+        prop_assert!(ffi_tag_type_matches_domain(&ffi.tag_type, &tag.tag_type));
+        prop_assert_eq!(&ffi.parent_id, &tag.parent_id);
+        prop_assert_eq!(&ffi.alias_names, &tag.alias_names);
+        prop_assert_eq!(ffi.include_children, tag.include_children);
+        prop_assert_eq!(ffi.is_group, tag.is_group);
+        prop_assert_eq!(ffi.is_locked, tag.is_locked);
+        prop_assert_eq!(ffi.display_order, tag.display_order);
+        prop_assert_eq!(ffi.metadata.is_some(), tag.collection_metadata.is_some());
     }
 
     #[test]
-    fn dart_tag_round_trip_preserves_all_fields(dt in arb_dart_tag()) {
-        let tag = from_dart_tag(DartTag {
-            id: dt.id.clone(), name: dt.name.clone(), key: dt.key.clone(),
-            tag_type: dt.tag_type.clone(), parent_id: dt.parent_id.clone(),
-            alias_names: dt.alias_names.clone(), include_children: dt.include_children,
-            is_group: dt.is_group, is_locked: dt.is_locked,
-            display_order: dt.display_order,
-            has_collection_metadata: dt.has_collection_metadata,
+    fn ffi_tag_round_trip_preserves_all_fields(ffi in arb_ffi_tag()) {
+        let domain = ffi_to_domain(FfiTag {
+            id: ffi.id.clone(), name: ffi.name.clone(), key: ffi.key.clone(),
+            tag_type: ffi.tag_type.clone(), parent_id: ffi.parent_id.clone(),
+            alias_names: ffi.alias_names.clone(), include_children: ffi.include_children,
+            is_group: ffi.is_group, is_locked: ffi.is_locked,
+            display_order: ffi.display_order,
+            metadata: ffi.metadata.clone(),
         });
-        let round_tripped = to_dart_tag(tag);
-        prop_assert_eq!(&round_tripped.id, &dt.id);
-        prop_assert_eq!(&round_tripped.name, &dt.name);
-        prop_assert_eq!(&round_tripped.key, &dt.key);
-        prop_assert_eq!(&round_tripped.tag_type, &dt.tag_type);
-        prop_assert_eq!(&round_tripped.parent_id, &dt.parent_id);
-        prop_assert_eq!(&round_tripped.alias_names, &dt.alias_names);
-        prop_assert_eq!(round_tripped.include_children, dt.include_children);
-        prop_assert_eq!(round_tripped.is_group, dt.is_group);
-        prop_assert_eq!(round_tripped.is_locked, dt.is_locked);
-        prop_assert_eq!(round_tripped.display_order, dt.display_order);
-        // from_dart_tag sets collection_metadata to None, so round-trip always false
-        prop_assert_eq!(round_tripped.has_collection_metadata, false);
+        let round_tripped = domain_to_ffi(domain);
+        prop_assert_eq!(&round_tripped.id, &ffi.id);
+        prop_assert_eq!(&round_tripped.name, &ffi.name);
+        prop_assert_eq!(&round_tripped.key, &ffi.key);
+        let expected_domain_type = match &ffi.tag_type {
+            FfiTagType::BuiltIn => DomainTagType::BuiltIn,
+            FfiTagType::User => DomainTagType::User,
+            FfiTagType::Automatic => DomainTagType::Automatic,
+        };
+        prop_assert!(ffi_tag_type_matches_domain(&round_tripped.tag_type, &expected_domain_type));
+        prop_assert_eq!(&round_tripped.parent_id, &ffi.parent_id);
+        prop_assert_eq!(&round_tripped.alias_names, &ffi.alias_names);
+        prop_assert_eq!(round_tripped.include_children, ffi.include_children);
+        prop_assert_eq!(round_tripped.is_group, ffi.is_group);
+        prop_assert_eq!(round_tripped.is_locked, ffi.is_locked);
+        prop_assert_eq!(round_tripped.display_order, ffi.display_order);
+        // ffi_to_domain sets collection_metadata to None when metadata is None, so round-trip preserves
+        prop_assert_eq!(round_tripped.metadata.is_some(), ffi.metadata.is_some());
     }
 }

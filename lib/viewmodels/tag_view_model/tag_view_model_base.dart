@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'package:beadline/viewmodels/tag_view_model.dart' show TagViewModel;
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/playback_state_storage.dart';

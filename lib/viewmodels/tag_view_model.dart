@@ -60,16 +60,11 @@ class TagViewModel extends TagViewModelBase
         DragDropMixin,
         SelectionMixin {
   TagViewModel({
-    required TagRepository tagRepository,
-    required LibraryRepository libraryRepository,
-    required SettingsRepository settingsRepository,
-    required PlaybackStateStorage playbackStateStorage,
-  }) : super(
-          tagRepository: tagRepository,
-          libraryRepository: libraryRepository,
-          settingsRepository: settingsRepository,
-          playbackStateStorage: playbackStateStorage,
-        ) {
+    required super.tagRepository,
+    required super.libraryRepository,
+    required super.settingsRepository,
+    required super.playbackStateStorage,
+  }) {
     _setupListeners();
     _loadActiveQueue();
   }

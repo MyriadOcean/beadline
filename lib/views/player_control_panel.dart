@@ -539,78 +539,20 @@ class PlayerControlPanel extends StatelessWidget {
   }
 
   Widget _buildCompactProgressBar(BuildContext context) {
-    final position = viewModel.position;
-    final duration = viewModel.duration;
-    final progress = duration.inMilliseconds > 0
-        ? position.inMilliseconds / duration.inMilliseconds
-        : 0.0;
-
-    return Row(
-      children: [
-        Text(
-          _formatDuration(position),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-        Expanded(
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-            ),
-            child: Slider(
-              value: progress.clamp(0.0, 1.0),
-              onChanged: (value) {
-                final newPosition = Duration(
-                  milliseconds: (value * duration.inMilliseconds).round(),
-                );
-                viewModel.seekTo(newPosition);
-              },
-            ),
-          ),
-        ),
-        Text(
-          _formatDuration(duration),
-          style: Theme.of(context).textTheme.bodySmall,
-        ),
-      ],
+    return _SeekSlider(
+      viewModel: viewModel,
+      trackHeight: 3,
+      thumbRadius: 5,
+      compact: true,
     );
   }
 
   Widget _buildProgressBar(BuildContext context) {
-    final position = viewModel.position;
-    final duration = viewModel.duration;
-    final progress = duration.inMilliseconds > 0
-        ? position.inMilliseconds / duration.inMilliseconds
-        : 0.0;
-
-    return Column(
-      children: [
-        SliderTheme(
-          data: SliderTheme.of(context).copyWith(
-            trackHeight: 4,
-            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-          ),
-          child: Slider(
-            value: progress.clamp(0.0, 1.0),
-            onChanged: (value) {
-              final newPosition = Duration(
-                milliseconds: (value * duration.inMilliseconds).round(),
-              );
-              viewModel.seekTo(newPosition);
-            },
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(_formatDuration(position)),
-              Text(_formatDuration(duration)),
-            ],
-          ),
-        ),
-      ],
+    return _SeekSlider(
+      viewModel: viewModel,
+      trackHeight: 4,
+      thumbRadius: 6,
+      compact: false,
     );
   }
 
@@ -1044,10 +986,106 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  String _formatDuration(Duration duration) {
-    final minutes = duration.inMinutes;
-    final seconds = duration.inSeconds % 60;
-    return '$minutes:${seconds.toString().padLeft(2, '0')}';
+}
+
+/// A seek slider that only commits the seek when the user releases the thumb.
+/// While dragging, it shows the dragged position locally without calling seekTo.
+class _SeekSlider extends StatefulWidget {
+  const _SeekSlider({
+    required this.viewModel,
+    required this.trackHeight,
+    required this.thumbRadius,
+    required this.compact,
+  });
+
+  final PlayerViewModel viewModel;
+  final double trackHeight;
+  final double thumbRadius;
+  final bool compact;
+
+  @override
+  State<_SeekSlider> createState() => _SeekSliderState();
+}
+
+class _SeekSliderState extends State<_SeekSlider> {
+  /// Non-null while the user is dragging the thumb.
+  double? _dragValue;
+
+  double _progress() {
+    final d = widget.viewModel.duration;
+    final p = widget.viewModel.position;
+    return d.inMilliseconds > 0
+        ? (p.inMilliseconds / d.inMilliseconds).clamp(0.0, 1.0)
+        : 0.0;
+  }
+
+  String _fmt(Duration d) {
+    final m = d.inMinutes;
+    final s = d.inSeconds % 60;
+    return '$m:${s.toString().padLeft(2, '0')}';
+  }
+
+  Duration _positionFromValue(double value) {
+    return Duration(
+      milliseconds:
+          (value * widget.viewModel.duration.inMilliseconds).round(),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final position = widget.viewModel.position;
+    final duration = widget.viewModel.duration;
+    final displayValue = _dragValue ?? _progress();
+
+    final slider = SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        trackHeight: widget.trackHeight,
+        thumbShape:
+            RoundSliderThumbShape(enabledThumbRadius: widget.thumbRadius),
+      ),
+      child: Slider(
+        value: displayValue.clamp(0.0, 1.0),
+        onChanged: (value) {
+          setState(() => _dragValue = value);
+        },
+        onChangeEnd: (value) {
+          setState(() => _dragValue = null);
+          widget.viewModel.seekTo(_positionFromValue(value));
+        },
+      ),
+    );
+
+    if (widget.compact) {
+      final displayPosition =
+          _dragValue != null ? _positionFromValue(_dragValue!) : position;
+      return Row(
+        children: [
+          Text(_fmt(displayPosition),
+              style: Theme.of(context).textTheme.bodySmall),
+          Expanded(child: slider),
+          Text(_fmt(duration), style: Theme.of(context).textTheme.bodySmall),
+        ],
+      );
+    }
+
+    final displayPosition =
+        _dragValue != null ? _positionFromValue(_dragValue!) : position;
+    return Column(
+      children: [
+        slider,
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(_fmt(displayPosition)),
+              Text(_fmt(duration)),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 

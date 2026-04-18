@@ -165,10 +165,6 @@ class _LibraryLocationsSettingsPageState
         ? ConfigurationMode.centralized
         : ConfigurationMode.inPlace;
 
-    final modeLabel = newMode == ConfigurationMode.inPlace
-        ? 'In-Place'
-        : 'Centralized';
-
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(

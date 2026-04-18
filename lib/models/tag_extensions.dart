@@ -1,5 +1,6 @@
 /// Convenience extensions on the FRB-generated Tag, TagMetadata, and TagItem types.
 /// These replace the old hand-written Dart Tag/PlaylistMetadata/PlaylistItem models.
+library;
 
 import '../src/rust/api/tag_api.dart';
 

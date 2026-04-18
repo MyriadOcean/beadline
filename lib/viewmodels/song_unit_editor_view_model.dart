@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart' as mk;
@@ -503,7 +502,7 @@ class SongUnitEditorViewModel extends ChangeNotifier {
   Future<bool> addSource(SourceType type, SourceOrigin origin) async {
     final id = _uuid.v4();
     Source source;
-    bool urlWarning = false;
+    var urlWarning = false;
 
     // Validate URL
     if (origin is UrlOrigin &&

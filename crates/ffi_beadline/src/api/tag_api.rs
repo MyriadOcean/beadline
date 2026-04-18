@@ -11,6 +11,7 @@ pub use beadline_tags::model::tag::Tag as _InternalTag;
 // ── FRB-translatable types ─────────────────────────────────────────────
 
 /// Tag type classification.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TagType {
     BuiltIn,
     User,
@@ -18,12 +19,14 @@ pub enum TagType {
 }
 
 /// Item type within a tag's metadata.
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TagItemType {
     SongUnit,
     TagReference,
 }
 
 /// A single item entry in a tag's metadata.
+#[derive(Debug, Clone, PartialEq)]
 pub struct TagItem {
     pub id: String,
     pub item_type: TagItemType,
@@ -33,6 +36,7 @@ pub struct TagItem {
 }
 
 /// Metadata for tags that contain songs (playlists/queues/groups).
+#[derive(Debug, Clone, PartialEq)]
 pub struct TagMetadata {
     pub is_locked: bool,
     pub display_order: i32,
@@ -48,6 +52,7 @@ pub struct TagMetadata {
 
 /// A tag — the unified model for tags, playlists, queues, and groups.
 /// When `metadata` is `Some`, this tag contains songs.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Tag {
     pub id: String,
     pub name: String,
@@ -64,7 +69,7 @@ pub struct Tag {
 
 // ── Conversion: domain Tag ↔ FFI Tag ───────────────────────────────────
 
-pub(crate) fn domain_to_ffi(t: beadline_tags::model::tag::Tag) -> Tag {
+pub fn domain_to_ffi(t: beadline_tags::model::tag::Tag) -> Tag {
     use beadline_tags::model::collection::CollectionItemType;
 
     let tag_type = match t.tag_type {
@@ -113,7 +118,7 @@ pub(crate) fn domain_to_ffi(t: beadline_tags::model::tag::Tag) -> Tag {
     }
 }
 
-fn ffi_to_domain(t: Tag) -> beadline_tags::model::tag::Tag {
+pub fn ffi_to_domain(t: Tag) -> beadline_tags::model::tag::Tag {
     use beadline_tags::model::collection::{CollectionMetadata, CollectionItem, CollectionItemType};
 
     let tag_type = match t.tag_type {

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
-import '../../models/tag_extensions.dart';
+
 import '../../models/song_unit.dart';
+import '../../models/tag_extensions.dart';
 import 'tag_view_model_base.dart';
 
 /// Mixin handling shuffle, deduplicate, clear, and remove-from-queue operations.

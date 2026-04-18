@@ -95,7 +95,7 @@ class _OnlineSourceSearchDialogState extends State<OnlineSourceSearchDialog> {
               initialValue: _selectedProviderId,
               decoration: InputDecoration(
                 labelText: context.t.songEditor.providerLabel,
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               items: widget.providers.map((provider) {
                 return DropdownMenuItem(
@@ -112,7 +112,7 @@ class _OnlineSourceSearchDialogState extends State<OnlineSourceSearchDialog> {
               initialValue: _selectedSourceType,
               decoration: InputDecoration(
                 labelText: context.t.songEditor.sourceTypeLabel,
-                border: OutlineInputBorder(),
+                border: const OutlineInputBorder(),
               ),
               items: [
                 DropdownMenuItem(
@@ -205,7 +205,7 @@ class _OnlineSourceSearchDialogState extends State<OnlineSourceSearchDialog> {
                     width: 60,
                     height: 60,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) =>
+                    errorBuilder: (_, _, _) =>
                         const Icon(Icons.music_note),
                   )
                 : const Icon(Icons.music_note, size: 40),
