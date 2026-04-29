@@ -22,7 +22,8 @@ pub enum CollectionType {
 #[serde(rename_all = "camelCase")]
 pub enum CollectionItemType {
     SongUnit,
-    CollectionReference,
+    #[serde(alias = "collectionReference")]
+    TagReference,
 }
 
 // ── Helper defaults for serde ──────────────────────────────────────────
@@ -156,7 +157,7 @@ impl CollectionMetadata {
 
 // ── Collection (deprecated — use Tag with collection_metadata) ─────────
 
-// The `Collection` struct has been removed. Tags with `collection_metadata: Some(..)`
+// The `Collection` struct has been removed. Tags with `metadata: Some(..)`
 // are collections. Use `Tag::is_collection()`, `Tag::is_active_queue()`,
 // `Tag::item_count()`, and `Tag::collection_type()` instead.
 
@@ -180,7 +181,7 @@ mod tests {
     fn arb_collection_item_type() -> impl Strategy<Value = CollectionItemType> {
         prop_oneof![
             Just(CollectionItemType::SongUnit),
-            Just(CollectionItemType::CollectionReference),
+            Just(CollectionItemType::TagReference),
         ]
     }
 
@@ -260,10 +261,10 @@ mod tests {
             "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}",
             arb_collection_name(),
         )
-            .prop_map(|(id, value)| Tag {
+            .prop_map(|(id, name)| Tag {
                 id,
                 key: Some("playlist".to_string()),
-                value,
+                name,
                 tag_type: TagType::Automatic,
                 parent_id: None,
                 alias_names: vec![],
@@ -271,7 +272,7 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None, // set by arb_collection_tag
+                metadata: None, // set by arb_collection_tag
             })
     }
 
@@ -280,7 +281,7 @@ mod tests {
         (arb_tag(), arb_collection_metadata(), arb_collection_type()).prop_map(
             |(mut tag, metadata, ct)| {
                 tag.is_group = matches!(ct, CollectionType::Group);
-                tag.collection_metadata = Some(metadata);
+                tag.metadata = Some(metadata);
                 tag
             },
         )
@@ -333,7 +334,7 @@ mod tests {
         // iff current_index >= 0, and item_count() equals items.len().
         #[test]
         fn convenience_method_correctness(tag in arb_collection_tag()) {
-            let metadata = tag.collection_metadata.as_ref().unwrap();
+            let metadata = tag.metadata.as_ref().unwrap();
             let expected_playing = metadata.current_index >= 0;
 
             prop_assert_eq!(tag.is_active_queue(), expected_playing,

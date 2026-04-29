@@ -1,10 +1,10 @@
-use serde::{Deserialize, Serialize};
+﻿use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------------------
 // SourceOrigin
 // ---------------------------------------------------------------------------
 
-/// The provenance of a source — local file path, URL, or API reference.
+/// The provenance of a source 鈥?local file path, URL, or API reference.
 ///
 /// Uses internally-tagged representation: `{"type": "localFile", "path": "..."}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -56,6 +56,7 @@ pub enum DisplayType {
 #[serde(rename_all = "camelCase")]
 pub enum LyricsFormat {
     Lrc,
+    Blrc,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -82,7 +83,7 @@ impl std::fmt::Display for SourceType {
 // Source structs
 // ---------------------------------------------------------------------------
 
-// Default functions for sourceType fields — used by serde(default = "...").
+// Default functions for sourceType fields 鈥?used by serde(default = "...").
 
 fn default_source_type_audio() -> String {
     "audio".to_string()
@@ -269,6 +270,7 @@ mod tests {
     #[test]
     fn lyrics_format_serialization() {
         assert_eq!(serde_json::to_value(LyricsFormat::Lrc).unwrap(), "lrc");
+        assert_eq!(serde_json::to_value(LyricsFormat::Blrc).unwrap(), "blrc");
     }
 
     #[test]
@@ -395,7 +397,7 @@ mod tests {
 
     #[test]
     fn audio_source_missing_optional_fields() {
-        // Minimal JSON — no displayName, no duration, no offset, no sourceType
+        // Minimal JSON 鈥?no displayName, no duration, no offset, no sourceType
         let json = json!({
             "id": "a2",
             "origin": {"type": "url", "url": "https://cdn.example.com/track.flac"},
@@ -419,3 +421,5 @@ mod tests {
         assert_eq!(val["path"], "/music/song.mp3");
     }
 }
+
+

@@ -123,7 +123,7 @@ proptest! {
                         .await.unwrap();
                 }
                 // Add grandchild reference to child
-                add_item_to_collection(&conn, &child_id, CollectionItemType::CollectionReference, &gc_id, true)
+                add_item_to_collection(&conn, &child_id, CollectionItemType::TagReference, &gc_id, true)
                     .await.unwrap();
                 Some(gc_id)
             } else {
@@ -132,7 +132,7 @@ proptest! {
 
             // Build root collection: either [child_ref, root_sus...] or [root_sus..., child_ref]
             if child_ref_at_start {
-                add_item_to_collection(&conn, &root_id, CollectionItemType::CollectionReference, &child_id, true)
+                add_item_to_collection(&conn, &root_id, CollectionItemType::TagReference, &child_id, true)
                     .await.unwrap();
                 for su_id in &root_su_ids {
                     add_item_to_collection(&conn, &root_id, CollectionItemType::SongUnit, su_id, true)
@@ -143,7 +143,7 @@ proptest! {
                     add_item_to_collection(&conn, &root_id, CollectionItemType::SongUnit, su_id, true)
                         .await.unwrap();
                 }
-                add_item_to_collection(&conn, &root_id, CollectionItemType::CollectionReference, &child_id, true)
+                add_item_to_collection(&conn, &root_id, CollectionItemType::TagReference, &child_id, true)
                     .await.unwrap();
             }
 
@@ -230,9 +230,9 @@ proptest! {
             prop_assert!(self_ref, "Self-reference should always be detected as circular");
 
             // --- Build chain: A → B → C ---
-            add_item_to_collection(&conn, &a_id, CollectionItemType::CollectionReference, &b_id, true)
+            add_item_to_collection(&conn, &a_id, CollectionItemType::TagReference, &b_id, true)
                 .await.unwrap();
-            add_item_to_collection(&conn, &b_id, CollectionItemType::CollectionReference, &c_id, true)
+            add_item_to_collection(&conn, &b_id, CollectionItemType::TagReference, &c_id, true)
                 .await.unwrap();
 
             // C → A would create cycle: A → B → C → A

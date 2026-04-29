@@ -346,6 +346,16 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Replace a source at the given index in the list.
+  void replaceSource(
+    List<SourceWithValidation> sources,
+    int index,
+    SourceWithValidation newItem,
+  ) {
+    sources[index] = newItem;
+    notifyListeners();
+  }
+
   /// Remove a source. Returns a [VideoRemovalQuery] if the view needs to
   /// prompt the user about linked video/audio removal, otherwise null.
   VideoRemovalQuery? prepareRemoveSource(

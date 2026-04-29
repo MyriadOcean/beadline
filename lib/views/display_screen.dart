@@ -9,7 +9,7 @@ import '../i18n/translations.g.dart';
 import '../models/app_settings.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
-import '../services/lrc_parser.dart';
+import '../models/lyrics_extensions.dart';
 import '../viewmodels/player_view_model.dart';
 import 'lyrics_widgets.dart' show RollingLyricsWidget, ScreenLyricsWidget;
 
@@ -31,7 +31,7 @@ class DisplayScreen extends StatefulWidget {
   });
 
   final PlayerViewModel viewModel;
-  final ParsedLyrics? lyrics;
+  final LyricsDocument? lyrics;
   final LyricsMode lyricsMode;
   final DisplayMode displayMode;
   final bool ktvMode;

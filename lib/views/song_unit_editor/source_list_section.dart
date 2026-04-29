@@ -27,6 +27,16 @@ typedef SourceOffsetCallback = void Function(
   SourceType type,
   int index,
 );
+typedef SourceConvertBlrcCallback = Future<void> Function(
+  List<SourceWithValidation> sources,
+  SourceType type,
+  int index,
+);
+typedef SourceEditBlrcCallback = void Function(
+  List<SourceWithValidation> sources,
+  SourceType type,
+  int index,
+);
 
 /// The entire "Sources" card containing all four source type lists.
 class SourcesSection extends StatelessWidget {
@@ -41,6 +51,8 @@ class SourcesSection extends StatelessWidget {
     required this.onReorder,
     required this.onEditName,
     required this.onEditOffset,
+    this.onConvertBlrc,
+    this.onEditBlrc,
     required this.getSourceName,
     required this.getLinkedVideoName,
   });
@@ -54,6 +66,8 @@ class SourcesSection extends StatelessWidget {
   final SourceReorderCallback onReorder;
   final SourceEditNameCallback onEditName;
   final SourceOffsetCallback onEditOffset;
+  final SourceConvertBlrcCallback? onConvertBlrc;
+  final SourceEditBlrcCallback? onEditBlrc;
   final String Function(Source) getSourceName;
   final String? Function(Source) getLinkedVideoName;
 
@@ -122,6 +136,8 @@ class SourcesSection extends StatelessWidget {
               onReorder: onReorder,
               onEditName: onEditName,
               onEditOffset: onEditOffset,
+              onConvertBlrc: onConvertBlrc,
+              onEditBlrc: onEditBlrc,
               getSourceName: getSourceName,
               getLinkedVideoName: getLinkedVideoName,
             ),
@@ -144,6 +160,8 @@ class _SourceListView extends StatelessWidget {
     required this.onReorder,
     required this.onEditName,
     required this.onEditOffset,
+    this.onConvertBlrc,
+    this.onEditBlrc,
     required this.getSourceName,
     required this.getLinkedVideoName,
   });
@@ -157,6 +175,8 @@ class _SourceListView extends StatelessWidget {
   final SourceReorderCallback onReorder;
   final SourceEditNameCallback onEditName;
   final SourceOffsetCallback onEditOffset;
+  final SourceConvertBlrcCallback? onConvertBlrc;
+  final SourceEditBlrcCallback? onEditBlrc;
   final String Function(Source) getSourceName;
   final String? Function(Source) getLinkedVideoName;
 
@@ -296,6 +316,30 @@ class _SourceListView extends StatelessWidget {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.end,
                                 children: [
+                                  if (type == SourceType.hover &&
+                                      onConvertBlrc != null &&
+                                      item.source is HoverSource &&
+                                      (item.source as HoverSource).format == LyricsFormat.lrc)
+                                    IconButton(
+                                      icon: const Icon(Icons.swap_horiz),
+                                      iconSize: 20,
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () =>
+                                          onConvertBlrc!(sources, type, index),
+                                      tooltip: 'Convert to BLRC',
+                                    ),
+                                  if (type == SourceType.hover &&
+                                      onEditBlrc != null &&
+                                      item.source is HoverSource &&
+                                      (item.source as HoverSource).format == LyricsFormat.blrc)
+                                    IconButton(
+                                      icon: const Icon(Icons.code),
+                                      iconSize: 20,
+                                      visualDensity: VisualDensity.compact,
+                                      onPressed: () =>
+                                          onEditBlrc!(sources, type, index),
+                                      tooltip: 'Edit BLRC',
+                                    ),
                                   IconButton(
                                     icon: const Icon(Icons.edit),
                                     iconSize: 20,

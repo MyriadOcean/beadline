@@ -167,14 +167,14 @@ fn suggest_all_values(tags: &[Tag], max_results: usize) -> Vec<Suggestion> {
     for tag in tags.iter().filter(|t| t.is_named()) {
         if let Some(ref key) = tag.key {
             // Skip if the value is the same as any known key name
-            if seen_keys.contains(&tag.value.to_lowercase()) {
+            if seen_keys.contains(&tag.name.to_lowercase()) {
                 continue;
             }
-            let dedup_key = format!("{}:{}", key.to_lowercase(), tag.value.to_lowercase());
+            let dedup_key = format!("{}:{}", key.to_lowercase(), tag.name.to_lowercase());
             if seen.insert(dedup_key) {
                 value_suggestions.push(Suggestion {
-                    display_text: tag.value.clone(),
-                    insert_text: format_kv(key, &tag.value),
+                    display_text: tag.name.clone(),
+                    insert_text: format_kv(key, &tag.name),
                     suggestion_type: SuggestionType::NamedTagValue,
                 });
             }
@@ -189,7 +189,7 @@ fn suggest_all_values(tags: &[Tag], max_results: usize) -> Vec<Suggestion> {
             let is_hierarchical = path.contains('/');
             value_suggestions.push(Suggestion {
                 display_text: path,
-                insert_text: format!("tag:{}", tag.value),
+                insert_text: format!("tag:{}", tag.name),
                 suggestion_type: if is_hierarchical {
                     SuggestionType::HierarchicalTag
                 } else {
@@ -253,16 +253,16 @@ fn suggest_without_colon(
     for tag in tags.iter().filter(|t| t.is_named()) {
         if let Some(ref key) = tag.key {
             // Skip if the value is the same as any known key name
-            if all_key_names.contains(&tag.value.to_lowercase()) {
+            if all_key_names.contains(&tag.name.to_lowercase()) {
                 continue;
             }
-            let dedup_key = format!("{}:{}", key.to_lowercase(), tag.value.to_lowercase());
+            let dedup_key = format!("{}:{}", key.to_lowercase(), tag.name.to_lowercase());
             if seen.contains(&dedup_key) {
                 continue;
             }
 
             // Check value match
-            let value_score = match_score(fragment, &tag.value);
+            let value_score = match_score(fragment, &tag.name);
             // Check alias match
             let alias_score = tag.alias_names.iter()
                 .filter_map(|a| match_score(fragment, a))
@@ -272,8 +272,8 @@ fn suggest_without_colon(
             if let Some(score) = best {
                 seen.insert(dedup_key);
                 scored.push((score, Suggestion {
-                    display_text: tag.value.clone(),
-                    insert_text: format_kv(key, &tag.value),
+                    display_text: tag.name.clone(),
+                    insert_text: format_kv(key, &tag.name),
                     suggestion_type: SuggestionType::NamedTagValue,
                 }));
             }
@@ -287,7 +287,7 @@ fn suggest_without_colon(
             continue;
         }
 
-        let value_score = match_score(fragment, &tag.value);
+        let value_score = match_score(fragment, &tag.name);
         let alias_score = tag.alias_names.iter()
             .filter_map(|a| match_score(fragment, a))
             .min();
@@ -300,7 +300,7 @@ fn suggest_without_colon(
 
             scored.push((score, Suggestion {
                 display_text: path.clone(),
-                insert_text: format!("tag:{}", tag.value),
+                insert_text: format!("tag:{}", tag.name),
                 suggestion_type: if is_hierarchical {
                     SuggestionType::HierarchicalTag
                 } else {
@@ -336,10 +336,10 @@ fn suggest_children_scored(
 
         let path = build_tag_path(&child.id, all_tags);
         // Children of a matched parent get a slightly worse score
-        let child_score = match_score(fragment, &child.value).unwrap_or(5);
+        let child_score = match_score(fragment, &child.name).unwrap_or(5);
         scored.push((child_score.max(2), Suggestion {
             display_text: path,
-            insert_text: format!("tag:{}", child.value),
+            insert_text: format!("tag:{}", child.name),
             suggestion_type: SuggestionType::HierarchicalTag,
         }));
 
@@ -372,7 +372,7 @@ fn suggest_values_for_key(
     for tag in tags.iter().filter(|t| {
         t.is_named() && t.key.as_ref().map_or(false, |k| k.to_lowercase() == key_lower)
     }) {
-        let value_lower = tag.value.to_lowercase();
+        let value_lower = tag.name.to_lowercase();
         if seen_values.contains(&value_lower) {
             continue;
         }
@@ -381,12 +381,12 @@ fn suggest_values_for_key(
             // No partial: show all values for this key
             seen_values.insert(value_lower);
             scored.push((0, Suggestion {
-                display_text: tag.value.clone(),
-                insert_text: format_kv(key, &tag.value),
+                display_text: tag.name.clone(),
+                insert_text: format_kv(key, &tag.name),
                 suggestion_type: SuggestionType::NamedTagValue,
             }));
         } else {
-            let value_score = match_score(partial_value, &tag.value);
+            let value_score = match_score(partial_value, &tag.name);
             let alias_score = tag.alias_names.iter()
                 .filter_map(|a| match_score(partial_value, a))
                 .min();
@@ -395,8 +395,8 @@ fn suggest_values_for_key(
             if let Some(score) = best {
                 seen_values.insert(value_lower);
                 scored.push((score, Suggestion {
-                    display_text: tag.value.clone(),
-                    insert_text: format_kv(key, &tag.value),
+                    display_text: tag.name.clone(),
+                    insert_text: format_kv(key, &tag.name),
                     suggestion_type: SuggestionType::NamedTagValue,
                 }));
             }
@@ -427,7 +427,7 @@ fn suggest_nameless_values(
             let is_hierarchical = path.contains('/');
             scored.push((0, Suggestion {
                 display_text: path,
-                insert_text: format!("tag:{}", tag.value),
+                insert_text: format!("tag:{}", tag.name),
                 suggestion_type: if is_hierarchical {
                     SuggestionType::HierarchicalTag
                 } else {
@@ -435,7 +435,7 @@ fn suggest_nameless_values(
                 },
             }));
         } else {
-            let value_score = match_score(partial_value, &tag.value);
+            let value_score = match_score(partial_value, &tag.name);
             let alias_score = tag.alias_names.iter()
                 .filter_map(|a| match_score(partial_value, a))
                 .min();
@@ -447,7 +447,7 @@ fn suggest_nameless_values(
                 let is_hierarchical = path.contains('/');
                 scored.push((score, Suggestion {
                     display_text: path,
-                    insert_text: format!("tag:{}", tag.value),
+                    insert_text: format!("tag:{}", tag.name),
                     suggestion_type: if is_hierarchical {
                         SuggestionType::HierarchicalTag
                     } else {
@@ -479,7 +479,7 @@ fn build_tag_path(tag_id: &str, all_tags: &[Tag]) -> String {
             break;
         }
         if let Some(tag) = all_tags.iter().find(|t| t.id == *id) {
-            segments.push(tag.value.clone());
+            segments.push(tag.name.clone());
             current_id = tag.parent_id.clone();
         } else {
             break;
@@ -505,7 +505,7 @@ mod tests {
         Tag {
             id: id.to_string(),
             key: Some(key.to_string()),
-            value: value.to_string(),
+            name: value.to_string(),
             tag_type: TagType::User,
             parent_id: None,
             alias_names: vec![],
@@ -513,7 +513,7 @@ mod tests {
             is_group: false,
             is_locked: false,
             display_order: 0,
-            collection_metadata: None,
+            metadata: None,
         }
     }
 
@@ -521,7 +521,7 @@ mod tests {
         Tag {
             id: id.to_string(),
             key: None,
-            value: value.to_string(),
+            name: value.to_string(),
             tag_type: TagType::User,
             parent_id: None,
             alias_names: vec![],
@@ -529,7 +529,7 @@ mod tests {
             is_group: false,
             is_locked: false,
             display_order: 0,
-            collection_metadata: None,
+            metadata: None,
         }
     }
 
@@ -855,7 +855,7 @@ mod tests {
                     tags.push(Tag {
                         id: format!("named_{}", i),
                         key: Some("artist".to_string()),
-                        value,
+                        name: value,
                         tag_type: TagType::User,
                         parent_id: None,
                         alias_names: vec![],
@@ -863,7 +863,7 @@ mod tests {
                         is_group: false,
                         is_locked: false,
                         display_order: 0,
-                        collection_metadata: None,
+                        metadata: None,
                     });
                 }
 
@@ -873,7 +873,7 @@ mod tests {
                     tags.push(Tag {
                         id: format!("nameless_{}", i),
                         key: None,
-                        value,
+                        name: value,
                         tag_type: TagType::User,
                         parent_id: None,
                         alias_names: vec![],
@@ -881,7 +881,7 @@ mod tests {
                         is_group: false,
                         is_locked: false,
                         display_order: 0,
-                        collection_metadata: None,
+                        metadata: None,
                     });
                 }
 
@@ -937,7 +937,7 @@ mod tests {
                     tags.push(Tag {
                         id: format!("target_{}", i),
                         key: Some(key.clone()),
-                        value,
+                        name: value,
                         tag_type: TagType::User,
                         parent_id: None,
                         alias_names: vec![],
@@ -945,7 +945,7 @@ mod tests {
                         is_group: false,
                         is_locked: false,
                         display_order: 0,
-                        collection_metadata: None,
+                        metadata: None,
                     });
                 }
 
@@ -953,7 +953,7 @@ mod tests {
                     tags.push(Tag {
                         id: format!("other_{}", i),
                         key: Some(other_key.clone()),
-                        value: val.clone(),
+                        name: val.clone(),
                         tag_type: TagType::User,
                         parent_id: None,
                         alias_names: vec![],
@@ -961,7 +961,7 @@ mod tests {
                         is_group: false,
                         is_locked: false,
                         display_order: 0,
-                        collection_metadata: None,
+                        metadata: None,
                     });
                 }
 
@@ -997,7 +997,7 @@ mod tests {
                     .map(|i| Tag {
                         id: format!("t{}", i),
                         key: None,
-                        value: format!("a{}", i),
+                        name: format!("a{}", i),
                         tag_type: TagType::User,
                         parent_id: None,
                         alias_names: vec![],
@@ -1005,7 +1005,7 @@ mod tests {
                         is_group: false,
                         is_locked: false,
                         display_order: 0,
-                        collection_metadata: None,
+                        metadata: None,
                     })
                     .collect();
 
@@ -1034,7 +1034,7 @@ mod tests {
                 let tag = Tag {
                     id: "alias_tag".to_string(),
                     key: None,
-                    value: primary_value.clone(),
+                    name: primary_value.clone(),
                     tag_type: TagType::User,
                     parent_id: None,
                     alias_names: vec![alias.clone()],
@@ -1042,7 +1042,7 @@ mod tests {
                     is_group: false,
                     is_locked: false,
                     display_order: 0,
-                    collection_metadata: None,
+                    metadata: None,
                 };
 
                 let tags = vec![tag];

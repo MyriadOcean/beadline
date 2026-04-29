@@ -7,6 +7,9 @@ import 'package:provider/provider.dart';
 import '../i18n/translations.g.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
+import '../src/rust/api/lyrics_api.dart';
+import 'blrc_editor.dart';
+import 'package:path/path.dart' as p;
 import '../viewmodels/library_view_model.dart';
 import '../viewmodels/settings_view_model.dart';
 import '../viewmodels/song_unit_editor_view_model.dart';
@@ -170,6 +173,8 @@ class _SongUnitEditorState extends State<SongUnitEditor> {
                     onReorder: _vm.reorderSources,
                     onEditName: _showEditSourceNameDialog,
                     onEditOffset: _showOffsetDialog,
+                    onConvertBlrc: _convertLrcToBlrc,
+                    onEditBlrc: _editBlrc,
                     getSourceName: SongUnitEditorViewModel.getSourceName,
                     getLinkedVideoName: _vm.getLinkedVideoName,
                   ),
@@ -552,11 +557,89 @@ class _SongUnitEditorState extends State<SongUnitEditor> {
     );
   }
 
+  void _editBlrc(
+    List<SourceWithValidation> sources,
+    SourceType type,
+    int index,
+  ) {
+    final item = sources[index];
+    final source = item.source;
+    if (source is! HoverSource || source.origin is! LocalFileOrigin) return;
+    final path = (source.origin as LocalFileOrigin).path;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BlrcEditor(filePath: path),
+      ),
+    );
+  }
+
   void _showWriteMetadataDialog() {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(context.t.songEditor.metadataWriteNotImplemented),
       ),
     );
+  }
+
+  Future<void> _convertLrcToBlrc(
+    List<SourceWithValidation> sources,
+    SourceType type,
+    int index,
+  ) async {
+    final item = sources[index];
+    final source = item.source;
+    if (source is! HoverSource || source.format != LyricsFormat.lrc) return;
+    if (source.origin is! LocalFileOrigin) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Only local LRC files can be converted.')),
+        );
+      }
+      return;
+    }
+
+    final lrcPath = (source.origin as LocalFileOrigin).path;
+    final lrcFile = File(lrcPath);
+    if (!await lrcFile.exists()) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Source file not found.')),
+        );
+      }
+      return;
+    }
+
+    try {
+      final lrcContent = await lrcFile.readAsString();
+      final doc = await parseLyrics(content: lrcContent, formatHint: 'lrc');
+      final blrcContent = await serializeToBlrc(doc: doc);
+
+      // Write BLRC file next to the LRC file
+      final blrcPath = p.setExtension(lrcPath, '.blrc');
+      await File(blrcPath).writeAsString(blrcContent);
+
+      // Replace the hover source with the BLRC version
+      final newSource = source.copyWith(
+        origin: LocalFileOrigin(blrcPath),
+        format: LyricsFormat.blrc,
+      );
+      _vm.replaceSource(
+        sources,
+        index,
+        SourceWithValidation(newSource, item.error),
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Converted to BLRC: ${p.basename(blrcPath)}')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Conversion failed: $e')),
+        );
+      }
+    }
   }
 }

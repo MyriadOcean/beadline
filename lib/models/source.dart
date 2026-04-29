@@ -1,4 +1,4 @@
-import 'package:json_annotation/json_annotation.dart';
+﻿import 'package:json_annotation/json_annotation.dart';
 import 'source_origin.dart';
 
 part 'source.g.dart';
@@ -13,7 +13,7 @@ enum DisplayType { video, image }
 enum AudioFormat { mp3, flac, wav, aac, ogg, m4a, other }
 
 /// Lyrics format enumeration
-enum LyricsFormat { lrc }
+enum LyricsFormat { lrc, blrc }
 
 /// Abstract base class for all sources
 abstract class Source {
@@ -347,3 +347,4 @@ class HoverSource extends Source {
   @override
   int get hashCode => super.hashCode ^ format.hashCode ^ offset.hashCode;
 }
+

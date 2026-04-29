@@ -73,7 +73,7 @@ class TagRepository {
     for (final tagName in BuiltInTags.all) {
       final existing = await rust_tag.resolveTag(nameOrAlias: tagName);
       if (existing == null) {
-        await rust_tag.createTag(key: tagName, value: tagName);
+        await rust_tag.createTag(key: tagName, name: tagName);
       }
     }
   }
@@ -85,7 +85,7 @@ class TagRepository {
 
   /// Create a user tag. Rust handles name validation, duplicates, and hierarchy (a/b/c paths).
   Future<Tag> createTag(String name, {String? parentId}) async {
-    final tag = await rust_tag.createTag(value: name.trim(), parentId: parentId);
+    final tag = await rust_tag.createTag(name: name.trim(), parentId: parentId);
     _eventController.add(TagCreated(tag));
     return tag;
   }
@@ -94,7 +94,7 @@ class TagRepository {
   Future<Tag> createAutomaticTag(String name, {String? parentId}) async {
     final existing = await rust_tag.resolveTag(nameOrAlias: name);
     if (existing != null) return existing;
-    final tag = await rust_tag.createTag(value: name, parentId: parentId);
+    final tag = await rust_tag.createTag(name: name, parentId: parentId);
     _eventController.add(TagCreated(tag));
     return tag;
   }

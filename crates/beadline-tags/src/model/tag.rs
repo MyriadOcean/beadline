@@ -14,16 +14,16 @@ pub enum TagType {
 
 /// A tag attached to a Song Unit.
 ///
-/// - Named tag: `key` is `Some` (e.g. key="artist", value="luotianyi")
-/// - Nameless tag: `key` is `None` (e.g. value="luotianyi")
+/// - Named tag: `key` is `Some` (e.g. key="artist", name="luotianyi")
+/// - Nameless tag: `key` is `None` (e.g. name="luotianyi")
 ///
-/// A tag with `collection_metadata` set is a collection (playlist/queue/group).
+/// A tag with `metadata` set is a collection (playlist/queue/group).
 /// This unifies the old separate `Collection` struct into `Tag` itself.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tag {
     pub id: String,
     pub key: Option<String>,
-    pub value: String,
+    pub name: String,
     pub tag_type: TagType,
     pub parent_id: Option<String>,
     pub alias_names: Vec<String>,
@@ -33,7 +33,7 @@ pub struct Tag {
     pub is_locked: bool,
     pub display_order: i32,
     /// Collection metadata — `Some` if this tag is a collection (playlist/queue/group).
-    pub collection_metadata: Option<super::collection::CollectionMetadata>,
+    pub metadata: Option<super::collection::CollectionMetadata>,
 }
 
 impl Tag {
@@ -49,7 +49,7 @@ impl Tag {
 
     /// Whether this tag is an active queue (currently playing).
     pub fn is_active_queue(&self) -> bool {
-        self.collection_metadata
+        self.metadata
             .as_ref()
             .map_or(false, |m| m.is_playing())
     }
@@ -61,14 +61,14 @@ impl Tag {
 
     /// Number of items in the collection metadata (0 if no metadata).
     pub fn item_count(&self) -> usize {
-        self.collection_metadata
+        self.metadata
             .as_ref()
             .map_or(0, |m| m.items.len())
     }
 
     /// Derives the `CollectionType` from the tag's fields.
     pub fn collection_type(&self) -> Option<super::collection::CollectionType> {
-        self.collection_metadata
+        self.metadata
             .as_ref()
             .map(|m| m.collection_type(self.is_group))
     }
@@ -101,13 +101,13 @@ mod tests {
         (
             "[a-f0-9]{8}",       // id
             arb_key(),           // key
-            "[a-z0-9]{1,20}",    // value
+            "[a-z0-9]{1,20}",    // name
             arb_tag_type(),      // tag_type
         )
-            .prop_map(|(id, key, value, tag_type)| Tag {
+            .prop_map(|(id, key, name, tag_type)| Tag {
                 id,
                 key,
-                value,
+                name,
                 tag_type,
                 parent_id: None,
                 alias_names: vec![],
@@ -115,7 +115,7 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             })
     }
 

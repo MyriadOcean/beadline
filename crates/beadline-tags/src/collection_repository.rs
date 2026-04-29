@@ -105,7 +105,7 @@ async fn model_to_collection_tag(
         .await?
         .ok_or_else(|| TagError::NotFound(model.id.clone()))?;
 
-    if tag.collection_metadata.is_some() {
+    if tag.metadata.is_some() {
         Ok(Some(tag))
     } else {
         Ok(None)
@@ -220,7 +220,7 @@ pub async fn get_collection_items(
             TagError::NotACollection(collection_id.to_owned())
         })?;
 
-    let mut items = tag.collection_metadata.unwrap().items;
+    let mut items = tag.metadata.unwrap().items;
     items.sort_by_key(|item| item.order);
     Ok(items)
 }
@@ -246,7 +246,7 @@ pub async fn add_item_to_collection(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     let order = metadata.items.len() as i32;
     let item = CollectionItem {
         id: uuid::Uuid::new_v4().to_string(),
@@ -282,7 +282,7 @@ pub async fn remove_item_from_collection(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     let is_group = tag.is_group;
 
     let idx = metadata
@@ -320,7 +320,7 @@ pub async fn reorder_collection_items(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     let is_group = tag.is_group;
 
     // Validate that item_ids contains exactly the same set of IDs as the collection.
@@ -370,7 +370,7 @@ pub async fn set_collection_lock(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     metadata.is_locked = is_locked;
     metadata.updated_at = now_iso8601();
 
@@ -398,7 +398,7 @@ pub async fn start_playing(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     metadata.current_index = start_index;
     metadata.playback_position_ms = playback_position_ms;
     metadata.was_playing = true;
@@ -422,7 +422,7 @@ pub async fn stop_playing(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     metadata.current_index = -1;
     metadata.playback_position_ms = 0;
     metadata.was_playing = false;
@@ -449,7 +449,7 @@ pub async fn update_playback_state(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     metadata.current_index = current_index;
     metadata.playback_position_ms = playback_position_ms;
     metadata.was_playing = was_playing;
@@ -550,11 +550,11 @@ fn deep_copy_inner<'a>(
                     ).await?;
                     count += 1;
                 }
-                CollectionItemType::CollectionReference => {
+                CollectionItemType::TagReference => {
                     let ref_tag = get_collection(conn, &item.target_id).await?;
                     if let Some(ref_tag) = ref_tag {
                         let sub = create_collection(
-                            conn, ref_tag.value.clone(),
+                            conn, ref_tag.name.clone(),
                             Some(target_id.to_owned()),
                             CollectionType::Group,
                         ).await?;
@@ -589,7 +589,7 @@ pub async fn deduplicate_collection(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     let original_len = metadata.items.len();
 
     let mut seen = HashSet::new();
@@ -626,7 +626,7 @@ pub async fn shuffle_collection(
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
-    let mut metadata = tag.collection_metadata.unwrap();
+    let mut metadata = tag.metadata.unwrap();
     if metadata.items.len() <= 1 {
         return Ok(());
     }
@@ -636,7 +636,7 @@ pub async fn shuffle_collection(
     let mut unlocked: Vec<CollectionItem> = Vec::new();
 
     for item in &metadata.items {
-        if item.item_type == CollectionItemType::CollectionReference {
+        if item.item_type == CollectionItemType::TagReference {
             if let Some(ref_tag) = get_collection(conn, &item.target_id).await? {
                 if ref_tag.is_locked {
                     // This reference + its contents stay as a block
@@ -691,7 +691,7 @@ pub async fn shuffle_collection(
 
 /// Resolve collection content recursively into a flat list of Song Unit IDs.
 ///
-/// Follows `CollectionReference` items to their target collections, expanding
+/// Follows `TagReference` items to their target collections, expanding
 /// them depth-first. Uses a visited set to detect and skip circular references.
 /// Stops expanding when `max_depth` is reached.
 pub async fn resolve_content(
@@ -707,7 +707,7 @@ pub async fn resolve_content(
 ///
 /// Walks the collection's items list depth-first:
 /// - `SongUnit` items have their `target_id` appended to the result.
-/// - `CollectionReference` items are recursively expanded (with decremented depth).
+/// - `TagReference` items are recursively expanded (with decremented depth).
 /// - Already-visited collections are skipped (cycle detection).
 /// - When `max_depth` reaches 0, no further expansion occurs.
 fn resolve_content_inner<'a>(
@@ -726,7 +726,7 @@ fn resolve_content_inner<'a>(
         let Some(tag) = tag else {
             return Ok(vec![]);
         };
-        let metadata = match tag.collection_metadata {
+        let metadata = match tag.metadata {
             Some(m) => m,
             None => return Ok(vec![]),
         };
@@ -737,7 +737,7 @@ fn resolve_content_inner<'a>(
                 CollectionItemType::SongUnit => {
                     result.push(item.target_id.clone());
                 }
-                CollectionItemType::CollectionReference => {
+                CollectionItemType::TagReference => {
                     let nested = resolve_content_inner(
                         conn,
                         &item.target_id,
@@ -794,13 +794,13 @@ fn check_circular<'a>(
         let Some(tag) = tag else {
             return Ok(false);
         };
-        let metadata = match tag.collection_metadata {
+        let metadata = match tag.metadata {
             Some(m) => m,
             None => return Ok(false),
         };
 
         for item in &metadata.items {
-            if item.item_type == CollectionItemType::CollectionReference {
+            if item.item_type == CollectionItemType::TagReference {
                 if item.target_id == search_for_id {
                     return Ok(true);
                 }

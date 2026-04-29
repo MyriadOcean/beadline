@@ -11,7 +11,8 @@ import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
 import '../repositories/library_repository.dart';
-import '../services/lrc_parser.dart';
+import '../models/lyrics_extensions.dart';
+import '../src/rust/api/lyrics_api.dart';
 import '../services/platform_media_player.dart';
 import '../services/player_engine.dart';
 
@@ -30,14 +31,14 @@ class PlayerViewModel extends ChangeNotifier {
   final PlayerEngine _playerEngine;
   final LibraryRepository _libraryRepository;
   final PlaybackStateStorage _playbackStateStorage;
-  final LrcParser _lrcParser = LrcParser();
+  // Rust FFI lyrics parser
 
   PlaybackState _currentState = const PlaybackState();
   StreamSubscription<PlaybackState>? _stateSubscription;
   StreamSubscription<LibraryEvent>? _librarySubscription;
   String? _error;
   bool _isLoading = false;
-  ParsedLyrics? _currentLyrics;
+  LyricsDocument? _currentLyrics;
 
   /// Current playback state
   PlaybackState get currentState => _currentState;
@@ -80,7 +81,7 @@ class PlayerViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
 
   /// Current parsed lyrics
-  ParsedLyrics? get currentLyrics => _currentLyrics;
+  LyricsDocument? get currentLyrics => _currentLyrics;
 
   void _setupListeners() {
     _stateSubscription = _playerEngine.stateStream.listen(
@@ -280,7 +281,7 @@ class PlayerViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Load lyrics from the hover source
+  /// Load lyrics from the hover source using Rust FFI parser.
   Future<void> _loadLyrics(Source? hoverSource) async {
     if (hoverSource == null) {
       _currentLyrics = null;
@@ -290,11 +291,16 @@ class PlayerViewModel extends ChangeNotifier {
 
     try {
       final content = await _loadLyricsContent(hoverSource);
-      if (content != null) {
-        _currentLyrics = _lrcParser.parse(content);
-      } else {
+      if (content == null) {
         _currentLyrics = null;
+        notifyListeners();
+        return;
       }
+
+      final formatHint = (hoverSource is HoverSource && hoverSource.format == LyricsFormat.blrc)
+          ? 'blrc'
+          : null;
+      _currentLyrics = await parseLyrics(content: content, formatHint: formatHint);
     } catch (e) {
       debugPrint('Failed to load lyrics: $e');
       _currentLyrics = null;
@@ -640,7 +646,7 @@ class PlayerViewModel extends ChangeNotifier {
 
   /// Restore playback state from storage
   /// Returns the song ID if state was restored, null otherwise
-  /// Always restores in paused state — never starts playback
+  /// Always restores in paused state 鈥?never starts playback
   Future<String?> restorePlaybackState() async {
     try {
       final state = await _playbackStateStorage.getPlaybackState();

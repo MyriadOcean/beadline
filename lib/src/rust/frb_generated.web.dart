@@ -14,6 +14,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 import 'api/collection_api.dart';
 import 'api/database_api.dart';
 import 'api/evaluator_api.dart';
+import 'api/lyrics_api.dart';
 import 'api/media_api.dart';
 import 'api/parser_api.dart';
 import 'api/simple.dart';
@@ -22,6 +23,7 @@ import 'api/suggestion_api.dart';
 import 'api/tag_api.dart';
 import 'api/thumbnail_cache_api.dart';
 import 'frb_generated.dart';
+import 'third_party/beadline_lyrics/model.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustLibApiImplPlatform({
@@ -72,6 +74,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Duration dco_decode_Chrono_Duration(dynamic raw);
+
+  @protected
   QueryChip
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerQueryChip(
     dynamic raw,
@@ -102,6 +107,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  Duration dco_decode_box_autoadd_Chrono_Duration(dynamic raw);
+
+  @protected
   FfiSongUnit dco_decode_box_autoadd_ffi_song_unit(dynamic raw);
 
   @protected
@@ -111,6 +119,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LoftyMetadata dco_decode_box_autoadd_lofty_metadata(dynamic raw);
 
   @protected
+  LyricsDocument dco_decode_box_autoadd_lyrics_document(dynamic raw);
+
+  @protected
+  LyricsMetadata dco_decode_box_autoadd_lyrics_metadata(dynamic raw);
+
+  @protected
   Tag dco_decode_box_autoadd_tag(dynamic raw);
 
   @protected
@@ -118,6 +132,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
+
+  @protected
+  BreakEvent dco_decode_break_event(dynamic raw);
+
+  @protected
+  BreakType dco_decode_break_type(dynamic raw);
+
+  @protected
+  ChannelConfig dco_decode_channel_config(dynamic raw);
 
   @protected
   DartQueryChip dco_decode_dart_query_chip(dynamic raw);
@@ -156,6 +179,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<BreakEvent> dco_decode_list_break_event(dynamic raw);
+
+  @protected
+  List<ChannelConfig> dco_decode_list_channel_config(dynamic raw);
+
+  @protected
   List<DartQueryChip> dco_decode_list_dart_query_chip(dynamic raw);
 
   @protected
@@ -163,6 +192,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FfiSongUnit> dco_decode_list_ffi_song_unit(dynamic raw);
+
+  @protected
+  List<LyricLine> dco_decode_list_lyric_line(dynamic raw);
+
+  @protected
+  List<LyricWord> dco_decode_list_lyric_word(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
@@ -180,7 +215,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LoftyMetadata dco_decode_lofty_metadata(dynamic raw);
 
   @protected
+  LyricLine dco_decode_lyric_line(dynamic raw);
+
+  @protected
+  LyricWord dco_decode_lyric_word(dynamic raw);
+
+  @protected
+  LyricsDocument dco_decode_lyrics_document(dynamic raw);
+
+  @protected
+  LyricsMetadata dco_decode_lyrics_metadata(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  Duration? dco_decode_opt_box_autoadd_Chrono_Duration(dynamic raw);
 
   @protected
   FfiSongUnit? dco_decode_opt_box_autoadd_ffi_song_unit(dynamic raw);
@@ -258,6 +308,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  Duration sse_decode_Chrono_Duration(SseDeserializer deserializer);
+
+  @protected
   QueryChip
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerQueryChip(
     SseDeserializer deserializer,
@@ -288,6 +341,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  Duration sse_decode_box_autoadd_Chrono_Duration(SseDeserializer deserializer);
+
+  @protected
   FfiSongUnit sse_decode_box_autoadd_ffi_song_unit(
     SseDeserializer deserializer,
   );
@@ -301,6 +357,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  LyricsDocument sse_decode_box_autoadd_lyrics_document(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  LyricsMetadata sse_decode_box_autoadd_lyrics_metadata(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Tag sse_decode_box_autoadd_tag(SseDeserializer deserializer);
 
   @protected
@@ -308,6 +374,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
+
+  @protected
+  BreakEvent sse_decode_break_event(SseDeserializer deserializer);
+
+  @protected
+  BreakType sse_decode_break_type(SseDeserializer deserializer);
+
+  @protected
+  ChannelConfig sse_decode_channel_config(SseDeserializer deserializer);
 
   @protected
   DartQueryChip sse_decode_dart_query_chip(SseDeserializer deserializer);
@@ -346,6 +421,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<BreakEvent> sse_decode_list_break_event(SseDeserializer deserializer);
+
+  @protected
+  List<ChannelConfig> sse_decode_list_channel_config(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<DartQueryChip> sse_decode_list_dart_query_chip(
     SseDeserializer deserializer,
   );
@@ -357,6 +440,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<FfiSongUnit> sse_decode_list_ffi_song_unit(SseDeserializer deserializer);
+
+  @protected
+  List<LyricLine> sse_decode_list_lyric_line(SseDeserializer deserializer);
+
+  @protected
+  List<LyricWord> sse_decode_list_lyric_word(SseDeserializer deserializer);
 
   @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
@@ -374,7 +463,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LoftyMetadata sse_decode_lofty_metadata(SseDeserializer deserializer);
 
   @protected
+  LyricLine sse_decode_lyric_line(SseDeserializer deserializer);
+
+  @protected
+  LyricWord sse_decode_lyric_word(SseDeserializer deserializer);
+
+  @protected
+  LyricsDocument sse_decode_lyrics_document(SseDeserializer deserializer);
+
+  @protected
+  LyricsMetadata sse_decode_lyrics_metadata(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  Duration? sse_decode_opt_box_autoadd_Chrono_Duration(
+    SseDeserializer deserializer,
+  );
 
   @protected
   FfiSongUnit? sse_decode_opt_box_autoadd_ffi_song_unit(
@@ -462,6 +568,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_Chrono_Duration(Duration self, SseSerializer serializer);
+
+  @protected
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerQueryChip(
     QueryChip self,
@@ -496,6 +605,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_Chrono_Duration(
+    Duration self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_ffi_song_unit(
     FfiSongUnit self,
     SseSerializer serializer,
@@ -514,6 +629,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_lyrics_document(
+    LyricsDocument self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_lyrics_metadata(
+    LyricsMetadata self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_tag(Tag self, SseSerializer serializer);
 
   @protected
@@ -524,6 +651,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_break_event(BreakEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_break_type(BreakType self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_channel_config(ChannelConfig self, SseSerializer serializer);
 
   @protected
   void sse_encode_dart_query_chip(DartQueryChip self, SseSerializer serializer);
@@ -568,6 +704,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_break_event(
+    List<BreakEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_channel_config(
+    List<ChannelConfig> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_dart_query_chip(
     List<DartQueryChip> self,
     SseSerializer serializer,
@@ -582,6 +730,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_ffi_song_unit(
     List<FfiSongUnit> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_lyric_line(
+    List<LyricLine> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_lyric_word(
+    List<LyricWord> self,
     SseSerializer serializer,
   );
 
@@ -604,7 +764,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_lofty_metadata(LoftyMetadata self, SseSerializer serializer);
 
   @protected
+  void sse_encode_lyric_line(LyricLine self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_lyric_word(LyricWord self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_lyrics_document(
+    LyricsDocument self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_lyrics_metadata(
+    LyricsMetadata self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_Chrono_Duration(
+    Duration? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_ffi_song_unit(

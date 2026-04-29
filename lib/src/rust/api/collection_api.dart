@@ -8,7 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import '../frb_generated.dart';
 import 'tag_api.dart';
 
-// These functions are ignored because they are not marked as `pub`: `domain_item_to_ffi`, `ffi_item_to_domain`, `str_to_ct`
+// These functions are ignored because they are not marked as `pub`: `str_to_ct`
 
 Future<Tag> createCollection({
   required String name,
@@ -116,8 +116,6 @@ Future<bool> wouldCreateCircularReference({
   targetId: targetId,
 );
 
-/// Deep-copy all items from source collection into target, recursively.
-/// Returns the number of song units copied.
 Future<int> deepCopyCollection({
   required String sourceId,
   required String targetId,
@@ -128,14 +126,11 @@ Future<int> deepCopyCollection({
   maxDepth: maxDepth,
 );
 
-/// Remove duplicate song unit entries, keeping first occurrence. Returns removed count.
 Future<int> deduplicateCollection({required String collectionId}) => RustLib
     .instance
     .api
     .crateApiCollectionApiDeduplicateCollection(collectionId: collectionId);
 
-/// Shuffle a collection's items. Locked groups stay together as blocks.
-/// If current_song_id is provided, that song is placed at index 0.
 Future<void> shuffleCollection({
   required String collectionId,
   String? currentSongId,

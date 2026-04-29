@@ -135,7 +135,7 @@ fn resolve_by_value<'a>(value: &str, tags: &'a [Tag]) -> Vec<&'a Tag> {
     let lower = value.to_lowercase();
     tags.iter()
         .filter(|t| {
-            t.value.to_lowercase() == lower
+            t.name.to_lowercase() == lower
                 || t.alias_names.iter().any(|a| a.to_lowercase() == lower)
         })
         .collect()
@@ -204,13 +204,13 @@ fn match_named_tag(
     for candidate in &candidate_tags {
         // Check if the value matches (direct or via alias)
         let value_matches = if wildcard {
-            wildcard_match(value, &candidate.value)
+            wildcard_match(value, &candidate.name)
                 || candidate.alias_names.iter().any(|a| wildcard_match(value, a))
         } else if candidate.tag_type == TagType::BuiltIn {
             // Built-in tags (metadata like name, artist, album) use contains-matching
             // so that e.g. name:飞 finds songs with "飞" anywhere in the title
             let val_lower = value.to_lowercase();
-            candidate.value.to_lowercase().contains(&val_lower)
+            candidate.name.to_lowercase().contains(&val_lower)
                 || candidate.alias_names.iter().any(|a| a.to_lowercase().contains(&val_lower))
         } else {
             let resolved = resolve_by_value(value, tags);
@@ -219,7 +219,7 @@ fn match_named_tag(
                 true
             } else {
                 // Direct case-insensitive comparison
-                candidate.value.to_lowercase() == value.to_lowercase()
+                candidate.name.to_lowercase() == value.to_lowercase()
                     || candidate.alias_names.iter().any(|a| a.to_lowercase() == value.to_lowercase())
             }
         };
@@ -249,10 +249,10 @@ fn match_nameless_tag(
 
     for candidate in &nameless_tags {
         let value_matches = if wildcard {
-            wildcard_match(value, &candidate.value)
+            wildcard_match(value, &candidate.name)
                 || candidate.alias_names.iter().any(|a| wildcard_match(value, a))
         } else {
-            candidate.value.to_lowercase() == value.to_lowercase()
+            candidate.name.to_lowercase() == value.to_lowercase()
                 || candidate.alias_names.iter().any(|a| a.to_lowercase() == value.to_lowercase())
         };
 
@@ -278,7 +278,7 @@ fn match_nameless_tag_contains(
     let nameless_tags: Vec<&Tag> = tags.iter().filter(|t| t.is_nameless()).collect();
 
     for candidate in &nameless_tags {
-        let contains_match = candidate.value.to_lowercase().contains(&lower)
+        let contains_match = candidate.name.to_lowercase().contains(&lower)
             || candidate.alias_names.iter().any(|a| a.to_lowercase().contains(&lower));
 
         if contains_match {
@@ -312,7 +312,7 @@ fn match_named_tag_contains(
         .collect();
 
     for candidate in &candidate_tags {
-        let contains_match = candidate.value.to_lowercase().contains(&val_lower)
+        let contains_match = candidate.name.to_lowercase().contains(&val_lower)
             || candidate.alias_names.iter().any(|a| a.to_lowercase().contains(&val_lower));
 
         if contains_match {
@@ -349,7 +349,7 @@ fn match_range(
 
         // Check if the tag's value falls within any range
         for range in ranges {
-            if value_in_range(&tag.value, &range.start, &range.end) {
+            if value_in_range(&tag.name, &range.start, &range.end) {
                 return true;
             }
         }
@@ -389,7 +389,7 @@ mod tests {
         Tag {
             id: id.to_string(),
             key: Some(key.to_string()),
-            value: value.to_string(),
+            name: value.to_string(),
             tag_type: TagType::User,
             parent_id: None,
             alias_names: vec![],
@@ -397,7 +397,7 @@ mod tests {
             is_group: false,
             is_locked: false,
             display_order: 0,
-            collection_metadata: None,
+            metadata: None,
         }
     }
 
@@ -406,7 +406,7 @@ mod tests {
         Tag {
             id: id.to_string(),
             key: None,
-            value: value.to_string(),
+            name: value.to_string(),
             tag_type: TagType::User,
             parent_id: None,
             alias_names: vec![],
@@ -414,7 +414,7 @@ mod tests {
             is_group: false,
             is_locked: false,
             display_order: 0,
-            collection_metadata: None,
+            metadata: None,
         }
     }
 
@@ -437,8 +437,7 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),
-            value: "luotianyi".into(),
+            key: "artist".into(),  value: "luotianyi".into(),
             negated: false,
             wildcard: false,
         };
@@ -446,8 +445,7 @@ mod tests {
 
         // Should NOT match album key
         let expr2 = QueryExpression::NamedTagQuery {
-            key: "album".into(),
-            value: "luotianyi".into(),
+            key: "album".into(),  value: "luotianyi".into(),
             negated: false,
             wildcard: false,
         };
@@ -460,8 +458,7 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),
-            value: "luotianyi".into(),
+            key: "artist".into(),  value: "luotianyi".into(),
             negated: true,
             wildcard: false,
         };
@@ -474,16 +471,14 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),
-            value: "luo*".into(),
+            key: "artist".into(),  value: "luo*".into(),
             negated: false,
             wildcard: true,
         };
         assert!(evaluate_query(&expr, &su, &tags));
 
         let expr2 = QueryExpression::NamedTagQuery {
-            key: "artist".into(),
-            value: "*tianyi".into(),
+            key: "artist".into(),  value: "*tianyi".into(),
             negated: false,
             wildcard: true,
         };
@@ -500,8 +495,7 @@ mod tests {
         ];
         let su = unit("u1", &["t2"]); // only has the named tag
 
-        let expr = QueryExpression::NamelessTagQuery {
-            value: "rock".into(),
+        let expr = QueryExpression::NamelessTagQuery { value: "rock".into(),
             negated: false,
             wildcard: false,
         };
@@ -518,8 +512,7 @@ mod tests {
         let tags = vec![nameless_tag("t1", "rock")];
         let su = unit("u1", &["t1"]);
 
-        let expr = QueryExpression::NamelessTagQuery {
-            value: "rock".into(),
+        let expr = QueryExpression::NamelessTagQuery { value: "rock".into(),
             negated: true,
             wildcard: false,
         };
@@ -537,8 +530,7 @@ mod tests {
         let tags = vec![nameless_tag("t1", "electronic")];
         let su = unit("u1", &["t1"]);
 
-        let expr = QueryExpression::BareKeyword {
-            value: "electro".into(),
+        let expr = QueryExpression::BareKeyword { value: "electro".into(),
             negated: false,
             name_auto_search: false,
         };
@@ -553,16 +545,14 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         // With name_auto_search=true, should match name tag
-        let expr = QueryExpression::BareKeyword {
-            value: "hello".into(),
+        let expr = QueryExpression::BareKeyword { value: "hello".into(),
             negated: false,
             name_auto_search: true,
         };
         assert!(evaluate_query(&expr, &su, &tags));
 
         // With name_auto_search=false, should NOT match (no nameless tags)
-        let expr2 = QueryExpression::BareKeyword {
-            value: "hello".into(),
+        let expr2 = QueryExpression::BareKeyword { value: "hello".into(),
             negated: false,
             name_auto_search: false,
         };
@@ -583,14 +573,12 @@ mod tests {
             operator: BoolOp::And,
             operands: vec![
                 QueryExpression::NamedTagQuery {
-                    key: "artist".into(),
-                    value: "luotianyi".into(),
+                    key: "artist".into(),  value: "luotianyi".into(),
                     negated: false,
                     wildcard: false,
                 },
                 QueryExpression::NamedTagQuery {
-                    key: "album".into(),
-                    value: "best".into(),
+                    key: "album".into(),  value: "best".into(),
                     negated: false,
                     wildcard: false,
                 },
@@ -615,14 +603,12 @@ mod tests {
             operator: BoolOp::Or,
             operands: vec![
                 QueryExpression::NamedTagQuery {
-                    key: "artist".into(),
-                    value: "luotianyi".into(),
+                    key: "artist".into(),  value: "luotianyi".into(),
                     negated: false,
                     wildcard: false,
                 },
                 QueryExpression::NamedTagQuery {
-                    key: "artist".into(),
-                    value: "yanhe".into(),
+                    key: "artist".into(),  value: "yanhe".into(),
                     negated: false,
                     wildcard: false,
                 },
@@ -711,8 +697,7 @@ mod tests {
         let su = unit("u1", &["g1"]);
 
         // Query for parent with includeChildren=true should match
-        let expr = QueryExpression::NamelessTagQuery {
-            value: "vocaloid".into(),
+        let expr = QueryExpression::NamelessTagQuery { value: "vocaloid".into(),
             negated: false,
             wildcard: false,
         };
@@ -733,8 +718,7 @@ mod tests {
         let su = unit("u1", &["c1"]);
 
         // Query for parent with includeChildren=false should NOT match
-        let expr = QueryExpression::NamelessTagQuery {
-            value: "vocaloid".into(),
+        let expr = QueryExpression::NamelessTagQuery { value: "vocaloid".into(),
             negated: false,
             wildcard: false,
         };
@@ -752,8 +736,7 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),
-            value: "洛天依".into(),
+            key: "artist".into(),  value: "洛天依".into(),
             negated: false,
             wildcard: false,
         };
@@ -768,8 +751,7 @@ mod tests {
         let tags = vec![tag];
         let su = unit("u1", &["t1"]);
 
-        let expr = QueryExpression::NamelessTagQuery {
-            value: "ロック".into(),
+        let expr = QueryExpression::NamelessTagQuery { value: "ロック".into(),
             negated: false,
             wildcard: false,
         };
@@ -783,7 +765,7 @@ mod tests {
         Tag {
             id: id.to_string(),
             key: Some(key.to_string()),
-            value: value.to_string(),
+            name: value.to_string(),
             tag_type: TagType::BuiltIn,
             parent_id: None,
             alias_names: vec![],
@@ -791,7 +773,7 @@ mod tests {
             is_group: false,
             is_locked: false,
             display_order: 0,
-            collection_metadata: None,
+            metadata: None,
         }
     }
 
@@ -802,8 +784,7 @@ mod tests {
 
         // name:飞 (no wildcard) should match via contains for BuiltIn tags
         let expr = QueryExpression::NamedTagQuery {
-            key: "name".into(),
-            value: "飞".into(),
+            key: "name".into(),  value: "飞".into(),
             negated: false,
             wildcard: false,
         };
@@ -817,8 +798,7 @@ mod tests {
 
         // name:*飞* (explicit wildcard) should also match
         let expr = QueryExpression::NamedTagQuery {
-            key: "name".into(),
-            value: "*飞*".into(),
+            key: "name".into(),  value: "*飞*".into(),
             negated: false,
             wildcard: true,
         };
@@ -832,8 +812,7 @@ mod tests {
 
         // name:飞* (starts-with wildcard) should match
         let expr = QueryExpression::NamedTagQuery {
-            key: "name".into(),
-            value: "飞*".into(),
+            key: "name".into(),  value: "飞*".into(),
             negated: false,
             wildcard: true,
         };
@@ -847,8 +826,7 @@ mod tests {
 
         // name:*蝉 (ends-with wildcard) should match
         let expr = QueryExpression::NamedTagQuery {
-            key: "name".into(),
-            value: "*蝉".into(),
+            key: "name".into(),  value: "*蝉".into(),
             negated: false,
             wildcard: true,
         };
@@ -862,8 +840,7 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "genre".into(),
-            value: "electro".into(),
+            key: "genre".into(),  value: "electro".into(),
             negated: false,
             wildcard: false,
         };
@@ -878,8 +855,7 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "genre".into(),
-            value: "rock".into(),
+            key: "genre".into(),  value: "rock".into(),
             negated: false,
             wildcard: false,
         };
@@ -891,8 +867,7 @@ mod tests {
         let tags = vec![named_tag("t1", "genre", "rock")];
         let su = unit("u1", &["t1"]);
 
-        let expr = QueryExpression::NamelessTagQuery {
-            value: "rock".into(),
+        let expr = QueryExpression::NamelessTagQuery { value: "rock".into(),
             negated: false,
             wildcard: false,
         };
@@ -914,8 +889,7 @@ mod tests {
         ];
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),
-            value: "luotianyi".into(),
+            key: "artist".into(),  value: "luotianyi".into(),
             negated: false,
             wildcard: false,
         };
@@ -1000,7 +974,7 @@ mod tests {
             let parent = Tag {
                 id: parent_id.clone(),
                 key: parent_key.clone(),
-                value: parent_value.clone(),
+                name: parent_value.clone(),
                 tag_type: TagType::User,
                 parent_id: None,
                 alias_names: vec![],
@@ -1008,13 +982,13 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             };
 
             let child = Tag {
                 id: child_id.clone(),
                 key: child_key.clone(),
-                value: child_value.clone(),
+                name: child_value.clone(),
                 tag_type: TagType::User,
                 parent_id: Some(parent_id.clone()), // child of parent
                 alias_names: vec![],
@@ -1022,7 +996,7 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             };
 
             let tags = vec![parent, child];
@@ -1082,7 +1056,7 @@ mod tests {
             let parent = Tag {
                 id: parent_id.clone(),
                 key: parent_key.clone(),
-                value: parent_value.clone(),
+                name: parent_value.clone(),
                 tag_type: TagType::User,
                 parent_id: None,
                 alias_names: vec![],
@@ -1090,13 +1064,13 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             };
 
             let child = Tag {
                 id: child_id.clone(),
                 key: child_key.clone(),
-                value: child_value.clone(),
+                name: child_value.clone(),
                 tag_type: TagType::User,
                 parent_id: Some(parent_id.clone()),
                 alias_names: vec![],
@@ -1104,7 +1078,7 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             };
 
             let tags = vec![parent, child];
@@ -1157,7 +1131,7 @@ mod tests {
             let named = Tag {
                 id: named_tag_id.clone(),
                 key: Some(key.clone()),
-                value: value.clone(),
+                name: value.clone(),
                 tag_type: TagType::User,
                 parent_id: None,
                 alias_names: vec![],
@@ -1165,14 +1139,14 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             };
 
             // A nameless tag with the same value
             let nameless = Tag {
                 id: nameless_tag_id.clone(),
                 key: None,
-                value: value.clone(),
+                name: value.clone(),
                 tag_type: TagType::User,
                 parent_id: None,
                 alias_names: vec![],
@@ -1180,7 +1154,7 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             };
 
             let tags = vec![named.clone(), nameless.clone()];
@@ -1198,8 +1172,7 @@ mod tests {
             };
 
             // A NamelessTagQuery for `value` should NOT match unit_a (which only has named tag)
-            let nameless_query = QueryExpression::NamelessTagQuery {
-                value: value.clone(),
+            let nameless_query = QueryExpression::NamelessTagQuery { value: value.clone(),
                 negated: false,
                 wildcard: false,
             };
@@ -1210,8 +1183,7 @@ mod tests {
 
             // A NamedTagQuery for `key:value` should NOT match unit_b (which only has nameless tag)
             let named_query = QueryExpression::NamedTagQuery {
-                key: key.clone(),
-                value: value.clone(),
+                key: key.clone(),  value: value.clone(),
                 negated: false,
                 wildcard: false,
             };
@@ -1250,7 +1222,7 @@ mod tests {
             let tag = Tag {
                 id: tag_id.clone(),
                 key: tag_key.clone(),
-                value: primary_value.clone(),
+                name: primary_value.clone(),
                 tag_type: TagType::User,
                 parent_id: None,
                 alias_names: vec![alias_value.clone()], // tag has an alias
@@ -1258,7 +1230,7 @@ mod tests {
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             };
 
             let tags = vec![tag];
@@ -1272,14 +1244,12 @@ mod tests {
             // Query using the ALIAS value — should still match
             let expr = if use_named {
                 QueryExpression::NamedTagQuery {
-                    key: tag_key.unwrap(),
-                    value: alias_value.clone(),
+                    key: tag_key.unwrap(),  value: alias_value.clone(),
                     negated: false,
                     wildcard: false,
                 }
             } else {
-                QueryExpression::NamelessTagQuery {
-                    value: alias_value.clone(),
+                QueryExpression::NamelessTagQuery { value: alias_value.clone(),
                     negated: false,
                     wildcard: false,
                 }
@@ -1295,14 +1265,12 @@ mod tests {
             // Also verify querying by primary value still works
             let expr_primary = if use_named {
                 QueryExpression::NamedTagQuery {
-                    key: key.clone(),
-                    value: primary_value.clone(),
+                    key: key.clone(),  value: primary_value.clone(),
                     negated: false,
                     wildcard: false,
                 }
             } else {
-                QueryExpression::NamelessTagQuery {
-                    value: primary_value.clone(),
+                QueryExpression::NamelessTagQuery { value: primary_value.clone(),
                     negated: false,
                     wildcard: false,
                 }

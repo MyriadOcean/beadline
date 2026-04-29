@@ -40,7 +40,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.11.1";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -1766770525;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 395560525;
 
 // Section: executor
 
@@ -328,14 +328,14 @@ fn wire__crate__api__tag_api__create_tag_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_key = <Option<String>>::sse_decode(&mut deserializer);
-            let api_value = <String>::sse_decode(&mut deserializer);
+            let api_name = <String>::sse_decode(&mut deserializer);
             let api_parent_id = <Option<String>>::sse_decode(&mut deserializer);
             deserializer.end();
             move |context| async move {
                 transform_result_sse::<_, String>(
                     (move || async move {
                         let output_ok =
-                            crate::api::tag_api::create_tag(api_key, api_value, api_parent_id)
+                            crate::api::tag_api::create_tag(api_key, api_name, api_parent_id)
                                 .await?;
                         Ok(output_ok)
                     })()
@@ -570,6 +570,41 @@ fn wire__crate__api__song_unit_api__delete_temporary_song_unit_by_path_impl(
                     })()
                     .await,
                 )
+            }
+        },
+    )
+}
+fn wire__crate__api__lyrics_api__detect_lyrics_format_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "detect_lyrics_format",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_content = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Result::<_, ()>::Ok(
+                        crate::api::lyrics_api::detect_lyrics_format(api_content),
+                    )?;
+                    Ok(output_ok)
+                })())
             }
         },
     )
@@ -1456,6 +1491,79 @@ fn wire__crate__api__database_api__init_database_impl(
         },
     )
 }
+fn wire__beadline_lyrics__model__lyrics_metadata_channel_id_exists_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "lyrics_metadata_channel_id_exists",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_that = <beadline_lyrics::model::LyricsMetadata>::sse_decode(&mut deserializer);
+            let api_id = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok = Result::<_, ()>::Ok(
+                        beadline_lyrics::model::LyricsMetadata::channel_id_exists(
+                            &api_that, &api_id,
+                        ),
+                    )?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__lyrics_api__parse_lyrics_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "parse_lyrics",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_content = <String>::sse_decode(&mut deserializer);
+            let api_format_hint = <Option<String>>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, String>((move || {
+                    let output_ok =
+                        crate::api::lyrics_api::parse_lyrics(api_content, api_format_hint)?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
 fn wire__crate__api__parser_api__parse_query_impl(
     port_: flutter_rust_bridge::for_generated::MessagePort,
     ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
@@ -1827,6 +1935,40 @@ fn wire__crate__api__parser_api__serialize_query_impl(
                 transform_result_sse::<_, ()>((move || {
                     let output_ok =
                         Result::<_, ()>::Ok(crate::api::parser_api::serialize_query(api_expr))?;
+                    Ok(output_ok)
+                })())
+            }
+        },
+    )
+}
+fn wire__crate__api__lyrics_api__serialize_to_blrc_impl(
+    port_: flutter_rust_bridge::for_generated::MessagePort,
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_normal::<flutter_rust_bridge::for_generated::SseCodec, _, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "serialize_to_blrc",
+            port: Some(port_),
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Normal,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_doc = <beadline_lyrics::model::LyricsDocument>::sse_decode(&mut deserializer);
+            deserializer.end();
+            move |context| {
+                transform_result_sse::<_, ()>((move || {
+                    let output_ok =
+                        Result::<_, ()>::Ok(crate::api::lyrics_api::serialize_to_blrc(api_doc))?;
                     Ok(output_ok)
                 })())
             }
@@ -2405,6 +2547,92 @@ fn wire__crate__api__collection_api__would_create_circular_reference_impl(
     )
 }
 
+// Section: static_checks
+
+#[allow(clippy::unnecessary_literal_unwrap)]
+const _: fn() = || {
+    {
+        let BreakEvent = None::<beadline_lyrics::model::BreakEvent>.unwrap();
+        let _: chrono::Duration = BreakEvent.start;
+        let _: chrono::Duration = BreakEvent.end;
+        let _: beadline_lyrics::model::BreakType = BreakEvent.break_type;
+    }
+    {
+        let ChannelConfig = None::<beadline_lyrics::model::ChannelConfig>.unwrap();
+        let _: String = ChannelConfig.id;
+        let _: Option<String> = ChannelConfig.name;
+        let _: String = ChannelConfig.color;
+        let _: Option<String> = ChannelConfig.color_pending;
+        let _: Option<String> = ChannelConfig.color_done;
+    }
+    {
+        let LyricLine = None::<beadline_lyrics::model::LyricLine>.unwrap();
+        let _: Option<String> = LyricLine.channel;
+        let _: chrono::Duration = LyricLine.start;
+        let _: Option<chrono::Duration> = LyricLine.duration;
+        let _: String = LyricLine.text;
+        let _: Vec<beadline_lyrics::model::LyricWord> = LyricLine.words;
+    }
+    {
+        let LyricWord = None::<beadline_lyrics::model::LyricWord>.unwrap();
+        let _: String = LyricWord.text;
+        let _: chrono::Duration = LyricWord.rel_start;
+        let _: chrono::Duration = LyricWord.duration;
+    }
+    {
+        let LyricsDocument = None::<beadline_lyrics::model::LyricsDocument>.unwrap();
+        let _: beadline_lyrics::model::LyricsMetadata = LyricsDocument.metadata;
+        let _: Vec<beadline_lyrics::model::LyricLine> = LyricsDocument.lines;
+        let _: Vec<beadline_lyrics::model::BreakEvent> = LyricsDocument.breaks;
+    }
+    {
+        let LyricsMetadata = None::<beadline_lyrics::model::LyricsMetadata>.unwrap();
+        let _: Option<String> = LyricsMetadata.title;
+        let _: Option<String> = LyricsMetadata.artist;
+        let _: Option<String> = LyricsMetadata.album;
+        let _: Option<String> = LyricsMetadata.lyricist;
+        let _: Option<String> = LyricsMetadata.composer;
+        let _: chrono::Duration = LyricsMetadata.offset;
+        let _: Option<chrono::Duration> = LyricsMetadata.length;
+        let _: Vec<beadline_lyrics::model::ChannelConfig> = LyricsMetadata.channels;
+    }
+    {
+        let Tag = None::<crate::api::tag_api::Tag>.unwrap();
+        let _: String = Tag.id;
+        let _: String = Tag.name;
+        let _: Option<String> = Tag.key;
+        let _: crate::api::tag_api::TagType = Tag.tag_type;
+        let _: Option<String> = Tag.parent_id;
+        let _: Vec<String> = Tag.alias_names;
+        let _: bool = Tag.include_children;
+        let _: bool = Tag.is_group;
+        let _: bool = Tag.is_locked;
+        let _: i32 = Tag.display_order;
+        let _: Option<crate::api::tag_api::TagMetadata> = Tag.metadata;
+    }
+    {
+        let TagItem = None::<crate::api::tag_api::TagItem>.unwrap();
+        let _: String = TagItem.id;
+        let _: crate::api::tag_api::TagItemType = TagItem.item_type;
+        let _: String = TagItem.target_id;
+        let _: i32 = TagItem.order;
+        let _: bool = TagItem.inherit_lock;
+    }
+    {
+        let TagMetadata = None::<crate::api::tag_api::TagMetadata>.unwrap();
+        let _: bool = TagMetadata.is_locked;
+        let _: i32 = TagMetadata.display_order;
+        let _: Vec<crate::api::tag_api::TagItem> = TagMetadata.items;
+        let _: i32 = TagMetadata.current_index;
+        let _: i64 = TagMetadata.playback_position_ms;
+        let _: bool = TagMetadata.was_playing;
+        let _: bool = TagMetadata.remove_after_play;
+        let _: bool = TagMetadata.is_queue;
+        let _: String = TagMetadata.created_at;
+        let _: String = TagMetadata.updated_at;
+    }
+};
+
 // Section: related_funcs
 
 flutter_rust_bridge::frb_generated_moi_arc_impl_value!(
@@ -2462,6 +2690,14 @@ impl SseDecode for Suggestion {
     }
 }
 
+impl SseDecode for chrono::Duration {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i64>::sse_decode(deserializer);
+        return chrono::Duration::microseconds(inner);
+    }
+}
+
 impl SseDecode
     for RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<QueryChip>>
 {
@@ -2514,6 +2750,51 @@ impl SseDecode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_u8().unwrap() != 0
+    }
+}
+
+impl SseDecode for beadline_lyrics::model::BreakEvent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_start = <chrono::Duration>::sse_decode(deserializer);
+        let mut var_end = <chrono::Duration>::sse_decode(deserializer);
+        let mut var_breakType = <beadline_lyrics::model::BreakType>::sse_decode(deserializer);
+        return beadline_lyrics::model::BreakEvent {
+            start: var_start,
+            end: var_end,
+            break_type: var_breakType,
+        };
+    }
+}
+
+impl SseDecode for beadline_lyrics::model::BreakType {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut inner = <i32>::sse_decode(deserializer);
+        return match inner {
+            0 => beadline_lyrics::model::BreakType::Intro,
+            1 => beadline_lyrics::model::BreakType::Bridge,
+            2 => beadline_lyrics::model::BreakType::Outro,
+            _ => unreachable!("Invalid variant for BreakType: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for beadline_lyrics::model::ChannelConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_id = <String>::sse_decode(deserializer);
+        let mut var_name = <Option<String>>::sse_decode(deserializer);
+        let mut var_color = <String>::sse_decode(deserializer);
+        let mut var_colorPending = <Option<String>>::sse_decode(deserializer);
+        let mut var_colorDone = <Option<String>>::sse_decode(deserializer);
+        return beadline_lyrics::model::ChannelConfig {
+            id: var_id,
+            name: var_name,
+            color: var_color,
+            color_pending: var_colorPending,
+            color_done: var_colorDone,
+        };
     }
 }
 
@@ -2635,6 +2916,34 @@ impl SseDecode for Vec<String> {
     }
 }
 
+impl SseDecode for Vec<beadline_lyrics::model::BreakEvent> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = vec![];
+        for idx_ in 0..len_ {
+            ans_.push(<beadline_lyrics::model::BreakEvent>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<beadline_lyrics::model::ChannelConfig> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = vec![];
+        for idx_ in 0..len_ {
+            ans_.push(<beadline_lyrics::model::ChannelConfig>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
 impl SseDecode for Vec<crate::api::parser_api::DartQueryChip> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -2670,6 +2979,34 @@ impl SseDecode for Vec<crate::api::song_unit_api::FfiSongUnit> {
         let mut ans_ = vec![];
         for idx_ in 0..len_ {
             ans_.push(<crate::api::song_unit_api::FfiSongUnit>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<beadline_lyrics::model::LyricLine> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = vec![];
+        for idx_ in 0..len_ {
+            ans_.push(<beadline_lyrics::model::LyricLine>::sse_decode(
+                deserializer,
+            ));
+        }
+        return ans_;
+    }
+}
+
+impl SseDecode for Vec<beadline_lyrics::model::LyricWord> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = vec![];
+        for idx_ in 0..len_ {
+            ans_.push(<beadline_lyrics::model::LyricWord>::sse_decode(
                 deserializer,
             ));
         }
@@ -2733,11 +3070,93 @@ impl SseDecode for crate::api::media_api::LoftyMetadata {
     }
 }
 
+impl SseDecode for beadline_lyrics::model::LyricLine {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_channel = <Option<String>>::sse_decode(deserializer);
+        let mut var_start = <chrono::Duration>::sse_decode(deserializer);
+        let mut var_duration = <Option<chrono::Duration>>::sse_decode(deserializer);
+        let mut var_text = <String>::sse_decode(deserializer);
+        let mut var_words = <Vec<beadline_lyrics::model::LyricWord>>::sse_decode(deserializer);
+        return beadline_lyrics::model::LyricLine {
+            channel: var_channel,
+            start: var_start,
+            duration: var_duration,
+            text: var_text,
+            words: var_words,
+        };
+    }
+}
+
+impl SseDecode for beadline_lyrics::model::LyricWord {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_text = <String>::sse_decode(deserializer);
+        let mut var_relStart = <chrono::Duration>::sse_decode(deserializer);
+        let mut var_duration = <chrono::Duration>::sse_decode(deserializer);
+        return beadline_lyrics::model::LyricWord {
+            text: var_text,
+            rel_start: var_relStart,
+            duration: var_duration,
+        };
+    }
+}
+
+impl SseDecode for beadline_lyrics::model::LyricsDocument {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_metadata = <beadline_lyrics::model::LyricsMetadata>::sse_decode(deserializer);
+        let mut var_lines = <Vec<beadline_lyrics::model::LyricLine>>::sse_decode(deserializer);
+        let mut var_breaks = <Vec<beadline_lyrics::model::BreakEvent>>::sse_decode(deserializer);
+        return beadline_lyrics::model::LyricsDocument {
+            metadata: var_metadata,
+            lines: var_lines,
+            breaks: var_breaks,
+        };
+    }
+}
+
+impl SseDecode for beadline_lyrics::model::LyricsMetadata {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_title = <Option<String>>::sse_decode(deserializer);
+        let mut var_artist = <Option<String>>::sse_decode(deserializer);
+        let mut var_album = <Option<String>>::sse_decode(deserializer);
+        let mut var_lyricist = <Option<String>>::sse_decode(deserializer);
+        let mut var_composer = <Option<String>>::sse_decode(deserializer);
+        let mut var_offset = <chrono::Duration>::sse_decode(deserializer);
+        let mut var_length = <Option<chrono::Duration>>::sse_decode(deserializer);
+        let mut var_channels =
+            <Vec<beadline_lyrics::model::ChannelConfig>>::sse_decode(deserializer);
+        return beadline_lyrics::model::LyricsMetadata {
+            title: var_title,
+            artist: var_artist,
+            album: var_album,
+            lyricist: var_lyricist,
+            composer: var_composer,
+            offset: var_offset,
+            length: var_length,
+            channels: var_channels,
+        };
+    }
+}
+
 impl SseDecode for Option<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         if (<bool>::sse_decode(deserializer)) {
             return Some(<String>::sse_decode(deserializer));
+        } else {
+            return None;
+        }
+    }
+}
+
+impl SseDecode for Option<chrono::Duration> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<chrono::Duration>::sse_decode(deserializer));
         } else {
             return None;
         }
@@ -3029,201 +3448,217 @@ fn pde_ffi_dispatcher_primary_impl(
             rust_vec_len,
             data_len,
         ),
-        14 => wire__crate__api__media_api__extract_media_metadata_impl(
+        14 => wire__crate__api__lyrics_api__detect_lyrics_format_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        15 => wire__crate__api__evaluator_api__filter_song_units_impl(
+        15 => wire__crate__api__media_api__extract_media_metadata_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        16 => wire__crate__api__song_unit_api__get_all_song_units_impl(
+        16 => wire__crate__api__evaluator_api__filter_song_units_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        17 => wire__crate__api__tag_api__get_all_tags_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__api__tag_api__get_children_impl(port, ptr, rust_vec_len, data_len),
-        19 => {
+        17 => wire__crate__api__song_unit_api__get_all_song_units_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        18 => wire__crate__api__tag_api__get_all_tags_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__api__tag_api__get_children_impl(port, ptr, rust_vec_len, data_len),
+        20 => {
             wire__crate__api__collection_api__get_collection_impl(port, ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__api__collection_api__get_collection_items_impl(
+        21 => wire__crate__api__collection_api__get_collection_items_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        21 => wire__crate__api__collection_api__get_collections_impl(
+        22 => wire__crate__api__collection_api__get_collections_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        22 => wire__crate__api__suggestion_api__get_dart_suggestions_impl(
+        23 => wire__crate__api__suggestion_api__get_dart_suggestions_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        23 => wire__crate__api__tag_api__get_descendants_impl(port, ptr, rust_vec_len, data_len),
-        24 => {
+        24 => wire__crate__api__tag_api__get_descendants_impl(port, ptr, rust_vec_len, data_len),
+        25 => {
             wire__crate__api__song_unit_api__get_song_unit_impl(port, ptr, rust_vec_len, data_len)
         }
-        25 => wire__crate__api__song_unit_api__get_song_unit_count_impl(
+        26 => wire__crate__api__song_unit_api__get_song_unit_count_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        26 => wire__crate__api__song_unit_api__get_song_units_by_hash_impl(
+        27 => wire__crate__api__song_unit_api__get_song_units_by_hash_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        27 => wire__crate__api__song_unit_api__get_song_units_by_library_location_impl(
+        28 => wire__crate__api__song_unit_api__get_song_units_by_library_location_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        28 => wire__crate__api__song_unit_api__get_song_units_paginated_impl(
+        29 => wire__crate__api__song_unit_api__get_song_units_paginated_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        29 => wire__crate__api__suggestion_api__get_suggestions_impl(
+        30 => wire__crate__api__suggestion_api__get_suggestions_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        30 => wire__crate__api__tag_api__get_tag_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__api__tag_api__get_tag_path_impl(port, ptr, rust_vec_len, data_len),
-        32 => wire__crate__api__tag_api__get_tags_by_type_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__api__song_unit_api__get_temporary_song_units_impl(
+        31 => wire__crate__api__tag_api__get_tag_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__api__tag_api__get_tag_path_impl(port, ptr, rust_vec_len, data_len),
+        33 => wire__crate__api__tag_api__get_tags_by_type_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__api__song_unit_api__get_temporary_song_units_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        35 => wire__crate__api__song_unit_api__has_temporary_song_unit_for_path_impl(
+        36 => wire__crate__api__song_unit_api__has_temporary_song_unit_for_path_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        36 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__api__database_api__init_database_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__api__parser_api__parse_query_impl(port, ptr, rust_vec_len, data_len),
-        39 => wire__crate__api__parser_api__parse_to_chips_impl(port, ptr, rust_vec_len, data_len),
-        40 => wire__crate__api__parser_api__parse_to_dart_chips_impl(
+        37 => wire__crate__api__simple__init_app_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__api__database_api__init_database_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__beadline_lyrics__model__lyrics_metadata_channel_id_exists_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        41 => wire__crate__api__tag_api__remove_alias_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__api__collection_api__remove_item_from_collection_impl(
+        40 => wire__crate__api__lyrics_api__parse_lyrics_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__api__parser_api__parse_query_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__api__parser_api__parse_to_chips_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__api__parser_api__parse_to_dart_chips_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        43 => wire__crate__api__collection_api__reorder_collection_items_impl(
+        44 => wire__crate__api__tag_api__remove_alias_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__api__collection_api__remove_item_from_collection_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        44 => wire__crate__api__collection_api__resolve_content_impl(
+        46 => wire__crate__api__collection_api__reorder_collection_items_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        45 => wire__crate__api__tag_api__resolve_tag_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__api__evaluator_api__search_song_units_impl(
+        47 => wire__crate__api__collection_api__resolve_content_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        47 => wire__crate__api__parser_api__serialize_query_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__api__collection_api__set_collection_lock_impl(
+        48 => wire__crate__api__tag_api__resolve_tag_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__api__evaluator_api__search_song_units_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        49 => wire__crate__api__collection_api__shuffle_collection_impl(
+        50 => wire__crate__api__parser_api__serialize_query_impl(port, ptr, rust_vec_len, data_len),
+        51 => {
+            wire__crate__api__lyrics_api__serialize_to_blrc_impl(port, ptr, rust_vec_len, data_len)
+        }
+        52 => wire__crate__api__collection_api__set_collection_lock_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        50 => {
+        53 => wire__crate__api__collection_api__shuffle_collection_impl(
+            port,
+            ptr,
+            rust_vec_len,
+            data_len,
+        ),
+        54 => {
             wire__crate__api__collection_api__start_playing_impl(port, ptr, rust_vec_len, data_len)
         }
-        51 => {
+        55 => {
             wire__crate__api__collection_api__stop_playing_impl(port, ptr, rust_vec_len, data_len)
         }
-        52 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_find_missing_impl(
+        56 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_find_missing_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        53 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_from_bytes_impl(
+        57 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_from_bytes_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        54 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_get_impl(
+        58 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_get_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        55 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_get_stats_impl(
+        59 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_get_stats_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        56 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_purge_orphans_impl(
+        60 => wire__crate__api__thumbnail_cache_api__thumbnail_cache_purge_orphans_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        57 => wire__crate__api__collection_api__update_collection_metadata_impl(
+        61 => wire__crate__api__collection_api__update_collection_metadata_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        58 => wire__crate__api__collection_api__update_playback_state_impl(
+        62 => wire__crate__api__collection_api__update_playback_state_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        59 => wire__crate__api__song_unit_api__update_song_unit_impl(
+        63 => wire__crate__api__song_unit_api__update_song_unit_impl(
             port,
             ptr,
             rust_vec_len,
             data_len,
         ),
-        60 => wire__crate__api__tag_api__update_tag_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__api__collection_api__would_create_circular_reference_impl(
+        64 => wire__crate__api__tag_api__update_tag_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__crate__api__collection_api__would_create_circular_reference_impl(
             port,
             ptr,
             rust_vec_len,
@@ -3241,7 +3676,7 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        34 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
+        35 => wire__crate__api__simple__greet_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -3308,6 +3743,74 @@ impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<Suggestion>> for Suggestion {
     }
 }
 
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::BreakEvent> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.start.into_into_dart().into_dart(),
+            self.0.end.into_into_dart().into_dart(),
+            self.0.break_type.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<beadline_lyrics::model::BreakEvent>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<beadline_lyrics::model::BreakEvent>>
+    for beadline_lyrics::model::BreakEvent
+{
+    fn into_into_dart(self) -> FrbWrapper<beadline_lyrics::model::BreakEvent> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::BreakType> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        match self.0 {
+            beadline_lyrics::model::BreakType::Intro => 0.into_dart(),
+            beadline_lyrics::model::BreakType::Bridge => 1.into_dart(),
+            beadline_lyrics::model::BreakType::Outro => 2.into_dart(),
+            _ => unreachable!(),
+        }
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<beadline_lyrics::model::BreakType>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<beadline_lyrics::model::BreakType>>
+    for beadline_lyrics::model::BreakType
+{
+    fn into_into_dart(self) -> FrbWrapper<beadline_lyrics::model::BreakType> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::ChannelConfig> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.color.into_into_dart().into_dart(),
+            self.0.color_pending.into_into_dart().into_dart(),
+            self.0.color_done.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<beadline_lyrics::model::ChannelConfig>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<beadline_lyrics::model::ChannelConfig>>
+    for beadline_lyrics::model::ChannelConfig
+{
+    fn into_into_dart(self) -> FrbWrapper<beadline_lyrics::model::ChannelConfig> {
+        self.into()
+    }
+}
 // Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::parser_api::DartQueryChip {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
@@ -3407,6 +3910,101 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::media_api::LoftyMetadata>
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::LyricLine> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.channel.into_into_dart().into_dart(),
+            self.0.start.into_into_dart().into_dart(),
+            self.0.duration.into_into_dart().into_dart(),
+            self.0.text.into_into_dart().into_dart(),
+            self.0.words.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<beadline_lyrics::model::LyricLine>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<beadline_lyrics::model::LyricLine>>
+    for beadline_lyrics::model::LyricLine
+{
+    fn into_into_dart(self) -> FrbWrapper<beadline_lyrics::model::LyricLine> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::LyricWord> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.text.into_into_dart().into_dart(),
+            self.0.rel_start.into_into_dart().into_dart(),
+            self.0.duration.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<beadline_lyrics::model::LyricWord>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<beadline_lyrics::model::LyricWord>>
+    for beadline_lyrics::model::LyricWord
+{
+    fn into_into_dart(self) -> FrbWrapper<beadline_lyrics::model::LyricWord> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::LyricsDocument> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.metadata.into_into_dart().into_dart(),
+            self.0.lines.into_into_dart().into_dart(),
+            self.0.breaks.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<beadline_lyrics::model::LyricsDocument>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<beadline_lyrics::model::LyricsDocument>>
+    for beadline_lyrics::model::LyricsDocument
+{
+    fn into_into_dart(self) -> FrbWrapper<beadline_lyrics::model::LyricsDocument> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::LyricsMetadata> {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.0.title.into_into_dart().into_dart(),
+            self.0.artist.into_into_dart().into_dart(),
+            self.0.album.into_into_dart().into_dart(),
+            self.0.lyricist.into_into_dart().into_dart(),
+            self.0.composer.into_into_dart().into_dart(),
+            self.0.offset.into_into_dart().into_dart(),
+            self.0.length.into_into_dart().into_dart(),
+            self.0.channels.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<beadline_lyrics::model::LyricsMetadata>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<beadline_lyrics::model::LyricsMetadata>>
+    for beadline_lyrics::model::LyricsMetadata
+{
+    fn into_into_dart(self) -> FrbWrapper<beadline_lyrics::model::LyricsMetadata> {
+        self.into()
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
 impl flutter_rust_bridge::IntoDart for crate::api::thumbnail_cache_api::RustCacheStats {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
@@ -3429,118 +4027,129 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::thumbnail_cache_api::RustCach
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::tag_api::Tag {
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::tag_api::Tag> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
-            self.id.into_into_dart().into_dart(),
-            self.name.into_into_dart().into_dart(),
-            self.key.into_into_dart().into_dart(),
-            self.tag_type.into_into_dart().into_dart(),
-            self.parent_id.into_into_dart().into_dart(),
-            self.alias_names.into_into_dart().into_dart(),
-            self.include_children.into_into_dart().into_dart(),
-            self.is_group.into_into_dart().into_dart(),
-            self.is_locked.into_into_dart().into_dart(),
-            self.display_order.into_into_dart().into_dart(),
-            self.metadata.into_into_dart().into_dart(),
+            self.0.id.into_into_dart().into_dart(),
+            self.0.name.into_into_dart().into_dart(),
+            self.0.key.into_into_dart().into_dart(),
+            self.0.tag_type.into_into_dart().into_dart(),
+            self.0.parent_id.into_into_dart().into_dart(),
+            self.0.alias_names.into_into_dart().into_dart(),
+            self.0.include_children.into_into_dart().into_dart(),
+            self.0.is_group.into_into_dart().into_dart(),
+            self.0.is_locked.into_into_dart().into_dart(),
+            self.0.display_order.into_into_dart().into_dart(),
+            self.0.metadata.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::tag_api::Tag {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_api::Tag> for crate::api::tag_api::Tag {
-    fn into_into_dart(self) -> crate::api::tag_api::Tag {
-        self
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::tag_api::Tag>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::tag_api::Tag>>
+    for crate::api::tag_api::Tag
+{
+    fn into_into_dart(self) -> FrbWrapper<crate::api::tag_api::Tag> {
+        self.into()
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::tag_api::TagItem {
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::tag_api::TagItem> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
-            self.id.into_into_dart().into_dart(),
-            self.item_type.into_into_dart().into_dart(),
-            self.target_id.into_into_dart().into_dart(),
-            self.order.into_into_dart().into_dart(),
-            self.inherit_lock.into_into_dart().into_dart(),
+            self.0.id.into_into_dart().into_dart(),
+            self.0.item_type.into_into_dart().into_dart(),
+            self.0.target_id.into_into_dart().into_dart(),
+            self.0.order.into_into_dart().into_dart(),
+            self.0.inherit_lock.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::tag_api::TagItem {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_api::TagItem>
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::tag_api::TagItem>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::tag_api::TagItem>>
     for crate::api::tag_api::TagItem
 {
-    fn into_into_dart(self) -> crate::api::tag_api::TagItem {
-        self
+    fn into_into_dart(self) -> FrbWrapper<crate::api::tag_api::TagItem> {
+        self.into()
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::tag_api::TagItemType {
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::tag_api::TagItemType> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        match self {
-            Self::SongUnit => 0.into_dart(),
-            Self::TagReference => 1.into_dart(),
+        match self.0 {
+            crate::api::tag_api::TagItemType::SongUnit => 0.into_dart(),
+            crate::api::tag_api::TagItemType::TagReference => 1.into_dart(),
             _ => unreachable!(),
         }
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::tag_api::TagItemType
+    for FrbWrapper<crate::api::tag_api::TagItemType>
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_api::TagItemType>
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::tag_api::TagItemType>>
     for crate::api::tag_api::TagItemType
 {
-    fn into_into_dart(self) -> crate::api::tag_api::TagItemType {
-        self
+    fn into_into_dart(self) -> FrbWrapper<crate::api::tag_api::TagItemType> {
+        self.into()
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::tag_api::TagMetadata {
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::tag_api::TagMetadata> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
-            self.is_locked.into_into_dart().into_dart(),
-            self.display_order.into_into_dart().into_dart(),
-            self.items.into_into_dart().into_dart(),
-            self.current_index.into_into_dart().into_dart(),
-            self.playback_position_ms.into_into_dart().into_dart(),
-            self.was_playing.into_into_dart().into_dart(),
-            self.remove_after_play.into_into_dart().into_dart(),
-            self.is_queue.into_into_dart().into_dart(),
-            self.created_at.into_into_dart().into_dart(),
-            self.updated_at.into_into_dart().into_dart(),
+            self.0.is_locked.into_into_dart().into_dart(),
+            self.0.display_order.into_into_dart().into_dart(),
+            self.0.items.into_into_dart().into_dart(),
+            self.0.current_index.into_into_dart().into_dart(),
+            self.0.playback_position_ms.into_into_dart().into_dart(),
+            self.0.was_playing.into_into_dart().into_dart(),
+            self.0.remove_after_play.into_into_dart().into_dart(),
+            self.0.is_queue.into_into_dart().into_dart(),
+            self.0.created_at.into_into_dart().into_dart(),
+            self.0.updated_at.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
 }
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
-    for crate::api::tag_api::TagMetadata
+    for FrbWrapper<crate::api::tag_api::TagMetadata>
 {
 }
-impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_api::TagMetadata>
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::tag_api::TagMetadata>>
     for crate::api::tag_api::TagMetadata
 {
-    fn into_into_dart(self) -> crate::api::tag_api::TagMetadata {
-        self
+    fn into_into_dart(self) -> FrbWrapper<crate::api::tag_api::TagMetadata> {
+        self.into()
     }
 }
 // Codec=Dco (DartCObject based), see doc to use other codecs
-impl flutter_rust_bridge::IntoDart for crate::api::tag_api::TagType {
+impl flutter_rust_bridge::IntoDart for FrbWrapper<crate::api::tag_api::TagType> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
-        match self {
-            Self::BuiltIn => 0.into_dart(),
-            Self::User => 1.into_dart(),
-            Self::Automatic => 2.into_dart(),
+        match self.0 {
+            crate::api::tag_api::TagType::BuiltIn => 0.into_dart(),
+            crate::api::tag_api::TagType::User => 1.into_dart(),
+            crate::api::tag_api::TagType::Automatic => 2.into_dart(),
             _ => unreachable!(),
         }
     }
 }
-impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::api::tag_api::TagType {}
-impl flutter_rust_bridge::IntoIntoDart<crate::api::tag_api::TagType>
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for FrbWrapper<crate::api::tag_api::TagType>
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<FrbWrapper<crate::api::tag_api::TagType>>
     for crate::api::tag_api::TagType
 {
-    fn into_into_dart(self) -> crate::api::tag_api::TagType {
-        self
+    fn into_into_dart(self) -> FrbWrapper<crate::api::tag_api::TagType> {
+        self.into()
     }
 }
 
@@ -3569,6 +4178,17 @@ impl SseEncode for Suggestion {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <RustOpaqueMoi<flutter_rust_bridge::for_generated::RustAutoOpaqueInner<Suggestion>>>::sse_encode(flutter_rust_bridge::for_generated::rust_auto_opaque_encode::<_, MoiArc<_>>(self), serializer);
+    }
+}
+
+impl SseEncode for chrono::Duration {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i64>::sse_encode(
+            self.num_microseconds()
+                .expect("cannot get microseconds from time"),
+            serializer,
+        );
     }
 }
 
@@ -3627,6 +4247,43 @@ impl SseEncode for bool {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_u8(self as _).unwrap();
+    }
+}
+
+impl SseEncode for beadline_lyrics::model::BreakEvent {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <chrono::Duration>::sse_encode(self.start, serializer);
+        <chrono::Duration>::sse_encode(self.end, serializer);
+        <beadline_lyrics::model::BreakType>::sse_encode(self.break_type, serializer);
+    }
+}
+
+impl SseEncode for beadline_lyrics::model::BreakType {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(
+            match self {
+                beadline_lyrics::model::BreakType::Intro => 0,
+                beadline_lyrics::model::BreakType::Bridge => 1,
+                beadline_lyrics::model::BreakType::Outro => 2,
+                _ => {
+                    unimplemented!("");
+                }
+            },
+            serializer,
+        );
+    }
+}
+
+impl SseEncode for beadline_lyrics::model::ChannelConfig {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.id, serializer);
+        <Option<String>>::sse_encode(self.name, serializer);
+        <String>::sse_encode(self.color, serializer);
+        <Option<String>>::sse_encode(self.color_pending, serializer);
+        <Option<String>>::sse_encode(self.color_done, serializer);
     }
 }
 
@@ -3718,6 +4375,26 @@ impl SseEncode for Vec<String> {
     }
 }
 
+impl SseEncode for Vec<beadline_lyrics::model::BreakEvent> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <beadline_lyrics::model::BreakEvent>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<beadline_lyrics::model::ChannelConfig> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <beadline_lyrics::model::ChannelConfig>::sse_encode(item, serializer);
+        }
+    }
+}
+
 impl SseEncode for Vec<crate::api::parser_api::DartQueryChip> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -3744,6 +4421,26 @@ impl SseEncode for Vec<crate::api::song_unit_api::FfiSongUnit> {
         <i32>::sse_encode(self.len() as _, serializer);
         for item in self {
             <crate::api::song_unit_api::FfiSongUnit>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<beadline_lyrics::model::LyricLine> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <beadline_lyrics::model::LyricLine>::sse_encode(item, serializer);
+        }
+    }
+}
+
+impl SseEncode for Vec<beadline_lyrics::model::LyricWord> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <beadline_lyrics::model::LyricWord>::sse_encode(item, serializer);
         }
     }
 }
@@ -3790,12 +4487,65 @@ impl SseEncode for crate::api::media_api::LoftyMetadata {
     }
 }
 
+impl SseEncode for beadline_lyrics::model::LyricLine {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.channel, serializer);
+        <chrono::Duration>::sse_encode(self.start, serializer);
+        <Option<chrono::Duration>>::sse_encode(self.duration, serializer);
+        <String>::sse_encode(self.text, serializer);
+        <Vec<beadline_lyrics::model::LyricWord>>::sse_encode(self.words, serializer);
+    }
+}
+
+impl SseEncode for beadline_lyrics::model::LyricWord {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.text, serializer);
+        <chrono::Duration>::sse_encode(self.rel_start, serializer);
+        <chrono::Duration>::sse_encode(self.duration, serializer);
+    }
+}
+
+impl SseEncode for beadline_lyrics::model::LyricsDocument {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <beadline_lyrics::model::LyricsMetadata>::sse_encode(self.metadata, serializer);
+        <Vec<beadline_lyrics::model::LyricLine>>::sse_encode(self.lines, serializer);
+        <Vec<beadline_lyrics::model::BreakEvent>>::sse_encode(self.breaks, serializer);
+    }
+}
+
+impl SseEncode for beadline_lyrics::model::LyricsMetadata {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <Option<String>>::sse_encode(self.title, serializer);
+        <Option<String>>::sse_encode(self.artist, serializer);
+        <Option<String>>::sse_encode(self.album, serializer);
+        <Option<String>>::sse_encode(self.lyricist, serializer);
+        <Option<String>>::sse_encode(self.composer, serializer);
+        <chrono::Duration>::sse_encode(self.offset, serializer);
+        <Option<chrono::Duration>>::sse_encode(self.length, serializer);
+        <Vec<beadline_lyrics::model::ChannelConfig>>::sse_encode(self.channels, serializer);
+    }
+}
+
 impl SseEncode for Option<String> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <bool>::sse_encode(self.is_some(), serializer);
         if let Some(value) = self {
             <String>::sse_encode(value, serializer);
+        }
+    }
+}
+
+impl SseEncode for Option<chrono::Duration> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <chrono::Duration>::sse_encode(value, serializer);
         }
     }
 }

@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import '../i18n/translations.g.dart';
 import '../services/desktop_window_manager.dart' as desktop;
-import '../services/lrc_parser.dart';
+import '../models/lyrics_extensions.dart';
 
 /// Check if running on desktop platform
 bool get isDesktopPlatform {
@@ -25,7 +25,7 @@ class FloatingLyricsWindow extends StatefulWidget {
     this.initialPosition = const Offset(100, 100),
   });
 
-  final ParsedLyrics? lyrics;
+  final LyricsDocument? lyrics;
   final Duration position;
   final bool isVisible;
   final VoidCallback? onClose;
@@ -58,7 +58,7 @@ class _FloatingLyricsWindowState extends State<FloatingLyricsWindow> {
     // Calculate window size based on text length
     final textPainter = TextPainter(
       text: TextSpan(
-        text: text.isEmpty ? '♪' : text,
+        text: text.isEmpty ? '\u266A' : text,
         style: TextStyle(fontSize: _fontSize, fontWeight: FontWeight.bold),
       ),
       maxLines: 1,
@@ -171,7 +171,7 @@ class _FloatingLyricsWindowState extends State<FloatingLyricsWindow> {
     }
     if (text.isEmpty) {
       return Text(
-        '♪',
+        '\u266A',
         style: TextStyle(
           color: Colors.white38,
           fontSize: _fontSize,
@@ -322,7 +322,7 @@ class FloatingLyricsOverlay {
 
   void show({
     required BuildContext context,
-    required ParsedLyrics? lyrics,
+    required LyricsDocument? lyrics,
     required Duration position,
     VoidCallback? onClose,
     Offset? initialPosition,

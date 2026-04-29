@@ -7,12 +7,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../frb_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `domain_to_ffi`, `ffi_to_domain`
-
-Future<Tag> createTag({String? key, required String value, String? parentId}) =>
+Future<Tag> createTag({String? key, required String name, String? parentId}) =>
     RustLib.instance.api.crateApiTagApiCreateTag(
       key: key,
-      value: value,
+      name: name,
       parentId: parentId,
     );
 
@@ -49,8 +47,6 @@ Future<String> getTagPath({required String tagId}) =>
 Future<List<Tag>> getTagsByType({required String tagType}) =>
     RustLib.instance.api.crateApiTagApiGetTagsByType(tagType: tagType);
 
-/// A tag — the unified model for tags, playlists, queues, and groups.
-/// When `metadata` is `Some`, this tag contains songs.
 class Tag {
   const Tag({
     required this.id,
@@ -109,7 +105,6 @@ class Tag {
           metadata == other.metadata;
 }
 
-/// A single item entry in a tag's metadata.
 class TagItem {
   const TagItem({
     required this.id,
@@ -144,10 +139,8 @@ class TagItem {
           inheritLock == other.inheritLock;
 }
 
-/// Item type within a tag's metadata.
 enum TagItemType { songUnit, tagReference }
 
-/// Metadata for tags that contain songs (playlists/queues/groups).
 class TagMetadata {
   const TagMetadata({
     required this.isLocked,
@@ -202,5 +195,4 @@ class TagMetadata {
           updatedAt == other.updatedAt;
 }
 
-/// Tag type classification.
 enum TagType { builtIn, user, automatic }

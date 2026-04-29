@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
-import '../services/lrc_parser.dart';
+import '../models/lyrics_extensions.dart';
 
-/// Screen lyrics widget for KTV-style display
-/// Shows two lines alternating left/right based on line index
-/// Odd lines on left (higher), even lines on right (lower)
-/// Requirements: 13.2
+/// Screen lyrics widget for KTV-style display.
+/// Respects BLRC channel colors when available, falls back to hardcoded colors.
 class ScreenLyricsWidget extends StatelessWidget {
   const ScreenLyricsWidget({
     super.key,
@@ -15,22 +13,12 @@ class ScreenLyricsWidget extends StatelessWidget {
     this.nextLineStyle,
   });
 
-  /// Parsed lyrics data
-  final ParsedLyrics? lyrics;
-
-  /// Current playback position
+  final LyricsDocument? lyrics;
   final Duration position;
-
-  /// Whether to show KTV-style highlighting
   final bool ktvStyle;
-
-  /// Text style for current line
   final TextStyle? currentLineStyle;
-
-  /// Text style for next line
   final TextStyle? nextLineStyle;
 
-  /// Threshold for showing countdown indicator (in seconds)
   static const int _countdownThreshold = 10;
 
   @override
@@ -43,9 +31,6 @@ class ScreenLyricsWidget extends StatelessWidget {
     final currentLine = lyrics!.getLineAt(position);
     final nextLine = lyrics!.getNextLine(position);
 
-    // Determine which line goes left (higher) and which goes right (lower)
-    // Based on current line index: odd index = left, even index = right
-    // This creates alternating pattern: L1(left), L2(right), L3(left), L4(right)...
     final currentIsLeft = currentIndex.isOdd;
 
     final leftText = currentIsLeft
@@ -56,16 +41,19 @@ class ScreenLyricsWidget extends StatelessWidget {
         : (currentLine?.text ?? '');
     final leftIsCurrent = currentIsLeft;
 
-    // Calculate time until next line for countdown indicator (KTV mode only)
-    // Show dots for last 5 seconds when interval > 10 seconds
+    // Resolve channel colors
+    final currentColor = currentLine?.getChannelColor(lyrics);
+    final currentColorDone = currentLine?.getChannelColorDone(lyrics);
+    final nextColor = nextLine?.getChannelColor(lyrics);
+    final nextColorPending = nextLine?.getChannelColorPending(lyrics);
+
     Widget? countdownWidget;
     if (ktvStyle && nextLine != null) {
       final adjustedPosition =
-          position + Duration(milliseconds: lyrics!.metadata.offset);
+          position + lyrics!.metadata.offset;
       final timeUntilNext = nextLine.timestamp - adjustedPosition;
       final totalInterval =
           nextLine.timestamp - (currentLine?.timestamp ?? Duration.zero);
-      // Only show if total interval > 10 seconds and we're in the last 5 seconds
       if (totalInterval.inSeconds > _countdownThreshold &&
           timeUntilNext.inSeconds <= 5 &&
           timeUntilNext.inSeconds > 0) {
@@ -75,7 +63,6 @@ class ScreenLyricsWidget extends StatelessWidget {
       }
     }
 
-    // Determine if next line position is left or right
     final nextLineIsLeft = !currentIsLeft;
 
     return Container(
@@ -91,21 +78,23 @@ class ScreenLyricsWidget extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Left line (higher position) with countdown if next line is on left
           _buildKtvLineWithCountdown(
             context,
             leftText,
             isCurrentLine: leftIsCurrent,
             alignment: Alignment.centerLeft,
+            currentColor: leftIsCurrent ? currentColor : nextColor,
+            pendingColor: leftIsCurrent ? null : nextColorPending,
             countdownWidget: nextLineIsLeft ? countdownWidget : null,
           ),
           const SizedBox(height: 4),
-          // Right line (lower position) with countdown if next line is on right
           _buildKtvLineWithCountdown(
             context,
             rightText,
             isCurrentLine: !leftIsCurrent,
             alignment: Alignment.centerRight,
+            currentColor: !leftIsCurrent ? currentColor : nextColor,
+            pendingColor: !leftIsCurrent ? null : nextColorPending,
             countdownWidget: !nextLineIsLeft ? countdownWidget : null,
           ),
         ],
@@ -118,23 +107,19 @@ class ScreenLyricsWidget extends StatelessWidget {
     String text, {
     required bool isCurrentLine,
     required Alignment alignment,
+    Color? currentColor,
+    Color? pendingColor,
     Widget? countdownWidget,
   }) {
     final isLeft = alignment == Alignment.centerLeft;
-
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: isLeft
-          ? CrossAxisAlignment.start
-          : CrossAxisAlignment.end,
+      crossAxisAlignment:
+          isLeft ? CrossAxisAlignment.start : CrossAxisAlignment.end,
       children: [
-        // Countdown dots above the next line
         if (countdownWidget != null && !isCurrentLine) ...[
           Padding(
-            padding: EdgeInsets.only(
-              left: isLeft ? 0 : 48,
-              right: isLeft ? 48 : 0,
-            ),
+            padding: EdgeInsets.only(left: isLeft ? 0 : 48, right: isLeft ? 48 : 0),
             child: countdownWidget,
           ),
           const SizedBox(height: 4),
@@ -144,6 +129,8 @@ class ScreenLyricsWidget extends StatelessWidget {
           text,
           isCurrentLine: isCurrentLine,
           alignment: alignment,
+          currentColor: currentColor,
+          pendingColor: pendingColor,
         ),
       ],
     );
@@ -154,40 +141,35 @@ class ScreenLyricsWidget extends StatelessWidget {
     String text, {
     required bool isCurrentLine,
     required Alignment alignment,
+    Color? currentColor,
+    Color? pendingColor,
   }) {
-    if (text.isEmpty) {
-      return const SizedBox(height: 36);
-    }
+    if (text.isEmpty) return const SizedBox(height: 36);
 
     final isLeft = alignment == Alignment.centerLeft;
     final screenHeight = MediaQuery.of(context).size.height;
-
-    // Scale font size based on screen height
-    // Base size: 28px for ~480px height, scale proportionally
     final baseFontSize = (screenHeight / 480) * 28;
     final fontSize = baseFontSize.clamp(24.0, 96.0);
 
-    // Fixed text style - no dynamic size change to avoid eye strain
     final textStyle = isCurrentLine
         ? TextStyle(
-            color: Colors.yellow,
+            color: currentColor ?? Colors.yellow,
             fontSize: fontSize,
             fontWeight: FontWeight.bold,
-            shadows: const [
-              Shadow(blurRadius: 8, color: Colors.orange),
-              Shadow(blurRadius: 16, offset: Offset(2, 2)),
+            shadows: [
+              Shadow(
+                blurRadius: 8,
+                color: (currentColor ?? Colors.orange).withValues(alpha: 0.7),
+              ),
+              Shadow(blurRadius: 16, offset: const Offset(2, 2)),
             ],
           )
         : TextStyle(
-            color: Colors.white70,
+            color: pendingColor?.withValues(alpha: 0.7) ?? Colors.white70,
             fontSize: fontSize,
             fontWeight: FontWeight.w500,
             shadows: const [
-              Shadow(
-                blurRadius: 4,
-                color: Colors.black54,
-                offset: Offset(1, 1),
-              ),
+              Shadow(blurRadius: 4, color: Colors.black54, offset: Offset(1, 1)),
             ],
           );
 
@@ -282,7 +264,7 @@ class RollingLyricsWidget extends StatefulWidget {
   });
 
   /// Parsed lyrics data
-  final ParsedLyrics? lyrics;
+  final LyricsDocument? lyrics;
 
   /// Current playback position
   final Duration position;
@@ -448,7 +430,7 @@ class LyricsDisplay extends StatelessWidget {
   });
 
   /// Parsed lyrics data
-  final ParsedLyrics? lyrics;
+  final LyricsDocument? lyrics;
 
   /// Current playback position
   final Duration position;

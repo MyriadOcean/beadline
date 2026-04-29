@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../i18n/translations.g.dart';
 import '../models/app_settings.dart';
+import '../models/lyrics_extensions.dart';
 import '../models/source.dart';
 import '../services/desktop_window_manager.dart' as desktop;
 

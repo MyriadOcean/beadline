@@ -45,14 +45,14 @@ async fn load_aliases(conn: &DatabaseConnection, tag_id: &str) -> Result<Vec<Str
 /// Also loads collection metadata from the `playlist_metadata_json` column.
 async fn model_to_tag(conn: &DatabaseConnection, model: tag::Model) -> Result<Tag, TagError> {
     let aliases = load_aliases(conn, &model.id).await?;
-    let collection_metadata = crate::collection_repository::load_collection_metadata(
+    let metadata = crate::collection_repository::load_collection_metadata(
         model.playlist_metadata_json.as_deref(),
     )?;
 
     Ok(Tag {
         id: model.id,
         key: model.key,
-        value: model.name,
+        name: model.name,
         tag_type: str_to_tag_type(&model.tag_type),
         parent_id: model.parent_id,
         alias_names: aliases,
@@ -60,7 +60,7 @@ async fn model_to_tag(conn: &DatabaseConnection, model: tag::Model) -> Result<Ta
         is_group: model.is_group,
         is_locked: model.is_locked,
         display_order: model.display_order,
-        collection_metadata,
+        metadata,
     })
 }
 
@@ -239,7 +239,7 @@ pub async fn delete_tag(conn: &DatabaseConnection, id: &str) -> Result<(), TagEr
         return Err(TagError::CannotDeleteBuiltIn(format!(
             "{}:{}",
             tag.key.as_deref().unwrap_or(""),
-            tag.value
+            tag.name
         )));
     }
 
@@ -268,14 +268,14 @@ pub async fn update_tag(conn: &DatabaseConnection, tag: &Tag) -> Result<Tag, Tag
         .map_err(|e| TagError::Database(e.into()))?
         .ok_or_else(|| TagError::NotFound(tag.id.clone()))?;
 
-    if tag.value.trim().is_empty() {
+    if tag.name.trim().is_empty() {
         return Err(TagError::Invalid("tag value must not be empty".into()));
     }
 
     let model = tag::ActiveModel {
         id: Set(tag.id.clone()),
         key: Set(tag.key.clone()),
-        name: Set(tag.value.clone()),
+        name: Set(tag.name.clone()),
         tag_type: Set(existing_model.tag_type.clone()),
         parent_id: Set(tag.parent_id.clone()),
         include_children: Set(tag.include_children),
@@ -484,7 +484,7 @@ pub async fn get_tag_path(conn: &DatabaseConnection, tag_id: &str) -> Result<Str
             .await?
             .ok_or_else(|| TagError::NotFound(id.clone()))?;
 
-        segments.push(tag.value.clone());
+        segments.push(tag.name.clone());
         current_id = tag.parent_id.clone();
         depth += 1;
     }
@@ -515,12 +515,12 @@ mod tests {
         let conn = test_db().await;
         let tag = create_tag(&conn, None, "rock".into(), None).await.unwrap();
         assert!(tag.is_nameless());
-        assert_eq!(tag.value, "rock");
+        assert_eq!(tag.name, "rock");
         assert_eq!(tag.key, None);
 
         let fetched = get_tag(&conn, &tag.id).await.unwrap().unwrap();
         assert_eq!(fetched.id, tag.id);
-        assert_eq!(fetched.value, "rock");
+        assert_eq!(fetched.name, "rock");
     }
 
     #[tokio::test]
@@ -531,7 +531,7 @@ mod tests {
             .unwrap();
         assert!(tag.is_named());
         assert_eq!(tag.key, Some("artist".into()));
-        assert_eq!(tag.value, "luotianyi");
+        assert_eq!(tag.name, "luotianyi");
     }
 
     #[tokio::test]
@@ -581,9 +581,9 @@ mod tests {
     async fn test_update_tag() {
         let conn = test_db().await;
         let mut tag = create_tag(&conn, None, "rock".into(), None).await.unwrap();
-        tag.value = "metal".into();
+        tag.name = "metal".into();
         let updated = update_tag(&conn, &tag).await.unwrap();
-        assert_eq!(updated.value, "metal");
+        assert_eq!(updated.name, "metal");
     }
 
     #[tokio::test]
@@ -601,7 +601,7 @@ mod tests {
     async fn test_hierarchical_path_auto_creates_parents() {
         let conn = test_db().await;
         let leaf = create_tag(&conn, None, "a/b/c".into(), None).await.unwrap();
-        assert_eq!(leaf.value, "c");
+        assert_eq!(leaf.name, "c");
         assert!(leaf.parent_id.is_some());
 
         // Verify the full chain exists.
@@ -645,13 +645,13 @@ mod tests {
         let all = get_all_tags(&conn).await.unwrap();
         let root = all
             .iter()
-            .find(|t| t.value == "a" && t.parent_id.is_none() && t.tag_type == TagType::User)
+            .find(|t| t.name == "a" && t.parent_id.is_none() && t.tag_type == TagType::User)
             .unwrap();
 
         let descendants = get_descendants(&conn, &root.id).await.unwrap();
         // Should have "b" and "c".
         assert_eq!(descendants.len(), 2);
-        assert!(descendants.iter().any(|t| t.value == "b"));
+        assert!(descendants.iter().any(|t| t.name == "b"));
         assert!(descendants.iter().any(|t| t.id == leaf.id));
     }
 
@@ -890,7 +890,7 @@ mod tests {
 
                 // The leaf's value should be the last segment.
                 prop_assert_eq!(
-                    &leaf.value,
+                    &leaf.name,
                     segments.last().unwrap(),
                     "leaf value must be the last segment"
                 );
@@ -917,12 +917,12 @@ mod tests {
                 chain.reverse();
                 for (i, tag) in chain.iter().enumerate() {
                     prop_assert_eq!(
-                        &tag.value,
+                        &tag.name,
                         &segments[i],
                         "segment {} value mismatch: expected '{}', got '{}'",
                         i,
                         segments[i],
-                        tag.value
+                        tag.name
                     );
                 }
 

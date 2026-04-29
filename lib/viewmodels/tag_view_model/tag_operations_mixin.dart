@@ -42,7 +42,7 @@ mixin TagOperationsMixin on TagViewModelBase {
     }
   }
 
-  /// Silent version of loadTags â€?refreshes in-memory cache without
+  /// Silent version of loadTags ï¿½?refreshes in-memory cache without
   /// triggering intermediate notifyListeners.
   Future<void> loadTagsSilent() async {
     final pureTags = await tagRepository.getAllTags();
@@ -329,7 +329,7 @@ mixin TagOperationsMixin on TagViewModelBase {
       key = null;
     }
     rust_tag
-        .createTag(key: key, value: tag.name, parentId: tag.parentId)
+        .createTag(key: key, name: tag.name, parentId: tag.parentId)
         .then((_) {})
         .catchError((Object e) {
       debugPrint('Rust sync: createTag failed for "${tag.name}": $e');

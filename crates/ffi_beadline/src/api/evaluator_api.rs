@@ -73,7 +73,7 @@ pub async fn search_song_units(
             tags.push(beadline_tags::model::tag::Tag {
                 id: syn_id.clone(),
                 key: Some(key.to_string()),
-                value,
+                name: value,
                 tag_type: beadline_tags::model::tag::TagType::BuiltIn,
                 parent_id: None,
                 alias_names: vec![],
@@ -81,7 +81,7 @@ pub async fn search_song_units(
                 is_group: false,
                 is_locked: false,
                 display_order: 0,
-                collection_metadata: None,
+                metadata: None,
             });
             tag_ids.push(syn_id);
         }

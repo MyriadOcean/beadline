@@ -128,7 +128,7 @@ proptest! {
                 .await
                 .unwrap();
 
-            prop_assert_eq!(&created.value, &name);
+            prop_assert_eq!(&created.name, &name);
             prop_assert_eq!(created.collection_type(), Some(ct));
             prop_assert_eq!(created.item_count(), 0);
 
@@ -137,7 +137,7 @@ proptest! {
                 .unwrap()
                 .expect("collection should exist after create");
 
-            prop_assert_eq!(&retrieved.value, &name);
+            prop_assert_eq!(&retrieved.name, &name);
             prop_assert_eq!(retrieved.collection_type(), Some(ct));
             prop_assert_eq!(retrieved.item_count(), 0);
             prop_assert_eq!(&retrieved.id, &created.id);
@@ -344,7 +344,7 @@ proptest! {
             for tag in &filtered {
                 prop_assert_eq!(tag.collection_type(), Some(filter_type),
                     "Tag {:?} has wrong type {:?}, expected {:?}",
-                    tag.value, tag.collection_type(), filter_type);
+                    tag.name, tag.collection_type(), filter_type);
             }
 
             Ok(())
@@ -483,7 +483,7 @@ proptest! {
             start_playing(&conn, &cid, start_idx, start_pos).await.unwrap();
 
             let after_start = get_collection(&conn, &cid).await.unwrap().unwrap();
-            let m = after_start.collection_metadata.as_ref().unwrap();
+            let m = after_start.metadata.as_ref().unwrap();
             prop_assert!(after_start.is_playing());
             prop_assert_eq!(m.current_index, start_idx);
             prop_assert_eq!(m.playback_position_ms, start_pos);
@@ -494,7 +494,7 @@ proptest! {
                 .await.unwrap();
 
             let after_update = get_collection(&conn, &cid).await.unwrap().unwrap();
-            let m = after_update.collection_metadata.as_ref().unwrap();
+            let m = after_update.metadata.as_ref().unwrap();
             prop_assert_eq!(m.current_index, update_idx);
             prop_assert_eq!(m.playback_position_ms, update_pos);
             prop_assert_eq!(m.was_playing, update_playing);
@@ -503,7 +503,7 @@ proptest! {
             stop_playing(&conn, &cid).await.unwrap();
 
             let after_stop = get_collection(&conn, &cid).await.unwrap().unwrap();
-            let m = after_stop.collection_metadata.as_ref().unwrap();
+            let m = after_stop.metadata.as_ref().unwrap();
             prop_assert!(!after_stop.is_playing());
             prop_assert_eq!(m.current_index, -1);
             prop_assert_eq!(m.playback_position_ms, 0);
