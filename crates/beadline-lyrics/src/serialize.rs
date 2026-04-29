@@ -1,4 +1,4 @@
-﻿use crate::model::*;
+use crate::model::*;
 use chrono::Duration;
 
 /// Serialize a LyricsDocument to BLRC format text.
@@ -31,20 +31,16 @@ pub fn serialize(document: &LyricsDocument) -> String {
 
     // Channels
     for ch in &document.metadata.channels {
-        if ch.id == "default" && ch.name.is_none() {
-            out.push_str("[channels.default]\n");
-            out.push_str(&format!("color = \"{}\"\n", ch.color));
-        } else {
-            out.push_str(&format!("[channels.{}]\n", ch.id));
-            if let Some(ref name) = ch.name {
-                out.push_str(&format!("name = \"{}\"\n", name));
-            }
-            out.push_str(&format!("color = \"{}\"\n", ch.color));
+        out.push_str(&format!("[channels.{}]\n", ch.id));
+        if let Some(ref name) = ch.name {
+            out.push_str(&format!("name = \"{}\"\n", name));
+        }
+        if ch.color_pending.is_some() || ch.color_done.is_some() {
             if let Some(ref cp) = ch.color_pending {
-                out.push_str(&format!("colorPending = \"{}\"\n", cp));
+                out.push_str(&format!("lyrics.colorPending = \"{}\"\n", cp));
             }
             if let Some(ref cd) = ch.color_done {
-                out.push_str(&format!("colorDone = \"{}\"\n", cd));
+                out.push_str(&format!("lyrics.colorDone = \"{}\"\n", cd));
             }
         }
     }
@@ -54,12 +50,12 @@ pub fn serialize(document: &LyricsDocument) -> String {
     // Lines
     for line in &document.lines {
         let start = fmt_duration(line.start);
-        let channel = line.channel.as_deref().unwrap_or("default");
+        let channel_str = if line.channels.is_empty() { "default".to_string() } else { line.channels.join(", ") };
         if let Some(dur) = line.duration {
             let dur_str = fmt_duration(dur);
-            out.push_str(&format!("[{} | {} | +{}] {}\n", channel, start, dur_str, line.text));
+            out.push_str(&format!("[{} | {} | +{}] {}\n", channel_str, start, dur_str, line.text));
         } else {
-            out.push_str(&format!("[{} | {}] {}\n", channel, start, line.text));
+            out.push_str(&format!("[{} | {}] {}\n", channel_str, start, line.text));
         }
     }
 
@@ -112,14 +108,13 @@ mod tests {
                 channels: vec![ChannelConfig {
                     id: "default".to_string(),
                     name: None,
-                    color: "#FFFFFF".to_string(),
                     color_pending: None,
                     color_done: None,
                 }],
             },
             lines: vec![
                 LyricLine {
-                    channel: None,
+                    channels: vec![],
                     start: Duration::seconds(10),
                     duration: Some(Duration::seconds(5)),
                     text: "hello world".to_string(),

@@ -2790,14 +2790,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   ChannelConfig dco_decode_channel_config(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 5)
-      throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return ChannelConfig(
       id: dco_decode_String(arr[0]),
       name: dco_decode_opt_String(arr[1]),
-      color: dco_decode_String(arr[2]),
-      colorPending: dco_decode_opt_String(arr[3]),
-      colorDone: dco_decode_opt_String(arr[4]),
+      colorPending: dco_decode_opt_String(arr[2]),
+      colorDone: dco_decode_opt_String(arr[3]),
     );
   }
 
@@ -2993,7 +2992,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     if (arr.length != 5)
       throw Exception('unexpected arr length: expect 5 but see ${arr.length}');
     return LyricLine(
-      channel: dco_decode_opt_String(arr[0]),
+      channels: dco_decode_list_String(arr[0]),
       start: dco_decode_Chrono_Duration(arr[1]),
       duration: dco_decode_opt_box_autoadd_Chrono_Duration(arr[2]),
       text: dco_decode_String(arr[3]),
@@ -3005,12 +3004,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LyricWord dco_decode_lyric_word(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 3)
-      throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
+    if (arr.length != 4)
+      throw Exception('unexpected arr length: expect 4 but see ${arr.length}');
     return LyricWord(
       text: dco_decode_String(arr[0]),
       relStart: dco_decode_Chrono_Duration(arr[1]),
       duration: dco_decode_Chrono_Duration(arr[2]),
+      channels: dco_decode_list_String(arr[3]),
     );
   }
 
@@ -3407,13 +3407,11 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     final var_id = sse_decode_String(deserializer);
     final var_name = sse_decode_opt_String(deserializer);
-    final var_color = sse_decode_String(deserializer);
     final var_colorPending = sse_decode_opt_String(deserializer);
     final var_colorDone = sse_decode_opt_String(deserializer);
     return ChannelConfig(
       id: var_id,
       name: var_name,
-      color: var_color,
       colorPending: var_colorPending,
       colorDone: var_colorDone,
     );
@@ -3705,7 +3703,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   LyricLine sse_decode_lyric_line(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    final var_channel = sse_decode_opt_String(deserializer);
+    final var_channels = sse_decode_list_String(deserializer);
     final var_start = sse_decode_Chrono_Duration(deserializer);
     final var_duration = sse_decode_opt_box_autoadd_Chrono_Duration(
       deserializer,
@@ -3713,7 +3711,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     final var_text = sse_decode_String(deserializer);
     final var_words = sse_decode_list_lyric_word(deserializer);
     return LyricLine(
-      channel: var_channel,
+      channels: var_channels,
       start: var_start,
       duration: var_duration,
       text: var_text,
@@ -3727,10 +3725,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     final var_text = sse_decode_String(deserializer);
     final var_relStart = sse_decode_Chrono_Duration(deserializer);
     final var_duration = sse_decode_Chrono_Duration(deserializer);
+    final var_channels = sse_decode_list_String(deserializer);
     return LyricWord(
       text: var_text,
       relStart: var_relStart,
       duration: var_duration,
+      channels: var_channels,
     );
   }
 
@@ -4211,7 +4211,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.id, serializer);
     sse_encode_opt_String(self.name, serializer);
-    sse_encode_String(self.color, serializer);
     sse_encode_opt_String(self.colorPending, serializer);
     sse_encode_opt_String(self.colorDone, serializer);
   }
@@ -4460,7 +4459,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_lyric_line(LyricLine self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_opt_String(self.channel, serializer);
+    sse_encode_list_String(self.channels, serializer);
     sse_encode_Chrono_Duration(self.start, serializer);
     sse_encode_opt_box_autoadd_Chrono_Duration(self.duration, serializer);
     sse_encode_String(self.text, serializer);
@@ -4473,6 +4472,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.text, serializer);
     sse_encode_Chrono_Duration(self.relStart, serializer);
     sse_encode_Chrono_Duration(self.duration, serializer);
+    sse_encode_list_String(self.channels, serializer);
   }
 
   @protected

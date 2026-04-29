@@ -370,6 +370,13 @@ class _SettingsViewState extends State<SettingsView> {
           onChanged: (value) => viewModel.setKtvMode(value),
         ),
         SwitchListTile(
+          secondary: const Icon(Icons.trending_up),
+          title: const Text('Lyrics Progress'),
+          subtitle: const Text('Simulate per-word fill progress on lyrics'),
+          value: viewModel.enableLyricsProgress,
+          onChanged: (value) => viewModel.setEnableLyricsProgress(value),
+        ),
+        SwitchListTile(
           secondary: const Icon(Icons.visibility_off),
           title: Text(context.t.settings.hideDisplayPanel),
           subtitle: Text(context.t.settings.hideDisplayPanelHint),

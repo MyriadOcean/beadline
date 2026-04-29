@@ -1,4 +1,4 @@
-﻿use crate::error::LyricError;
+use crate::error::LyricError;
 use crate::model::*;
 use crate::traits::LyricParser;
 use chrono::Duration;
@@ -51,7 +51,7 @@ fn parse_lrc(content: &str) -> Result<LyricsDocument, LyricError> {
 
         let text = ts_re.replace_all(line, "").trim().to_string();
         for ts in timestamps {
-            lyrics_lines.push(LyricLine { channel: None, start: ts, duration: None, text: text.clone(), words: Vec::new() });
+            lyrics_lines.push(LyricLine { channels: vec![], start: ts, duration: None, text: text.clone(), words: Vec::new() });
         }
     }
 

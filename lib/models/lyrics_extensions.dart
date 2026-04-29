@@ -5,48 +5,91 @@ import '../src/rust/third_party/beadline_lyrics/model.dart';
 
 export '../src/rust/third_party/beadline_lyrics/model.dart';
 
+/// Blend multiple colors by averaging their RGB(A) components.
+/// Returns null if colors is empty (caller should provide fallback).
+Color? blendColors(List<Color> colors) {
+  if (colors.isEmpty) return null;
+  if (colors.length == 1) return colors.first;
+  int r = 0, g = 0, b = 0, a = 0;
+  for (final c in colors) {
+    r += c.red; g += c.green; b += c.blue; a += c.alpha;
+  }
+  final n = colors.length;
+  return Color.fromARGB(a ~/ n, r ~/ n, g ~/ n, b ~/ n);
+}
+
+/// Parse a hex color string (#RGB, #RRGGBB, #AARRGGBB) to a Flutter Color.
+Color? parseHexColor(String? hex) {
+  if (hex == null) return null;
+  final h = hex.replaceFirst('#', '');
+  try {
+    if (h.length == 6) return Color(int.parse('FF$h', radix: 16));
+    if (h.length == 8) return Color(int.parse(h, radix: 16));
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
 extension LyricLineExt on LyricLine {
   Duration get timestamp => start;
 
-  /// Resolve the display color for this line from the document's channel config.
-  /// Returns null if no channel or channel not found (use fallback).
-  Color? getChannelColor(LyricsDocument? doc) {
-    if (channel == null || doc == null) return null;
-    final cfg = doc.metadata.channels.cast<ChannelConfig?>().firstWhere(
-      (c) => c?.id == channel,
-      orElse: () => null,
-    );
-    if (cfg == null) return null;
-    final hex = cfg.color.replaceFirst('#', '');
-    if (hex.length == 6) return Color(int.parse('FF$hex', radix: 16));
-    if (hex.length == 8) return Color(int.parse(hex, radix: 16));
-    return null;
+  /// Active color: compound channel override, or blend of all channels' colorDone.
+  Color? getActiveColor(LyricsDocument? doc) {
+    if (doc == null || channels.isEmpty) return null;
+    final compoundKey = channels.join(',');
+    for (final c in doc.metadata.channels) {
+      if (c.id == compoundKey) {
+        return parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending);
+      }
+    }
+    final colors = <Color>[];
+    for (final cId in channels) {
+      for (final c in doc.metadata.channels) {
+        if (c.id == cId) {
+          final done = parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending);
+          if (done != null) colors.add(done);
+          break;
+        }
+      }
+    }
+    if (colors.isEmpty) return null;
+    return blendColors(colors);
   }
 
-  Color? getChannelColorPending(LyricsDocument? doc) {
-    if (channel == null || doc == null) return null;
-    final cfg = doc.metadata.channels.cast<ChannelConfig?>().firstWhere(
-      (c) => c?.id == channel,
-      orElse: () => null,
-    );
-    if (cfg == null || cfg.colorPending == null) return null;
-    final hex = cfg.colorPending!.replaceFirst('#', '');
-    if (hex.length == 6) return Color(int.parse('FF$hex', radix: 16));
-    if (hex.length == 8) return Color(int.parse(hex, radix: 16));
-    return null;
+  /// Pending (future) color: compound channel override, or blend of all channels' colorPending.
+  Color? getPendingColor(LyricsDocument? doc) {
+    if (doc == null || channels.isEmpty) return null;
+    final compoundKey = channels.join(',');
+    for (final c in doc.metadata.channels) {
+      if (c.id == compoundKey) {
+        return parseHexColor(c.colorPending);
+      }
+    }
+    final colors = <Color>[];
+    for (final cId in channels) {
+      for (final c in doc.metadata.channels) {
+        if (c.id == cId) {
+          final pend = parseHexColor(c.colorPending);
+          if (pend != null) colors.add(pend);
+          break;
+        }
+      }
+    }
+    if (colors.isEmpty) return null;
+    return blendColors(colors);
   }
 
-  Color? getChannelColorDone(LyricsDocument? doc) {
-    if (channel == null || doc == null) return null;
-    final cfg = doc.metadata.channels.cast<ChannelConfig?>().firstWhere(
-      (c) => c?.id == channel,
-      orElse: () => null,
-    );
-    if (cfg == null || cfg.colorDone == null) return null;
-    final hex = cfg.colorDone!.replaceFirst('#', '');
-    if (hex.length == 6) return Color(int.parse('FF$hex', radix: 16));
-    if (hex.length == 8) return Color(int.parse(hex, radix: 16));
-    return null;
+  static Color? _parseHex(String? hex) {
+    if (hex == null) return null;
+    final h = hex.replaceFirst('#', '');
+    try {
+      if (h.length == 6) return Color(int.parse('FF$h', radix: 16));
+      if (h.length == 8) return Color(int.parse(h, radix: 16));
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 }
 
@@ -86,5 +129,12 @@ extension LyricsDocumentExt on LyricsDocument {
       if (line.start > adj) return line;
     }
     return null;
+  }
+
+  /// Returns the line after [line] in the sorted list, or null if [line] is last.
+  LyricLine? lineAfter(LyricLine line) {
+    final idx = lines.indexOf(line);
+    if (idx < 0 || idx >= lines.length - 1) return null;
+    return lines[idx + 1];
   }
 }

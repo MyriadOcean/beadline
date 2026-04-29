@@ -58,7 +58,7 @@ class _FloatingLyricsWindowState extends State<FloatingLyricsWindow> {
     // Calculate window size based on text length
     final textPainter = TextPainter(
       text: TextSpan(
-        text: text.isEmpty ? '\u266A' : text,
+        text: text.isEmpty ? String.fromCharCode(0x266A) : text,
         style: TextStyle(fontSize: _fontSize, fontWeight: FontWeight.bold),
       ),
       maxLines: 1,
@@ -171,7 +171,7 @@ class _FloatingLyricsWindowState extends State<FloatingLyricsWindow> {
     }
     if (text.isEmpty) {
       return Text(
-        '\u266A',
+        String.fromCharCode(0x266A),
         style: TextStyle(
           color: Colors.white38,
           fontSize: _fontSize,

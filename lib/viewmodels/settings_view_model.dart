@@ -70,6 +70,9 @@ class SettingsViewModel extends ChangeNotifier {
   /// Whether KTV mode is enabled
   bool get ktvMode => _settings.ktvMode;
 
+  /// Whether simulated lyrics progress is enabled
+  bool get enableLyricsProgress => _settings.enableLyricsProgress;
+
   /// Whether to hide the display panel
   bool get hideDisplayPanel => _settings.hideDisplayPanel;
 
@@ -266,6 +269,17 @@ class SettingsViewModel extends ChangeNotifier {
     try {
       _error = null;
       await _settingsRepository.setKtvMode(enabled);
+    } catch (e) {
+      _error = e.toString();
+      notifyListeners();
+    }
+  }
+
+  /// Set lyrics progress mode
+  Future<void> setEnableLyricsProgress(bool enabled) async {
+    try {
+      _error = null;
+      await _settingsRepository.setEnableLyricsProgress(enabled);
     } catch (e) {
       _error = e.toString();
       notifyListeners();

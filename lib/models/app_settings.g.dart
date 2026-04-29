@@ -42,6 +42,7 @@ AppSettings _$AppSettingsFromJson(Map<String, dynamic> json) => AppSettings(
   autoDiscoverAudioFiles: json['autoDiscoverAudioFiles'] as bool? ?? false,
   activeQueueId: json['activeQueueId'] as String?,
   nameAutoSearch: json['nameAutoSearch'] as bool? ?? true,
+  enableLyricsProgress: json['enableLyricsProgress'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$AppSettingsToJson(
@@ -66,6 +67,7 @@ Map<String, dynamic> _$AppSettingsToJson(
   'autoDiscoverAudioFiles': instance.autoDiscoverAudioFiles,
   'activeQueueId': instance.activeQueueId,
   'nameAutoSearch': instance.nameAutoSearch,
+  'enableLyricsProgress': instance.enableLyricsProgress,
 };
 
 const _$LyricsModeEnumMap = {

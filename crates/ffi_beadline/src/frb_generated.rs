@@ -2561,13 +2561,12 @@ const _: fn() = || {
         let ChannelConfig = None::<beadline_lyrics::model::ChannelConfig>.unwrap();
         let _: String = ChannelConfig.id;
         let _: Option<String> = ChannelConfig.name;
-        let _: String = ChannelConfig.color;
         let _: Option<String> = ChannelConfig.color_pending;
         let _: Option<String> = ChannelConfig.color_done;
     }
     {
         let LyricLine = None::<beadline_lyrics::model::LyricLine>.unwrap();
-        let _: Option<String> = LyricLine.channel;
+        let _: Vec<String> = LyricLine.channels;
         let _: chrono::Duration = LyricLine.start;
         let _: Option<chrono::Duration> = LyricLine.duration;
         let _: String = LyricLine.text;
@@ -2578,6 +2577,7 @@ const _: fn() = || {
         let _: String = LyricWord.text;
         let _: chrono::Duration = LyricWord.rel_start;
         let _: chrono::Duration = LyricWord.duration;
+        let _: Vec<String> = LyricWord.channels;
     }
     {
         let LyricsDocument = None::<beadline_lyrics::model::LyricsDocument>.unwrap();
@@ -2785,13 +2785,11 @@ impl SseDecode for beadline_lyrics::model::ChannelConfig {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_name = <Option<String>>::sse_decode(deserializer);
-        let mut var_color = <String>::sse_decode(deserializer);
         let mut var_colorPending = <Option<String>>::sse_decode(deserializer);
         let mut var_colorDone = <Option<String>>::sse_decode(deserializer);
         return beadline_lyrics::model::ChannelConfig {
             id: var_id,
             name: var_name,
-            color: var_color,
             color_pending: var_colorPending,
             color_done: var_colorDone,
         };
@@ -3073,13 +3071,13 @@ impl SseDecode for crate::api::media_api::LoftyMetadata {
 impl SseDecode for beadline_lyrics::model::LyricLine {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_channel = <Option<String>>::sse_decode(deserializer);
+        let mut var_channels = <Vec<String>>::sse_decode(deserializer);
         let mut var_start = <chrono::Duration>::sse_decode(deserializer);
         let mut var_duration = <Option<chrono::Duration>>::sse_decode(deserializer);
         let mut var_text = <String>::sse_decode(deserializer);
         let mut var_words = <Vec<beadline_lyrics::model::LyricWord>>::sse_decode(deserializer);
         return beadline_lyrics::model::LyricLine {
-            channel: var_channel,
+            channels: var_channels,
             start: var_start,
             duration: var_duration,
             text: var_text,
@@ -3094,10 +3092,12 @@ impl SseDecode for beadline_lyrics::model::LyricWord {
         let mut var_text = <String>::sse_decode(deserializer);
         let mut var_relStart = <chrono::Duration>::sse_decode(deserializer);
         let mut var_duration = <chrono::Duration>::sse_decode(deserializer);
+        let mut var_channels = <Vec<String>>::sse_decode(deserializer);
         return beadline_lyrics::model::LyricWord {
             text: var_text,
             rel_start: var_relStart,
             duration: var_duration,
+            channels: var_channels,
         };
     }
 }
@@ -3793,7 +3793,6 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::Channe
         [
             self.0.id.into_into_dart().into_dart(),
             self.0.name.into_into_dart().into_dart(),
-            self.0.color.into_into_dart().into_dart(),
             self.0.color_pending.into_into_dart().into_dart(),
             self.0.color_done.into_into_dart().into_dart(),
         ]
@@ -3913,7 +3912,7 @@ impl flutter_rust_bridge::IntoIntoDart<crate::api::media_api::LoftyMetadata>
 impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::LyricLine> {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
-            self.0.channel.into_into_dart().into_dart(),
+            self.0.channels.into_into_dart().into_dart(),
             self.0.start.into_into_dart().into_dart(),
             self.0.duration.into_into_dart().into_dart(),
             self.0.text.into_into_dart().into_dart(),
@@ -3940,6 +3939,7 @@ impl flutter_rust_bridge::IntoDart for FrbWrapper<beadline_lyrics::model::LyricW
             self.0.text.into_into_dart().into_dart(),
             self.0.rel_start.into_into_dart().into_dart(),
             self.0.duration.into_into_dart().into_dart(),
+            self.0.channels.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -4281,7 +4281,6 @@ impl SseEncode for beadline_lyrics::model::ChannelConfig {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.id, serializer);
         <Option<String>>::sse_encode(self.name, serializer);
-        <String>::sse_encode(self.color, serializer);
         <Option<String>>::sse_encode(self.color_pending, serializer);
         <Option<String>>::sse_encode(self.color_done, serializer);
     }
@@ -4490,7 +4489,7 @@ impl SseEncode for crate::api::media_api::LoftyMetadata {
 impl SseEncode for beadline_lyrics::model::LyricLine {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <Option<String>>::sse_encode(self.channel, serializer);
+        <Vec<String>>::sse_encode(self.channels, serializer);
         <chrono::Duration>::sse_encode(self.start, serializer);
         <Option<chrono::Duration>>::sse_encode(self.duration, serializer);
         <String>::sse_encode(self.text, serializer);
@@ -4504,6 +4503,7 @@ impl SseEncode for beadline_lyrics::model::LyricWord {
         <String>::sse_encode(self.text, serializer);
         <chrono::Duration>::sse_encode(self.rel_start, serializer);
         <chrono::Duration>::sse_encode(self.duration, serializer);
+        <Vec<String>>::sse_encode(self.channels, serializer);
     }
 }
 

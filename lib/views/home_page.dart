@@ -639,6 +639,7 @@ class HomePageState extends State<HomePage> {
           lyricsMode: settingsViewModel.lyricsMode,
           displayMode: settingsViewModel.displayMode,
           ktvMode: settingsViewModel.ktvMode,
+          enableProgress: settingsViewModel.enableLyricsProgress,
           isFullscreen: _isFullscreen,
           onToggleFullscreen: toggleFullscreen,
         );

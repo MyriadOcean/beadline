@@ -29,6 +29,7 @@ class AppSettings {
     this.autoDiscoverAudioFiles = false,
     this.activeQueueId,
     this.nameAutoSearch = true,
+    this.enableLyricsProgress = false,
   });
 
   /// Create default settings
@@ -77,7 +78,6 @@ class AppSettings {
   final List<LibraryLocation> libraryLocations;
 
   /// Whether the initial configuration has been completed
-  /// This is set to true after the user completes the first-launch setup
   final bool isConfigured;
 
   /// Whether to use thumbnail as background in queue
@@ -90,15 +90,16 @@ class AppSettings {
   final List<OnlineProviderConfig> onlineProviders;
 
   /// Whether to automatically discover and add audio files from library locations
-  /// When enabled, audio files without song units will be added as audio-only entries
   final bool autoDiscoverAudioFiles;
 
   /// Active queue ID (collection tag ID that is currently being played)
   final String? activeQueueId;
 
   /// Whether bare keywords also match the `name` built-in tag (default: true)
-  /// Requirement 5.4
   final bool nameAutoSearch;
+
+  /// Simulate per-word progress when no per-word timestamps exist
+  final bool enableLyricsProgress;
 
   // Sentinel for nullable fields that need to be explicitly set to null
   static const _unset = Object();
@@ -127,6 +128,7 @@ class AppSettings {
     bool? autoDiscoverAudioFiles,
     Object? activeQueueId = _unset,
     bool? nameAutoSearch,
+    bool? enableLyricsProgress,
   }) {
     return AppSettings(
       libraryPath: libraryPath ?? this.libraryPath,
@@ -158,6 +160,7 @@ class AppSettings {
           ? this.activeQueueId
           : activeQueueId as String?,
       nameAutoSearch: nameAutoSearch ?? this.nameAutoSearch,
+      enableLyricsProgress: enableLyricsProgress ?? this.enableLyricsProgress,
     );
   }
 

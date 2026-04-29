@@ -26,6 +26,7 @@ class DisplayScreen extends StatefulWidget {
     this.lyricsMode = LyricsMode.off,
     this.displayMode = DisplayMode.enabled,
     this.ktvMode = false,
+    this.enableProgress = false,
     this.isFullscreen = false,
     this.onToggleFullscreen,
   });
@@ -35,6 +36,7 @@ class DisplayScreen extends StatefulWidget {
   final LyricsMode lyricsMode;
   final DisplayMode displayMode;
   final bool ktvMode;
+  final bool enableProgress;
   final bool isFullscreen;
   final VoidCallback? onToggleFullscreen;
 
@@ -361,6 +363,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
           lyrics: lyrics,
           position: lyricsPosition,
           ktvStyle: widget.ktvMode,
+          enableProgress: widget.enableProgress,
         ),
       ),
     );

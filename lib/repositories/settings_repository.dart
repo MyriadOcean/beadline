@@ -150,6 +150,13 @@ class SettingsRepository {
     await saveSettings(newSettings);
   }
 
+  /// Set lyrics progress mode
+  Future<void> setEnableLyricsProgress(bool enabled) async {
+    final currentSettings = await loadSettings();
+    final newSettings = currentSettings.copyWith(enableLyricsProgress: enabled);
+    await saveSettings(newSettings);
+  }
+
   /// Set hide display panel
   Future<void> setHideDisplayPanel(bool enabled) async {
     await updateSetting(

@@ -38,23 +38,21 @@ class ChannelConfig {
   const ChannelConfig({
     required this.id,
     this.name,
-    required this.color,
     this.colorPending,
     this.colorDone,
   });
   final String id;
   final String? name;
-  final String color;
+
+  /// Pending (future) color.
   final String? colorPending;
+
+  /// Done (past/active) color.
   final String? colorDone;
 
   @override
   int get hashCode =>
-      id.hashCode ^
-      name.hashCode ^
-      color.hashCode ^
-      colorPending.hashCode ^
-      colorDone.hashCode;
+      id.hashCode ^ name.hashCode ^ colorPending.hashCode ^ colorDone.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -63,20 +61,21 @@ class ChannelConfig {
           runtimeType == other.runtimeType &&
           id == other.id &&
           name == other.name &&
-          color == other.color &&
           colorPending == other.colorPending &&
           colorDone == other.colorDone;
 }
 
 class LyricLine {
   const LyricLine({
-    this.channel,
+    required this.channels,
     required this.start,
     this.duration,
     required this.text,
     required this.words,
   });
-  final String? channel;
+
+  /// Channel IDs for this line. Empty = default channel.
+  final List<String> channels;
   final Duration start;
   final Duration? duration;
   final String text;
@@ -84,7 +83,7 @@ class LyricLine {
 
   @override
   int get hashCode =>
-      channel.hashCode ^
+      channels.hashCode ^
       start.hashCode ^
       duration.hashCode ^
       text.hashCode ^
@@ -95,7 +94,7 @@ class LyricLine {
       identical(this, other) ||
       other is LyricLine &&
           runtimeType == other.runtimeType &&
-          channel == other.channel &&
+          channels == other.channels &&
           start == other.start &&
           duration == other.duration &&
           text == other.text &&
@@ -107,13 +106,18 @@ class LyricWord {
     required this.text,
     required this.relStart,
     required this.duration,
+    required this.channels,
   });
   final String text;
   final Duration relStart;
   final Duration duration;
 
+  /// Channels for this word (mid-line attribution). Empty = inherit from line.
+  final List<String> channels;
+
   @override
-  int get hashCode => text.hashCode ^ relStart.hashCode ^ duration.hashCode;
+  int get hashCode =>
+      text.hashCode ^ relStart.hashCode ^ duration.hashCode ^ channels.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -122,7 +126,8 @@ class LyricWord {
           runtimeType == other.runtimeType &&
           text == other.text &&
           relStart == other.relStart &&
-          duration == other.duration;
+          duration == other.duration &&
+          channels == other.channels;
 }
 
 class LyricsDocument {
