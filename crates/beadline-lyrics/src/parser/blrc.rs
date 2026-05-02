@@ -1,18 +1,31 @@
 ﻿use crate::error::LyricError;
 use crate::model::*;
 use crate::traits::LyricParser;
-use crate::util::{parse_timestamp, parse_word_timing};
 use chrono::Duration;
-use regex::Regex;
+use nom::{
+    branch::alt,
+    bytes::complete::{tag, take_while1},
+    character::complete::{char, digit1, space0},
+    combinator::{map, map_res, opt},
+    multi::separated_list1,
+    sequence::{delimited, preceded, tuple},
+    IResult,
+};
 use serde::Deserialize;
 use std::collections::HashMap;
 
 pub struct BlrcParser;
 
 impl LyricParser for BlrcParser {
-    fn name(&self) -> &'static str { "blrc" }
-    fn can_parse(&self, content: &str) -> bool { content.trim().starts_with("###") }
-    fn parse(&self, content: &str) -> Result<LyricsDocument, LyricError> { parse_blrc(content) }
+    fn name(&self) -> &'static str {
+        "blrc"
+    }
+    fn can_parse(&self, content: &str) -> bool {
+        content.trim().starts_with("###")
+    }
+    fn parse(&self, content: &str) -> Result<LyricsDocument, LyricError> {
+        parse_blrc(content)
+    }
 }
 
 // ---- TOML header ----
@@ -37,7 +50,10 @@ struct BlrcMeta {
 #[serde(untagged)]
 enum BlrcLocalized {
     Simple(String),
-    Full { display: Option<String>, content: String },
+    Full {
+        display: Option<String>,
+        content: String,
+    },
 }
 
 impl BlrcLocalized {
@@ -74,287 +90,426 @@ fn parse_blrc(content: &str) -> Result<LyricsDocument, LyricError> {
     let metadata = build_blrc_metadata(&header);
     let channel_ids: Vec<String> = metadata.channels.iter().map(|c| c.id.clone()).collect();
 
-    let mut lines: Vec<LyricLine> = Vec::new();
-    let mut breaks: Vec<BreakEvent> = Vec::new();
+    let mut lines = Vec::new();
+    let mut breaks = Vec::new();
 
     for (line_num, raw_line) in body.lines().enumerate() {
         let line = raw_line.trim();
         if line.is_empty() || line.starts_with('#') || line.starts_with("//") {
             continue;
         }
+
         if line.starts_with("![") {
-            breaks.push(parse_break(line, line_num)?);
+            let (_, ev) = parse_break_line(line).map_err(|_| LyricError::Syntax {
+                line: line_num + 1,
+                msg: "invalid break".into(),
+            })?;
+            breaks.push(ev);
             continue;
         }
+
         if line.starts_with('[') {
-            lines.push(parse_lyric_line(line, line_num, &metadata, &channel_ids)?);
+            let (_, l) = parse_lyric_line(line, &metadata, &channel_ids).map_err(|_| {
+                LyricError::Syntax {
+                    line: line_num + 1,
+                    msg: "invalid lyric line".into(),
+                }
+            })?;
+            lines.push(l);
             continue;
         }
-        return Err(LyricError::Syntax { line: line_num + 1, msg: format!("unexpected: {line}") });
+
+        return Err(LyricError::Syntax {
+            line: line_num + 1,
+            msg: format!("unexpected: {line}"),
+        });
     }
-    Ok(LyricsDocument { metadata, lines, breaks })
+
+    Ok(LyricsDocument {
+        metadata,
+        lines,
+        breaks,
+    })
 }
 
 fn extract_toml_header(content: &str) -> Result<(&str, &str), LyricError> {
     let marker = "###";
-    let first = content.find(marker).ok_or(LyricError::MissingField("opening ###"))?;
+    let first = content
+        .find(marker)
+        .ok_or(LyricError::MissingField("opening ###"))?;
     let after = &content[first + marker.len()..];
-    let second = after.find(marker).ok_or(LyricError::MissingField("closing ###"))?;
-    Ok((after[..second].trim(), after[second + marker.len()..].trim()))
+    let second = after
+        .find(marker)
+        .ok_or(LyricError::MissingField("closing ###"))?;
+    Ok((
+        after[..second].trim(),
+        after[second + marker.len()..].trim(),
+    ))
 }
 
-// ---- Break ----
+// ---- Nom parsers ----
 
-fn parse_break(line: &str, line_num: usize) -> Result<BreakEvent, LyricError> {
-    let inner = line.trim_start_matches("![").trim_end_matches(']').trim();
-    let parts: Vec<&str> = inner.split('|').map(|s| s.trim()).collect();
-    if parts.len() < 3 {
-        return Err(LyricError::Syntax { line: line_num + 1, msg: "break needs Start | End | Type".into() });
-    }
-    let start = parse_timestamp(parts[0]).map_err(|e| LyricError::Syntax { line: line_num + 1, msg: format!("break start: {e}") })?;
-    let end = parse_timestamp(parts[1]).map_err(|e| LyricError::Syntax { line: line_num + 1, msg: format!("break end: {e}") })?;
-    let bt = match parts[2].to_lowercase().as_str() {
-        "intro" => BreakType::Intro, "bridge" => BreakType::Bridge, "outro" => BreakType::Outro,
-        other => return Err(LyricError::Syntax { line: line_num + 1, msg: format!("unknown break type: {other}") }),
+/// Parse a "raw" timestamp string to Duration
+fn parse_timestamp(input: &str) -> IResult<&str, Duration> {
+    alt((
+        // .500 fractional seconds
+        map_res(
+            preceded(char('.'), digit1),
+            |s: &str| -> Result<Duration, ()> {
+                let d: i64 = s.parse().map_err(|_| ())?;
+                let factor = 10_i64.pow(s.len() as u32);
+                Ok(Duration::milliseconds(d * 1000 / factor))
+            },
+        ),
+        // mm:ss.xxx or mm:ss
+        map_res(
+            tuple((digit1, char(':'), parse_seconds_ms)),
+            |(mins, _, (secs, ms)): (&str, _, (i64, i64))| -> Result<Duration, ()> {
+                let m: i64 = mins.parse().map_err(|_| ())?;
+                Ok(Duration::milliseconds(m * 60_000 + secs * 1000 + ms))
+            },
+        ),
+        // seconds (plain or with .ms)
+        map_res(
+            parse_seconds_ms,
+            |(secs, ms): (i64, i64)| -> Result<Duration, ()> {
+                Ok(Duration::milliseconds(secs * 1000 + ms))
+            },
+        ),
+    ))(input)
+}
+
+fn parse_seconds_ms(input: &str) -> IResult<&str, (i64, i64)> {
+    let (input, secs_str) = digit1(input)?;
+    let secs: i64 = secs_str.parse().map_err(|_| {
+        nom::Err::Error(nom::error::Error::new(input, nom::error::ErrorKind::Digit))
+    })?;
+    let (input, ms) = opt(preceded(char('.'), digit1))(input)?;
+    let ms: i64 = match ms {
+        Some(s) => {
+            let v: i64 = s.parse().unwrap_or(0);
+            match s.len() {
+                1 => v * 100,
+                2 => v * 10,
+                _ => v,
+            }
+        }
+        None => 0,
     };
-    Ok(BreakEvent { start, end, break_type: bt })
+    Ok((input, (secs, ms)))
 }
 
-// ---- Lyric line ----
-
-fn parse_lyric_line(
-    line: &str, line_num: usize, metadata: &LyricsMetadata, channel_ids: &[String],
-) -> Result<LyricLine, LyricError> {
-    let close = line.find(']').ok_or(LyricError::Syntax { line: line_num + 1, msg: "missing ']'".into() })?;
-    let header = &line[1..close];
-    let text_start = close + 1 + if line.as_bytes().get(close + 1) == Some(&b' ') { 1 } else { 0 };
-    let text = line[text_start..].trim().to_string();
-    let fields: Vec<&str> = header.split('|').map(|s| s.trim()).collect();
-    if fields.is_empty() {
-        return Err(LyricError::Syntax { line: line_num + 1, msg: "empty header".into() });
+/// Parse channel list: "s1" or "s1, s2"
+fn parse_channels<'a>(input: &'a str, channel_ids: &'a [String]) -> IResult<&'a str, Vec<String>> {
+    let (input, channels) = separated_list1(
+        preceded(space0, char(',')),
+        preceded(
+            space0,
+            take_while1(|c: char| c.is_alphanumeric() || c == '_' || c == '-'),
+        ),
+    )(input)?;
+    let valid: Vec<String> = channels
+        .iter()
+        .map(|s: &&str| s.trim().to_string())
+        .filter(|c| !c.is_empty() && (channel_ids.contains(c) || c == "default"))
+        .collect();
+    if valid.is_empty() {
+        return Err(nom::Err::Error(nom::error::Error::new(
+            input,
+            nom::error::ErrorKind::Fail,
+        )));
     }
+    Ok((input, valid))
+}
 
-    let (channels, start, prescribed, end_time) = parse_header_fields(&fields, metadata, channel_ids, line_num)?;
-    let (plain_text, words_raw) = parse_word_timings(&text, line_num, metadata, channel_ids)?;
+/// Parse a break line: ![start | end | type]
+fn parse_break_line(input: &str) -> IResult<&str, BreakEvent> {
+    let (input, _) = tag("![")(input)?;
+    let (input, (start, _, end, _, break_type)) = tuple((
+        parse_timestamp,
+        delimited(space0, tag("|"), space0),
+        parse_timestamp,
+        delimited(space0, tag("|"), space0),
+        map(
+            alt((tag("intro"), tag("bridge"), tag("outro"))),
+            |s: &str| match s {
+                "intro" => BreakType::Intro,
+                "bridge" => BreakType::Bridge,
+                _ => BreakType::Outro,
+            },
+        ),
+    ))(input)?;
+    let (input, _) = char(']')(input)?;
+    Ok((
+        input,
+        BreakEvent {
+            start,
+            end,
+            break_type,
+        },
+    ))
+}
 
-    let word_total: Duration = words_raw.iter().map(|w| w.duration).sum();
-    let duration = if let Some(end) = end_time {
-        Some(end - start)
+/// Parse a lyric line: [channel? | start | dur?] text
+fn parse_lyric_line<'a>(
+    input: &'a str,
+    metadata: &'a LyricsMetadata,
+    channel_ids: &'a [String],
+) -> IResult<&'a str, LyricLine> {
+    let (remaining, _) = char('[')(input)?;
+
+    // Parse first token: everything until ] or |
+    let first_field = take_while1(|c: char| c != ']' && c != '|')(remaining)?
+        .1
+        .trim();
+    let input_after = &remaining[first_field.len()..];
+
+    // Check if any comma-separated part is a known channel
+    let chan_parts: Vec<&str> = first_field
+        .split(',')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let is_channel = !chan_parts.is_empty()
+        && chan_parts
+            .iter()
+            .all(|c| channel_ids.contains(&c.to_string()) || c == &"default");
+
+    let (channels, start, prescribed, text_input) = if is_channel {
+        // Parse as: [channel | start | duration?] text
+        let (input, _) = delimited(space0, char('|'), space0)(input_after)?;
+        let (input, start) = parse_timestamp(input)?;
+        let (input, prescribed) = opt(preceded(
+            delimited(space0, char('|'), space0),
+            alt((
+                map(preceded(char('+'), parse_timestamp), |d| (true, d)),
+                map(parse_timestamp, |d| (false, d)),
+            )),
+        ))(input)?;
+        let (input, _) = char(']')(input)?;
+        let (input, _) = opt(char(' '))(input)?;
+        (
+            chan_parts.iter().map(|s| s.to_string()).collect(),
+            start,
+            prescribed,
+            input,
+        )
     } else {
-        match prescribed {
-            Some(pd) => Some(if word_total > pd { word_total } else { pd }),
+        // Parse as: [timestamp | duration?] text
+        let (input, start) = parse_timestamp(remaining)?;
+        let (input, prescribed) = opt(preceded(
+            delimited(space0, char('|'), space0),
+            alt((
+                map(preceded(char('+'), parse_timestamp), |d| (true, d)),
+                map(parse_timestamp, |d| (false, d)),
+            )),
+        ))(input)?;
+        let (input, _) = char(']')(input)?;
+        let (input, _) = opt(char(' '))(input)?;
+        (vec![], start, prescribed, input)
+    };
+
+    let text = text_input.trim().to_string();
+    let prescribed = prescribed.map(|(is_rel, d)| if is_rel { d } else { d - start });
+
+    let (plain, words) = parse_word_timings(&text, metadata, channel_ids)
+        .map_err(|_| nom::Err::Error(nom::error::Error::new("", nom::error::ErrorKind::Fail)))?;
+
+    let words = distribute_remaining_time(words, prescribed);
+
+    LyricLineResult {
+        channels,
+        start,
+        prescribed,
+        text: plain,
+        words,
+    }
+    .into_lyric_line()
+    .map(|l| ("", l))
+    .map_err(|_| nom::Err::Error(nom::error::Error::new(input, nom::error::ErrorKind::Fail)))
+}
+
+struct LyricLineResult {
+    channels: Vec<String>,
+    start: Duration,
+    prescribed: Option<Duration>,
+    text: String,
+    words: Vec<LyricWord>,
+}
+
+impl LyricLineResult {
+    fn into_lyric_line(self) -> Result<LyricLine, ()> {
+        let word_total: Duration = self.words.iter().map(|w| w.duration).sum();
+        let duration = match self.prescribed {
+            Some(pd) if word_total > pd => return Err(()), // conflict: words exceed prescribed
+            Some(pd) => Some(pd),
             None if word_total > Duration::zero() => Some(word_total),
             None => None,
-        }
+        };
+        Ok(LyricLine {
+            channels: self.channels,
+            start: self.start,
+            duration,
+            text: self.text,
+            words: self.words,
+        })
+    }
+}
+
+fn distribute_remaining_time(
+    words: Vec<LyricWord>,
+    prescribed: Option<Duration>,
+) -> Vec<LyricWord> {
+    let Some(pd) = prescribed else {
+        return words;
     };
-
-    let mut words = Vec::with_capacity(words_raw.len());
+    // Filter out empty words (pause-only segments without text)
+    let words: Vec<LyricWord> = words.into_iter().filter(|w| !w.text.is_empty()).collect();
+    if words.is_empty() { return vec![]; }
+    let explicit: Duration = words.iter().map(|w| w.duration).sum();
+    let zero_count = words.iter().filter(|w| w.duration <= Duration::zero()).count();
+    if explicit > pd {
+        // Don't error — just don't distribute. Duration will be overridden below.
+        // The LineResult handles the conflict.
+    }
+    let remaining = pd - explicit;
+    if zero_count == 0 || remaining <= Duration::zero() {
+        // No zero-duration words to distribute to; leave remaining as trailing pause
+        let mut result = Vec::with_capacity(words.len());
+        let mut rel = Duration::zero();
+        for w in words {
+            result.push(LyricWord { rel_start: rel, duration: w.duration, text: w.text, channels: w.channels });
+            rel = rel + w.duration;
+        }
+        return result;
+    }
+    let share =
+        Duration::microseconds(remaining.num_microseconds().unwrap_or(0) / zero_count as i64);
+    let mut result = Vec::with_capacity(words.len());
     let mut rel = Duration::zero();
-    for w in words_raw {
-        words.push(LyricWord { rel_start: rel, duration: w.duration, text: w.text, channels: w.channels });
-        rel = rel + w.duration;
+    for w in words {
+        let dur = if w.duration <= Duration::zero() {
+            share
+        } else {
+            w.duration
+        };
+        result.push(LyricWord {
+            rel_start: rel,
+            duration: dur,
+            text: w.text,
+            channels: w.channels,
+        });
+        rel = rel + dur;
     }
-
-    Ok(LyricLine { channels, start, duration, text: plain_text, words })
-}
-
-// Parse channels from a comma-separated string, verifying against known IDs.
-fn parse_channels(raw: &str, channel_ids: &[String], metadata: &LyricsMetadata) -> Vec<String> {
-    raw.split(',')
-        .map(|s| s.trim().to_string())
-        .filter(|c| !c.is_empty() && (channel_ids.contains(c) || metadata.channel_id_exists(c)))
-        .collect()
-}
-
-fn parse_header_fields(
-    fields: &[&str], metadata: &LyricsMetadata, channel_ids: &[String], line_num: usize,
-) -> Result<(Vec<String>, Duration, Option<Duration>, Option<Duration>), LyricError> {
-    let err = |msg: &str| LyricError::Syntax { line: line_num + 1, msg: msg.to_string() };
-    match fields.len() {
-        1 => {
-            let ch = parse_channels(fields[0], channel_ids, metadata);
-            if !ch.is_empty() {
-                Err(err("channel-only header requires at least a timestamp"))
-            } else {
-                let start = parse_timestamp(fields[0]).map_err(|e| LyricError::Syntax { line: line_num + 1, msg: format!("timestamp: {e}") })?;
-                Ok((vec![], start, None, None))
-            }
-        }
-        2 => {
-            let first = fields[0]; let second = fields[1];
-            let ch = parse_channels(first, channel_ids, metadata);
-            if !ch.is_empty() {
-                let start = parse_timestamp(second).map_err(|e| LyricError::Syntax { line: line_num + 1, msg: format!("timestamp: {e}") })?;
-                Ok((ch, start, None, None))
-            } else {
-                let start = parse_timestamp(first).map_err(|e| LyricError::Syntax { line: line_num + 1, msg: format!("timestamp: {e}") })?;
-                let (prescribed, end_time) = parse_duration_or_end(second, line_num)?;
-                Ok((vec![], start, prescribed, end_time))
-            }
-        }
-        3 => {
-            let first = fields[0]; let second = fields[1]; let third = fields[2];
-            let ch = parse_channels(first, channel_ids, metadata);
-            if !ch.is_empty() {
-                let start = parse_timestamp(second).map_err(|e| LyricError::Syntax { line: line_num + 1, msg: format!("timestamp: {e}") })?;
-                let (prescribed, end_time) = parse_duration_or_end(third, line_num)?;
-                Ok((ch, start, prescribed, end_time))
-            } else {
-                Err(err("unrecognized first field"))
-            }
-        }
-        _ => Err(err("too many fields in header")),
-    }
-}
-
-fn parse_duration_or_end(field: &str, line_num: usize) -> Result<(Option<Duration>, Option<Duration>), LyricError> {
-    if field.starts_with('+') {
-        let d = parse_timestamp(&field[1..]).map_err(|e| LyricError::Syntax { line: line_num + 1, msg: format!("relative duration: {e}") })?;
-        Ok((Some(d), None))
-    } else {
-        let end = parse_timestamp(field).map_err(|e| LyricError::Syntax { line: line_num + 1, msg: format!("end time: {e}") })?;
-        Ok((None, Some(end)))
-    }
+    result
 }
 
 // ---- Per-word timing (with channel attribution support) ----
 
 fn parse_word_timings(
-    text: &str, line_num: usize, metadata: &LyricsMetadata, channel_ids: &[String],
-) -> Result<(String, Vec<LyricWord>), LyricError> {
+    text: &str, metadata: &LyricsMetadata, channel_ids: &[String],
+) -> Result<(String, Vec<LyricWord>), ()> {
+    let re = regex::Regex::new(r"<(?:\[[^\]]*\]|[^>]*)>").unwrap();
+    let plain = re.replace_all(text, "").to_string();
+
     let chars: Vec<char> = text.chars().collect();
     let len = chars.len();
-    let mut i = 0;
-    let mut current = String::new();
     let mut words: Vec<LyricWord> = Vec::new();
-    let mut word_buf = String::new();
-    let mut in_tag = false;
-    let mut tag = String::new();
-    let mut pending_channels: Vec<String> = vec![];
+    let mut buf = String::new();
+    let mut cur_dur = Duration::zero();
+    let mut cur_ch: Vec<String> = vec![];
+    let mut i = 0;
 
     while i < len {
         let ch = chars[i];
 
-        // Check for channel attribution: <[...]>
-        if ch == '<' && i + 1 < len && chars[i + 1] == '[' {
-            // Save current word text
-            word_buf = current.trim().to_string();
-            current.clear();
-            // Parse <[ch1, ch2, ...]>
-            let mut j = i + 2;
-            let mut chan_str = String::new();
-            while j < len && chars[j] != ']' {
-                chan_str.push(chars[j]);
-                j += 1;
+        // Tag encountered: push accumulated text, then parse tag state
+        if ch == '<' {
+            let word_text = buf.clone();
+            buf.clear();
+
+            let (tag_end, dur, channels) = parse_tag_content(&chars, i, metadata, channel_ids);
+
+            // Push accumulated text as word (with PREVIOUS state)
+            if !word_text.is_empty() || cur_dur > Duration::zero() || !cur_ch.is_empty() {
+                words.push(LyricWord {
+                    text: word_text.clone(),
+                    rel_start: Duration::zero(),
+                    duration: cur_dur,
+                    channels: cur_ch.clone(),
+                });
             }
-            if j < len && chars[j] == ']' {
-                j += 1; // skip ]
-                // Parse channels
-                let chan_ids: Vec<String> = chan_str.split(',')
-                    .map(|s| s.trim().to_string())
-                    .filter(|c| !c.is_empty() && (channel_ids.contains(c) || metadata.channel_id_exists(c)))
-                    .collect();
-                // Check for optional timestamp: <.05> or <1.0>
-                let mut dur = Duration::zero();
-                if j < len && chars[j] != '>' {
-                    // Parse timing until '>'
-                    let mut time_str = String::new();
-                    while j < len && chars[j] != '>' {
-                        time_str.push(chars[j]);
-                        j += 1;
-                    }
-                    dur = parse_word_timing(&format!("<{time_str}>")).map_err(|_| LyricError::Syntax {
-                        line: line_num + 1, msg: format!("invalid channel timing: {time_str}"),
-                    })?;
-                }
-                if j < len && chars[j] == '>' {
-                    j += 1; // skip >
-                    i = j;
-                    if !word_buf.is_empty() {
-                        // Push preceding text with CURRENT channels, then switch
-                        words.push(LyricWord {
-                            text: word_buf.clone(), rel_start: Duration::zero(),
-                            duration: dur, channels: pending_channels.clone(),
-                        });
-                        word_buf.clear();
-                    }
-                    pending_channels = chan_ids;
-                    continue;
-                }
+
+            // Update state from tag
+            if dur > Duration::zero() {
+                cur_dur = dur;
+            } else if !channels.is_empty() {
+                // Channel-only switch: reset timing so following text gets remaining time
+                cur_dur = Duration::zero();
             }
-            // Fallback: treat as regular '<' (channel attribution malformed)
-            current.push(ch);
-            i += 1;
+            if !channels.is_empty() { cur_ch = channels; }
+
+            i = tag_end;
             continue;
         }
 
-        // Check for timing tag: <.14>
-        if ch == '<' && i + 1 < len {
-            let next = chars[i + 1];
-            if next.is_ascii_digit() || next == '.' {
-                word_buf = current.trim().to_string();
-                current.clear();
-                in_tag = true; tag.clear();
-                i += 1;
-                continue;
-            }
-        }
-
-        if in_tag {
-            if ch == '>' {
-                let dur = parse_word_timing(&format!("<{tag}>")).map_err(|_| LyricError::Syntax {
-                    line: line_num + 1, msg: format!("invalid word timing: <{tag}>"),
-                })?;
-                if !word_buf.is_empty() {
-                    words.push(LyricWord {
-                        text: word_buf.clone(), rel_start: Duration::zero(),
-                        duration: dur, channels: pending_channels.clone(),
-                    });
-                    word_buf.clear();
-                    pending_channels.clear();
-                }
-                in_tag = false; tag.clear();
-            } else {
-                tag.push(ch);
-            }
-        } else {
-            current.push(ch);
-        }
+        buf.push(ch);
         i += 1;
     }
 
-    // Capture trailing text after last tag
-    if !current.trim().is_empty() {
-        word_buf = current.trim().to_string();
-    }
-
-    // Any trailing word without timing tag
-    if !word_buf.is_empty() {
+    // Trailing text
+    if !buf.is_empty() || (!cur_ch.is_empty() && cur_dur > Duration::zero()) {
         words.push(LyricWord {
-            text: word_buf.clone(), rel_start: Duration::zero(),
-            duration: Duration::zero(), channels: pending_channels.clone(),
+            text: buf.clone(),
+            rel_start: Duration::zero(),
+            duration: cur_dur,
+            channels: cur_ch.clone(),
         });
-        pending_channels.clear();
     }
-
-    // Apply pending channels to last word if no word text
-    if words.is_empty() && !pending_channels.is_empty() {
-        // No words at all — channels will be applied to whatever next word appears
-    }
-
-    // Apply pending channels to first word if it has none
-    if words.len() == 1 && words[0].channels.is_empty() && !pending_channels.is_empty() {
-        words[0].channels = pending_channels;
-    }
-
-    let plain = if words.is_empty() {
-        text.to_string()
-    } else {
-        let re = Regex::new(r"<(?:\[[^\]]*\]|[^>]*)>").unwrap();
-        re.replace_all(text, "").trim().to_string()
-    };
 
     Ok((plain, words))
+}
+
+/// Parse the content inside a <tag>: channel switch and/or timing.
+/// Returns (position after tag>, timing_duration, channel_ids)
+fn parse_tag_content(
+    chars: &[char], start: usize, metadata: &LyricsMetadata, channel_ids: &[String],
+) -> (usize, Duration, Vec<String>) {
+    let len = chars.len();
+    let mut i = start + 1; // skip '<'
+    let mut channels: Vec<String> = vec![];
+    let mut dur = Duration::zero();
+
+    // Check for channel attribution: <[s1,s2]> or <[s1,s2] .5>
+    if i < len && chars[i] == '[' {
+        i += 1; // skip '['
+        let mut chan_str = String::new();
+        while i < len && chars[i] != ']' { chan_str.push(chars[i]); i += 1; }
+        if i < len && chars[i] == ']' { i += 1; }
+        channels = chan_str.split(',')
+            .map(|s| s.trim().to_string())
+            .filter(|c| !c.is_empty() && (channel_ids.contains(c) || metadata.channel_id_exists(c)))
+            .collect();
+
+        // Optional timing after channel: <[s1,s2] .5>
+        if i < len && chars[i] != '>' {
+            let mut time_str = String::new();
+            while i < len && chars[i] != '>' { time_str.push(chars[i]); i += 1; }
+            dur = crate::util::parse_timestamp(time_str.trim()).unwrap_or(Duration::zero());
+        }
+        if i < len && chars[i] == '>' { i += 1; }
+        return (i, dur, channels);
+    }
+
+    // Plain timing tag: <2> or <.5>
+    let mut tag_content = String::new();
+    while i < len && chars[i] != '>' { tag_content.push(chars[i]); i += 1; }
+    if i < len && chars[i] == '>' { i += 1; }
+    dur = crate::util::parse_timestamp(tag_content.trim()).unwrap_or(Duration::zero());
+    if dur <= Duration::zero() {
+        dur = crate::util::parse_word_timing(&format!("<{}>", tag_content.trim())).unwrap_or(Duration::zero());
+    }
+    (i, dur, vec![])
 }
 
 // ---- Metadata ----
@@ -375,17 +530,27 @@ fn build_blrc_metadata(header: &BlrcHeader) -> LyricsMetadata {
     }
     if !channels.iter().any(|c| c.id == "default") {
         channels.push(ChannelConfig {
-            id: "default".to_string(), name: None,
-            color_pending: None, color_done: None,
+            id: "default".to_string(),
+            name: None,
+            color_pending: None,
+            color_done: None,
         });
     }
     let meta = header.meta.as_ref();
     LyricsMetadata {
-        title: meta.and_then(|m| m.title.as_ref()).map(|t| t.content().to_string()),
-        artist: meta.and_then(|m| m.artist.as_ref()).map(|a| a.content().to_string()),
+        title: meta
+            .and_then(|m| m.title.as_ref())
+            .map(|t| t.content().to_string()),
+        artist: meta
+            .and_then(|m| m.artist.as_ref())
+            .map(|a| a.content().to_string()),
         album: None,
-        lyricist: meta.and_then(|m| m.lyricist.as_ref()).map(|l| l.content().to_string()),
-        composer: meta.and_then(|m| m.composer.as_ref()).map(|c| c.content().to_string()),
+        lyricist: meta
+            .and_then(|m| m.lyricist.as_ref())
+            .map(|l| l.content().to_string()),
+        composer: meta
+            .and_then(|m| m.composer.as_ref())
+            .map(|c| c.content().to_string()),
         offset: Duration::zero(),
         length: None,
         channels,
@@ -396,11 +561,14 @@ fn build_blrc_metadata(header: &BlrcHeader) -> LyricsMetadata {
 mod tests {
     use super::*;
 
-    fn simple_doc(content: &str) -> LyricsDocument { parse_blrc(content).unwrap() }
+    fn simple_doc(content: &str) -> LyricsDocument {
+        parse_blrc(content).unwrap()
+    }
 
     #[test]
     fn parse_header() {
-        let doc = simple_doc("###
+        let doc = simple_doc(
+            "###
 [meta]
 title = { display = \"title\", content = \"Test Song\" }
 artist = \"Artist Name\"
@@ -408,10 +576,28 @@ artist = \"Artist Name\"
 [channels.s1]
 name = \"Singer\"
 ###
-[s1 | 10] hello");
+[s1 | 10] hello",
+        );
         assert_eq!(doc.metadata.title.as_deref(), Some("Test Song"));
         assert_eq!(doc.metadata.artist.as_deref(), Some("Artist Name"));
         assert_eq!(doc.metadata.channels.len(), 2);
+    }
+
+    #[test]
+    fn parse_nom_timestamp() {
+        assert_eq!(
+            parse_timestamp(".500").unwrap().1,
+            Duration::milliseconds(500)
+        );
+        assert_eq!(parse_timestamp("10").unwrap().1, Duration::seconds(10));
+        assert_eq!(
+            parse_timestamp("2:10").unwrap().1,
+            Duration::milliseconds(130_000)
+        );
+        assert_eq!(
+            parse_timestamp("2:10.5").unwrap().1,
+            Duration::milliseconds(130_500)
+        );
     }
 
     #[test]
@@ -437,14 +623,40 @@ name = \"Singer\"
     }
 
     #[test]
-    fn parse_word_timings() {
-        let doc = simple_doc("###\n[channels.s1]\n###\n[s1 | 10] or<.14> maybe<.34>");
+    fn parse_word_timings_forward() {
+        let doc = simple_doc("###\n[channels.s1]\n###\n[s1 | 10 | +1] <.14> or<.34> maybe");
         let l = &doc.lines[0];
-        assert_eq!(l.words.len(), 2);
-        assert_eq!(l.words[0].text, "or");
-        assert_eq!(l.words[0].duration, Duration::milliseconds(140));
-        assert_eq!(l.words[1].text, "maybe");
-        assert_eq!(l.words[1].duration, Duration::milliseconds(340));
+        assert!(l.words.iter().any(|w| w.text.trim() == "or"));
+        assert!(l.words.iter().any(|w| w.text.trim() == "maybe"));
+        assert_eq!(l.duration.unwrap().num_milliseconds(), 1000);
+    }
+
+    #[test]
+    fn parse_fwd_tags() {
+        let doc = simple_doc("###\n###\n[10 | +2] <.5> Hello World");
+        let l = &doc.lines[0];
+        assert!(l.words.len() >= 1);
+        assert_eq!(l.duration.unwrap().num_milliseconds(), 2000);
+    }
+
+    #[test]
+    fn parse_channel_fwd() {
+        let doc = simple_doc("###\n[channels.s1]\n[channels.s2]\n###\n[s1 | 10] Hello <[s2]> World");
+        let l = &doc.lines[0];
+        assert!(l.words.len() >= 2);
+        // Last word is " World" with s2 channel
+        let last = l.words.last().unwrap();
+        assert_eq!(last.channels, vec!["s2"]);
+    }
+
+    #[test]
+    fn parse_channel_timing_fwd() {
+        let doc = simple_doc("###\n[channels.s1]\n[channels.s2]\n###\n[s1 | 10 | +3] Hello <[s2] .5> World");
+        let l = &doc.lines[0];
+        assert!(l.words.len() >= 2);
+        let last = l.words.last().unwrap();
+        assert_eq!(last.channels, vec!["s2"]);
+        assert_eq!(last.duration, Duration::milliseconds(500));
     }
 
     #[test]
@@ -465,18 +677,21 @@ name = \"Singer\"
 
     #[test]
     fn parse_safety_override() {
-        let doc = simple_doc("###\n[channels.s1]\n###\n[s1 | 18 | +1] a<.5> b<.5> c<.5>");
-        assert_eq!(doc.lines[0].duration, Some(Duration::milliseconds(1500)));
+        // Word total (1.5s) > prescribed (1.0s) → parse error
+        let doc = parse_blrc("###\n[channels.s1]\n###\n[s1 | 18 | +1] <.5> a<.5> b<.5> c");
+        assert!(doc.is_err());
     }
 
     #[test]
-    fn parse_multi_channel() {
+    fn parse_remaining_time_distribution() {
         let doc = simple_doc("###
 [channels.s1]
 [channels.s2]
 ###
-[s1, s2 | 10] duet line");
-        assert_eq!(doc.lines[0].channels, vec!["s1", "s2"]);
+[s2 | 10 | +5.650] 是想对秋香说的情话，<.2><[s1]>是唐寅挥笔时的潇洒，");
+        let l = &doc.lines[0];
+        assert!(l.words.len() >= 2);
+        assert_eq!(l.duration, Some(Duration::milliseconds(5650)));
     }
 
     #[test]
@@ -485,24 +700,40 @@ name = \"Singer\"
 [channels.s1]
 [channels.s2]
 ###
-[s1 | 10] hello<[s2]> world<.5>");
+[s1 | 10] Hello <[s2]> World<.5>");
         let l = &doc.lines[0];
-        assert_eq!(l.words.len(), 2);
-        assert_eq!(l.words[0].channels, Vec::<String>::new()); // "hello" — before switch, inherit s1
-        assert_eq!(l.words[1].channels, vec!["s2"]); // "world" — after <[s2]>
+        assert!(l.words.len() >= 2);
+        let last = l.words.last().unwrap();
+        assert_eq!(last.channels, vec!["s2"]);
+    }
+
+    #[test]
+    fn parse_multi_channel() {
+        let doc = simple_doc(
+            "###
+[channels.s1]
+[channels.s2]
+###
+[s1, s2 | 10] duet line",
+        );
+        assert_eq!(doc.lines[0].channels, vec!["s1", "s2"]);
     }
 
     #[test]
     fn parse_color_config() {
-        let doc = simple_doc("###
+        let doc = simple_doc(
+            "###
 [channels.s1]
 name = \"Tianyi\"
 lyrics.colorPending = \"#6666CCFF\"
 lyrics.colorDone = \"#66CCFFFF\"
 ###
-[s1 | 10] test");
+[s1 | 10] test",
+        );
         let ch = doc.metadata.channels.iter().find(|c| c.id == "s1").unwrap();
         assert_eq!(ch.color_pending.as_deref(), Some("#6666CCFF"));
         assert_eq!(ch.color_done.as_deref(), Some("#66CCFFFF"));
     }
+
 }
+

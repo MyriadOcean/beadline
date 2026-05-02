@@ -131,10 +131,30 @@ extension LyricsDocumentExt on LyricsDocument {
     return null;
   }
 
-  /// Returns the line after [line] in the sorted list, or null if [line] is last.
-  LyricLine? lineAfter(LyricLine line) {
-    final idx = lines.indexOf(line);
-    if (idx < 0 || idx >= lines.length - 1) return null;
-    return lines[idx + 1];
+  /// Returns all lines where `start <= position < start + duration` (active).
+  /// Falls back to `start <= position` if no duration is set.
+  List<LyricLine> getActiveLines(Duration position) {
+    final adj = position + metadata.offset;
+    final result = <LyricLine>[];
+    for (final line in lines) {
+      final lineEnd = line.start + (line.duration ?? const Duration(seconds: 5));
+      if (line.start <= adj && adj < lineEnd) {
+        result.add(line);
+      }
+    }
+    return result;
+  }
+
+  /// Returns lines starting within [lookahead] seconds from [position].
+  List<LyricLine> getUpcomingLines(Duration position, {int lookaheadSeconds = 8}) {
+    final adj = position + metadata.offset;
+    final cutoff = adj + Duration(seconds: lookaheadSeconds);
+    final result = <LyricLine>[];
+    for (final line in lines) {
+      if (line.start > adj && line.start <= cutoff) {
+        result.add(line);
+      }
+    }
+    return result;
   }
 }

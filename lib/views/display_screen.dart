@@ -362,7 +362,6 @@ class _DisplayScreenState extends State<DisplayScreen> {
         child: ScreenLyricsWidget(
           lyrics: lyrics,
           position: lyricsPosition,
-          ktvStyle: widget.ktvMode,
           enableProgress: widget.enableProgress,
         ),
       ),
