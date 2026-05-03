@@ -4,15 +4,15 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-thiserror = "2"
-serde = { version = "1", features = ["derive"] }
+thiserror = { workspace = true }
+serde = { workspace = true }
+chrono = { workspace = true }
 toml = "0.8"
 regex = "1"
-nom = "7"
-chrono = { version = "0.4", features = ["serde"] }
+nom = "8"
 
 [dev-dependencies]
-proptest = "1"
+proptest = { workspace = true }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

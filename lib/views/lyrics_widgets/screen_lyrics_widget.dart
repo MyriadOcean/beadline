@@ -146,7 +146,6 @@ class ScreenLyricsWidget extends StatelessWidget {
             pendingCol: pendingCol,
             fontSize: fontSize,
             alignment: alignment,
-            maxWidth: 800,
           ),
         ),
       ],

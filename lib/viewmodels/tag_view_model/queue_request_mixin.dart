@@ -17,7 +17,8 @@ mixin QueueRequestMixin on TagViewModelBase {
   Future<bool> requestSong(String songUnitId) async {
     try {
       errorValue = null;
-      final songUnit = await libraryRepository.getSongUnit(songUnitId);
+      // Use helper to check both local and remote sources
+      final songUnit = await getSongUnitFromLocalOrRemote(songUnitId);
       if (songUnit == null) {
         errorValue = 'Song Unit not found';
         notifyListeners();

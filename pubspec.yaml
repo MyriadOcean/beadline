@@ -87,7 +87,7 @@ dependencies:
   slang_flutter: ^4.4.0
   ffi_beadline:
     path: rust_builder
-  flutter_rust_bridge: 2.11.1
+  flutter_rust_bridge: 2.12.0
 
 
 dev_dependencies:
@@ -112,6 +112,7 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
+  fake_async: any
 flutter:
 
   # The following line ensures that the Material Icons font is

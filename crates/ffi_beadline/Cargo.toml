@@ -1,4 +1,4 @@
-﻿[package]
+[package]
 name = "ffi_beadline"
 version = "0.1.0"
 edition = "2021"
@@ -10,23 +10,20 @@ crate-type = ["cdylib", "staticlib", "lib"]
 beadline-core = { path = "../beadline-core" }
 beadline-tags = { path = "../beadline-tags" }
 beadline-lyrics = { path = "../beadline-lyrics" }
-chrono = "0.4"
+chrono = { workspace = true }
+sea-orm = { workspace = true, features = ["sqlx-sqlite", "runtime-tokio"] }
+serde_json = { workspace = true }
+tokio = { workspace = true }
 
-flutter_rust_bridge = { version = "=2.11.1", features = ["chrono"] }
+flutter_rust_bridge = { version = "=2.12.0", features = ["chrono"] }
 log = "0.4"
 lofty = "0.22"
-sea-orm = { version = "1.1", features = ["sqlx-sqlite", "runtime-tokio"] }
-serde_json = "1"
-tokio = { version = "1", features = ["sync"] }
 
 [features]
-# Used to skip compiling frb_generated.rs during testing (stale until FRB codegen runs)
 skip_frb = []
 
 [dev-dependencies]
-proptest = "1"
+proptest = { workspace = true }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
-
-

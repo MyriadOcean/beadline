@@ -338,6 +338,9 @@ class EntryPointFileService {
         path = '$provider:$resourceId';
         metadata['provider'] = provider;
         metadata['resourceId'] = resourceId;
+      case RemoteSourceOrigin(proxyUrl: final proxyUrl):
+        originType = 'remote';
+        path = proxyUrl;
     }
 
     // Add type-specific metadata

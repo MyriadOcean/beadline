@@ -10,6 +10,7 @@ import '../../repositories/settings_repository.dart';
 import '../../repositories/tag_repository.dart';
 import '../../services/audio_discovery_service.dart';
 import '../../services/configuration_migration_service.dart';
+import '../../services/connection_manager.dart';
 import '../../services/discovery_service.dart';
 import '../../services/entry_point_file_service.dart';
 import '../../services/file_system_watcher.dart';
@@ -20,12 +21,23 @@ import '../../services/online_source_provider.dart';
 import '../../services/path_resolver.dart';
 import '../../services/permission_service.dart';
 import '../../services/platform_media_player.dart';
+import '../../services/playback_sync_manager.dart';
 import '../../services/player_engine.dart';
+import '../../services/remote_song_download_service.dart';
+import '../../services/room_service.dart';
+import '../../services/shared_queue_manager.dart';
+import '../../services/sharing_client.dart';
+import '../../services/sharing_discovery_service.dart';
+import '../../services/sharing_server.dart';
+import '../../services/sharing_settings_manager.dart';
+import '../../services/union_library_aggregator.dart';
 import '../../services/video_audio_extraction_service.dart';
 import '../../viewmodels/library_view_model.dart';
 import '../../viewmodels/player_view_model.dart';
+import '../../viewmodels/room_view_model.dart';
 import '../../viewmodels/search_view_model.dart';
 import '../../viewmodels/settings_view_model.dart';
+import '../../viewmodels/sharing_view_model.dart';
 import '../../viewmodels/tag_view_model.dart';
 
 /// Global service locator instance for dependency injection
@@ -119,12 +131,61 @@ Future<void> setupServiceLocator() async {
     ..registerLazySingleton<VideoAudioExtractionService>(
       VideoAudioExtractionService.new,
     )
+    ..registerLazySingleton<RemoteSongDownloadService>(
+      () => RemoteSongDownloadService(
+        libraryRepository: getIt<LibraryRepository>(),
+      ),
+    )
+    // Sharing services
+    ..registerLazySingleton<SharingSettingsManager>(
+      () => SharingSettingsManager(getIt<SettingsStorage>()),
+    )
+    ..registerLazySingleton<ConnectionManager>(ConnectionManager.new)
+    ..registerLazySingleton<SharingDiscoveryService>(
+      SharingDiscoveryService.new,
+    )
+    ..registerLazySingleton<SharingServer>(
+      () => SharingServer(
+        settingsManager: getIt<SharingSettingsManager>(),
+        catalogProvider: () async {
+          final repo = getIt<LibraryRepository>();
+          try {
+            return await repo.getAllSongUnits();
+          } catch (_) {
+            return [];
+          }
+        },
+      ),
+    )
+    ..registerLazySingleton<SharingClient>(
+      () => SharingClient(
+        connectionManager: getIt<ConnectionManager>(),
+      ),
+    )
+    ..registerLazySingleton<SharedQueueManager>(SharedQueueManager.new)
+    ..registerLazySingleton<PlaybackSyncManager>(PlaybackSyncManager.new)
+    ..registerLazySingleton<UnionLibraryAggregator>(
+      UnionLibraryAggregator.new,
+    )
+    // Room service
+    ..registerLazySingleton<RoomService>(
+      () => RoomService(
+        sharingServer: getIt<SharingServer>(),
+        sharingClient: getIt<SharingClient>(),
+        discoveryService: getIt<SharingDiscoveryService>(),
+      ),
+      dispose: (service) => service.dispose(),
+    )
     // ViewModel dependencies
-    // Note: LibraryViewModel, PlayerViewModel, and TagViewModel are singletons
-    // because they manage shared state that must persist across navigation and
-    // be accessible from notification callbacks (same instance everywhere).
-    // SearchViewModel and SettingsViewModel are factories — they can be recreated
-    // without losing important state.
+    // Note: LibraryViewModel, PlayerViewModel, RoomViewModel, and TagViewModel
+    // are singletons because they manage shared state that must persist across
+    // navigation and be accessible from notification callbacks (same instance
+    // everywhere). SearchViewModel and SettingsViewModel are factories.
+    ..registerLazySingleton<RoomViewModel>(
+      () => RoomViewModel(
+        roomService: getIt<RoomService>(),
+      ),
+    )
     ..registerLazySingleton<LibraryViewModel>(
       () => LibraryViewModel(
         libraryRepository: getIt<LibraryRepository>(),
@@ -155,42 +216,69 @@ Future<void> setupServiceLocator() async {
         libraryRepository: getIt<LibraryRepository>(),
         settingsRepository: getIt<SettingsRepository>(),
         playbackStateStorage: getIt<PlaybackStateStorage>(),
+        sharingClient: getIt<SharingClient>(),
       ),
     )
     ..registerLazySingleton<SettingsViewModel>(
       () => SettingsViewModel(
         settingsRepository: getIt<SettingsRepository>(),
+        roomViewModel: getIt<RoomViewModel>(),
         migrationService: getIt<ConfigurationMigrationService>(),
         onlineProviderRegistry: getIt<OnlineSourceProviderRegistry>(),
+      ),
+    )
+    ..registerLazySingleton<SharingViewModel>(
+      () => SharingViewModel(
+        server: getIt<SharingServer>(),
+        client: getIt<SharingClient>(),
+        sharedQueueManager: getIt<SharedQueueManager>(),
+        syncManager: getIt<PlaybackSyncManager>(),
+        settingsManager: getIt<SharingSettingsManager>(),
+        discoveryService: getIt<SharingDiscoveryService>(),
       ),
     );
 
   // Initialize built-in tags (name, artist, album, time, duration, user)
   await getIt<TagRepository>().initializeBuiltInTags();
-
-  // Ensure default queue exists (skipped on first launch — caller must invoke
-  // ensureDefaultQueue() after the user selects their language)
-  final settingsRepo = getIt<SettingsRepository>();
-  final savedSettings = await settingsRepo.loadSettings();
-  if (savedSettings.languageCode != null) {
-    // Language already chosen on a previous launch — safe to create now
-    await ensureDefaultQueue();
-  }
 }
 
 /// Create the default queue if it doesn't exist yet.
-/// Must be called after the locale is set to the user's chosen language.
+/// Must be called after the locale is set to the user's chosen language
+/// AND after RoomViewModel is initialized from persisted settings.
 Future<void> ensureDefaultQueue() async {
-  final settingsRepo = getIt<SettingsRepository>();
   final tagRepo = getIt<TagRepository>();
-  final activeQueueId = await settingsRepo.getActiveQueueId();
-  final activeQueue = await tagRepo.getTag(activeQueueId);
-  if (activeQueue == null) {
+  final roomViewModel = getIt<RoomViewModel>();
+  final settingsRepo = getIt<SettingsRepository>();
+  final activeQueueId = roomViewModel.effectiveSettings.activeQueueId;
+
+  if (activeQueueId == null) {
+    // No active queue set in room settings — create default.
     final defaultQueue = await tagRepo.createCollection(
       t.queue.title,
       isQueue: true,
     );
+    await roomViewModel.updateRoomSettings(
+      roomViewModel.effectiveSettings.copyWith(
+        activeQueueId: defaultQueue.id,
+      ),
+    );
+    // Persist to settings.json so it survives app restart.
     await settingsRepo.setActiveQueueId(defaultQueue.id);
+  } else {
+    // Verify the queue still exists in the database.
+    final activeQueue = await tagRepo.getTag(activeQueueId);
+    if (activeQueue == null) {
+      final defaultQueue = await tagRepo.createCollection(
+        t.queue.title,
+        isQueue: true,
+      );
+      await roomViewModel.updateRoomSettings(
+        roomViewModel.effectiveSettings.copyWith(
+          activeQueueId: defaultQueue.id,
+        ),
+      );
+      await settingsRepo.setActiveQueueId(defaultQueue.id);
+    }
   }
 }
 

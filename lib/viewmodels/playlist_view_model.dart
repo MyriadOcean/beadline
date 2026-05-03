@@ -97,7 +97,7 @@ class PlaylistViewModel extends ChangeNotifier {
     if (activeQueue == null) return;
 
     final updatedTag = activeQueue.copyWith(
-      metadata: updatedMetadata.copyWith(updatedAt: DateTime.now().toIso8601String()),
+      metadata: updatedMetadata.copyWith(updatedAt: DateTime.now()),
     );
 
     await _tagRepository.updateTag(updatedTag);

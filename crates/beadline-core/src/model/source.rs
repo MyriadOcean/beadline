@@ -20,6 +20,15 @@ pub enum SourceOrigin {
         #[serde(rename = "resourceId")]
         resource_id: String,
     },
+    #[serde(rename = "remote")]
+    Remote {
+        #[serde(rename = "proxyUrl")]
+        proxy_url: String,
+        #[serde(rename = "serverUrl")]
+        server_url: String,
+        #[serde(rename = "remoteSourceId")]
+        remote_source_id: String,
+    },
 }
 
 impl SourceOrigin {
@@ -249,6 +258,22 @@ mod tests {
         assert_eq!(json["type"], "api");
         assert_eq!(json["provider"], "netease");
         assert_eq!(json["resourceId"], "12345");
+        let back: SourceOrigin = serde_json::from_value(json).unwrap();
+        assert_eq!(origin, back);
+    }
+
+    #[test]
+    fn source_origin_remote_round_trip() {
+        let origin = SourceOrigin::Remote {
+            proxy_url: "http://192.168.1.10:8081/source/abc".to_string(),
+            server_url: "beadline://192.168.1.10:61173".to_string(),
+            remote_source_id: "src-001".to_string(),
+        };
+        let json = serde_json::to_value(&origin).unwrap();
+        assert_eq!(json["type"], "remote");
+        assert_eq!(json["proxyUrl"], "http://192.168.1.10:8081/source/abc");
+        assert_eq!(json["serverUrl"], "beadline://192.168.1.10:61173");
+        assert_eq!(json["remoteSourceId"], "src-001");
         let back: SourceOrigin = serde_json::from_value(json).unwrap();
         assert_eq!(origin, back);
     }

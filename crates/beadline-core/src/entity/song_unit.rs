@@ -1,4 +1,7 @@
+use chrono::{DateTime, Utc};
 use sea_orm::entity::prelude::*;
+
+type DateTimeUtc = DateTime<Utc>;
 
 #[derive(Clone, Debug, PartialEq, DeriveEntityModel)]
 #[sea_orm(table_name = "song_units")]
@@ -10,11 +13,11 @@ pub struct Model {
     pub preferences_json: String,
     pub hash: String,
     pub library_location_id: Option<String>,
-    pub is_temporary: i32, // 0 or 1
-    pub discovered_at: Option<i64>,
+    pub is_temporary: bool,
+    pub discovered_at: Option<DateTimeUtc>,
     pub original_file_path: Option<String>,
-    pub created_at: i64,
-    pub updated_at: i64,
+    pub created_at: DateTimeUtc,
+    pub updated_at: DateTimeUtc,
 }
 
 #[derive(Copy, Clone, Debug, EnumIter, DeriveRelation)]

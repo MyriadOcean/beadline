@@ -2,7 +2,7 @@
 // **Validates: Requirements 3.3**
 
 use proptest::prelude::*;
-
+use chrono::Utc;
 use beadline_core::hash::calculate_hash;
 use beadline_core::model::metadata::Metadata;
 use beadline_core::model::playback_preferences::PlaybackPreferences;
@@ -221,7 +221,7 @@ fn arb_song_unit() -> impl Strategy<Value = SongUnit> {
         arb_playback_preferences(),
         proptest::option::of(any::<String>()),
         any::<bool>(),
-        proptest::option::of(any::<i64>()),
+        proptest::option::of(Just(Utc::now())),
         proptest::option::of(any::<String>()),
     )
         .prop_map(

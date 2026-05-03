@@ -5,10 +5,8 @@
 library;
 
 import 'package:flutter/foundation.dart';
-import '../data/playback_state_storage.dart';
 import '../models/tag_extensions.dart';
 import '../repositories/library_repository.dart';
-import '../repositories/settings_repository.dart';
 import '../repositories/tag_repository.dart'
     show
         TagRepository,
@@ -64,6 +62,7 @@ class TagViewModel extends TagViewModelBase
     required super.libraryRepository,
     required super.settingsRepository,
     required super.playbackStateStorage,
+    super.sharingClient,
   }) {
     _setupListeners();
     _loadActiveQueue();

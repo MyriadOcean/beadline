@@ -2,19 +2,28 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
+import '../models/display_mode.dart';
+import '../models/lyrics_mode.dart';
 import '../models/online_provider_config.dart';
 import '../repositories/settings_repository.dart';
 import '../services/configuration_migration_service.dart';
 import '../services/online_source_provider.dart';
+import 'room_view_model.dart';
 
 /// ViewModel for application settings
-/// Handles settings loading, updating, and persistence
+/// Handles settings loading, updating, and persistence.
+///
+/// Room-scoped settings (lyrics, display, KTV, etc.) are delegated to
+/// [RoomViewModel]. Personal settings (theme, language, username, etc.)
+/// remain here.
 class SettingsViewModel extends ChangeNotifier {
   SettingsViewModel({
     required SettingsRepository settingsRepository,
+    required RoomViewModel roomViewModel,
     ConfigurationMigrationService? migrationService,
     OnlineSourceProviderRegistry? onlineProviderRegistry,
   }) : _settingsRepository = settingsRepository,
+       _roomViewModel = roomViewModel,
        _migrationService = migrationService,
        _onlineProviderRegistry = onlineProviderRegistry {
     _setupListeners();
@@ -22,6 +31,7 @@ class SettingsViewModel extends ChangeNotifier {
     _loadInitialSettings();
   }
   final SettingsRepository _settingsRepository;
+  final RoomViewModel _roomViewModel;
   final ConfigurationMigrationService? _migrationService;
   final OnlineSourceProviderRegistry? _onlineProviderRegistry;
 
@@ -61,20 +71,20 @@ class SettingsViewModel extends ChangeNotifier {
   /// Whether auto-discover audio files is enabled
   bool get autoDiscoverAudioFiles => _settings.autoDiscoverAudioFiles;
 
-  /// Current lyrics mode
-  LyricsMode get lyricsMode => _settings.lyricsMode;
+  /// Current lyrics mode (delegated to active room settings)
+  LyricsMode get lyricsMode => _roomViewModel.lyricsMode;
 
-  /// Current display mode
-  DisplayMode get displayMode => _settings.displayMode;
+  /// Current display mode (delegated to active room settings)
+  DisplayMode get displayMode => _roomViewModel.displayMode;
 
-  /// Whether KTV mode is enabled
-  bool get ktvMode => _settings.ktvMode;
+  /// Whether KTV mode is enabled (delegated to active room settings)
+  bool get ktvMode => _roomViewModel.ktvMode;
 
-  /// Whether simulated lyrics progress is enabled
-  bool get enableLyricsProgress => _settings.enableLyricsProgress;
+  /// Whether simulated lyrics progress is enabled (delegated to room settings)
+  bool get enableLyricsProgress => _roomViewModel.enableLyricsProgress;
 
-  /// Whether to hide the display panel
-  bool get hideDisplayPanel => _settings.hideDisplayPanel;
+  /// Whether to hide the display panel (delegated to room settings)
+  bool get hideDisplayPanel => _roomViewModel.hideDisplayPanel;
 
   /// Whether to use thumbnail as background in library
   bool get useThumbnailBackgroundInLibrary =>
@@ -238,14 +248,14 @@ class SettingsViewModel extends ChangeNotifier {
       _error = null;
 
       // If KTV mode is enabled, only allow screen mode
-      if (_settings.ktvMode &&
+      if (_roomViewModel.ktvMode &&
           (mode == LyricsMode.floating || mode == LyricsMode.rolling)) {
         _error = 'Only screen lyrics mode is allowed in KTV mode';
         notifyListeners();
         return;
       }
 
-      await _settingsRepository.setLyricsMode(mode);
+      await _roomViewModel.setLyricsMode(mode);
     } catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -256,7 +266,7 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> setDisplayMode(DisplayMode mode) async {
     try {
       _error = null;
-      await _settingsRepository.setDisplayMode(mode);
+      await _roomViewModel.setDisplayMode(mode);
     } catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -268,7 +278,7 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> setKtvMode(bool enabled) async {
     try {
       _error = null;
-      await _settingsRepository.setKtvMode(enabled);
+      await _roomViewModel.setKtvMode(enabled);
     } catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -279,7 +289,7 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> setEnableLyricsProgress(bool enabled) async {
     try {
       _error = null;
-      await _settingsRepository.setEnableLyricsProgress(enabled);
+      await _roomViewModel.setEnableLyricsProgress(enabled);
     } catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -290,7 +300,7 @@ class SettingsViewModel extends ChangeNotifier {
   Future<void> setHideDisplayPanel(bool enabled) async {
     try {
       _error = null;
-      await _settingsRepository.setHideDisplayPanel(enabled);
+      await _roomViewModel.setHideDisplayPanel(enabled);
     } catch (e) {
       _error = e.toString();
       notifyListeners();

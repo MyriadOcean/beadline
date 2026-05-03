@@ -116,22 +116,34 @@ pub async fn create_tag(
 
     let model = tag::ActiveModel {
         id: Set(id.clone()),
-        key: Set(key),
-        name: Set(value),
+        key: Set(key.clone()),
+        name: Set(value.clone()),
         tag_type: Set(tag_type_to_str(&TagType::User).to_owned()),
-        parent_id: Set(parent_id),
+        parent_id: Set(parent_id.clone()),
         include_children: Set(true),
         is_locked: Set(false),
         display_order: Set(0),
         playlist_metadata_json: Set(None),
         is_group: Set(false),
+        collection_id: Set(None),
     };
     tag::Entity::insert(model)
         .exec(conn)
         .await
         .map_err(|e| TagError::Database(e.into()))?;
-
-    get_tag(conn, &id).await?.ok_or_else(|| TagError::NotFound(id))
+    Ok(Tag {
+        id,
+        key,
+        name: value,
+        tag_type: TagType::User,
+        parent_id,
+        alias_names: vec![],
+        include_children: true,
+        is_group: false,
+        is_locked: false,
+        display_order: 0,
+        metadata: None,
+    })
 }
 
 /// Create a hierarchical tag path like "a/b/c", auto-creating parents.
@@ -180,6 +192,7 @@ async fn create_hierarchical_tag(
                 display_order: Set(0),
                 playlist_metadata_json: Set(None),
                 is_group: Set(false),
+                collection_id: Set(None),
             };
             tag::Entity::insert(model)
                 .exec(conn)
@@ -283,6 +296,7 @@ pub async fn update_tag(conn: &DatabaseConnection, tag: &Tag) -> Result<Tag, Tag
         display_order: Set(existing_model.display_order),
         playlist_metadata_json: Set(existing_model.playlist_metadata_json.clone()),
         is_group: Set(existing_model.is_group),
+        collection_id: Set(existing_model.collection_id.clone()),
     };
     tag::Entity::update(model)
         .exec(conn)

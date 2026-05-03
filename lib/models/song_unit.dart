@@ -57,6 +57,10 @@ class SongUnit {
   /// Used for deduplication during discovery scans.
   final String? originalFilePath;
 
+  /// Whether this Song Unit originated from a remote room.
+  bool get isRemote =>
+      libraryLocationId?.startsWith('remote:') ?? false;
+
   static DateTime? _dateTimeFromMillisOrNull(int? millis) =>
       millis != null ? DateTime.fromMillisecondsSinceEpoch(millis) : null;
 

@@ -8,6 +8,7 @@
 // **Validates: Requirements 4.3, 4.11**
 
 use proptest::prelude::*;
+use chrono::Utc;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
 };
@@ -255,7 +256,7 @@ fn arb_song_unit() -> impl Strategy<Value = SongUnit> {
         arb_playback_preferences(),
         proptest::option::of(arb_id()),
         any::<bool>(),
-        proptest::option::of(0..2_000_000_000_000i64),
+        proptest::option::of(Just(Utc::now())),
         proptest::option::of(arb_safe_string().prop_map(|s| format!("/path/{s}.mp3"))),
     )
         .prop_map(
@@ -366,7 +367,7 @@ proptest! {
                 tag_ids: new_tags.clone(),
                 library_location_id: su.library_location_id.clone(),
                 is_temporary: !su.is_temporary,
-                discovered_at: su.discovered_at.map(|d| d + 1000),
+                discovered_at: su.discovered_at.map(|d| d + chrono::Duration::milliseconds(1000)),
                 original_file_path: su.original_file_path.clone(),
             };
 

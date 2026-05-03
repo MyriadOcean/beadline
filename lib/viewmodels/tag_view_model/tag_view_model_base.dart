@@ -4,11 +4,13 @@ import 'package:beadline/viewmodels/tag_view_model.dart' show TagViewModel;
 import 'package:flutter/foundation.dart';
 import 'package:uuid/uuid.dart';
 import '../../data/playback_state_storage.dart';
+import '../../models/remote_song_unit.dart';
 import '../../models/song_unit.dart';
 import '../../models/tag_extensions.dart';
 import '../../repositories/library_repository.dart';
 import '../../repositories/settings_repository.dart';
 import '../../repositories/tag_repository.dart' show TagRepository, TagEvent;
+import '../../services/sharing_client.dart';
 import '../../views/player_control_panel.dart';
 import '../player_view_model.dart';
 import 'queue_display_item.dart';
@@ -23,6 +25,7 @@ abstract class TagViewModelBase extends ChangeNotifier {
     required LibraryRepository libraryRepository,
     required SettingsRepository settingsRepository,
     required PlaybackStateStorage playbackStateStorage,
+    this.sharingClient,
   })  : tagRepository = tagRepository,
         libraryRepository = libraryRepository,
         settingsRepository = settingsRepository,
@@ -44,6 +47,11 @@ abstract class TagViewModelBase extends ChangeNotifier {
   final Random random = Random();
   @protected
   final Uuid uuid = const Uuid();
+
+  /// Optional sharing client for accessing remote song units.
+  /// Set after construction when sharing is enabled.
+  @protected
+  final SharingClient? sharingClient;
 
   // ---------------------------------------------------------------------------
   // Player reference
@@ -184,7 +192,7 @@ abstract class TagViewModelBase extends ChangeNotifier {
   /// Update the active queue's metadata
   @protected
   Future<void> updateActiveQueue(TagMetadata updatedMetadata) async {
-    final updated = updatedMetadata.copyWith(updatedAt: DateTime.now().toIso8601String());
+    final updated = updatedMetadata.copyWith(updatedAt: DateTime.now());
     await tagRepository.updateCollectionMetadata(activeQueueIdValue, updated);
   }
 
@@ -233,6 +241,42 @@ abstract class TagViewModelBase extends ChangeNotifier {
   /// Set the PlayerViewModel reference for playing songs
   void setPlayerViewModel(PlayerViewModel pvm) {
     playerViewModel = pvm;
+  }
+
+  /// Get a SongUnit by ID from either local library or remote catalog.
+  ///
+  /// Checks the local library first, then falls back to the remote catalog
+  /// if a SharingClient is available and the ID matches a remote song unit.
+  /// Returns null if the song unit is not found in either location.
+  @protected
+  Future<SongUnit?> getSongUnitFromLocalOrRemote(String songUnitId) async {
+    // Try local library first
+    final localUnit = await libraryRepository.getSongUnit(songUnitId);
+    if (localUnit != null) return localUnit;
+
+    // Try remote catalog
+    if (sharingClient != null) {
+      final remoteCatalog = sharingClient!.remoteCatalog.value;
+      for (final remote in remoteCatalog) {
+        if (remote.id == songUnitId) {
+          return _remoteSongUnitToSongUnit(remote);
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /// Convert a RemoteSongUnit to a SongUnit.
+  SongUnit _remoteSongUnitToSongUnit(RemoteSongUnit remote) {
+    return SongUnit(
+      id: remote.id,
+      metadata: remote.metadata,
+      sources: remote.sources,
+      preferences: remote.preferences,
+      tagIds: remote.tagIds,
+      libraryLocationId: 'remote:${remote.originServerUrl}',
+    );
   }
 
   // ---------------------------------------------------------------------------

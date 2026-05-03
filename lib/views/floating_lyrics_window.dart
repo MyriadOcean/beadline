@@ -1,9 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import '../i18n/translations.g.dart';
-import '../services/desktop_window_manager.dart' as desktop;
 import '../models/lyrics_extensions.dart';
+import '../services/desktop_window_manager.dart' as desktop;
 
 /// Check if running on desktop platform
 bool get isDesktopPlatform {

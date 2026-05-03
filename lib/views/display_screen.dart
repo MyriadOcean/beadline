@@ -6,10 +6,11 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../i18n/translations.g.dart';
-import '../models/app_settings.dart';
+import '../models/display_mode.dart';
+import '../models/lyrics_extensions.dart';
+import '../models/lyrics_mode.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
-import '../models/lyrics_extensions.dart';
 import '../viewmodels/player_view_model.dart';
 import 'lyrics_widgets.dart' show RollingLyricsWidget, ScreenLyricsWidget;
 
@@ -257,6 +258,20 @@ class _DisplayScreenState extends State<DisplayScreen> {
 
       case ApiOrigin():
         imageWidget = _buildImageError(context, source);
+
+      case RemoteSourceOrigin(proxyUrl: final proxyUrl):
+        imageWidget = Image.network(
+          proxyUrl,
+          fit: BoxFit.contain,
+          loadingBuilder: (context, child, progress) {
+            if (progress == null) return child;
+
+            return const Center(
+              child: CircularProgressIndicator(color: Colors.white54),
+            );
+          },
+          errorBuilder: (_, _, _) => _buildImageError(context, source),
+        );
     }
 
     return Center(child: imageWidget);
@@ -380,6 +395,9 @@ class _DisplayScreenState extends State<DisplayScreen> {
 
       case ApiOrigin(provider: final provider):
         return provider;
+
+      case RemoteSourceOrigin(:final proxyUrl):
+        return Uri.parse(proxyUrl).pathSegments.lastOrNull ?? 'Remote';
     }
   }
 }

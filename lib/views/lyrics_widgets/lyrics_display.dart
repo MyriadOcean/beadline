@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
+
 import '../../models/lyrics_extensions.dart';
-import 'screen_lyrics_widget.dart';
 import 'rolling_lyrics_widget.dart';
+import 'screen_lyrics_widget.dart';
 
 /// Lyrics display mode enum.
 enum LyricsDisplayMode { off, screen, floating, rolling }

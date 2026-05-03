@@ -2,17 +2,17 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as p;
 import 'package:provider/provider.dart';
 
 import '../i18n/translations.g.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
 import '../src/rust/api/lyrics_api.dart';
-import 'blrc_editor.dart';
-import 'package:path/path.dart' as p;
 import '../viewmodels/library_view_model.dart';
 import '../viewmodels/settings_view_model.dart';
 import '../viewmodels/song_unit_editor_view_model.dart';
+import 'blrc_editor.dart';
 import 'song_unit_editor/metadata_section.dart';
 import 'song_unit_editor/source_list_section.dart';
 import 'song_unit_editor/source_with_validation.dart';

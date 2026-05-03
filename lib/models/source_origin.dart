@@ -15,6 +15,8 @@ sealed class SourceOrigin {
         return UrlOrigin.fromJson(json);
       case 'api':
         return ApiOrigin.fromJson(json);
+      case 'remote':
+        return RemoteSourceOrigin.fromJson(json);
       default:
         throw ArgumentError('Unknown SourceOrigin type: $type');
     }
@@ -95,4 +97,41 @@ class ApiOrigin extends SourceOrigin {
 
   @override
   int get hashCode => provider.hashCode ^ resourceId.hashCode;
+}
+
+/// Source from a remote Beadline server via Source Proxy
+@JsonSerializable()
+class RemoteSourceOrigin extends SourceOrigin {
+  const RemoteSourceOrigin(this.proxyUrl, this.serverUrl, this.remoteSourceId);
+
+  factory RemoteSourceOrigin.fromJson(Map<String, dynamic> json) =>
+      _$RemoteSourceOriginFromJson(json);
+
+  /// The HTTP URL to stream this source from the proxy.
+  final String proxyUrl;
+
+  /// The beadline:// URL of the originating server.
+  final String serverUrl;
+
+  /// The source ID on the remote server.
+  final String remoteSourceId;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': 'remote',
+    ..._$RemoteSourceOriginToJson(this),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RemoteSourceOrigin &&
+          runtimeType == other.runtimeType &&
+          proxyUrl == other.proxyUrl &&
+          serverUrl == other.serverUrl &&
+          remoteSourceId == other.remoteSourceId;
+
+  @override
+  int get hashCode =>
+      proxyUrl.hashCode ^ serverUrl.hashCode ^ remoteSourceId.hashCode;
 }

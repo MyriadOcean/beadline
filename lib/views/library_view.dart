@@ -9,12 +9,15 @@ import '../i18n/translations.g.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_item.dart';
 import '../models/library_location.dart';
+import '../models/sharing_session.dart' as sharing;
 import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
 import '../viewmodels/library_view_model.dart';
 import '../viewmodels/player_view_model.dart';
+import '../viewmodels/room_view_model.dart';
 import '../viewmodels/search_view_model.dart';
 import '../viewmodels/settings_view_model.dart';
+import '../viewmodels/sharing_view_model.dart';
 import '../viewmodels/tag_view_model.dart';
 import 'widgets/error_display.dart';
 import 'widgets/library_action_dialogs.dart';
@@ -185,8 +188,8 @@ class _LibraryViewState extends State<LibraryView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: _buildAppBar(context),
-      body: Consumer<LibraryViewModel>(
-        builder: (context, viewModel, child) {
+      body: Consumer2<LibraryViewModel, SharingViewModel>(
+        builder: (context, viewModel, sharingVM, child) {
           return Stack(
             children: [
               LoadingOverlay(
@@ -246,11 +249,13 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   Widget _buildContent(BuildContext context, LibraryViewModel viewModel) {
-    if (viewModel.error != null && viewModel.libraryItems.isEmpty) {
+    final allItems = _mergeRemoteItems(context, viewModel.libraryItems);
+
+    if (viewModel.error != null && allItems.isEmpty) {
       return _buildErrorState(context, viewModel);
     }
 
-    if (viewModel.libraryItems.isEmpty && !viewModel.isLoading) {
+    if (allItems.isEmpty && !viewModel.isLoading) {
       return _buildEmptyState(context);
     }
 
@@ -278,8 +283,8 @@ class _LibraryViewState extends State<LibraryView> {
           // Content
           Expanded(
             child: _isGridView
-                ? _buildGridView(context, viewModel)
-                : _buildListView(context, viewModel),
+                ? _buildGridView(context, viewModel, allItems)
+                : _buildListView(context, viewModel, allItems),
           ),
         ],
       ),
@@ -612,6 +617,27 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
+  List<LibraryItem> _mergeRemoteItems(BuildContext context, List<LibraryItem> localItems) {
+    try {
+      final sharingVM = context.read<SharingViewModel>();
+      if (sharingVM.connectionState != sharing.ConnectionState.connected) return localItems;
+      final remoteItems = sharingVM.remoteCatalog.map((remote) {
+        final songUnit = SongUnit(
+          id: remote.id,
+          metadata: remote.metadata,
+          sources: remote.sources,
+          preferences: remote.preferences,
+          tagIds: remote.tagIds,
+          libraryLocationId: 'remote:${remote.originServerUrl}',
+        );
+        return LibraryItem(songUnit);
+      }).toList();
+      return [...localItems, ...remoteItems];
+    } catch (_) {
+      return localItems;
+    }
+  }
+
   List<LibraryItem> _getFilteredLibraryItems(List<LibraryItem> items) {
     var filtered = items;
 
@@ -646,8 +672,8 @@ class _LibraryViewState extends State<LibraryView> {
     return filtered;
   }
 
-  Widget _buildListView(BuildContext context, LibraryViewModel viewModel) {
-    final filteredItems = _getFilteredLibraryItems(viewModel.libraryItems);
+  Widget _buildListView(BuildContext context, LibraryViewModel viewModel, List<LibraryItem> allItems) {
+    final filteredItems = _getFilteredLibraryItems(allItems);
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 88),
       itemCount: filteredItems.length,
@@ -682,8 +708,8 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  Widget _buildGridView(BuildContext context, LibraryViewModel viewModel) {
-    final filteredItems = _getFilteredLibraryItems(viewModel.libraryItems);
+  Widget _buildGridView(BuildContext context, LibraryViewModel viewModel, List<LibraryItem> allItems) {
+    final filteredItems = _getFilteredLibraryItems(allItems);
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
@@ -854,20 +880,48 @@ class _LibraryViewState extends State<LibraryView> {
     final tagViewModel = context.read<TagViewModel>();
     final playerViewModel = context.read<PlayerViewModel>();
     final libraryViewModel = context.read<LibraryViewModel>();
+    final roomVM = context.read<RoomViewModel>();
 
-    switch (action) {
+    // Block add-to-queue actions if permission is disabled
+    if ((action == 'add_to_queue' || action == 'play') && !roomVM.canAddToQueue) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Adding songs is disabled by the room host.'),
+        ),
+      );
+      return;
+    }
+
+      switch (action) {
       case 'play':
-        // Add to queue and start playing
+        // Remote items: add to queue and play
+        if (songUnit.isRemote) {
+          tagViewModel.requestSongWithUnit(songUnit).then((wasFirstSong) {
+            if (wasFirstSong) {
+              playerViewModel.play(songUnit);
+            }
+          });
+          break;
+        }
         tagViewModel.requestSong(songUnit.id);
         playerViewModel.play(songUnit);
         break;
       case 'add_to_queue':
-        tagViewModel.requestSong(songUnit.id).then((wasFirstSong) {
-          if (wasFirstSong) {
-            // Auto-play when first song is added to empty queue
-            playerViewModel.play(songUnit);
-          }
-        });
+        // Use requestSongWithUnit for both local and remote items
+        // (for remote, this ensures the unit is added even if not in local DB)
+        if (songUnit.isRemote) {
+          tagViewModel.requestSongWithUnit(songUnit).then((wasFirstSong) {
+            if (wasFirstSong) {
+              playerViewModel.play(songUnit);
+            }
+          });
+        } else {
+          tagViewModel.requestSong(songUnit.id).then((wasFirstSong) {
+            if (wasFirstSong) {
+              playerViewModel.play(songUnit);
+            }
+          });
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -877,6 +931,11 @@ class _LibraryViewState extends State<LibraryView> {
         );
         break;
       case 'edit':
+        if (songUnit.isRemote) {
+          // Remote items cannot be edited, just play them
+          playerViewModel.play(songUnit);
+          break;
+        }
         Navigator.pushNamed(
           context,
           '/song-unit-editor',

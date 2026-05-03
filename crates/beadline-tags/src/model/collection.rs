@@ -1,3 +1,5 @@
+use chrono::Utc;
+use sea_orm::entity::prelude::DateTimeUtc;
 use serde::{Deserialize, Serialize};
 
 // ── Enums ──────────────────────────────────────────────────────────────
@@ -76,53 +78,15 @@ pub struct CollectionMetadata {
     #[serde(default, rename = "isQueue")]
     pub is_queue: bool,
     #[serde(rename = "createdAt")]
-    pub created_at: String,
+    pub created_at: DateTimeUtc,
     #[serde(rename = "updatedAt")]
-    pub updated_at: String,
-}
-
-/// Returns the current UTC time as an ISO 8601 string.
-///
-/// Uses a simple approach without the `chrono` crate: delegates to
-/// `std::time::SystemTime` and formats manually.
-pub fn now_iso8601() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-
-    let dur = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default();
-    let secs = dur.as_secs();
-
-    // Break epoch seconds into date/time components (UTC).
-    let days = secs / 86400;
-    let time_of_day = secs % 86400;
-    let hours = time_of_day / 3600;
-    let minutes = (time_of_day % 3600) / 60;
-    let seconds = time_of_day % 60;
-
-    // Convert days since epoch to y-m-d using a civil calendar algorithm.
-    // Algorithm from Howard Hinnant (public domain).
-    let z = days as i64 + 719468;
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = (z - era * 146097) as u64; // day of era [0, 146096]
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if m <= 2 { y + 1 } else { y };
-
-    format!(
-        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.000Z",
-        y, m, d, hours, minutes, seconds
-    )
+    pub updated_at: DateTimeUtc,
 }
 
 impl CollectionMetadata {
     /// Creates an empty metadata instance for a new collection.
     pub fn empty(collection_type: CollectionType) -> Self {
-        let now = now_iso8601();
+        let now = Utc::now();
         Self {
             is_locked: false,
             display_order: 0,
@@ -132,7 +96,7 @@ impl CollectionMetadata {
             was_playing: false,
             remove_after_play: false,
             is_queue: matches!(collection_type, CollectionType::Queue),
-            created_at: now.clone(),
+            created_at: now,
             updated_at: now,
         }
     }
@@ -206,14 +170,6 @@ mod tests {
         "[a-zA-Z]{1,20}"
     }
 
-    fn arb_iso_timestamp() -> impl Strategy<Value = String> {
-        (2000..2030i32, 1..13u32, 1..29u32, 0..24u32, 0..60u32, 0..60u32).prop_map(
-            |(y, mo, d, h, mi, s)| {
-                format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.000Z", y, mo, d, h, mi, s)
-            },
-        )
-    }
-
     fn arb_collection_metadata() -> impl Strategy<Value = CollectionMetadata> {
         (
             any::<bool>(),                          // is_locked
@@ -224,8 +180,8 @@ mod tests {
             any::<bool>(),                          // was_playing
             any::<bool>(),                          // remove_after_play
             any::<bool>(),                          // is_queue
-            arb_iso_timestamp(),                    // created_at
-            arb_iso_timestamp(),                    // updated_at
+            Just(Utc::now()),                       // created_at
+            Just(Utc::now()),                       // updated_at
         )
             .prop_map(
                 |(
@@ -317,8 +273,8 @@ mod tests {
                 playback_position_ms: 0,
                 was_playing: false,
                 remove_after_play: false,
-                created_at: String::new(),
-                updated_at: String::new(),
+                created_at: Utc::now(),
+                updated_at: Utc::now(),
             };
 
             let derived = metadata.collection_type(is_group);

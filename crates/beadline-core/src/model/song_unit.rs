@@ -1,8 +1,11 @@
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use super::metadata::Metadata;
 use super::playback_preferences::PlaybackPreferences;
 use super::source_collection::SourceCollection;
+
+type DateTimeUtc = DateTime<Utc>;
 
 /// The core playback entity — a logical aggregate describing how to play a song.
 ///
@@ -19,9 +22,8 @@ pub struct SongUnit {
     pub library_location_id: Option<String>,
     #[serde(default)]
     pub is_temporary: bool,
-    /// Milliseconds since epoch.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub discovered_at: Option<i64>,
+    pub discovered_at: Option<DateTimeUtc>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub original_file_path: Option<String>,
 }
@@ -129,7 +131,7 @@ mod tests {
             },
             library_location_id: None,
             is_temporary: true,
-            discovered_at: Some(1700000000000),
+            discovered_at: Some(Utc::now()),
             original_file_path: Some("/downloads/track.flac".to_string()),
         };
         let json = serde_json::to_string(&su).unwrap();

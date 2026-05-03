@@ -2,6 +2,7 @@
 // All types are domain types re-exported from tag_api.
 
 use beadline_tags::model::collection::CollectionType;
+use chrono::Utc;
 use super::database_api::lock_db;
 use super::tag_api::{Tag, TagItem, TagItemType, TagMetadata};  // pub(crate) re-exports
 
@@ -101,7 +102,7 @@ pub async fn update_collection_metadata(collection_id: String, metadata: TagMeta
         was_playing: metadata.was_playing, remove_after_play: metadata.remove_after_play,
         is_queue: metadata.is_queue,
         created_at: existing.metadata.map(|m| m.created_at).unwrap_or_default(),
-        updated_at: beadline_tags::model::collection::now_iso8601(),
+        updated_at: Utc::now(),
     };
 
     beadline_tags::collection_repository::save_collection_metadata(conn, &collection_id, &cm, existing.is_group)

@@ -1,6 +1,5 @@
-﻿import 'dart:ui';
+import 'dart:ui';
 
-import '../src/rust/api/lyrics_api.dart';
 import '../src/rust/third_party/beadline_lyrics/model.dart';
 
 export '../src/rust/third_party/beadline_lyrics/model.dart';
@@ -10,7 +9,7 @@ export '../src/rust/third_party/beadline_lyrics/model.dart';
 Color? blendColors(List<Color> colors) {
   if (colors.isEmpty) return null;
   if (colors.length == 1) return colors.first;
-  int r = 0, g = 0, b = 0, a = 0;
+  var r = 0, g = 0, b = 0, a = 0;
   for (final c in colors) {
     r += c.red; g += c.green; b += c.blue; a += c.alpha;
   }

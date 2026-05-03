@@ -357,6 +357,7 @@ class LibraryViewModel extends ChangeNotifier {
           ..sort((a, b) => b.sortDate.compareTo(a.sortDate));
 
     _libraryItems = items;
+    notifyListeners();
   }
 
   /// Add a new Song Unit to the library
@@ -1320,11 +1321,27 @@ class LibraryViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Load library locations from the location manager.
+  /// Returns local locations plus remote locations as synthetic entries.
   Future<Map<String, LibraryLocation>> loadLibraryLocations() async {
     try {
       final manager = getIt<LibraryLocationManager>();
       final locations = await manager.getLocations();
-      return {for (final loc in locations) loc.id: loc};
+      final remoteLocations = await manager.getRemoteLocations();
+
+      final result = <String, LibraryLocation>{};
+      for (final loc in locations) {
+        result[loc.id] = loc;
+      }
+      // Include remote locations as synthetic LibraryLocation entries
+      for (final remote in remoteLocations) {
+        result['remote:${remote.id}'] = LibraryLocation(
+          id: 'remote:${remote.id}',
+          name: remote.name,
+          rootPath: remote.beadlineUrl.toUrlString(),
+          addedAt: DateTime.now(),
+        );
+      }
+      return result;
     } catch (e) {
       return {};
     }

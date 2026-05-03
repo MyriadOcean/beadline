@@ -12,17 +12,20 @@ import '../core/di/service_locator.dart';
 import '../data/playback_state_storage.dart';
 import '../data/settings_storage.dart';
 import '../i18n/translations.g.dart';
-import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
+import '../models/lyrics_mode.dart';
 import '../repositories/library_repository.dart';
 import '../services/audio_discovery_service.dart';
+import '../services/file_explorer_service.dart';
 import '../services/library_location_manager.dart';
 import '../services/permission_service.dart';
 import '../services/player_engine.dart';
 import '../services/thumbnail_cache.dart';
 import '../src/rust/api/database_api.dart' as rust_db;
 import '../viewmodels/library_view_model.dart';
+import '../viewmodels/room_view_model.dart';
 import '../viewmodels/settings_view_model.dart';
+import '../viewmodels/sharing_view_model.dart';
 
 /// Settings view widget with comprehensive settings
 /// Requirements: 14.1, 14.2, 14.3, 14.4, 14.5
@@ -192,8 +195,8 @@ class _SettingsViewState extends State<SettingsView> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer<SettingsViewModel>(
-      builder: (context, viewModel, child) {
+    return Consumer3<SettingsViewModel, SharingViewModel, RoomViewModel>(
+      builder: (context, viewModel, sharingVM, roomVM, child) {
         if (viewModel.isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -207,11 +210,13 @@ class _SettingsViewState extends State<SettingsView> {
             ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                _buildRoomSection(context, roomVM, sharingVM),
+                const SizedBox(height: 24),
                 _buildUserSection(context, viewModel),
                 const SizedBox(height: 24),
                 _buildAppearanceSection(context, viewModel),
                 const SizedBox(height: 24),
-                _buildPlaybackSection(context, viewModel),
+                _buildPlaybackSection(context, roomVM, viewModel),
                 const SizedBox(height: 24),
                 _buildStorageSection(context, viewModel),
                 const SizedBox(height: 24),
@@ -346,63 +351,6 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  Widget _buildPlaybackSection(
-    BuildContext context,
-    SettingsViewModel viewModel,
-  ) {
-    return _buildSection(
-      context,
-      title: context.t.settings.playback,
-      icon: Icons.play_circle,
-      children: [
-        ListTile(
-          leading: const Icon(Icons.lyrics),
-          title: Text(context.t.settings.lyricsMode),
-          subtitle: Text(_getLyricsModeLabel(context, viewModel.lyricsMode)),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showLyricsModeDialog(context, viewModel),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.tv),
-          title: Text(context.t.settings.ktvMode),
-          subtitle: Text(context.t.settings.ktvModeHint),
-          value: viewModel.ktvMode,
-          onChanged: (value) => viewModel.setKtvMode(value),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.trending_up),
-          title: const Text('Lyrics Progress'),
-          subtitle: const Text('Simulate per-word fill progress on lyrics'),
-          value: viewModel.enableLyricsProgress,
-          onChanged: (value) => viewModel.setEnableLyricsProgress(value),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.visibility_off),
-          title: Text(context.t.settings.hideDisplayPanel),
-          subtitle: Text(context.t.settings.hideDisplayPanelHint),
-          value: viewModel.hideDisplayPanel,
-          onChanged: (value) => viewModel.setHideDisplayPanel(value),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.image),
-          title: Text(context.t.settings.thumbnailBgLibrary),
-          subtitle: Text(context.t.settings.thumbnailBgLibraryHint),
-          value: viewModel.useThumbnailBackgroundInLibrary,
-          onChanged: (value) =>
-              viewModel.setUseThumbnailBackgroundInLibrary(value),
-        ),
-        SwitchListTile(
-          secondary: const Icon(Icons.queue_music),
-          title: Text(context.t.settings.thumbnailBgQueue),
-          subtitle: Text(context.t.settings.thumbnailBgQueueHint),
-          value: viewModel.useThumbnailBackgroundInQueue,
-          onChanged: (value) =>
-              viewModel.setUseThumbnailBackgroundInQueue(value),
-        ),
-      ],
-    );
-  }
-
   Widget _buildStorageSection(
     BuildContext context,
     SettingsViewModel viewModel,
@@ -453,6 +401,24 @@ class _SettingsViewState extends State<SettingsView> {
       icon: Icons.bug_report,
       children: [
         ListTile(
+          leading: const Icon(Icons.folder_open),
+          title: const Text('Open Configuration Directory'),
+          subtitle: const Text('View settings and cache files'),
+          onTap: () async {
+            final dir = await getConfigDirectory();
+            await revealInExplorer(dir);
+          },
+        ),
+        ListTile(
+          leading: const Icon(Icons.image),
+          title: const Text('Open Thumbnail Cache'),
+          subtitle: const Text('View cached album artwork'),
+          onTap: () async {
+            final dir = await getThumbnailCacheDirectory();
+            await revealInExplorer(dir);
+          },
+        ),
+        ListTile(
           leading: const Icon(Icons.library_music),
           title: Text(context.t.settings.audioEntriesDebug),
           subtitle: Text(context.t.settings.audioEntriesDebugHint),
@@ -466,6 +432,197 @@ class _SettingsViewState extends State<SettingsView> {
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _rescanAudioFiles(context),
         ),
+      ],
+    );
+  }
+
+  Widget _buildRoomSection(
+    BuildContext context,
+    RoomViewModel roomVM,
+    SharingViewModel sharingVM,
+  ) {
+    final isHosting = roomVM.isHosting;
+    final isGuest = roomVM.isGuest;
+    final roomName = isGuest
+        ? (roomVM.activeRoom.remoteHostName ?? 'Remote Room')
+        : roomVM.myRoom.name;
+
+    return _buildSection(
+      context,
+      title: 'Room',
+      icon: Icons.meeting_room,
+      children: [
+        // Room status indicator
+        ListTile(
+          leading: Icon(
+            isGuest
+                ? Icons.link
+                : (isHosting ? Icons.share : Icons.home),
+            color: isGuest || isHosting ? Colors.green : null,
+          ),
+          title: Text(roomName),
+          subtitle: Text(
+            isGuest
+                ? 'Connected as Participant'
+                : (isHosting ? 'Sharing on LAN' : 'Local (private)'),
+          ),
+          trailing: isGuest || isHosting
+              ? Chip(
+                  label: Text(
+                    isGuest ? 'Guest' : 'Host',
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  backgroundColor: isGuest
+                      ? Theme.of(context).colorScheme.tertiaryContainer
+                      : Theme.of(context).colorScheme.primaryContainer,
+                  visualDensity: VisualDensity.compact,
+                )
+              : null,
+        ),
+
+        const Divider(),
+
+        // Share toggle
+        if (!isGuest)
+          SwitchListTile(
+            secondary: Icon(
+              Icons.share,
+              color: isHosting ? Colors.green : null,
+            ),
+            title: const Text('Share This Room'),
+            subtitle: Text(isHosting ? 'Room is shared on LAN' : 'Allow others to join'),
+            value: isHosting,
+            onChanged: (v) {
+              if (v) {
+                roomVM.startSharing();
+              } else {
+                roomVM.stopSharing();
+              }
+            },
+          ),
+
+        // Room settings link
+        ListTile(
+          leading: const Icon(Icons.tune),
+          title: const Text('Room Settings'),
+          subtitle: Text(
+            isGuest
+                ? 'View host room settings'
+                : 'Configure playback, permissions, and more',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            Navigator.pushNamed(context, '/room-settings');
+          },
+        ),
+
+        if (isHosting) ...[
+          ListTile(
+            leading: const Icon(Icons.people),
+            title: const Text('Participants'),
+            subtitle: Text(
+              '${roomVM.activeRoom.participants.length} connected',
+            ),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.pushNamed(context, '/room-participants');
+            },
+          ),
+        ],
+
+        // Join room link
+        ListTile(
+          leading: const Icon(Icons.sensors),
+          title: const Text('Join a Room'),
+          subtitle: Text(
+            isGuest ? 'Currently connected — leave to join another' : 'Connect to another room on LAN',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () {
+            if (isGuest) {
+              roomVM.leaveRoom();
+            } else {
+              Navigator.pushNamed(context, '/room-join');
+            }
+          },
+        ),
+
+        if (isHosting && roomVM.myRoom.port != null)
+          ListTile(
+            leading: const Icon(Icons.link),
+            title: SelectableText(
+              'beadline://${Uri.base.host}:${roomVM.myRoom.port}',
+            ),
+            subtitle: const Text('Share this URL with others'),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildPlaybackSection(
+    BuildContext context,
+    RoomViewModel roomVM,
+    SettingsViewModel viewModel,
+  ) {
+    final isGuest = roomVM.isGuest;
+
+    return _buildSection(
+      context,
+      title: 'Playback',
+      icon: Icons.play_circle,
+      children: [
+        if (isGuest)
+          const ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text('Playback settings are managed by the room host.'),
+            subtitle: Text('Open Room Settings to view current values.'),
+          )
+        else ...[
+          ListTile(
+            leading: const Icon(Icons.lyrics),
+            title: const Text('Lyrics Mode'),
+            subtitle: Text(_lyricsModeLabelShort(roomVM.lyricsMode)),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _showLyricsModeDialog(context, roomVM),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.tv),
+            title: const Text('KTV Mode'),
+            subtitle: const Text('Optimize display and lyrics for karaoke'),
+            value: roomVM.ktvMode,
+            onChanged: (value) => roomVM.setKtvMode(value),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.trending_up),
+            title: const Text('Lyrics Progress'),
+            subtitle: const Text('Simulate per-word fill progress on lyrics'),
+            value: roomVM.enableLyricsProgress,
+            onChanged: (value) => roomVM.setEnableLyricsProgress(value),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.visibility_off),
+            title: const Text('Hide Display Panel'),
+            subtitle: const Text('Hide the video/image display area'),
+            value: roomVM.hideDisplayPanel,
+            onChanged: (value) => roomVM.setHideDisplayPanel(value),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.image),
+            title: const Text('Thumbnail Background — Library'),
+            subtitle: const Text('Show album art as background in library'),
+            value: viewModel.useThumbnailBackgroundInLibrary,
+            onChanged: (value) =>
+                viewModel.setUseThumbnailBackgroundInLibrary(value),
+          ),
+          SwitchListTile(
+            secondary: const Icon(Icons.queue_music),
+            title: const Text('Thumbnail Background — Queue'),
+            subtitle: const Text('Show album art as background in queue'),
+            value: viewModel.useThumbnailBackgroundInQueue,
+            onChanged: (value) =>
+                viewModel.setUseThumbnailBackgroundInQueue(value),
+          ),
+        ],
       ],
     );
   }
@@ -950,7 +1107,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   void _showLyricsModeDialog(
     BuildContext context,
-    SettingsViewModel viewModel,
+    RoomViewModel roomVM,
   ) {
     showDialog(
       context: context,
@@ -959,8 +1116,8 @@ class _SettingsViewState extends State<SettingsView> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: LyricsMode.values.map((mode) {
-            final isDisabled = viewModel.ktvMode && mode == LyricsMode.floating;
-            final isSelected = viewModel.lyricsMode == mode;
+            final isDisabled = roomVM.ktvMode && mode == LyricsMode.floating;
+            final isSelected = roomVM.lyricsMode == mode;
             return ListTile(
               leading: Icon(_getLyricsModeIcon(mode)),
               title: Text(_getLyricsModeLabel(context, mode)),
@@ -971,7 +1128,7 @@ class _SettingsViewState extends State<SettingsView> {
               onTap: isDisabled
                   ? null
                   : () {
-                      viewModel.setLyricsMode(mode);
+                      roomVM.setLyricsMode(mode);
                       Navigator.of(context).pop();
                     },
             );
@@ -1038,6 +1195,15 @@ class _SettingsViewState extends State<SettingsView> {
       case ConfigurationMode.inPlace:
         return context.t.settings.configModeInPlace;
     }
+  }
+
+  String _lyricsModeLabelShort(LyricsMode mode) {
+    return switch (mode) {
+      LyricsMode.off => 'Off',
+      LyricsMode.screen => 'Screen',
+      LyricsMode.floating => 'Floating',
+      LyricsMode.rolling => 'Rolling',
+    };
   }
 
   void _showConfigModeDialog(

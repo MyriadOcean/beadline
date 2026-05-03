@@ -29,8 +29,10 @@ import 'src/rust/api/database_api.dart' as rust_db;
 import 'src/rust/frb_generated.dart';
 import 'viewmodels/library_view_model.dart';
 import 'viewmodels/player_view_model.dart';
+import 'viewmodels/room_view_model.dart';
 import 'viewmodels/search_view_model.dart';
 import 'viewmodels/settings_view_model.dart';
+import 'viewmodels/sharing_view_model.dart';
 import 'viewmodels/tag_view_model.dart';
 import 'views/app_routes.dart';
 import 'views/app_theme.dart';
@@ -90,6 +92,22 @@ void main(List<String> args) async {
 
   // Initialize dependency injection
   await setupServiceLocator();
+
+  // Initialize room state from persisted settings (must happen before
+  // ensureDefaultQueue so it can read the persisted active queue).
+  try {
+    final settingsRepo = getIt<SettingsRepository>();
+    final settings = await settingsRepo.loadSettings();
+    final roomViewModel = getIt<RoomViewModel>();
+    await roomViewModel.initialize(persistedOwnRoom: settings.ownRoom);
+  } catch (e) {
+    try {
+      getIt<RoomViewModel>().initialize();
+    } catch (_) {}
+  }
+
+  // Ensure the default queue exists and the active queue is restored.
+  await ensureDefaultQueue();
 
   // Register thumbnail hashes provider for scheduled purge
   ThumbnailCache.instance.registerHashesProvider(() async {
@@ -317,6 +335,12 @@ class _BeadlineAppState extends State<BeadlineApp> with WidgetsBindingObserver {
         ),
         ChangeNotifierProvider<SettingsViewModel>.value(
           value: getIt<SettingsViewModel>(),
+        ),
+        ChangeNotifierProvider<SharingViewModel>.value(
+          value: getIt<SharingViewModel>(),
+        ),
+        ChangeNotifierProvider<RoomViewModel>.value(
+          value: getIt<RoomViewModel>(),
         ),
       ],
       child: Consumer<SettingsViewModel>(

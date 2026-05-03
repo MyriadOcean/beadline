@@ -346,6 +346,19 @@ class MediaKitPlayer implements PlatformMediaPlayer {
           return;
         }
         _pendingMediaPath = url;
+      } else if (origin is RemoteSourceOrigin) {
+        // Remote sources use the proxy URL directly — media_kit handles HTTP
+        final proxyUrl = origin.proxyUrl;
+        if (proxyUrl.isEmpty) {
+          _updateState(
+            _currentState.copyWith(
+              status: PlaybackStatus.error,
+              errorMessage: 'Remote source proxy URL is empty',
+            ),
+          );
+          return;
+        }
+        _pendingMediaPath = proxyUrl;
       } else if (origin is ApiOrigin) {
         _updateState(
           _currentState.copyWith(

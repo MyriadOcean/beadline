@@ -4,7 +4,7 @@ use sea_orm::{
     DbBackend, Schema,
 };
 
-use crate::entity::{tag, tag_alias};
+use crate::entity::{tag, tag_alias, collection};
 use crate::error::DbError;
 use crate::model::tag::BUILT_IN_KEYS;
 
@@ -13,6 +13,15 @@ use crate::model::tag::BUILT_IN_KEYS;
 /// Runs migrations (adds `key` column if missing, migrates existing data)
 /// and ensures all built-in tag keys exist.
 pub async fn init_database(db_path: &str) -> Result<DatabaseConnection, DbError> {
+    let conn = open_database(db_path).await?;
+    run_migrations(&conn).await?;
+    ensure_built_in_tags(&conn).await?;
+    Ok(conn)
+}
+
+/// Open the SQLite database file without running any migrations.
+/// Used when the caller wants to control the migration flow manually.
+pub async fn open_database(db_path: &str) -> Result<DatabaseConnection, DbError> {
     let url = if db_path == ":memory:" {
         "sqlite::memory:".to_owned()
     } else {
@@ -20,15 +29,9 @@ pub async fn init_database(db_path: &str) -> Result<DatabaseConnection, DbError>
     };
     let mut opts = ConnectOptions::new(&url);
     opts.sqlx_logging(false);
-
-    let conn = Database::connect(opts)
+    Database::connect(opts)
         .await
-        .map_err(|e| DbError::OpenFailed(e.to_string()))?;
-
-    run_migrations(&conn).await?;
-    ensure_built_in_tags(&conn).await?;
-
-    Ok(conn)
+        .map_err(|e| DbError::OpenFailed(e.to_string()))
 }
 
 /// Close the database connection.
@@ -40,10 +43,8 @@ pub async fn close_database(conn: DatabaseConnection) -> Result<(), DbError> {
     Ok(())
 }
 
-/// Run schema migrations against an existing Dart-created database.
-///
-/// This is idempotent — safe to call on every startup.
-async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
+/// Run schema migrations. Idempotent — safe to call on every startup.
+pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
     // Ensure the tags table exists (fresh DB case).
     let schema = Schema::new(DbBackend::Sqlite);
     let stmt = schema
@@ -57,6 +58,15 @@ async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
     // Ensure the tag_aliases table exists.
     let stmt = schema
         .create_table_from_entity(tag_alias::Entity)
+        .if_not_exists()
+        .to_owned();
+    conn.execute(conn.get_database_backend().build(&stmt))
+        .await
+        .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
+
+    // Ensure the collections table exists.
+    let stmt = schema
+        .create_table_from_entity(collection::Entity)
         .if_not_exists()
         .to_owned();
     conn.execute(conn.get_database_backend().build(&stmt))
@@ -163,7 +173,7 @@ async fn column_exists(
 }
 
 /// Ensure all built-in tag keys exist in the database.
-async fn ensure_built_in_tags(conn: &DatabaseConnection) -> Result<(), DbError> {
+pub async fn ensure_built_in_tags(conn: &DatabaseConnection) -> Result<(), DbError> {
     for &key in BUILT_IN_KEYS {
         // Check if a built-in tag with this key already exists.
         let existing = tag::Entity::find()
@@ -186,6 +196,7 @@ async fn ensure_built_in_tags(conn: &DatabaseConnection) -> Result<(), DbError> 
                 display_order: Set(0),
                 playlist_metadata_json: Set(None),
                 is_group: Set(false),
+                collection_id: Set(None),
             };
             tag::Entity::insert(model)
                 .exec(conn)

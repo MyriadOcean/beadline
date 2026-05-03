@@ -23,8 +23,7 @@ mixin TagOperationsMixin on TagViewModelBase {
 
       final pureTags = await tagRepository.getAllTags();
       final collections = await tagRepository.getCollections(
-        includeGroups: true,
-        includeQueues: true,
+        
       );
       final collectionIds = {for (final c in collections) c.id};
       allTagsList = [
@@ -47,8 +46,7 @@ mixin TagOperationsMixin on TagViewModelBase {
   Future<void> loadTagsSilent() async {
     final pureTags = await tagRepository.getAllTags();
     final collections = await tagRepository.getCollections(
-      includeGroups: true,
-      includeQueues: true,
+      
     );
     final collectionIds = {for (final c in collections) c.id};
     allTagsList = [

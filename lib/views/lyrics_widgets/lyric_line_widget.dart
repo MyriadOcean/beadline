@@ -80,7 +80,7 @@ class LyricLineWidget extends StatelessWidget {
     for (final w in line!.words) {
       if (w.text.isEmpty) continue;
       final chIds = w.channels.isNotEmpty ? w.channels : lCh;
-      Color wDone = doneC, wPend = pendC;
+      var wDone = doneC, wPend = pendC;
       if (chIds.isNotEmpty) {
         for (final c in doc.metadata.channels) {
           if (c.id == chIds.first) {
@@ -97,17 +97,17 @@ class LyricLineWidget extends StatelessWidget {
     if (progress != null && progress! > 0) {
       final p = progress!.clamp(0.0, 1.0);
       return Stack(children: [
-        RichText(textAlign: TextAlign.start, text: TextSpan(children: pendSpans)),
+        RichText(text: TextSpan(children: pendSpans)),
         ShaderMask(
           shaderCallback: (bounds) => LinearGradient(
-            colors: [Colors.white, Colors.transparent],
+            colors: const [Colors.white, Colors.transparent],
             stops: [p, p],
           ).createShader(bounds),
           blendMode: BlendMode.dstIn,
-          child: RichText(textAlign: TextAlign.start, text: TextSpan(children: doneSpans)),
+          child: RichText(text: TextSpan(children: doneSpans)),
         ),
       ]);
     }
-    return RichText(textAlign: TextAlign.start, text: TextSpan(children: pendSpans));
+    return RichText(text: TextSpan(children: pendSpans));
   }
 }

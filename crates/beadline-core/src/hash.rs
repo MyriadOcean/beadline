@@ -110,6 +110,21 @@ fn origin_to_ordered_json(origin: &SourceOrigin) -> String {
             s.push('}');
             s
         }
+        SourceOrigin::Remote {
+            proxy_url,
+            server_url,
+            remote_source_id,
+        } => {
+            let mut s = String::with_capacity(128);
+            s.push_str("{\"type\":\"remote\",\"proxyUrl\":");
+            s.push_str(&serde_json::to_string(proxy_url).unwrap());
+            s.push_str(",\"remoteSourceId\":");
+            s.push_str(&serde_json::to_string(remote_source_id).unwrap());
+            s.push_str(",\"serverUrl\":");
+            s.push_str(&serde_json::to_string(server_url).unwrap());
+            s.push('}');
+            s
+        }
     }
 }
 

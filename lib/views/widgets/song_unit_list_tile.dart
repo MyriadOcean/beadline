@@ -121,16 +121,50 @@ class SongUnitListTile extends StatelessWidget {
               dense: true,
               leading: _buildLeading(theme),
               onTap: showCheckbox ? onToggleSelect : onTap,
-              title: Text(
-                songUnit.metadata.title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: isPlaying
-                    ? TextStyle(
-                        color: theme.colorScheme.primary,
-                        fontWeight: FontWeight.bold,
-                      )
-                    : null,
+              title: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      songUnit.metadata.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: isPlaying
+                          ? TextStyle(
+                              color: theme.colorScheme.primary,
+                              fontWeight: FontWeight.bold,
+                            )
+                          : null,
+                    ),
+                  ),
+                  if (songUnit.isRemote) ...[
+                    const SizedBox(width: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.errorContainer,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.cloud,
+                            size: 10,
+                            color: theme.colorScheme.onErrorContainer,
+                          ),
+                          const SizedBox(width: 2),
+                          Text(
+                            'Remote',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.onErrorContainer,
+                              fontSize: 9,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
               ),
               subtitle: Text(
                 songUnit.metadata.artistDisplay,

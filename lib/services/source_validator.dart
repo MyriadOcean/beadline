@@ -89,6 +89,9 @@ class SourceValidator {
       case ApiOrigin():
         // API origins are always considered valid as they're validated by the API
         return _validResultForType(targetType);
+      case RemoteSourceOrigin():
+        // Remote origins are validated by the source proxy server
+        return _validResultForType(targetType);
     }
   }
 

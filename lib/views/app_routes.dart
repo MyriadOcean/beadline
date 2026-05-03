@@ -14,6 +14,9 @@ import 'home_page.dart';
 import 'library_locations_settings_page.dart';
 import 'library_view.dart';
 import 'online_providers_settings_page.dart';
+import 'room/participant_list_view.dart';
+import 'room/room_join_view.dart';
+import 'room/room_settings_view.dart';
 import 'search_view.dart';
 import 'settings_view.dart';
 import 'song_unit_editor.dart';
@@ -32,6 +35,9 @@ class AppRoutes {
   static const String libraryLocations = '/library-locations';
   static const String onlineProviders = '/online-providers';
   static const String audioEntriesDebug = '/audio-entries-debug';
+  static const String roomSettings = '/room-settings';
+  static const String roomJoin = '/room-join';
+  static const String roomParticipants = '/room-participants';
 }
 
 /// Application route generator
@@ -131,6 +137,21 @@ class AppRouter {
       case AppRoutes.audioEntriesDebug:
         return MaterialPageRoute(
           builder: (_) => const AudioEntriesDebugView(),
+          settings: settings,
+        );
+      case AppRoutes.roomSettings:
+        return MaterialPageRoute(
+          builder: (_) => const RoomSettingsView(),
+          settings: settings,
+        );
+      case AppRoutes.roomJoin:
+        return MaterialPageRoute(
+          builder: (_) => const RoomJoinView(),
+          settings: settings,
+        );
+      case AppRoutes.roomParticipants:
+        return MaterialPageRoute(
+          builder: (_) => const ParticipantListView(),
           settings: settings,
         );
       default:

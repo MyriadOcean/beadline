@@ -7,6 +7,7 @@ import '../i18n/translations.g.dart';
 
 import '../models/tag_extensions.dart';
 import '../viewmodels/library_view_model.dart';
+import '../viewmodels/room_view_model.dart';
 import '../viewmodels/tag_view_model.dart';
 import 'song_picker_dialog.dart';
 import 'widgets/bulk_action_toolbar.dart';
@@ -60,6 +61,20 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   }
 
   Widget _buildBody(BuildContext context) {
+    final roomVM = context.watch<RoomViewModel>();
+    if (!roomVM.canViewPlaylists) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.lock, size: 48, color: Colors.grey),
+            SizedBox(height: 16),
+            Text('Playlists access is restricted by the room host.'),
+          ],
+        ),
+      );
+    }
+
     return Consumer<TagViewModel>(
       builder: (context, tagViewModel, child) {
         if (tagViewModel.isLoading) {
@@ -837,7 +852,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              '${context.t.queue.songs.replaceAll('{count}', '${selectedSongIds.length}')} â†?${context.t.playlists.title}',
+              '${context.t.queue.songs.replaceAll('{count}', '${selectedSongIds.length}')} ï¿½?${context.t.playlists.title}',
             ),
           ),
         );

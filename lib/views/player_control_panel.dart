@@ -2,13 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../i18n/translations.g.dart';
 
-import '../models/app_settings.dart';
+import '../models/display_mode.dart';
+import '../models/lyrics_mode.dart';
 import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
 import '../services/platform_media_player.dart';
 import '../services/player_engine.dart';
 import '../viewmodels/player_view_model.dart';
+import '../viewmodels/room_view_model.dart';
 import '../viewmodels/settings_view_model.dart';
 import '../viewmodels/tag_view_model.dart';
 import 'home_page.dart';
@@ -539,20 +541,24 @@ class PlayerControlPanel extends StatelessWidget {
   }
 
   Widget _buildCompactProgressBar(BuildContext context) {
+    final roomVM = context.watch<RoomViewModel>();
     return _SeekSlider(
       viewModel: viewModel,
       trackHeight: 3,
       thumbRadius: 5,
       compact: true,
+      canSeek: roomVM.canSeek,
     );
   }
 
   Widget _buildProgressBar(BuildContext context) {
+    final roomVM = context.watch<RoomViewModel>();
     return _SeekSlider(
       viewModel: viewModel,
       trackHeight: 4,
       thumbRadius: 6,
       compact: false,
+      canSeek: roomVM.canSeek,
     );
   }
 
@@ -560,6 +566,9 @@ class PlayerControlPanel extends StatelessWidget {
     final isPlaying = viewModel.isPlaying;
     final isLoading = viewModel.isLoading;
     final tagViewModel = context.read<TagViewModel>();
+    final roomVM = context.watch<RoomViewModel>();
+    final canControl = roomVM.canControlPlayback;
+    final canSkip = roomVM.canSkip;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -567,7 +576,7 @@ class PlayerControlPanel extends StatelessWidget {
         IconButton(
           icon: const Icon(Icons.skip_previous),
           iconSize: isHorizontal ? 28 : 32,
-          onPressed: tagViewModel.hasPrevious
+          onPressed: (canSkip && tagViewModel.hasPrevious)
               ? () async {
                   await tagViewModel.previous();
                   final songUnit = tagViewModel.currentSongUnit;
@@ -576,7 +585,7 @@ class PlayerControlPanel extends StatelessWidget {
                   }
                 }
               : null,
-          tooltip: context.t.common.back,
+          tooltip: canSkip ? context.t.common.back : 'Skipping disabled by host',
         ),
         SizedBox(width: isHorizontal ? 8 : 16),
         IconButton.filled(
@@ -588,18 +597,20 @@ class PlayerControlPanel extends StatelessWidget {
                 )
               : Icon(isPlaying ? Icons.pause : Icons.play_arrow),
           iconSize: isHorizontal ? 36 : 48,
-          onPressed: isLoading
+          onPressed: isLoading || !canControl
               ? null
               : () => viewModel.togglePlayPause(
                   songUnit: tagViewModel.currentSongUnit,
                 ),
-          tooltip: isPlaying ? context.t.player.pause : context.t.player.play,
+          tooltip: canControl
+              ? (isPlaying ? context.t.player.pause : context.t.player.play)
+              : 'Playback control disabled by host',
         ),
         SizedBox(width: isHorizontal ? 8 : 16),
         IconButton(
           icon: const Icon(Icons.skip_next),
           iconSize: isHorizontal ? 28 : 32,
-          onPressed: tagViewModel.hasNext
+          onPressed: (canSkip && tagViewModel.hasNext)
               ? () async {
                   await tagViewModel.next();
                   final songUnit = tagViewModel.currentSongUnit;
@@ -608,7 +619,7 @@ class PlayerControlPanel extends StatelessWidget {
                   }
                 }
               : null,
-          tooltip: context.t.player.next,
+          tooltip: canSkip ? context.t.player.next : 'Skipping disabled by host',
         ),
       ],
     );
@@ -996,12 +1007,14 @@ class _SeekSlider extends StatefulWidget {
     required this.trackHeight,
     required this.thumbRadius,
     required this.compact,
+    this.canSeek = true,
   });
 
   final PlayerViewModel viewModel;
   final double trackHeight;
   final double thumbRadius;
   final bool compact;
+  final bool canSeek;
 
   @override
   State<_SeekSlider> createState() => _SeekSliderState();
@@ -1037,6 +1050,7 @@ class _SeekSliderState extends State<_SeekSlider> {
     final position = widget.viewModel.position;
     final duration = widget.viewModel.duration;
     final displayValue = _dragValue ?? _progress();
+    final canSeek = widget.canSeek;
 
     final slider = SliderTheme(
       data: SliderTheme.of(context).copyWith(
@@ -1046,13 +1060,18 @@ class _SeekSliderState extends State<_SeekSlider> {
       ),
       child: Slider(
         value: displayValue.clamp(0.0, 1.0),
-        onChanged: (value) {
-          setState(() => _dragValue = value);
-        },
-        onChangeEnd: (value) {
-          setState(() => _dragValue = null);
-          widget.viewModel.seekTo(_positionFromValue(value));
-        },
+        activeColor: canSeek ? null : Theme.of(context).disabledColor,
+        onChanged: canSeek
+            ? (value) {
+                setState(() => _dragValue = value);
+              }
+            : null,
+        onChangeEnd: canSeek
+            ? (value) {
+                setState(() => _dragValue = null);
+                widget.viewModel.seekTo(_positionFromValue(value));
+              }
+            : null,
       ),
     );
 

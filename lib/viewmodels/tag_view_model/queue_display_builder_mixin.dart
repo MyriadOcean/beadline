@@ -27,12 +27,14 @@ mixin QueueDisplayBuilderMixin on TagViewModelBase {
     for (final item in metadata.items) {
       if (item.itemType == TagItemType.songUnit) {
         final songUnitId = item.targetId;
-        final songUnit = await libraryRepository.getSongUnit(songUnitId);
+        // Use helper to check both local and remote sources
+        final songUnit = await getSongUnitFromLocalOrRemote(songUnitId);
         if (songUnit != null) {
           displayItems.add(QueueDisplayItem.song(
             songUnit: songUnit,
             flatIndex: songUnits.length,
             playlistItemId: item.id,
+            isRemote: songUnit.isRemote,
           ));
           songUnits.add(songUnit);
         }
@@ -77,13 +79,15 @@ mixin QueueDisplayBuilderMixin on TagViewModelBase {
 
     for (final item in groupMetadata.items) {
       if (item.itemType == TagItemType.songUnit) {
-        final songUnit = await libraryRepository.getSongUnit(item.targetId);
+        // Use helper to check both local and remote sources
+        final songUnit = await getSongUnitFromLocalOrRemote(item.targetId);
         if (songUnit != null) {
           subItems.add(QueueDisplayItem.song(
             songUnit: songUnit,
             flatIndex: flatSongList.length,
             playlistItemId: item.id,
             groupId: groupId,
+            isRemote: songUnit.isRemote,
           ));
           flatSongList.add(songUnit);
           allSongs.add(songUnit);
@@ -128,6 +132,7 @@ mixin QueueDisplayBuilderMixin on TagViewModelBase {
           flatIndex: sub.flatIndex,
           playlistItemId: sub.playlistItemId,
           groupId: sub.groupId,
+          isRemote: sub.isRemote,
         ));
       } else if (sub.isGroup) {
         addFlatSongsFromGroup(sub, displayItems, topGroupId);
@@ -148,12 +153,14 @@ mixin QueueDisplayBuilderMixin on TagViewModelBase {
 
     for (final item in metadata.items) {
       if (item.itemType == TagItemType.songUnit) {
-        final songUnit = await libraryRepository.getSongUnit(item.targetId);
+        // Use helper to check both local and remote sources
+        final songUnit = await getSongUnitFromLocalOrRemote(item.targetId);
         if (songUnit != null) {
           displayItems.add(QueueDisplayItem.song(
             songUnit: songUnit,
             flatIndex: songUnits.length,
             playlistItemId: item.id,
+            isRemote: songUnit.isRemote,
           ));
           songUnits.add(songUnit);
         }
@@ -183,6 +190,7 @@ mixin QueueDisplayBuilderMixin on TagViewModelBase {
           flatIndex: item.flatIndex,
           playlistItemId: item.playlistItemId,
           groupId: item.groupId,
+          isRemote: item.isRemote,
         );
       }
       if (item.isGroup) {
@@ -203,6 +211,7 @@ mixin QueueDisplayBuilderMixin on TagViewModelBase {
           flatIndex: sub.flatIndex,
           playlistItemId: sub.playlistItemId,
           groupId: sub.groupId,
+          isRemote: sub.isRemote,
         );
       }
       if (sub.isGroup) return _updateGroupDisplayItem(sub, songUnit);

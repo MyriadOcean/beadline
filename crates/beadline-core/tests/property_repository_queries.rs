@@ -11,6 +11,7 @@
 // **Validates: Requirements 4.8, 4.9, 4.10**
 
 use proptest::prelude::*;
+use chrono::Utc;
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use tokio::runtime::Runtime;
 
@@ -253,7 +254,7 @@ fn arb_song_unit() -> impl Strategy<Value = SongUnit> {
         arb_playback_preferences(),
         proptest::option::of(arb_id()),
         any::<bool>(),
-        proptest::option::of(0..2_000_000_000_000i64),
+        proptest::option::of(Just(Utc::now())),
         proptest::option::of(arb_safe_string().prop_map(|s| format!("/path/{s}.mp3"))),
     )
         .prop_map(

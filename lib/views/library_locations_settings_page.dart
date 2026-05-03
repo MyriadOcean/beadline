@@ -1,14 +1,22 @@
+import 'dart:io';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../i18n/translations.g.dart';
 
 import '../models/configuration_mode.dart';
+import '../models/beadline_url.dart';
 import '../models/library_location.dart';
+import '../models/remote_library_location.dart';
+import '../models/sharing_session.dart' as sharing;
+import '../services/file_explorer_service.dart';
+import '../viewmodels/sharing_view_model.dart';
 import '../services/configuration_migration_service.dart';
 import '../services/discovery_service.dart';
 import '../services/library_location_manager.dart';
 import '../viewmodels/library_view_model.dart';
+import '../viewmodels/sharing_view_model.dart';
 
 /// Settings page for managing library locations
 /// Library locations are directories where Song Unit data and source files are stored.
@@ -39,6 +47,7 @@ class LibraryLocationsSettingsPage extends StatefulWidget {
 class _LibraryLocationsSettingsPageState
     extends State<LibraryLocationsSettingsPage> {
   List<LibraryLocation> _locations = [];
+  List<RemoteLibraryLocation> _remoteLocations = [];
   bool _isLoading = true;
   String? _error;
 
@@ -59,10 +68,11 @@ class _LibraryLocationsSettingsPageState
     });
 
     try {
-      final locations = await widget.libraryLocationManager
-          .refreshAccessibility();
+      final locations = await widget.libraryLocationManager.refreshAccessibility();
+      final remoteLocations = await widget.libraryLocationManager.getRemoteLocations();
       setState(() {
         _locations = locations;
+        _remoteLocations = remoteLocations;
         _isLoading = false;
       });
     } catch (e) {
@@ -116,6 +126,62 @@ class _LibraryLocationsSettingsPageState
           ),
         );
       }
+    }
+  }
+
+  Future<void> _addRemoteUrl() async {
+    final urlController = TextEditingController();
+    final nameController = TextEditingController();
+
+    final result = await showDialog<Map<String, String>>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Add Remote Library URL'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: urlController,
+              decoration: const InputDecoration(
+                hintText: 'beadline://host:port',
+                labelText: 'URL',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: nameController,
+              decoration: const InputDecoration(
+                hintText: 'Library name',
+                labelText: 'Name',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, {
+              'url': urlController.text,
+              'name': nameController.text,
+            }),
+            child: const Text('Add'),
+          ),
+        ],
+      ),
+    );
+
+    if (result == null || result['url'] == null || result['url']!.isEmpty) return;
+    final name = result['name']?.isNotEmpty == true ? result['name']! : result['url']!;
+
+    try {
+      final beadlineUrl = BeadlineUrl.parse(result['url']!);
+      await widget.libraryLocationManager.addRemoteLocation(beadlineUrl, name);
+      await _loadLocations();
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Added: $name')));
+    } catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
     }
   }
 
@@ -436,11 +502,26 @@ class _LibraryLocationsSettingsPageState
           ),
         ],
       ),
-      body: _buildBody(context),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _addLocation,
-        icon: const Icon(Icons.add),
-        label: Text(context.t.locationSetup.addLocation),
+      body: Consumer<SharingViewModel>(
+        builder: (context, vm, _) => _buildBody(context),
+      ),
+      floatingActionButton: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FloatingActionButton.small(
+            heroTag: 'add-url',
+            onPressed: _addRemoteUrl,
+            tooltip: 'Add Remote URL',
+            child: const Icon(Icons.link),
+          ),
+          const SizedBox(height: 8),
+          FloatingActionButton.extended(
+            heroTag: 'add-folder',
+            onPressed: _addLocation,
+            icon: const Icon(Icons.add),
+            label: Text(context.t.locationSetup.addLocation),
+          ),
+        ],
       ),
     );
   }
@@ -462,8 +543,18 @@ class _LibraryLocationsSettingsPageState
       children: [
         ListView.builder(
           padding: const EdgeInsets.only(bottom: 80),
-          itemCount: _locations.length,
+          itemCount: _locations.length + (_remoteLocations.isEmpty ? 0 : _remoteLocations.length + 1), // +1 for header
           itemBuilder: (context, index) {
+            if (_remoteLocations.isNotEmpty && index == _locations.length) {
+              return Padding(
+                padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
+                child: Text('Remote Libraries (URL)', style: Theme.of(context).textTheme.titleSmall),
+              );
+            }
+            if (_remoteLocations.isNotEmpty && index > _locations.length) {
+              final remoteIdx = index - _locations.length - 1;
+              return _buildRemoteLocationTile(context, _remoteLocations[remoteIdx]);
+            }
             return _buildLocationTile(context, _locations[index]);
           },
         ),
@@ -619,6 +710,16 @@ class _LibraryLocationsSettingsPageState
 
                 return [
                   PopupMenuItem(
+                    value: 'reveal',
+                    child: ListTile(
+                      leading: const Icon(Icons.folder_open),
+                      title: Text(Platform.isWindows
+                          ? 'Reveal in Explorer'
+                          : 'Reveal in Finder'),
+                      dense: true,
+                    ),
+                  ),
+                  PopupMenuItem(
                     value: 'toggle_mode',
                     child: ListTile(
                       leading: Icon(
@@ -665,6 +766,66 @@ class _LibraryLocationsSettingsPageState
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildRemoteLocationTile(BuildContext context, RemoteLibraryLocation location) {
+    final theme = Theme.of(context);
+    // Check sharing state for this remote location
+    final sharingVM = context.read<SharingViewModel>();
+    final isConnected = sharingVM.connectionState == sharing.ConnectionState.connected &&
+        sharingVM.connectedServerUrl == location.beadlineUrl.toUrlString();
+    final itemCount = isConnected ? sharingVM.remoteCatalog.length : 0;
+
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: isConnected ? Colors.green : theme.colorScheme.tertiaryContainer,
+          child: Icon(Icons.language, color: isConnected ? Colors.white : theme.colorScheme.tertiary),
+        ),
+        title: Text(location.name),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(location.beadlineUrl.toUrlString(), style: theme.textTheme.bodySmall),
+            if (isConnected)
+              Text('Connected · $itemCount songs available',
+                style: theme.textTheme.bodySmall?.copyWith(color: Colors.green)),
+            if (!isConnected)
+              Text('Disconnected', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+          ],
+        ),
+        trailing: PopupMenuButton<String>(
+          onSelected: (value) async {
+            if (value == 'remove') {
+              await widget.libraryLocationManager.removeRemoteLocation(location.id);
+              await _loadLocations();
+            } else if (value == 'connect') {
+              sharingVM.connectToServer(location.beadlineUrl.toUrlString());
+            }
+          },
+          itemBuilder: (context) => [
+            if (!isConnected)
+              const PopupMenuItem(
+                value: 'connect',
+                child: ListTile(
+                  leading: Icon(Icons.link),
+                  title: Text('Connect'),
+                  dense: true,
+                ),
+              ),
+            PopupMenuItem(
+              value: 'remove',
+              child: ListTile(
+                leading: const Icon(Icons.delete, color: Colors.red),
+                title: Text(context.t.common.remove, style: const TextStyle(color: Colors.red)),
+                dense: true,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -758,6 +919,8 @@ class _LibraryLocationsSettingsPageState
 
   void _handleMenuAction(String action, LibraryLocation location) {
     switch (action) {
+      case 'reveal':
+        revealInExplorer(location.rootPath);
       case 'rename':
         _editName(location);
       case 'set_default':

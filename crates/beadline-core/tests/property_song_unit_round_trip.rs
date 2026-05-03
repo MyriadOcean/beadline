@@ -2,7 +2,7 @@
 // **Validates: Requirements 2.3, 2.4, 2.5, 2.6**
 
 use proptest::prelude::*;
-
+use chrono::Utc;
 use beadline_core::model::metadata::Metadata;
 use beadline_core::model::playback_preferences::PlaybackPreferences;
 use beadline_core::model::source::{
@@ -28,6 +28,13 @@ fn arb_source_origin() -> impl Strategy<Value = SourceOrigin> {
             provider,
             resource_id,
         }),
+        (any::<String>(), any::<String>(), any::<String>()).prop_map(
+            |(proxy_url, server_url, remote_source_id)| SourceOrigin::Remote {
+                proxy_url,
+                server_url,
+                remote_source_id,
+            }
+        ),
     ]
 }
 
@@ -220,7 +227,7 @@ fn arb_song_unit() -> impl Strategy<Value = SongUnit> {
         arb_playback_preferences(),
         proptest::option::of(any::<String>()),
         any::<bool>(),
-        proptest::option::of(any::<i64>()),
+        proptest::option::of(Just(Utc::now())),
         proptest::option::of(any::<String>()),
     )
         .prop_map(

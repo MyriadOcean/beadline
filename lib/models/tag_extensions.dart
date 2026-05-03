@@ -86,8 +86,8 @@ extension TagMetadataExtensions on TagMetadata {
     bool? wasPlaying,
     bool? removeAfterPlay,
     bool? isQueue,
-    String? createdAt,
-    String? updatedAt,
+    DateTime? createdAt,
+    DateTime? updatedAt,
   }) {
     return TagMetadata(
       isLocked: isLocked ?? this.isLocked,
@@ -105,7 +105,7 @@ extension TagMetadataExtensions on TagMetadata {
 
   /// Create empty metadata.
   static TagMetadata empty({bool isQueue = false}) {
-    final now = DateTime.now().toIso8601String();
+    final now = DateTime.now();
     return TagMetadata(
       isLocked: false,
       displayOrder: 0,

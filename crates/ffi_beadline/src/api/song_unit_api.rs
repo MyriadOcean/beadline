@@ -7,8 +7,25 @@ use beadline_core::model::metadata::Metadata;
 use beadline_core::model::playback_preferences::PlaybackPreferences;
 use beadline_core::model::source_collection::SourceCollection;
 use beadline_core::model::song_unit::SongUnit as DomainSongUnit;
+use chrono::{DateTime, TimeZone, Utc};
 
 use super::database_api::lock_db;
+
+// ---------------------------------------------------------------------------
+// DateTimeUtc ↔ i64 conversion helpers (for FFI transport)
+// ---------------------------------------------------------------------------
+
+fn datetime_to_millis(dt: Option<DateTime<Utc>>) -> Option<i64> {
+    dt.map(|d| d.timestamp_millis())
+}
+
+fn millis_to_datetime(ms: Option<i64>) -> Option<DateTime<Utc>> {
+    ms.and_then(|m| Utc.timestamp_millis_opt(m).single())
+}
+
+// ---------------------------------------------------------------------------
+// FfiSongUnit
+// ---------------------------------------------------------------------------
 
 /// Flat struct for FFI transport — avoids nested enums that FRB struggles with.
 /// The Dart side reconstructs the full SongUnit from these JSON strings.
@@ -34,7 +51,7 @@ fn to_ffi(su: DomainSongUnit) -> Result<FfiSongUnit, String> {
         tag_ids: su.tag_ids,
         library_location_id: su.library_location_id,
         is_temporary: su.is_temporary,
-        discovered_at: su.discovered_at,
+        discovered_at: datetime_to_millis(su.discovered_at),
         original_file_path: su.original_file_path,
     })
 }
@@ -65,7 +82,7 @@ fn to_domain(
         preferences,
         library_location_id,
         is_temporary,
-        discovered_at,
+        discovered_at: millis_to_datetime(discovered_at),
         original_file_path,
     })
 }
@@ -215,7 +232,7 @@ pub async fn has_temporary_song_unit_for_path(file_path: String) -> Result<bool,
         .map_err(|e| e.to_string())
 }
 
-pub async fn delete_all_temporary_song_units() -> Result<u64, String> {
+pub async fn delete_all_temporary_song_units() -> Result<(), String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_core::repository::delete_all_temporary(conn)
@@ -223,7 +240,7 @@ pub async fn delete_all_temporary_song_units() -> Result<u64, String> {
         .map_err(|e| e.to_string())
 }
 
-pub async fn delete_temporary_song_unit_by_path(file_path: String) -> Result<u64, String> {
+pub async fn delete_temporary_song_unit_by_path(file_path: String) -> Result<(), String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_core::repository::delete_temporary_by_path(conn, &file_path)

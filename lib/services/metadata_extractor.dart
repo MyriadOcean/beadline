@@ -48,6 +48,9 @@ class MetadataExtractor {
         return _extractFromUrl(url);
       case ApiOrigin(:final provider, :final resourceId):
         return _extractFromApi(provider, resourceId);
+      case RemoteSourceOrigin(:final proxyUrl):
+        // Remote sources are streamed via proxy URL, treat like a URL
+        return _extractFromUrl(proxyUrl);
     }
   }
 

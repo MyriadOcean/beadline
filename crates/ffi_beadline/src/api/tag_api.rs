@@ -13,6 +13,7 @@ pub(crate) use beadline_tags::model::tag::{Tag, TagType};
 pub(crate) use beadline_tags::model::collection::CollectionItem as TagItem;
 pub(crate) use beadline_tags::model::collection::CollectionItemType as TagItemType;
 pub(crate) use beadline_tags::model::collection::CollectionMetadata as TagMetadata;
+use chrono::{DateTime, Utc};
 
 // ── FRB mirrors (tells codegen how to translate domain types) ──────────
 
@@ -56,8 +57,8 @@ pub struct _TagMetadata {
     pub was_playing: bool,
     pub remove_after_play: bool,
     pub is_queue: bool,
-    pub created_at: String,
-    pub updated_at: String,
+    pub created_at: DateTime<Utc>,
+    pub updated_at: DateTime<Utc>,
 }
 
 // ── API functions ──────────────────────────────────────────────────────

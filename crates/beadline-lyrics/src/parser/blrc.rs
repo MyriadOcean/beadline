@@ -8,8 +8,9 @@ use nom::{
     character::complete::{char, digit1, space0},
     combinator::{map, map_res, opt},
     multi::separated_list1,
-    sequence::{delimited, preceded, tuple},
+    sequence::{delimited, preceded},
     IResult,
+    Parser,
 };
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -163,7 +164,7 @@ fn parse_timestamp(input: &str) -> IResult<&str, Duration> {
         ),
         // mm:ss.xxx or mm:ss
         map_res(
-            tuple((digit1, char(':'), parse_seconds_ms)),
+            (digit1, char(':'), parse_seconds_ms),
             |(mins, _, (secs, ms)): (&str, _, (i64, i64))| -> Result<Duration, ()> {
                 let m: i64 = mins.parse().map_err(|_| ())?;
                 Ok(Duration::milliseconds(m * 60_000 + secs * 1000 + ms))
@@ -176,15 +177,15 @@ fn parse_timestamp(input: &str) -> IResult<&str, Duration> {
                 Ok(Duration::milliseconds(secs * 1000 + ms))
             },
         ),
-    ))(input)
+    )).parse(input)
 }
 
 fn parse_seconds_ms(input: &str) -> IResult<&str, (i64, i64)> {
-    let (input, secs_str) = digit1(input)?;
+    let (input, secs_str) = digit1.parse(input)?;
     let secs: i64 = secs_str.parse().map_err(|_| {
         nom::Err::Error(nom::error::Error::new(input, nom::error::ErrorKind::Digit))
     })?;
-    let (input, ms) = opt(preceded(char('.'), digit1))(input)?;
+    let (input, ms) = opt(preceded(char('.'), digit1)).parse(input)?;
     let ms: i64 = match ms {
         Some(s) => {
             let v: i64 = s.parse().unwrap_or(0);
@@ -207,7 +208,7 @@ fn parse_channels<'a>(input: &'a str, channel_ids: &'a [String]) -> IResult<&'a 
             space0,
             take_while1(|c: char| c.is_alphanumeric() || c == '_' || c == '-'),
         ),
-    )(input)?;
+    ).parse(input)?;
     let valid: Vec<String> = channels
         .iter()
         .map(|s: &&str| s.trim().to_string())
@@ -224,8 +225,8 @@ fn parse_channels<'a>(input: &'a str, channel_ids: &'a [String]) -> IResult<&'a 
 
 /// Parse a break line: ![start | end | type]
 fn parse_break_line(input: &str) -> IResult<&str, BreakEvent> {
-    let (input, _) = tag("![")(input)?;
-    let (input, (start, _, end, _, break_type)) = tuple((
+    let (input, _) = tag("![").parse(input)?;
+    let (input, (start, _, end, _, break_type)) = (
         parse_timestamp,
         delimited(space0, tag("|"), space0),
         parse_timestamp,
@@ -238,8 +239,8 @@ fn parse_break_line(input: &str) -> IResult<&str, BreakEvent> {
                 _ => BreakType::Outro,
             },
         ),
-    ))(input)?;
-    let (input, _) = char(']')(input)?;
+    ).parse(input)?;
+    let (input, _) = char(']').parse(input)?;
     Ok((
         input,
         BreakEvent {
@@ -256,10 +257,10 @@ fn parse_lyric_line<'a>(
     metadata: &'a LyricsMetadata,
     channel_ids: &'a [String],
 ) -> IResult<&'a str, LyricLine> {
-    let (remaining, _) = char('[')(input)?;
+    let (remaining, _) = char('[').parse(input)?;
 
     // Parse first token: everything until ] or |
-    let first_field = take_while1(|c: char| c != ']' && c != '|')(remaining)?
+    let first_field = take_while1(|c: char| c != ']' && c != '|').parse(remaining)?
         .1
         .trim();
     let input_after = &remaining[first_field.len()..];
@@ -277,7 +278,7 @@ fn parse_lyric_line<'a>(
 
     let (channels, start, prescribed, text_input) = if is_channel {
         // Parse as: [channel | start | duration?] text
-        let (input, _) = delimited(space0, char('|'), space0)(input_after)?;
+        let (input, _) = delimited(space0, char('|'), space0).parse(input_after)?;
         let (input, start) = parse_timestamp(input)?;
         let (input, prescribed) = opt(preceded(
             delimited(space0, char('|'), space0),
@@ -285,9 +286,9 @@ fn parse_lyric_line<'a>(
                 map(preceded(char('+'), parse_timestamp), |d| (true, d)),
                 map(parse_timestamp, |d| (false, d)),
             )),
-        ))(input)?;
-        let (input, _) = char(']')(input)?;
-        let (input, _) = opt(char(' '))(input)?;
+        )).parse(input)?;
+        let (input, _) = char(']').parse(input)?;
+        let (input, _) = opt(char(' ')).parse(input)?;
         (
             chan_parts.iter().map(|s| s.to_string()).collect(),
             start,
@@ -303,9 +304,9 @@ fn parse_lyric_line<'a>(
                 map(preceded(char('+'), parse_timestamp), |d| (true, d)),
                 map(parse_timestamp, |d| (false, d)),
             )),
-        ))(input)?;
-        let (input, _) = char(']')(input)?;
-        let (input, _) = opt(char(' '))(input)?;
+        )).parse(input)?;
+        let (input, _) = char(']').parse(input)?;
+        let (input, _) = opt(char(' ')).parse(input)?;
         (vec![], start, prescribed, input)
     };
 

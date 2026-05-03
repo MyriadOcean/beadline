@@ -9,14 +9,6 @@ part of 'app_settings.dart';
 AppSettings _$AppSettingsFromJson(Map<String, dynamic> json) => AppSettings(
   libraryPath: json['libraryPath'] as String,
   metadataWriteBack: json['metadataWriteBack'] as bool? ?? false,
-  lyricsMode:
-      $enumDecodeNullable(_$LyricsModeEnumMap, json['lyricsMode']) ??
-      LyricsMode.off,
-  displayMode:
-      $enumDecodeNullable(_$DisplayModeEnumMap, json['displayMode']) ??
-      DisplayMode.enabled,
-  ktvMode: json['ktvMode'] as bool? ?? false,
-  hideDisplayPanel: json['hideDisplayPanel'] as bool? ?? false,
   themeMode: json['themeMode'] as String? ?? 'system',
   languageCode: json['languageCode'] as String?,
   username: json['username'] as String? ?? 'User',
@@ -40,9 +32,11 @@ AppSettings _$AppSettingsFromJson(Map<String, dynamic> json) => AppSettings(
           .toList() ??
       const [],
   autoDiscoverAudioFiles: json['autoDiscoverAudioFiles'] as bool? ?? false,
-  activeQueueId: json['activeQueueId'] as String?,
   nameAutoSearch: json['nameAutoSearch'] as bool? ?? true,
-  enableLyricsProgress: json['enableLyricsProgress'] as bool? ?? false,
+  ownRoom: json['ownRoom'] != null
+      ? Room.fromJson(json['ownRoom'] as Map<String, dynamic>)
+      : null,
+  activeRoomId: json['activeRoomId'] as String?,
 );
 
 Map<String, dynamic> _$AppSettingsToJson(
@@ -50,10 +44,6 @@ Map<String, dynamic> _$AppSettingsToJson(
 ) => <String, dynamic>{
   'libraryPath': instance.libraryPath,
   'metadataWriteBack': instance.metadataWriteBack,
-  'lyricsMode': instance.lyricsMode.toJson(),
-  'displayMode': instance.displayMode.toJson(),
-  'ktvMode': instance.ktvMode,
-  'hideDisplayPanel': instance.hideDisplayPanel,
   'themeMode': instance.themeMode,
   'languageCode': instance.languageCode,
   'username': instance.username,
@@ -65,23 +55,9 @@ Map<String, dynamic> _$AppSettingsToJson(
   'useThumbnailBackgroundInLibrary': instance.useThumbnailBackgroundInLibrary,
   'onlineProviders': instance.onlineProviders.map((e) => e.toJson()).toList(),
   'autoDiscoverAudioFiles': instance.autoDiscoverAudioFiles,
-  'activeQueueId': instance.activeQueueId,
   'nameAutoSearch': instance.nameAutoSearch,
-  'enableLyricsProgress': instance.enableLyricsProgress,
-};
-
-const _$LyricsModeEnumMap = {
-  LyricsMode.off: 'off',
-  LyricsMode.screen: 'screen',
-  LyricsMode.floating: 'floating',
-  LyricsMode.rolling: 'rolling',
-};
-
-const _$DisplayModeEnumMap = {
-  DisplayMode.enabled: 'enabled',
-  DisplayMode.imageOnly: 'imageOnly',
-  DisplayMode.disabled: 'disabled',
-  DisplayMode.hidden: 'hidden',
+  'ownRoom': instance.ownRoom?.toJson(),
+  'activeRoomId': instance.activeRoomId,
 };
 
 const _$ConfigurationModeEnumMap = {

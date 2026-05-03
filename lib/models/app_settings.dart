@@ -3,19 +3,22 @@ import 'package:json_annotation/json_annotation.dart';
 import 'configuration_mode.dart';
 import 'library_location.dart';
 import 'online_provider_config.dart';
+import 'room/room.dart';
+import 'room/room_settings.dart';
 
 part 'app_settings.g.dart';
 
-/// Application settings
+/// Application settings (personal preferences, not room-scoped).
+///
+/// Room-scoped settings (lyrics mode, display mode, KTV, etc.) are stored in
+/// [Room.settings]. When a user joins a remote room, the effective values
+/// come from the host's room. When the user returns to their own room, their
+/// own room settings are restored.
 @JsonSerializable(explicitToJson: true)
 class AppSettings {
   const AppSettings({
     required this.libraryPath,
     this.metadataWriteBack = false,
-    this.lyricsMode = LyricsMode.off,
-    this.displayMode = DisplayMode.enabled,
-    this.ktvMode = false,
-    this.hideDisplayPanel = false,
     this.themeMode = 'system',
     this.languageCode,
     this.username = 'User',
@@ -27,14 +30,21 @@ class AppSettings {
     this.useThumbnailBackgroundInLibrary = false,
     this.onlineProviders = const [],
     this.autoDiscoverAudioFiles = false,
-    this.activeQueueId,
     this.nameAutoSearch = true,
-    this.enableLyricsProgress = false,
+    this.ownRoom,
+    this.activeRoomId,
   });
 
   /// Create default settings
   factory AppSettings.defaults() {
-    return const AppSettings(libraryPath: '');
+    return AppSettings(
+      libraryPath: '',
+      ownRoom: Room(
+        id: 'default',
+        name: 'My Room',
+        settings: const RoomSettings(),
+      ),
+    );
   }
 
   /// Create from JSON
@@ -46,18 +56,6 @@ class AppSettings {
 
   /// Whether to write metadata back to source files
   final bool metadataWriteBack;
-
-  /// Lyrics display mode
-  final LyricsMode lyricsMode;
-
-  /// Display mode for video/image sources
-  final DisplayMode displayMode;
-
-  /// Whether KTV mode is enabled
-  final bool ktvMode;
-
-  /// Whether to hide the display panel completely
-  final bool hideDisplayPanel;
 
   /// Theme mode (light, dark, system)
   final String themeMode;
@@ -92,29 +90,27 @@ class AppSettings {
   /// Whether to automatically discover and add audio files from library locations
   final bool autoDiscoverAudioFiles;
 
-  /// Active queue ID (collection tag ID that is currently being played)
-  final String? activeQueueId;
-
   /// Whether bare keywords also match the `name` built-in tag (default: true)
   final bool nameAutoSearch;
 
-  /// Simulate per-word progress when no per-word timestamps exist
-  final bool enableLyricsProgress;
+  /// The user's own room definition (always exists).
+  /// Contains room-scoped settings: lyrics mode, display mode, KTV, etc.
+  final Room? ownRoom;
+
+  /// ID of the currently active room (null = use own room).
+  /// Set to a remote room ID when the user joins another room.
+  final String? activeRoomId;
 
   // Sentinel for nullable fields that need to be explicitly set to null
   static const _unset = Object();
 
   /// Create a copy with updated fields.
-  /// For nullable fields (languageCode, primaryColorSeed, activeQueueId),
+  /// For nullable fields (languageCode, primaryColorSeed, activeRoomId),
   /// pass the sentinel [_unset] to keep the current value, or pass null to
   /// explicitly clear the field.
   AppSettings copyWith({
     String? libraryPath,
     bool? metadataWriteBack,
-    LyricsMode? lyricsMode,
-    DisplayMode? displayMode,
-    bool? ktvMode,
-    bool? hideDisplayPanel,
     String? themeMode,
     Object? languageCode = _unset,
     String? username,
@@ -126,17 +122,13 @@ class AppSettings {
     bool? useThumbnailBackgroundInLibrary,
     List<OnlineProviderConfig>? onlineProviders,
     bool? autoDiscoverAudioFiles,
-    Object? activeQueueId = _unset,
     bool? nameAutoSearch,
-    bool? enableLyricsProgress,
+    Room? ownRoom,
+    Object? activeRoomId = _unset,
   }) {
     return AppSettings(
       libraryPath: libraryPath ?? this.libraryPath,
       metadataWriteBack: metadataWriteBack ?? this.metadataWriteBack,
-      lyricsMode: lyricsMode ?? this.lyricsMode,
-      displayMode: displayMode ?? this.displayMode,
-      ktvMode: ktvMode ?? this.ktvMode,
-      hideDisplayPanel: hideDisplayPanel ?? this.hideDisplayPanel,
       themeMode: themeMode ?? this.themeMode,
       languageCode: identical(languageCode, _unset)
           ? this.languageCode
@@ -156,11 +148,11 @@ class AppSettings {
       onlineProviders: onlineProviders ?? this.onlineProviders,
       autoDiscoverAudioFiles:
           autoDiscoverAudioFiles ?? this.autoDiscoverAudioFiles,
-      activeQueueId: identical(activeQueueId, _unset)
-          ? this.activeQueueId
-          : activeQueueId as String?,
       nameAutoSearch: nameAutoSearch ?? this.nameAutoSearch,
-      enableLyricsProgress: enableLyricsProgress ?? this.enableLyricsProgress,
+      ownRoom: ownRoom ?? this.ownRoom,
+      activeRoomId: identical(activeRoomId, _unset)
+          ? this.activeRoomId
+          : activeRoomId as String?,
     );
   }
 
@@ -174,10 +166,6 @@ class AppSettings {
     return other is AppSettings &&
         other.libraryPath == libraryPath &&
         other.metadataWriteBack == metadataWriteBack &&
-        other.lyricsMode == lyricsMode &&
-        other.displayMode == displayMode &&
-        other.ktvMode == ktvMode &&
-        other.hideDisplayPanel == hideDisplayPanel &&
         other.themeMode == themeMode &&
         other.languageCode == languageCode &&
         other.username == username &&
@@ -192,10 +180,6 @@ class AppSettings {
     return Object.hash(
       libraryPath,
       metadataWriteBack,
-      lyricsMode,
-      displayMode,
-      ktvMode,
-      hideDisplayPanel,
       themeMode,
       languageCode,
       username,
@@ -215,54 +199,10 @@ class AppSettings {
   }
 }
 
-/// Lyrics display mode
-enum LyricsMode {
-  /// No lyrics displayed
-  off,
+// LyricsMode and DisplayMode enums are now in their own files:
+//   models/lyrics_mode.dart
+//   models/display_mode.dart
+//
+// Room-scoped settings (lyrics, display, KTV, etc.) are in:
+//   models/room/room_settings.dart
 
-  /// Lyrics displayed on main screen
-  screen,
-
-  /// Lyrics displayed in floating window
-  floating,
-
-  /// Lyrics displayed in rolling style
-  rolling;
-
-  /// Convert to JSON
-  String toJson() => name;
-
-  /// Create from JSON
-  static LyricsMode fromJson(String json) {
-    return LyricsMode.values.firstWhere(
-      (mode) => mode.name == json,
-      orElse: () => LyricsMode.off,
-    );
-  }
-}
-
-/// Display mode for video/image sources
-enum DisplayMode {
-  /// Display video and image sources normally
-  enabled,
-
-  /// Only display image sources (convert video to image/placeholder)
-  imageOnly,
-
-  /// Disable all display sources (lyrics-only mode)
-  disabled,
-
-  /// Hide the display panel completely
-  hidden;
-
-  /// Convert to JSON
-  String toJson() => name;
-
-  /// Create from JSON
-  static DisplayMode fromJson(String json) {
-    return DisplayMode.values.firstWhere(
-      (mode) => mode.name == json,
-      orElse: () => DisplayMode.enabled,
-    );
-  }
-}

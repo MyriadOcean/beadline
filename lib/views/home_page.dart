@@ -6,13 +6,14 @@ import 'package:flutter/services.dart' hide UndoManager;
 import 'package:provider/provider.dart';
 
 import '../i18n/translations.g.dart';
-import '../models/app_settings.dart';
+import '../models/display_mode.dart';
 import '../models/lyrics_extensions.dart';
+import '../models/lyrics_mode.dart';
 import '../models/source.dart';
 import '../services/desktop_window_manager.dart' as desktop;
-
 import '../viewmodels/library_view_model.dart';
 import '../viewmodels/player_view_model.dart';
+import '../viewmodels/room_view_model.dart';
 import '../viewmodels/settings_view_model.dart';
 import '../viewmodels/tag_view_model.dart';
 import 'display_screen.dart';
@@ -374,6 +375,8 @@ class HomePageState extends State<HomePage> {
   Widget _buildBody(BuildContext context) {
     return Column(
       children: [
+        // Room indicator bar
+        _buildRoomIndicator(context),
         // Error banner if any
         _buildErrorBanner(context),
         // Main content with side navigation
@@ -696,6 +699,73 @@ class HomePageState extends State<HomePage> {
                 _queueViewKey.currentState?.scrollToCurrentSong();
               });
             },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildRoomIndicator(BuildContext context) {
+    return Consumer<RoomViewModel>(
+      builder: (context, roomVM, child) {
+        final theme = Theme.of(context);
+        final isGuest = roomVM.isGuest;
+        final isHosting = roomVM.isHosting;
+        final isLocal = roomVM.isLocalRoom;
+
+        // No indicator needed for local private room (default state)
+        if (isLocal) {
+          return const SizedBox.shrink();
+        }
+
+        final icon = isGuest ? Icons.link : Icons.share;
+        final label = isGuest
+            ? roomVM.activeRoom.remoteHostName ?? 'Remote Room'
+            : roomVM.myRoom.name;
+        final roleLabel = isGuest ? 'Participant' : 'Host';
+        final color = isGuest
+            ? theme.colorScheme.tertiary
+            : theme.colorScheme.primary;
+
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          color: color.withValues(alpha: 0.1),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 14, color: color),
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(color: color),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  roleLabel,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: color,
+                    fontSize: 9,
+                  ),
+                ),
+              ),
+              if (isHosting) ...[
+                const SizedBox(width: 8),
+                Text(
+                  '${roomVM.activeRoom.participants.length} connected',
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontSize: 9,
+                  ),
+                ),
+              ],
+            ],
           ),
         );
       },

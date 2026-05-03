@@ -139,6 +139,8 @@ class MergeSongUnitsDialogState extends State<MergeSongUnitsDialog> {
         return 'url:$url';
       case ApiOrigin(:final provider, :final resourceId):
         return 'api:$provider:$resourceId';
+      case RemoteSourceOrigin(serverUrl: final serverUrl, remoteSourceId: final remoteSourceId):
+        return 'remote:$serverUrl:$remoteSourceId';
     }
   }
 
@@ -725,6 +727,8 @@ class MergeSongUnitsDialogState extends State<MergeSongUnitsDialog> {
         return Uri.tryParse(url)?.pathSegments.lastOrNull ?? url;
       case ApiOrigin(:final provider, :final resourceId):
         return '$provider: $resourceId';
+      case RemoteSourceOrigin(:final proxyUrl):
+        return Uri.tryParse(proxyUrl)?.pathSegments.lastOrNull ?? proxyUrl;
     }
   }
 

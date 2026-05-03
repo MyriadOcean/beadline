@@ -60,8 +60,9 @@ class _RollingLyricsWidgetState extends State<RollingLyricsWidget> {
 
   @override
   Widget build(BuildContext context) {
-    if (widget.lyrics == null || widget.lyrics!.isEmpty)
+    if (widget.lyrics == null || widget.lyrics!.isEmpty) {
       return const SizedBox.shrink();
+    }
 
     final doc = widget.lyrics!;
     final currentIndex = doc.getLineIndexAt(widget.position);
@@ -139,7 +140,6 @@ class _RollingLyricsWidgetState extends State<RollingLyricsWidget> {
               doneColor: doneColor,
               pendingCol: pendingCol,
               fontSize: fontSize,
-              alignment: Alignment.center,
               maxWidth: double.infinity,
             );
 

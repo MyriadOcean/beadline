@@ -1,19 +1,17 @@
-// FRB-exposed database init/close functions
-
-use sea_orm::DatabaseConnection;
+use sea_orm::{
+    DatabaseConnection, Statement, DbBackend, ConnectionTrait,
+};
 use std::sync::OnceLock;
 use tokio::sync::Mutex;
 
-/// Global database connection, initialized once via `init_database()`.
-/// Wrapped in Mutex<Option<...>> so we can take ownership on close.
+const SCHEMA_VERSION: &str = "0.2.0";
+
 static DB: OnceLock<Mutex<Option<DatabaseConnection>>> = OnceLock::new();
 
-/// Get a reference to the global database Mutex.
 fn db_slot() -> &'static Mutex<Option<DatabaseConnection>> {
     DB.get_or_init(|| Mutex::new(None))
 }
 
-/// Acquire the DB connection guard. Returns an error string if not initialized.
 pub(crate) async fn lock_db() -> Result<tokio::sync::MutexGuard<'static, Option<DatabaseConnection>>, String> {
     let guard = db_slot().lock().await;
     if guard.is_none() {
@@ -22,12 +20,21 @@ pub(crate) async fn lock_db() -> Result<tokio::sync::MutexGuard<'static, Option<
     Ok(guard)
 }
 
-/// Initialize the SQLite database at `db_path`.
-///
-/// Runs migrations and ensures built-in tags exist.
-/// Must be called once before any other tag/search operations.
 pub async fn init_database(db_path: String) -> Result<(), String> {
-    let conn = beadline_tags::database::init_database(&db_path)
+    let conn = beadline_tags::database::open_database(&db_path)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    // Check stored schema version.
+    if read_schema_version(&conn).await.as_deref() != Ok(SCHEMA_VERSION) {
+        drop_all_tables(&conn).await?;
+    }
+
+    beadline_tags::database::run_migrations(&conn)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    beadline_tags::database::ensure_built_in_tags(&conn)
         .await
         .map_err(|e| e.to_string())?;
 
@@ -35,22 +42,87 @@ pub async fn init_database(db_path: String) -> Result<(), String> {
         .await
         .map_err(|e| e.to_string())?;
 
+    write_schema_version(&conn).await?;
+
     let mut guard = db_slot().lock().await;
-    if guard.is_some() {
-        return Err("database already initialized".to_string());
-    }
     *guard = Some(conn);
     Ok(())
 }
 
-/// Close the database connection.
-///
-/// After calling this, no further tag/search operations are possible
-/// until `init_database()` is called again.
+// -- schema_info helpers ----------------------------------------------------
+
+async fn read_schema_version(conn: &DatabaseConnection) -> Result<String, String> {
+    conn.query_one(Statement::from_string(
+        DbBackend::Sqlite,
+        "SELECT version FROM schema_info LIMIT 1".to_owned(),
+    ))
+    .await
+    .map_err(|e| e.to_string())?
+    .ok_or("schema_info not found".to_string())?
+    .try_get::<String>("", "version")
+    .map_err(|e| e.to_string())
+}
+
+async fn write_schema_version(conn: &DatabaseConnection) -> Result<(), String> {
+    conn.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        "CREATE TABLE IF NOT EXISTS schema_info (version TEXT NOT NULL)".to_owned(),
+    ))
+    .await
+    .map_err(|e| e.to_string())?;
+
+    conn.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        "DELETE FROM schema_info".to_owned(),
+    ))
+    .await
+    .map_err(|e| e.to_string())?;
+
+    conn.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        format!("INSERT INTO schema_info (version) VALUES ('{}')", SCHEMA_VERSION),
+    ))
+    .await
+    .map_err(|e| e.to_string())?;
+
+    Ok(())
+}
+
+// -- table operations -------------------------------------------------------
+
+async fn drop_all_tables(conn: &DatabaseConnection) -> Result<(), String> {
+    conn.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        "PRAGMA foreign_keys = OFF".to_owned(),
+    ))
+    .await
+    .map_err(|e| e.to_string())?;
+
+    // Drop in reverse dependency order (children first).
+    for table in [
+        "song_unit_tags",
+        "tag_aliases",
+        "collections",
+        "song_units",
+        "tags",
+    ] {
+        conn.execute(Statement::from_string(
+            DbBackend::Sqlite,
+            format!("DROP TABLE IF EXISTS {}", table),
+        ))
+        .await
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 pub async fn close_database() -> Result<(), String> {
     let mut guard = db_slot().lock().await;
-    let conn = guard.take().ok_or("database not initialized")?;
-    beadline_tags::database::close_database(conn)
-        .await
-        .map_err(|e| e.to_string())
+    if let Some(conn) = guard.take() {
+        beadline_tags::database::close_database(conn)
+            .await
+            .map_err(|e| e.to_string())
+    } else {
+        Err("database not initialized".to_string())
+    }
 }

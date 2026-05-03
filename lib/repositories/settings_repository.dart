@@ -5,6 +5,8 @@ import '../data/settings_storage.dart';
 import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
 import '../models/online_provider_config.dart';
+import '../models/room/room.dart';
+import '../models/room/room_settings.dart';
 
 /// Events emitted by the SettingsRepository
 sealed class SettingsEvent {
@@ -117,51 +119,6 @@ class SettingsRepository {
     await updateSetting(
       value: enabled,
       updater: (settings, value) => settings.copyWith(metadataWriteBack: value),
-    );
-  }
-
-  /// Set lyrics mode
-  Future<void> setLyricsMode(LyricsMode mode) async {
-    await updateSetting(
-      value: mode,
-      updater: (settings, value) => settings.copyWith(lyricsMode: value),
-    );
-  }
-
-  /// Set display mode
-  Future<void> setDisplayMode(DisplayMode mode) async {
-    await updateSetting(
-      value: mode,
-      updater: (settings, value) => settings.copyWith(displayMode: value),
-    );
-  }
-
-  /// Set KTV mode
-  /// When KTV mode is enabled, lyrics mode is forced to screen
-  Future<void> setKtvMode(bool enabled) async {
-    final currentSettings = await loadSettings();
-    var newSettings = currentSettings.copyWith(ktvMode: enabled);
-
-    // If KTV mode is enabled, force lyrics mode to screen
-    if (enabled && newSettings.lyricsMode != LyricsMode.screen) {
-      newSettings = newSettings.copyWith(lyricsMode: LyricsMode.screen);
-    }
-
-    await saveSettings(newSettings);
-  }
-
-  /// Set lyrics progress mode
-  Future<void> setEnableLyricsProgress(bool enabled) async {
-    final currentSettings = await loadSettings();
-    final newSettings = currentSettings.copyWith(enableLyricsProgress: enabled);
-    await saveSettings(newSettings);
-  }
-
-  /// Set hide display panel
-  Future<void> setHideDisplayPanel(bool enabled) async {
-    await updateSetting(
-      value: enabled,
-      updater: (settings, value) => settings.copyWith(hideDisplayPanel: value),
     );
   }
 
@@ -307,19 +264,26 @@ class SettingsRepository {
     await saveSettings(newSettings);
   }
 
-  /// Get the active queue ID
-  /// Returns 'default' if not set
+  /// Get the active queue ID from the user's room settings.
+  /// Returns 'default' if not set.
   Future<String> getActiveQueueId() async {
     final settings = await loadSettings();
-    return settings.activeQueueId ?? 'default';
+    return settings.ownRoom?.settings.activeQueueId ?? 'default';
   }
 
-  /// Set the active queue ID
+  /// Set the active queue ID in the user's room settings.
   Future<void> setActiveQueueId(String queueId) async {
-    await updateSetting(
-      value: queueId,
-      updater: (settings, value) => settings.copyWith(activeQueueId: value),
+    final settings = await loadSettings();
+    final room = settings.ownRoom ?? Room(
+      id: 'default',
+      name: 'My Room',
+      settings: RoomSettings(),
     );
+    final updatedRoom = room.copyWith(
+      settings: room.settings.copyWith(activeQueueId: queueId),
+    );
+    final newSettings = settings.copyWith(ownRoom: updatedRoom);
+    await saveSettings(newSettings);
   }
 
   /// Dispose of resources

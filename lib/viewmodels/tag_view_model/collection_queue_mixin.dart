@@ -225,7 +225,7 @@ mixin CollectionQueueMixin on TagViewModelBase {
 
       final updatedMetadata = parentMeta.copyWith(
         items: items,
-        updatedAt: DateTime.now().toIso8601String(),
+        updatedAt: DateTime.now(),
       );
       await tagRepository.updateCollectionMetadata(
           actualParentId, updatedMetadata);

@@ -5,6 +5,7 @@
 
 use std::collections::HashSet;
 
+use chrono::Utc;
 use sea_orm::{
     ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set,
 };
@@ -81,6 +82,7 @@ pub async fn save_collection_metadata(
         display_order: Set(metadata.display_order),
         playlist_metadata_json: Set(Some(json)),
         is_group: Set(is_group),
+        collection_id: Set(existing.collection_id.clone()),
     };
     tag::Entity::update(model)
         .exec(conn)
@@ -152,6 +154,7 @@ pub async fn create_collection(
         display_order: Set(0),
         playlist_metadata_json: Set(Some(json)),
         is_group: Set(is_group),
+        collection_id: Set(None),
     };
     tag::Entity::insert(model)
         .exec(conn)
@@ -257,7 +260,7 @@ pub async fn add_item_to_collection(
     };
 
     metadata.items.push(item.clone());
-    metadata.updated_at = now_iso8601();
+    metadata.updated_at = Utc::now();
 
     save_collection_metadata(conn, collection_id, &metadata, tag.is_group).await?;
 
@@ -292,7 +295,7 @@ pub async fn remove_item_from_collection(
         .ok_or_else(|| TagError::CollectionItemNotFound(item_id.to_owned()))?;
 
     let removed = metadata.items.remove(idx);
-    metadata.updated_at = now_iso8601();
+    metadata.updated_at = Utc::now();
 
     save_collection_metadata(conn, collection_id, &metadata, is_group).await?;
 
@@ -353,7 +356,7 @@ pub async fn reorder_collection_items(
 
     // Sort items by their new order so the persisted JSON matches the logical order.
     metadata.items.sort_by_key(|item| item.order);
-    metadata.updated_at = now_iso8601();
+    metadata.updated_at = Utc::now();
 
     save_collection_metadata(conn, collection_id, &metadata, is_group).await?;
 
@@ -372,7 +375,7 @@ pub async fn set_collection_lock(
 
     let mut metadata = tag.metadata.unwrap();
     metadata.is_locked = is_locked;
-    metadata.updated_at = now_iso8601();
+    metadata.updated_at = Utc::now();
 
     save_collection_metadata(conn, collection_id, &metadata, tag.is_group).await?;
 
@@ -402,7 +405,7 @@ pub async fn start_playing(
     metadata.current_index = start_index;
     metadata.playback_position_ms = playback_position_ms;
     metadata.was_playing = true;
-    metadata.updated_at = now_iso8601();
+    metadata.updated_at = Utc::now();
 
     save_collection_metadata(conn, collection_id, &metadata, tag.is_group).await?;
 
@@ -426,7 +429,7 @@ pub async fn stop_playing(
     metadata.current_index = -1;
     metadata.playback_position_ms = 0;
     metadata.was_playing = false;
-    metadata.updated_at = now_iso8601();
+    metadata.updated_at = Utc::now();
 
     save_collection_metadata(conn, collection_id, &metadata, tag.is_group).await?;
 
@@ -453,7 +456,7 @@ pub async fn update_playback_state(
     metadata.current_index = current_index;
     metadata.playback_position_ms = playback_position_ms;
     metadata.was_playing = was_playing;
-    metadata.updated_at = now_iso8601();
+    metadata.updated_at = Utc::now();
 
     save_collection_metadata(conn, collection_id, &metadata, tag.is_group).await?;
 
@@ -607,7 +610,7 @@ pub async fn deduplicate_collection(
         for (i, item) in metadata.items.iter_mut().enumerate() {
             item.order = i as i32;
         }
-        metadata.updated_at = now_iso8601();
+        metadata.updated_at = Utc::now();
         save_collection_metadata(conn, collection_id, &metadata, tag.is_group).await?;
     }
     Ok(removed)
@@ -680,7 +683,7 @@ pub async fn shuffle_collection(
     }
 
     metadata.items = result;
-    metadata.updated_at = now_iso8601();
+    metadata.updated_at = Utc::now();
     save_collection_metadata(conn, collection_id, &metadata, tag.is_group).await?;
     Ok(())
 }

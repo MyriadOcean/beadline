@@ -24,4 +24,14 @@ class LibraryItem {
 
   /// Whether this item is a temporary (auto-discovered) Song Unit.
   bool get isTemporary => songUnit.isTemporary;
+
+  /// Whether this item originated from a remote room.
+  bool get isRemote =>
+      songUnit.libraryLocationId?.startsWith('remote:') ?? false;
+
+  /// The server URL if this is a remote item.
+  String? get remoteServerUrl {
+    if (!isRemote) return null;
+    return songUnit.libraryLocationId?.replaceFirst('remote:', '');
+  }
 }

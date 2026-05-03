@@ -1,11 +1,15 @@
+import 'dart:convert';
 import 'dart:io';
 
+import 'package:path/path.dart' as path;
 import 'package:uuid/uuid.dart';
 
 import '../data/settings_storage.dart';
 import '../models/app_settings.dart';
+import '../models/beadline_url.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_location.dart';
+import '../models/remote_library_location.dart';
 
 /// Exception thrown when a library location operation fails
 class LibraryLocationException implements Exception {
@@ -24,9 +28,13 @@ class LibraryLocationManager {
   LibraryLocationManager(this._settingsStorage);
   final SettingsStorage _settingsStorage;
   static const Uuid _uuid = Uuid();
+  static const String _remoteLocationsFileName = 'remote_locations.json';
 
   /// Cached settings to avoid repeated disk reads
   AppSettings? _cachedSettings;
+
+  /// Cached remote locations to avoid repeated disk reads
+  List<RemoteLibraryLocation>? _cachedRemoteLocations;
 
   /// Get all configured library locations
   /// Returns locations with updated accessibility status
@@ -274,6 +282,65 @@ class LibraryLocationManager {
     await _saveSettings(settings.copyWith(libraryLocations: updatedLocations));
   }
 
+  // ---------------------------------------------------------------------------
+  // Remote library locations
+  // ---------------------------------------------------------------------------
+
+  /// Add a new remote library location backed by a `beadline://` URL.
+  ///
+  /// Returns the created [RemoteLibraryLocation] with a generated UUID.
+  Future<RemoteLibraryLocation> addRemoteLocation(
+    BeadlineUrl url,
+    String name,
+  ) async {
+    final remoteLocations = await _loadRemoteLocations();
+
+    // Check for duplicate URL
+    final urlString = url.toUrlString();
+    if (remoteLocations.any(
+      (loc) => loc.beadlineUrl.toUrlString() == urlString,
+    )) {
+      throw const LibraryLocationException(
+        'Remote library location already exists',
+        code: 'DUPLICATE_URL',
+      );
+    }
+
+    final location = RemoteLibraryLocation(
+      id: _uuid.v4(),
+      name: name,
+      beadlineUrl: url,
+    );
+
+    final updated = [...remoteLocations, location];
+    await _saveRemoteLocations(updated);
+
+    return location;
+  }
+
+  /// Get all persisted remote library locations.
+  Future<List<RemoteLibraryLocation>> getRemoteLocations() async {
+    return List.unmodifiable(await _loadRemoteLocations());
+  }
+
+  /// Remove a remote library location by its [id].
+  ///
+  /// Throws [LibraryLocationException] if the ID is not found.
+  Future<void> removeRemoteLocation(String id) async {
+    final remoteLocations = await _loadRemoteLocations();
+
+    final index = remoteLocations.indexWhere((loc) => loc.id == id);
+    if (index == -1) {
+      throw const LibraryLocationException(
+        'Remote library location not found',
+        code: 'NOT_FOUND',
+      );
+    }
+
+    final updated = [...remoteLocations]..removeAt(index);
+    await _saveRemoteLocations(updated);
+  }
+
   // Private helper methods
 
   Future<AppSettings> _loadSettings() async {
@@ -311,6 +378,50 @@ class LibraryLocationManager {
   /// Clear the cached settings (useful for testing)
   void clearCache() {
     _cachedSettings = null;
+    _cachedRemoteLocations = null;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Remote location persistence helpers
+  // ---------------------------------------------------------------------------
+
+  Future<String> _remoteLocationsFilePath() async {
+    final dir = await _settingsStorage.getSettingsDirectoryPath();
+    return path.join(dir, _remoteLocationsFileName);
+  }
+
+  Future<List<RemoteLibraryLocation>> _loadRemoteLocations() async {
+    if (_cachedRemoteLocations != null) return _cachedRemoteLocations!;
+
+    try {
+      final filePath = await _remoteLocationsFilePath();
+      final file = File(filePath);
+      if (!file.existsSync()) {
+        _cachedRemoteLocations = [];
+        return _cachedRemoteLocations!;
+      }
+      final jsonString = await file.readAsString();
+      final jsonList = json.decode(jsonString) as List<dynamic>;
+      _cachedRemoteLocations = jsonList
+          .map((e) =>
+              RemoteLibraryLocation.fromJson(e as Map<String, dynamic>))
+          .toList();
+    } catch (_) {
+      _cachedRemoteLocations = [];
+    }
+    return _cachedRemoteLocations!;
+  }
+
+  Future<void> _saveRemoteLocations(
+    List<RemoteLibraryLocation> locations,
+  ) async {
+    _cachedRemoteLocations = locations;
+    final filePath = await _remoteLocationsFilePath();
+    final file = File(filePath);
+    await file.parent.create(recursive: true);
+    final jsonString = const JsonEncoder.withIndent('  ')
+        .convert(locations.map((l) => l.toJson()).toList());
+    await file.writeAsString(jsonString);
   }
 }
 

@@ -7,6 +7,7 @@ class QueueDisplayItem {
     required this.flatIndex,
     this.playlistItemId,
     this.groupId,
+    this.isRemote = false,
   })  : type = QueueDisplayItemType.song,
         groupName = null,
         songCount = 0,
@@ -24,7 +25,8 @@ class QueueDisplayItem {
   })  : type = QueueDisplayItemType.group,
         songUnit = null,
         flatIndex = -1,
-        playlistItemId = null;
+        playlistItemId = null,
+        isRemote = false;
 
   final QueueDisplayItemType type;
   final SongUnit? songUnit;
@@ -33,6 +35,9 @@ class QueueDisplayItem {
   final String? groupId;
   final int songCount;
   final bool isLocked;
+
+  /// Whether this song is from a remote library (sharing server).
+  final bool isRemote;
 
   /// The PlaylistItem ID for this song in the active queue (for drag-drop operations)
   final String? playlistItemId;

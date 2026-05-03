@@ -34,7 +34,7 @@ class _BlrcSyntaxController extends TextEditingController {
   }
 
   static TextSpan _highlightLine(String line, TextStyle? baseStyle) {
-    final s = (Color c) => (baseStyle ?? const TextStyle()).copyWith(color: c);
+    TextStyle s(Color c) => (baseStyle ?? const TextStyle()).copyWith(color: c);
     if (line.startsWith('###')) return TextSpan(text: line, style: s(const Color(0xFF569CD6)));
     if (line.startsWith('![')) return TextSpan(text: line, style: s(const Color(0xFFD16969)));
     if (line.startsWith('[') && line.contains(']')) {
@@ -204,7 +204,7 @@ class _BlrcEditorState extends State<BlrcEditor> {
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                   color: Colors.red.shade800,
                   child: Text(
-                    _parseErrorLine != null ? 'L${_parseErrorLine}: $_parseError \u25B6' : _parseError!,
+                    _parseErrorLine != null ? 'L$_parseErrorLine: $_parseError \u25B6' : _parseError!,
                     style: const TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'monospace'),
                   ),
                 ),

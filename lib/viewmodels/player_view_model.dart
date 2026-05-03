@@ -6,15 +6,15 @@ import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart' as mk;
 
 import '../data/playback_state_storage.dart';
-import '../models/app_settings.dart';
+import '../models/display_mode.dart';
+import '../models/lyrics_extensions.dart';
 import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
 import '../repositories/library_repository.dart';
-import '../models/lyrics_extensions.dart';
-import '../src/rust/api/lyrics_api.dart';
 import '../services/platform_media_player.dart';
 import '../services/player_engine.dart';
+import '../src/rust/api/lyrics_api.dart';
 
 /// ViewModel for player controls and playback state
 /// Exposes PlaybackState to views and handles user interactions
@@ -333,6 +333,17 @@ class PlayerViewModel extends ChangeNotifier {
 
       case ApiOrigin():
         // API sources would need specific provider handling
+        return null;
+      case RemoteSourceOrigin(proxyUrl: final proxyUrl):
+        // Remote sources stream lyrics via proxy URL
+        try {
+          final response = await http.get(Uri.parse(proxyUrl));
+          if (response.statusCode == 200) {
+            return response.body;
+          }
+        } catch (e) {
+          debugPrint('Failed to fetch lyrics from remote proxy: $e');
+        }
         return null;
     }
   }

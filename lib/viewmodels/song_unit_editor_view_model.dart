@@ -652,6 +652,8 @@ class SongUnitEditorViewModel extends ChangeNotifier {
         return Uri.tryParse(url)?.pathSegments.lastOrNull ?? url;
       case ApiOrigin(:final provider, :final resourceId):
         return '$provider: $resourceId';
+      case RemoteSourceOrigin(:final proxyUrl):
+        return Uri.tryParse(proxyUrl)?.pathSegments.lastOrNull ?? proxyUrl;
     }
   }
 
@@ -676,6 +678,8 @@ class SongUnitEditorViewModel extends ChangeNotifier {
         return _isVideoPath(url);
       case ApiOrigin():
         return true;
+      case RemoteSourceOrigin():
+        return false;
     }
   }
 
@@ -691,6 +695,8 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       case UrlOrigin(:final url):
         return _audioFormatFromPath(url);
       case ApiOrigin():
+        return AudioFormat.other;
+      case RemoteSourceOrigin():
         return AudioFormat.other;
     }
   }
@@ -850,6 +856,8 @@ class SongUnitEditorViewModel extends ChangeNotifier {
           mediaPath = url;
         case ApiOrigin():
           return null;
+        case RemoteSourceOrigin(:final proxyUrl):
+          mediaPath = proxyUrl;
       }
       return await _extractDurationWithMediaKit(mediaPath);
     } catch (e) {
@@ -894,6 +902,8 @@ class SongUnitEditorViewModel extends ChangeNotifier {
         case UrlOrigin(:final url):
           filePath = url;
         case ApiOrigin():
+          return;
+        case RemoteSourceOrigin():
           return;
       }
 
@@ -1055,6 +1065,10 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       case UrlOrigin(:final url):
         filePath = url;
       case ApiOrigin():
+        _message = const EditorMessage.cannotExtractFromApi();
+        notifyListeners();
+        return;
+      case RemoteSourceOrigin():
         _message = const EditorMessage.cannotExtractFromApi();
         notifyListeners();
         return;

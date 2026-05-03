@@ -84,6 +84,43 @@ class LibraryLocationChip extends StatelessWidget {
   }
 }
 
+/// Remote badge widget for items from remote libraries
+class RemoteBadge extends StatelessWidget {
+
+  const RemoteBadge({super.key});
+  
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.errorContainer,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.cloud,
+            size: 10,
+            color: theme.colorScheme.onErrorContainer,
+          ),
+          const SizedBox(width: 2),
+          Text(
+            'Remote',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onErrorContainer,
+              fontSize: 9,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Tag chips row widget with optional max tags limit
 class TagChipsRow extends StatelessWidget {
 
@@ -357,6 +394,10 @@ class LibraryListItem extends StatelessWidget {
                       style: theme.textTheme.bodyMedium,
                     ),
                   ),
+                  if (songUnit.isRemote) ...[
+                    const SizedBox(width: 4),
+                    const RemoteBadge(),
+                  ],
                   if (songUnit.isTemporary) ...[
                     const SizedBox(width: 4),
                     Container(
@@ -566,6 +607,10 @@ class LibraryGridItem extends StatelessWidget {
                               style: theme.textTheme.bodyMedium,
                             ),
                           ),
+                          if (songUnit.isRemote) ...[
+                            const SizedBox(width: 4),
+                            const RemoteBadge(),
+                          ],
                           if (songUnit.isTemporary) ...[
                             const SizedBox(width: 4),
                             Container(

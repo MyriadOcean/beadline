@@ -26,3 +26,18 @@ Map<String, dynamic> _$ApiOriginToJson(ApiOrigin instance) => <String, dynamic>{
   'provider': instance.provider,
   'resourceId': instance.resourceId,
 };
+
+RemoteSourceOrigin _$RemoteSourceOriginFromJson(Map<String, dynamic> json) =>
+    RemoteSourceOrigin(
+      json['proxyUrl'] as String,
+      json['serverUrl'] as String,
+      json['remoteSourceId'] as String,
+    );
+
+Map<String, dynamic> _$RemoteSourceOriginToJson(
+        RemoteSourceOrigin instance) =>
+    <String, dynamic>{
+      'proxyUrl': instance.proxyUrl,
+      'serverUrl': instance.serverUrl,
+      'remoteSourceId': instance.remoteSourceId,
+    };

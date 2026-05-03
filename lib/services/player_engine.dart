@@ -2,7 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 
-import '../models/app_settings.dart';
+import '../models/display_mode.dart';
 import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../models/source_collection.dart';
