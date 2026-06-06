@@ -7,29 +7,16 @@ part of 'room_settings.dart';
 // **************************************************************************
 
 RoomSettings _$RoomSettingsFromJson(Map<String, dynamic> json) => RoomSettings(
-  lyricsMode: $enumDecodeNullable(
-        _$LyricsModeEnumMap, json['lyricsMode'],
-      ) ??
-      LyricsMode.off,
-  displayMode: $enumDecodeNullable(
-        _$DisplayModeEnumMap, json['displayMode'],
-      ) ??
-      DisplayMode.enabled,
+  lyricsMode: $enumDecodeNullable(_$LyricsModeEnumMap, json['lyricsMode']) ?? LyricsMode.off,
+  displayMode: $enumDecodeNullable(_$DisplayModeEnumMap, json['displayMode']) ?? DisplayMode.enabled,
   ktvMode: json['ktvMode'] as bool? ?? false,
-  hideDisplayPanel: json['hideDisplayPanel'] as bool? ?? false,
   enableLyricsProgress: json['enableLyricsProgress'] as bool? ?? false,
-  playbackDeviceRouting:
-      json['playbackDeviceRouting'] != null
-          ? PlaybackDeviceRouting.fromJson(
-            json['playbackDeviceRouting'] as Map<String, dynamic>,
-          )
-          : const PlaybackDeviceRouting(),
-  defaultParticipantPermissions:
-      json['defaultParticipantPermissions'] != null
-          ? ParticipantPermissions.fromJson(
-            json['defaultParticipantPermissions'] as Map<String, dynamic>,
-          )
-          : const ParticipantPermissions(),
+  playbackDeviceRouting: json['playbackDeviceRouting'] != null
+      ? PlaybackDeviceRouting.fromJson(json['playbackDeviceRouting'] as Map<String, dynamic>)
+      : const PlaybackDeviceRouting(),
+  defaultParticipantPermissions: json['defaultParticipantPermissions'] != null
+      ? ParticipantPermissions.fromJson(json['defaultParticipantPermissions'] as Map<String, dynamic>)
+      : const ParticipantPermissions(),
   activeQueueId: json['activeQueueId'] as String?,
 );
 
@@ -38,11 +25,9 @@ Map<String, dynamic> _$RoomSettingsToJson(RoomSettings instance) =>
       'lyricsMode': _$LyricsModeEnumMap[instance.lyricsMode]!,
       'displayMode': _$DisplayModeEnumMap[instance.displayMode]!,
       'ktvMode': instance.ktvMode,
-      'hideDisplayPanel': instance.hideDisplayPanel,
       'enableLyricsProgress': instance.enableLyricsProgress,
       'playbackDeviceRouting': instance.playbackDeviceRouting.toJson(),
-      'defaultParticipantPermissions':
-          instance.defaultParticipantPermissions.toJson(),
+      'defaultParticipantPermissions': instance.defaultParticipantPermissions.toJson(),
       'activeQueueId': instance.activeQueueId,
     };
 

@@ -83,9 +83,6 @@ class SettingsViewModel extends ChangeNotifier {
   /// Whether simulated lyrics progress is enabled (delegated to room settings)
   bool get enableLyricsProgress => _roomViewModel.enableLyricsProgress;
 
-  /// Whether to hide the display panel (delegated to room settings)
-  bool get hideDisplayPanel => _roomViewModel.hideDisplayPanel;
-
   /// Whether to use thumbnail as background in library
   bool get useThumbnailBackgroundInLibrary =>
       _settings.useThumbnailBackgroundInLibrary;
@@ -135,7 +132,11 @@ class SettingsViewModel extends ChangeNotifier {
       _onSettingsEvent,
       onError: _onSettingsError,
     );
+    // Also listen to RoomViewModel so UI rebuilds when room settings change
+    _roomViewModel.addListener(_onRoomSettingsChanged);
   }
+
+  void _onRoomSettingsChanged() => notifyListeners();
 
   void _onSettingsEvent(SettingsEvent event) {
     switch (event) {
@@ -290,17 +291,6 @@ class SettingsViewModel extends ChangeNotifier {
     try {
       _error = null;
       await _roomViewModel.setEnableLyricsProgress(enabled);
-    } catch (e) {
-      _error = e.toString();
-      notifyListeners();
-    }
-  }
-
-  /// Set hide display panel
-  Future<void> setHideDisplayPanel(bool enabled) async {
-    try {
-      _error = null;
-      await _roomViewModel.setHideDisplayPanel(enabled);
     } catch (e) {
       _error = e.toString();
       notifyListeners();
@@ -650,6 +640,7 @@ class SettingsViewModel extends ChangeNotifier {
 
   @override
   void dispose() {
+    _roomViewModel.removeListener(_onRoomSettingsChanged);
     _eventSubscription?.cancel();
     super.dispose();
   }

@@ -24,6 +24,7 @@ class RoomService {
     required SharingServer sharingServer,
     required SharingClient sharingClient,
     required SharingDiscoveryService discoveryService,
+    this.onRoomChanged,
   })  : _server = sharingServer,
         _client = sharingClient,
         _discovery = discoveryService,
@@ -33,6 +34,9 @@ class RoomService {
   final SharingClient _client;
   final SharingDiscoveryService _discovery;
   final Uuid _uuid;
+
+  /// Called whenever the user's own room changes and should be persisted.
+  Future<void> Function(Room)? onRoomChanged;
 
   // ---------------------------------------------------------------------------
   // Room state
@@ -107,15 +111,17 @@ class RoomService {
   }
 
   /// Update the user's own room settings.
-  void updateMyRoomSettings(RoomSettings settings) {
+  Future<void> updateMyRoomSettings(RoomSettings settings) async {
     _myRoom = myRoom.copyWith(settings: settings);
     _activeRoomState.updateRoom(_myRoom!);
+    await onRoomChanged?.call(_myRoom!);
   }
 
   /// Update the user's own room name.
-  void updateMyRoomName(String name) {
+  Future<void> updateMyRoomName(String name) async {
     _myRoom = myRoom.copyWith(name: name);
     _activeRoomState.updateRoom(_myRoom!);
+    await onRoomChanged?.call(_myRoom!);
   }
 
   // ---------------------------------------------------------------------------

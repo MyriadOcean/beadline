@@ -212,8 +212,10 @@ class PlayerEngine {
   }
 
   void _onVideoStateChanged(MediaPlayerState state) {
-    // Video state updates don't affect position/duration (audio is authoritative)
-    // But we track video status for display purposes
+    // Video state tracking for display purposes.
+    // Sync-seeking of video to audio is handled explicitly in
+    // seekTo(), play(), and _reloadDisplaySource() — not here,
+    // because continuous seeking on every state change causes lag.
   }
 
   void _updateState(
@@ -285,6 +287,7 @@ class PlayerEngine {
 
   /// Set display mode for filtering display sources
   void setDisplayMode(DisplayMode mode) {
+    if (_displayMode == mode) return;
     _displayMode = mode;
     // If currently playing, reload display source with new mode
     if (_currentUnit != null) {
@@ -296,27 +299,39 @@ class PlayerEngine {
   Future<void> _reloadDisplaySource() async {
     if (_currentUnit == null) return;
 
+    // Stop current video before loading the new source.
+    await _videoPlayer.stop();
+
     final displaySource = await _tryLoadDisplaySourceWithFallback(
       _currentUnit!.sources,
       _currentUnit!.preferences.preferredDisplaySourceId,
     );
 
+    if (displaySource == null) {
+      _updateState(_currentState.copyWith());
+      return;
+    }
+
+    // Seek the video to sync with audio BEFORE notifying the UI,
+    // so the VideoController is only created once the correct frame is ready.
+    final videoOffset = displaySource.offset;
+    final currentPosition = _audioPlayer.isPlaying
+        ? _audioPlayer.currentState.position
+        : _currentState.position;
+    var videoPosition = currentPosition - videoOffset;
+    if (videoPosition < Duration.zero) videoPosition = Duration.zero;
+
+    final vp = _videoPlayer;
+    if (vp is MediaKitPlayer) {
+      await vp.openPaused(seekPosition: videoPosition);
+    } else {
+      await _videoPlayer.seekTo(videoPosition);
+    }
+
+    // Now notify the UI that the display source is ready (at the correct position).
     _updateState(_currentState.copyWith(activeDisplaySource: displaySource));
 
-    // Stop current video if display source changed
-    await _videoPlayer.stop();
-
-    // Play new display source if available
-    if (displaySource != null) {
-      final videoOffset = displaySource.offset;
-      final currentPosition = _currentState.position;
-      final videoPosition = currentPosition - videoOffset;
-
-      if (videoPosition > Duration.zero) {
-        await _videoPlayer.seekTo(videoPosition);
-      }
-      await _videoPlayer.play();
-    }
+    await _videoPlayer.play();
   }
 
   /// Play a Song Unit
@@ -609,12 +624,13 @@ class PlayerEngine {
           .where((s) => s.displayType == DisplayType.image)
           .toList();
       if (availableSources.isEmpty) return null;
-    } else if (_displayMode == DisplayMode.disabled) {
-      // In disabled mode, return null (no display source)
+    } else if (_displayMode == DisplayMode.disabled ||
+               _displayMode == DisplayMode.hidden) {
+      // In disabled or hidden mode, return null (no display source)
       return null;
     }
 
-    // Get sources sorted by priority
+    // Get sources sorted by priority (first occurrence is at ~line 638)
     final sortedSources = List<DisplaySource>.from(availableSources)
       ..sort((a, b) => a.priority.compareTo(b.priority));
 
@@ -1062,8 +1078,9 @@ class PlayerEngine {
           .where((s) => s.displayType == DisplayType.image)
           .toList();
       if (availableSources.isEmpty) return null;
-    } else if (_displayMode == DisplayMode.disabled) {
-      // In disabled mode, return null (no display source)
+    } else if (_displayMode == DisplayMode.disabled ||
+               _displayMode == DisplayMode.hidden) {
+      // In disabled or hidden mode, do not load any display source.
       return null;
     }
 

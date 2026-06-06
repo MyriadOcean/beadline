@@ -561,7 +561,6 @@ class HomePageState extends State<HomePage> {
     return Consumer<SettingsViewModel>(
       builder: (context, settingsVM, child) {
         final hideDisplay =
-            settingsVM.hideDisplayPanel ||
             settingsVM.displayMode == DisplayMode.hidden;
 
         return LayoutBuilder(

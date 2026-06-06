@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/lyrics_extensions.dart';
+import '../../models/lyrics_extensions.dart' show LyricLine, LyricsDocument, parseHexColor, blendColors;
 
 /// Renders a single lyric line with progress fill, channel colors,
 /// and per-word channel switching support.
@@ -82,12 +82,37 @@ class LyricLineWidget extends StatelessWidget {
       final chIds = w.channels.isNotEmpty ? w.channels : lCh;
       var wDone = doneC, wPend = pendC;
       if (chIds.isNotEmpty) {
+        // 1) Check for a compound channel whose id matches the joined key
+        //    e.g. ["s1","s2"] matches a channel with id "s1,s2".
+        final compoundKey = chIds.join(',');
+        bool found = false;
         for (final c in doc.metadata.channels) {
-          if (c.id == chIds.first) {
+          if (c.id == compoundKey) {
             wDone = parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending) ?? doneC;
             wPend = parseHexColor(c.colorPending) ?? pendC;
+            found = true;
             break;
           }
+        }
+        // 2) No compound channel — blend the individual channels.
+        if (!found) {
+          final doneColors = <Color>[];
+          final pendingColors = <Color>[];
+          for (final chId in chIds) {
+            for (final c in doc.metadata.channels) {
+              if (c.id == chId) {
+                final d = parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending);
+                if (d != null) doneColors.add(d);
+                final p = parseHexColor(c.colorPending);
+                if (p != null) pendingColors.add(p);
+                break;
+              }
+            }
+          }
+          final blendedDone = blendColors(doneColors);
+          final blendedPending = blendColors(pendingColors);
+          if (blendedDone != null) wDone = blendedDone;
+          if (blendedPending != null) wPend = blendedPending;
         }
       }
       doneSpans.add(TextSpan(text: w.text, style: TextStyle(color: wDone, fontSize: fontSize, fontWeight: FontWeight.bold)));

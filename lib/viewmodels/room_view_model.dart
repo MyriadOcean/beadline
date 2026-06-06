@@ -82,13 +82,13 @@ class RoomViewModel extends ChangeNotifier {
 
   /// Update the user's own room settings.
   Future<void> updateRoomSettings(RoomSettings settings) async {
-    _roomService.updateMyRoomSettings(settings);
+    await _roomService.updateMyRoomSettings(settings);
     notifyListeners();
   }
 
   /// Update the user's own room name.
   Future<void> updateRoomName(String name) async {
-    _roomService.updateMyRoomName(name);
+    await _roomService.updateMyRoomName(name);
     notifyListeners();
   }
 
@@ -163,7 +163,6 @@ class RoomViewModel extends ChangeNotifier {
   LyricsMode get lyricsMode => effectiveSettings.lyricsMode;
   DisplayMode get displayMode => effectiveSettings.displayMode;
   bool get ktvMode => effectiveSettings.ktvMode;
-  bool get hideDisplayPanel => effectiveSettings.hideDisplayPanel;
   bool get enableLyricsProgress => effectiveSettings.enableLyricsProgress;
 
   Future<void> setLyricsMode(LyricsMode mode) async {
@@ -176,12 +175,6 @@ class RoomViewModel extends ChangeNotifier {
 
   Future<void> setKtvMode(bool value) async {
     await updateRoomSettings(effectiveSettings.copyWith(ktvMode: value));
-  }
-
-  Future<void> setHideDisplayPanel(bool value) async {
-    await updateRoomSettings(
-      effectiveSettings.copyWith(hideDisplayPanel: value),
-    );
   }
 
   Future<void> setEnableLyricsProgress(bool value) async {

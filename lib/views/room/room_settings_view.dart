@@ -98,15 +98,6 @@ class RoomSettingsView extends StatelessWidget {
           onChanged: isHost ? (value) => roomVM.setKtvMode(value) : null,
         ),
         SwitchListTile(
-          secondary: const Icon(Icons.visibility_off),
-          title: Text(context.t.room.hideDisplayPanel),
-          subtitle: Text(context.t.room.hideDisplayPanelDesc),
-          value: settings.hideDisplayPanel as bool,
-          onChanged: isHost
-              ? (value) => roomVM.setHideDisplayPanel(value)
-              : null,
-        ),
-        SwitchListTile(
           secondary: const Icon(Icons.trending_up),
           title: Text(context.t.room.lyricsProgress),
           subtitle: Text(context.t.room.lyricsProgressDesc),

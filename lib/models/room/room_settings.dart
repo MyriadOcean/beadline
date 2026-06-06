@@ -15,7 +15,6 @@ class RoomSettings {
     this.lyricsMode = LyricsMode.off,
     this.displayMode = DisplayMode.enabled,
     this.ktvMode = false,
-    this.hideDisplayPanel = false,
     this.enableLyricsProgress = false,
     this.playbackDeviceRouting = const PlaybackDeviceRouting(),
     this.defaultParticipantPermissions = const ParticipantPermissions(),
@@ -29,40 +28,22 @@ class RoomSettings {
     required LyricsMode lyricsMode,
     required DisplayMode displayMode,
     required bool ktvMode,
-    required bool hideDisplayPanel,
     required bool enableLyricsProgress,
   }) {
     return RoomSettings(
       lyricsMode: lyricsMode,
       displayMode: displayMode,
       ktvMode: ktvMode,
-      hideDisplayPanel: hideDisplayPanel,
       enableLyricsProgress: enableLyricsProgress,
     );
   }
 
-  /// Lyrics display mode.
   final LyricsMode lyricsMode;
-
-  /// Display mode for video/image sources.
   final DisplayMode displayMode;
-
-  /// Whether KTV mode is enabled.
   final bool ktvMode;
-
-  /// Whether to hide the display panel completely.
-  final bool hideDisplayPanel;
-
-  /// Whether simulated per-word lyrics progress is enabled.
   final bool enableLyricsProgress;
-
-  /// Controls which devices play audio.
   final PlaybackDeviceRouting playbackDeviceRouting;
-
-  /// Default permissions for new participants joining this room.
   final ParticipantPermissions defaultParticipantPermissions;
-
-  /// Active queue ID for this room (collection tag ID).
   final String? activeQueueId;
 
   Map<String, dynamic> toJson() => _$RoomSettingsToJson(this);
@@ -71,7 +52,6 @@ class RoomSettings {
     LyricsMode? lyricsMode,
     DisplayMode? displayMode,
     bool? ktvMode,
-    bool? hideDisplayPanel,
     bool? enableLyricsProgress,
     PlaybackDeviceRouting? playbackDeviceRouting,
     ParticipantPermissions? defaultParticipantPermissions,
@@ -81,7 +61,6 @@ class RoomSettings {
       lyricsMode: lyricsMode ?? this.lyricsMode,
       displayMode: displayMode ?? this.displayMode,
       ktvMode: ktvMode ?? this.ktvMode,
-      hideDisplayPanel: hideDisplayPanel ?? this.hideDisplayPanel,
       enableLyricsProgress: enableLyricsProgress ?? this.enableLyricsProgress,
       playbackDeviceRouting:
           playbackDeviceRouting ?? this.playbackDeviceRouting,
@@ -103,23 +82,15 @@ class RoomSettings {
           lyricsMode == other.lyricsMode &&
           displayMode == other.displayMode &&
           ktvMode == other.ktvMode &&
-          hideDisplayPanel == other.hideDisplayPanel &&
           enableLyricsProgress == other.enableLyricsProgress &&
           playbackDeviceRouting == other.playbackDeviceRouting &&
-          defaultParticipantPermissions ==
-              other.defaultParticipantPermissions &&
+          defaultParticipantPermissions == other.defaultParticipantPermissions &&
           activeQueueId == other.activeQueueId;
 
   @override
   int get hashCode => Object.hash(
-        lyricsMode,
-        displayMode,
-        ktvMode,
-        hideDisplayPanel,
-        enableLyricsProgress,
-        playbackDeviceRouting,
-        defaultParticipantPermissions,
-        activeQueueId,
+        lyricsMode, displayMode, ktvMode, enableLyricsProgress,
+        playbackDeviceRouting, defaultParticipantPermissions, activeQueueId,
       );
 
   @override
@@ -127,7 +98,6 @@ class RoomSettings {
       'lyricsMode: $lyricsMode, '
       'displayMode: $displayMode, '
       'ktvMode: $ktvMode, '
-      'hideDisplayPanel: $hideDisplayPanel, '
       'enableLyricsProgress: $enableLyricsProgress, '
       'playbackDeviceRouting: $playbackDeviceRouting, '
       'defaultParticipantPermissions: $defaultParticipantPermissions, '

@@ -606,13 +606,6 @@ class _SettingsViewState extends State<SettingsView> {
             onChanged: (value) => roomVM.setEnableLyricsProgress(value),
           ),
           SwitchListTile(
-            secondary: const Icon(Icons.visibility_off),
-            title: const Text('Hide Display Panel'),
-            subtitle: const Text('Hide the video/image display area'),
-            value: roomVM.hideDisplayPanel,
-            onChanged: (value) => roomVM.setHideDisplayPanel(value),
-          ),
-          SwitchListTile(
             secondary: const Icon(Icons.image),
             title: const Text('Thumbnail Background — Library'),
             subtitle: const Text('Show album art as background in library'),

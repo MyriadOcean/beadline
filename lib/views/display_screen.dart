@@ -52,6 +52,13 @@ class _DisplayScreenState extends State<DisplayScreen> {
   void initState() {
     super.initState();
     widget.viewModel.addListener(_onViewModelChanged);
+
+    // When display becomes visible after being hidden, reload the display source.
+    if (widget.displayMode != DisplayMode.hidden &&
+        widget.displayMode != DisplayMode.disabled) {
+      widget.viewModel.setDisplayMode(widget.displayMode);
+    }
+
     _ensureVideoController();
   }
 
@@ -75,6 +82,15 @@ class _DisplayScreenState extends State<DisplayScreen> {
   /// Ensure the video controller exists.
   /// Uses the shared Player from PlayerEngine.
   void _ensureVideoController() {
+    // Do not create a video controller when display is hidden or disabled.
+    if (widget.displayMode == DisplayMode.hidden ||
+        widget.displayMode == DisplayMode.disabled) {
+      if (_videoController != null) {
+        _videoController = null;
+        if (mounted) setState(() {});
+      }
+      return;
+    }
     final nativePlayer = widget.viewModel.videoNativePlayer;
     if (nativePlayer == null) return;
     if (_videoController != null) return;
@@ -126,8 +142,9 @@ class _DisplayScreenState extends State<DisplayScreen> {
   }
 
   Widget _buildDisplayContent(BuildContext context, Source? source) {
-    if (widget.displayMode == DisplayMode.disabled) {
-      return _buildCleanBackground(context);
+    if (widget.displayMode == DisplayMode.disabled ||
+        widget.displayMode == DisplayMode.hidden) {
+      return const SizedBox.shrink();
     }
 
     if (source == null) {

@@ -169,11 +169,19 @@ Future<void> setupServiceLocator() async {
     )
     // Room service
     ..registerLazySingleton<RoomService>(
-      () => RoomService(
-        sharingServer: getIt<SharingServer>(),
-        sharingClient: getIt<SharingClient>(),
-        discoveryService: getIt<SharingDiscoveryService>(),
-      ),
+      () {
+        final service = RoomService(
+          sharingServer: getIt<SharingServer>(),
+          sharingClient: getIt<SharingClient>(),
+          discoveryService: getIt<SharingDiscoveryService>(),
+        );
+        service.onRoomChanged = (room) async {
+          final repo = getIt<SettingsRepository>();
+          final settings = await repo.loadSettings();
+          await repo.saveSettings(settings.copyWith(ownRoom: room));
+        };
+        return service;
+      },
       dispose: (service) => service.dispose(),
     )
     // ViewModel dependencies
