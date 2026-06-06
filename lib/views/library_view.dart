@@ -885,9 +885,7 @@ class _LibraryViewState extends State<LibraryView> {
     // Block add-to-queue actions if permission is disabled
     if ((action == 'add_to_queue' || action == 'play') && !roomVM.canAddToQueue) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Adding songs is disabled by the room host.'),
-        ),
+        SnackBar(content: Text(context.t.room.addDisabled)),
       );
       return;
     }

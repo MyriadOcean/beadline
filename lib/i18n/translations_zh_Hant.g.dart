@@ -39,40 +39,41 @@ class TranslationsZhHant extends Translations with BaseTranslations<AppLocale, T
 	TranslationsZhHant $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => TranslationsZhHant(meta: meta ?? this.$meta);
 
 	// Translations
-	@override late final _TranslationsCommonZhHant common = _TranslationsCommonZhHant._(_root);
-	@override late final _TranslationsNavZhHant nav = _TranslationsNavZhHant._(_root);
-	@override late final _TranslationsAppZhHant app = _TranslationsAppZhHant._(_root);
-	@override late final _TranslationsLibraryZhHant library = _TranslationsLibraryZhHant._(_root);
-	@override late final _TranslationsPlayerZhHant player = _TranslationsPlayerZhHant._(_root);
-	@override late final _TranslationsQueueZhHant queue = _TranslationsQueueZhHant._(_root);
-	@override late final _TranslationsSearchZhHant search = _TranslationsSearchZhHant._(_root);
-	@override late final _TranslationsTagsZhHant tags = _TranslationsTagsZhHant._(_root);
-	@override late final _TranslationsPlaylistsZhHant playlists = _TranslationsPlaylistsZhHant._(_root);
-	@override late final _TranslationsSongEditorZhHant songEditor = _TranslationsSongEditorZhHant._(_root);
-	@override late final _TranslationsSettingsZhHant settings = _TranslationsSettingsZhHant._(_root);
-	@override late final _TranslationsLibraryLocationsZhHant libraryLocations = _TranslationsLibraryLocationsZhHant._(_root);
-	@override late final _TranslationsLocationSetupZhHant locationSetup = _TranslationsLocationSetupZhHant._(_root);
-	@override late final _TranslationsConfigModeZhHant configMode = _TranslationsConfigModeZhHant._(_root);
-	@override late final _TranslationsOnlineProvidersZhHant onlineProviders = _TranslationsOnlineProvidersZhHant._(_root);
-	@override late final _TranslationsDisplayZhHant display = _TranslationsDisplayZhHant._(_root);
-	@override late final _TranslationsLyricsZhHant lyrics = _TranslationsLyricsZhHant._(_root);
-	@override late final _TranslationsFloatingLyricsZhHant floatingLyrics = _TranslationsFloatingLyricsZhHant._(_root);
-	@override late final _TranslationsSongPickerZhHant songPicker = _TranslationsSongPickerZhHant._(_root);
-	@override late final _TranslationsVideoRemovalZhHant videoRemoval = _TranslationsVideoRemovalZhHant._(_root);
-	@override late final _TranslationsDebugZhHant debug = _TranslationsDebugZhHant._(_root);
-	@override late final _TranslationsDialogsZhHant dialogs = _TranslationsDialogsZhHant._(_root);
-	@override late final _TranslationsConfigModeChangeZhHant configModeChange = _TranslationsConfigModeChangeZhHant._(_root);
-	@override late final _TranslationsAppRoutesZhHant app_routes = _TranslationsAppRoutesZhHant._(_root);
-	@override late final _TranslationsLoadingIndicatorZhHant loading_indicator = _TranslationsLoadingIndicatorZhHant._(_root);
-	@override late final _TranslationsVideoRemovalPromptZhHant video_removal_prompt = _TranslationsVideoRemovalPromptZhHant._(_root);
-	@override late final _TranslationsLibraryLocationSetupDialogZhHant library_location_setup_dialog = _TranslationsLibraryLocationSetupDialogZhHant._(_root);
-	@override late final _TranslationsHomePageZhHant home_page = _TranslationsHomePageZhHant._(_root);
-	@override late final _TranslationsSongUnitEditorZhHant song_unit_editor = _TranslationsSongUnitEditorZhHant._(_root);
+	@override late final Translations$common$zh_Hant common = Translations$common$zh_Hant.internal(_root);
+	@override late final Translations$nav$zh_Hant nav = Translations$nav$zh_Hant.internal(_root);
+	@override late final Translations$app$zh_Hant app = Translations$app$zh_Hant.internal(_root);
+	@override late final Translations$library$zh_Hant library = Translations$library$zh_Hant.internal(_root);
+	@override late final Translations$player$zh_Hant player = Translations$player$zh_Hant.internal(_root);
+	@override late final Translations$queue$zh_Hant queue = Translations$queue$zh_Hant.internal(_root);
+	@override late final Translations$search$zh_Hant search = Translations$search$zh_Hant.internal(_root);
+	@override late final Translations$tags$zh_Hant tags = Translations$tags$zh_Hant.internal(_root);
+	@override late final Translations$playlists$zh_Hant playlists = Translations$playlists$zh_Hant.internal(_root);
+	@override late final Translations$songEditor$zh_Hant songEditor = Translations$songEditor$zh_Hant.internal(_root);
+	@override late final Translations$settings$zh_Hant settings = Translations$settings$zh_Hant.internal(_root);
+	@override late final Translations$libraryLocations$zh_Hant libraryLocations = Translations$libraryLocations$zh_Hant.internal(_root);
+	@override late final Translations$locationSetup$zh_Hant locationSetup = Translations$locationSetup$zh_Hant.internal(_root);
+	@override late final Translations$configMode$zh_Hant configMode = Translations$configMode$zh_Hant.internal(_root);
+	@override late final Translations$onlineProviders$zh_Hant onlineProviders = Translations$onlineProviders$zh_Hant.internal(_root);
+	@override late final Translations$display$zh_Hant display = Translations$display$zh_Hant.internal(_root);
+	@override late final Translations$lyrics$zh_Hant lyrics = Translations$lyrics$zh_Hant.internal(_root);
+	@override late final Translations$floatingLyrics$zh_Hant floatingLyrics = Translations$floatingLyrics$zh_Hant.internal(_root);
+	@override late final Translations$songPicker$zh_Hant songPicker = Translations$songPicker$zh_Hant.internal(_root);
+	@override late final Translations$videoRemoval$zh_Hant videoRemoval = Translations$videoRemoval$zh_Hant.internal(_root);
+	@override late final Translations$debug$zh_Hant debug = Translations$debug$zh_Hant.internal(_root);
+	@override late final Translations$dialogs$zh_Hant dialogs = Translations$dialogs$zh_Hant.internal(_root);
+	@override late final Translations$configModeChange$zh_Hant configModeChange = Translations$configModeChange$zh_Hant.internal(_root);
+	@override late final Translations$app_routes$zh_Hant app_routes = Translations$app_routes$zh_Hant.internal(_root);
+	@override late final Translations$loading_indicator$zh_Hant loading_indicator = Translations$loading_indicator$zh_Hant.internal(_root);
+	@override late final Translations$video_removal_prompt$zh_Hant video_removal_prompt = Translations$video_removal_prompt$zh_Hant.internal(_root);
+	@override late final Translations$library_location_setup_dialog$zh_Hant library_location_setup_dialog = Translations$library_location_setup_dialog$zh_Hant.internal(_root);
+	@override late final Translations$home_page$zh_Hant home_page = Translations$home_page$zh_Hant.internal(_root);
+	@override late final Translations$song_unit_editor$zh_Hant song_unit_editor = Translations$song_unit_editor$zh_Hant.internal(_root);
+	@override late final Translations$room$zh_Hant room = Translations$room$zh_Hant.internal(_root);
 }
 
 // Path: common
-class _TranslationsCommonZhHant extends TranslationsCommonEn {
-	_TranslationsCommonZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$common$zh_Hant extends Translations$common$en {
+	Translations$common$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -141,8 +142,8 @@ class _TranslationsCommonZhHant extends TranslationsCommonEn {
 }
 
 // Path: nav
-class _TranslationsNavZhHant extends TranslationsNavEn {
-	_TranslationsNavZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$nav$zh_Hant extends Translations$nav$en {
+	Translations$nav$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -155,8 +156,8 @@ class _TranslationsNavZhHant extends TranslationsNavEn {
 }
 
 // Path: app
-class _TranslationsAppZhHant extends TranslationsAppEn {
-	_TranslationsAppZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$app$zh_Hant extends Translations$app$en {
+	Translations$app$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -165,8 +166,8 @@ class _TranslationsAppZhHant extends TranslationsAppEn {
 }
 
 // Path: library
-class _TranslationsLibraryZhHant extends TranslationsLibraryEn {
-	_TranslationsLibraryZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$library$zh_Hant extends Translations$library$en {
+	Translations$library$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -184,7 +185,7 @@ class _TranslationsLibraryZhHant extends TranslationsLibraryEn {
 	@override String get tryDifferentSearch => '請嘗試其他搜尋詞';
 	@override String get audioOnly => '僅音訊';
 	@override String get noSong => '無歌曲';
-	@override late final _TranslationsLibraryActionsZhHant actions = _TranslationsLibraryActionsZhHant._(_root);
+	@override late final Translations$library$actions$zh_Hant actions = Translations$library$actions$zh_Hant.internal(_root);
 	@override String get processing => '處理中...';
 	@override String get exportedTo => '已匯出到 {path}';
 	@override String get importComplete => '匯入完成';
@@ -213,8 +214,8 @@ class _TranslationsLibraryZhHant extends TranslationsLibraryEn {
 }
 
 // Path: player
-class _TranslationsPlayerZhHant extends TranslationsPlayerEn {
-	_TranslationsPlayerZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$player$zh_Hant extends Translations$player$en {
+	Translations$player$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -231,15 +232,15 @@ class _TranslationsPlayerZhHant extends TranslationsPlayerEn {
 	@override String get play => '播放';
 	@override String get pause => '暫停';
 	@override String get next => '下一首';
-	@override late final _TranslationsPlayerDisplayModeZhHant displayMode = _TranslationsPlayerDisplayModeZhHant._(_root);
-	@override late final _TranslationsPlayerAudioModeZhHant audioMode = _TranslationsPlayerAudioModeZhHant._(_root);
-	@override late final _TranslationsPlayerPlaybackModeZhHant playbackMode = _TranslationsPlayerPlaybackModeZhHant._(_root);
-	@override late final _TranslationsPlayerLyricsModeZhHant lyricsMode = _TranslationsPlayerLyricsModeZhHant._(_root);
+	@override late final Translations$player$displayMode$zh_Hant displayMode = Translations$player$displayMode$zh_Hant.internal(_root);
+	@override late final Translations$player$audioMode$zh_Hant audioMode = Translations$player$audioMode$zh_Hant.internal(_root);
+	@override late final Translations$player$playbackMode$zh_Hant playbackMode = Translations$player$playbackMode$zh_Hant.internal(_root);
+	@override late final Translations$player$lyricsMode$zh_Hant lyricsMode = Translations$player$lyricsMode$zh_Hant.internal(_root);
 }
 
 // Path: queue
-class _TranslationsQueueZhHant extends TranslationsQueueEn {
-	_TranslationsQueueZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$queue$zh_Hant extends Translations$queue$en {
+	Translations$queue$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -275,8 +276,8 @@ class _TranslationsQueueZhHant extends TranslationsQueueEn {
 }
 
 // Path: search
-class _TranslationsSearchZhHant extends TranslationsSearchEn {
-	_TranslationsSearchZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$search$zh_Hant extends Translations$search$en {
+	Translations$search$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -312,8 +313,8 @@ class _TranslationsSearchZhHant extends TranslationsSearchEn {
 }
 
 // Path: tags
-class _TranslationsTagsZhHant extends TranslationsTagsEn {
-	_TranslationsTagsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$tags$zh_Hant extends Translations$tags$en {
+	Translations$tags$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -349,8 +350,8 @@ class _TranslationsTagsZhHant extends TranslationsTagsEn {
 }
 
 // Path: playlists
-class _TranslationsPlaylistsZhHant extends TranslationsPlaylistsEn {
-	_TranslationsPlaylistsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$playlists$zh_Hant extends Translations$playlists$en {
+	Translations$playlists$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -398,8 +399,8 @@ class _TranslationsPlaylistsZhHant extends TranslationsPlaylistsEn {
 }
 
 // Path: songEditor
-class _TranslationsSongEditorZhHant extends TranslationsSongEditorEn {
-	_TranslationsSongEditorZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$songEditor$zh_Hant extends Translations$songEditor$en {
+	Translations$songEditor$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -478,8 +479,8 @@ class _TranslationsSongEditorZhHant extends TranslationsSongEditorEn {
 }
 
 // Path: settings
-class _TranslationsSettingsZhHant extends TranslationsSettingsEn {
-	_TranslationsSettingsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$settings$zh_Hant extends Translations$settings$en {
+	Translations$settings$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -559,11 +560,15 @@ class _TranslationsSettingsZhHant extends TranslationsSettingsEn {
 	@override String get connectionSuccess => '連線成功！';
 	@override String get connectionFailed => '連線失敗';
 	@override String get onlineProviders => '線上源提供者';
+	@override String get openConfigDir => '開啟設定目錄';
+	@override String get openConfigDirDesc => '檢視設定與快取檔案';
+	@override String get openThumbnailCache => '開啟縮圖快取';
+	@override String get openThumbnailCacheDesc => '檢視快取的專輯封面';
 }
 
 // Path: libraryLocations
-class _TranslationsLibraryLocationsZhHant extends TranslationsLibraryLocationsEn {
-	_TranslationsLibraryLocationsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$libraryLocations$zh_Hant extends Translations$libraryLocations$en {
+	Translations$libraryLocations$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -599,8 +604,8 @@ class _TranslationsLibraryLocationsZhHant extends TranslationsLibraryLocationsEn
 }
 
 // Path: locationSetup
-class _TranslationsLocationSetupZhHant extends TranslationsLocationSetupEn {
-	_TranslationsLocationSetupZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$locationSetup$zh_Hant extends Translations$locationSetup$en {
+	Translations$locationSetup$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -614,8 +619,8 @@ class _TranslationsLocationSetupZhHant extends TranslationsLocationSetupEn {
 }
 
 // Path: configMode
-class _TranslationsConfigModeZhHant extends TranslationsConfigModeEn {
-	_TranslationsConfigModeZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$configMode$zh_Hant extends Translations$configMode$en {
+	Translations$configMode$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -634,8 +639,8 @@ class _TranslationsConfigModeZhHant extends TranslationsConfigModeEn {
 }
 
 // Path: onlineProviders
-class _TranslationsOnlineProvidersZhHant extends TranslationsOnlineProvidersEn {
-	_TranslationsOnlineProvidersZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$onlineProviders$zh_Hant extends Translations$onlineProviders$en {
+	Translations$onlineProviders$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -659,8 +664,8 @@ class _TranslationsOnlineProvidersZhHant extends TranslationsOnlineProvidersEn {
 }
 
 // Path: display
-class _TranslationsDisplayZhHant extends TranslationsDisplayEn {
-	_TranslationsDisplayZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$display$zh_Hant extends Translations$display$en {
+	Translations$display$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -671,8 +676,8 @@ class _TranslationsDisplayZhHant extends TranslationsDisplayEn {
 }
 
 // Path: lyrics
-class _TranslationsLyricsZhHant extends TranslationsLyricsEn {
-	_TranslationsLyricsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$lyrics$zh_Hant extends Translations$lyrics$en {
+	Translations$lyrics$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -681,8 +686,8 @@ class _TranslationsLyricsZhHant extends TranslationsLyricsEn {
 }
 
 // Path: floatingLyrics
-class _TranslationsFloatingLyricsZhHant extends TranslationsFloatingLyricsEn {
-	_TranslationsFloatingLyricsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$floatingLyrics$zh_Hant extends Translations$floatingLyrics$en {
+	Translations$floatingLyrics$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -691,8 +696,8 @@ class _TranslationsFloatingLyricsZhHant extends TranslationsFloatingLyricsEn {
 }
 
 // Path: songPicker
-class _TranslationsSongPickerZhHant extends TranslationsSongPickerEn {
-	_TranslationsSongPickerZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$songPicker$zh_Hant extends Translations$songPicker$en {
+	Translations$songPicker$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -706,8 +711,8 @@ class _TranslationsSongPickerZhHant extends TranslationsSongPickerEn {
 }
 
 // Path: videoRemoval
-class _TranslationsVideoRemovalZhHant extends TranslationsVideoRemovalEn {
-	_TranslationsVideoRemovalZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$videoRemoval$zh_Hant extends Translations$videoRemoval$en {
+	Translations$videoRemoval$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -720,8 +725,8 @@ class _TranslationsVideoRemovalZhHant extends TranslationsVideoRemovalEn {
 }
 
 // Path: debug
-class _TranslationsDebugZhHant extends TranslationsDebugEn {
-	_TranslationsDebugZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$debug$zh_Hant extends Translations$debug$en {
+	Translations$debug$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -735,8 +740,8 @@ class _TranslationsDebugZhHant extends TranslationsDebugEn {
 }
 
 // Path: dialogs
-class _TranslationsDialogsZhHant extends TranslationsDialogsEn {
-	_TranslationsDialogsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$dialogs$zh_Hant extends Translations$dialogs$en {
+	Translations$dialogs$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -793,14 +798,14 @@ class _TranslationsDialogsZhHant extends TranslationsDialogsEn {
 	@override String get failedToRemove => '移除失敗：{error}';
 	@override String get failedToSetDefault => '設定預設失敗：{error}';
 	@override String get migrationError => '遷移發生錯誤：{error}';
-	@override late final _TranslationsDialogsHomeZhHant home = _TranslationsDialogsHomeZhHant._(_root);
-	@override late final _TranslationsDialogsProgressDialogsZhHant progressDialogs = _TranslationsDialogsProgressDialogsZhHant._(_root);
-	@override late final _TranslationsDialogsLibraryLocationsErrorZhHant libraryLocationsError = _TranslationsDialogsLibraryLocationsErrorZhHant._(_root);
+	@override late final Translations$dialogs$home$zh_Hant home = Translations$dialogs$home$zh_Hant.internal(_root);
+	@override late final Translations$dialogs$progressDialogs$zh_Hant progressDialogs = Translations$dialogs$progressDialogs$zh_Hant.internal(_root);
+	@override late final Translations$dialogs$libraryLocationsError$zh_Hant libraryLocationsError = Translations$dialogs$libraryLocationsError$zh_Hant.internal(_root);
 }
 
 // Path: configModeChange
-class _TranslationsConfigModeChangeZhHant extends TranslationsConfigModeChangeEn {
-	_TranslationsConfigModeChangeZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$configModeChange$zh_Hant extends Translations$configModeChange$en {
+	Translations$configModeChange$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -813,8 +818,8 @@ class _TranslationsConfigModeChangeZhHant extends TranslationsConfigModeChangeEn
 }
 
 // Path: app_routes
-class _TranslationsAppRoutesZhHant extends TranslationsAppRoutesEn {
-	_TranslationsAppRoutesZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$app_routes$zh_Hant extends Translations$app_routes$en {
+	Translations$app_routes$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -823,8 +828,8 @@ class _TranslationsAppRoutesZhHant extends TranslationsAppRoutesEn {
 }
 
 // Path: loading_indicator
-class _TranslationsLoadingIndicatorZhHant extends TranslationsLoadingIndicatorEn {
-	_TranslationsLoadingIndicatorZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$loading_indicator$zh_Hant extends Translations$loading_indicator$en {
+	Translations$loading_indicator$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -833,8 +838,8 @@ class _TranslationsLoadingIndicatorZhHant extends TranslationsLoadingIndicatorEn
 }
 
 // Path: video_removal_prompt
-class _TranslationsVideoRemovalPromptZhHant extends TranslationsVideoRemovalPromptEn {
-	_TranslationsVideoRemovalPromptZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$video_removal_prompt$zh_Hant extends Translations$video_removal_prompt$en {
+	Translations$video_removal_prompt$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -846,8 +851,8 @@ class _TranslationsVideoRemovalPromptZhHant extends TranslationsVideoRemovalProm
 }
 
 // Path: library_location_setup_dialog
-class _TranslationsLibraryLocationSetupDialogZhHant extends TranslationsLibraryLocationSetupDialogEn {
-	_TranslationsLibraryLocationSetupDialogZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$library_location_setup_dialog$zh_Hant extends Translations$library_location_setup_dialog$en {
+	Translations$library_location_setup_dialog$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -856,8 +861,8 @@ class _TranslationsLibraryLocationSetupDialogZhHant extends TranslationsLibraryL
 }
 
 // Path: home_page
-class _TranslationsHomePageZhHant extends TranslationsHomePageEn {
-	_TranslationsHomePageZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$home_page$zh_Hant extends Translations$home_page$en {
+	Translations$home_page$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -866,8 +871,8 @@ class _TranslationsHomePageZhHant extends TranslationsHomePageEn {
 }
 
 // Path: song_unit_editor
-class _TranslationsSongUnitEditorZhHant extends TranslationsSongUnitEditorEn {
-	_TranslationsSongUnitEditorZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$song_unit_editor$zh_Hant extends Translations$song_unit_editor$en {
+	Translations$song_unit_editor$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -876,9 +881,86 @@ class _TranslationsSongUnitEditorZhHant extends TranslationsSongUnitEditorEn {
 	@override String get aliasHint => 'title';
 }
 
+// Path: room
+class Translations$room$zh_Hant extends Translations$room$en {
+	Translations$room$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
+
+	final TranslationsZhHant _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => '房間';
+	@override String get roomSettings => '房間設定';
+	@override String get sharedRoom => '共享房間';
+	@override String get myRoom => '我的房間';
+	@override String get localPrivate => '本地（私有）';
+	@override String get sharingOnLan => '正在區域網路共享';
+	@override String get connectedAsParticipant => '已作為參與者連線';
+	@override String get shareThisRoom => '共享此房間';
+	@override String get roomIsSharedOnLan => '房間已在區域網路共享';
+	@override String get allowOthersToJoin => '允許他人加入';
+	@override String get viewHostSettings => '檢視主機房間設定';
+	@override String get settingsSubtitle => '設定播放、權限等';
+	@override String get participants => '參與者';
+	@override String get participantsCount => '{count} 人已連線';
+	@override String get joinRoom => '加入房間';
+	@override String get currentlyConnectedLeave => '已連線 — 離開後加入另一個';
+	@override String get connectLan => '連線到區域網路上的另一個房間';
+	@override String get shareUrl => '將此URL分享給其他人';
+	@override String get roleHost => '主機';
+	@override String get roleGuest => '訪客';
+	@override String get playbackSection => '播放';
+	@override String get playbackManaged => '播放設定由房間主機管理。';
+	@override String get lyricsMode => '歌詞模式';
+	@override String get displayMode => '顯示模式';
+	@override String get ktvMode => 'KTV模式';
+	@override String get ktvModeDesc => '為卡拉OK最佳化顯示和歌詞';
+	@override String get hideDisplayPanel => '隱藏顯示面板';
+	@override String get hideDisplayPanelDesc => '隱藏影片/圖片顯示區域';
+	@override String get lyricsProgress => '歌詞進度';
+	@override String get lyricsProgressDesc => '模擬每個字的填充進度';
+	@override String get deviceRouting => '裝置播放路由';
+	@override String get playbackOn => '播放裝置';
+	@override String get routingHostOnly => '僅主機';
+	@override String get routingAll => '所有參與者';
+	@override String get routingCustom => '自訂裝置';
+	@override String get defaultPermissions => '預設參與者權限';
+	@override String get permAddToQueue => '加入佇列';
+	@override String get permAddToQueueDesc => '允許參與者將歌曲加入佇列';
+	@override String get permViewLibrary => '檢視曲庫';
+	@override String get permViewLibraryDesc => '允許參與者瀏覽您的曲庫';
+	@override String get permViewPlaylists => '檢視播放清單';
+	@override String get permViewPlaylistsDesc => '允許參與者瀏覽您的播放清單';
+	@override String get permControlPlayback => '控制播放';
+	@override String get permControlPlaybackDesc => '允許播放/暫停控制';
+	@override String get permSkip => '略過曲目';
+	@override String get permSkipDesc => '允許略過上一首/下一首';
+	@override String get permSeek => '拖曳進度';
+	@override String get permSeekDesc => '允許在曲目內拖曳進度';
+	@override String get manualConnection => '手動連線';
+	@override String get serverUrl => '伺服器URL';
+	@override String get connect => '連線';
+	@override String get connecting => '正在連線...';
+	@override String get nearbyRooms => '附近的房間';
+	@override String get lanDiscovery => '區域網路發現';
+	@override String get refresh => '重新整理';
+	@override String get noNearbyRooms => '未找到附近的房間。\n請確保其他裝置正在共享其房間。';
+	@override String get scanQr => '掃描QR碼';
+	@override String get scanQrDesc => '請主機顯示其房間QR碼';
+	@override String get leaveRoom => '離開房間';
+	@override String get connectedTo => '已連線到 {name}';
+	@override String get connectedToDesc => '您目前是此房間的參與者。';
+	@override String get permissions => '權限';
+	@override String get hostFullPerm => '主機擁有完整權限。';
+	@override String get skipDisabled => '主機已停用略過';
+	@override String get playbackDisabled => '主機已停用播放控制';
+	@override String get addDisabled => '主機已停用將歌曲加入佇列。';
+	@override String get playlistsRestricted => '主機已限制播放清單存取。';
+	@override String get openLocation => '開啟位置';
+}
+
 // Path: library.actions
-class _TranslationsLibraryActionsZhHant extends TranslationsLibraryActionsEn {
-	_TranslationsLibraryActionsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$library$actions$zh_Hant extends Translations$library$actions$en {
+	Translations$library$actions$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -896,8 +978,8 @@ class _TranslationsLibraryActionsZhHant extends TranslationsLibraryActionsEn {
 }
 
 // Path: player.displayMode
-class _TranslationsPlayerDisplayModeZhHant extends TranslationsPlayerDisplayModeEn {
-	_TranslationsPlayerDisplayModeZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$player$displayMode$zh_Hant extends Translations$player$displayMode$en {
+	Translations$player$displayMode$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -910,8 +992,8 @@ class _TranslationsPlayerDisplayModeZhHant extends TranslationsPlayerDisplayMode
 }
 
 // Path: player.audioMode
-class _TranslationsPlayerAudioModeZhHant extends TranslationsPlayerAudioModeEn {
-	_TranslationsPlayerAudioModeZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$player$audioMode$zh_Hant extends Translations$player$audioMode$en {
+	Translations$player$audioMode$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -922,8 +1004,8 @@ class _TranslationsPlayerAudioModeZhHant extends TranslationsPlayerAudioModeEn {
 }
 
 // Path: player.playbackMode
-class _TranslationsPlayerPlaybackModeZhHant extends TranslationsPlayerPlaybackModeEn {
-	_TranslationsPlayerPlaybackModeZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$player$playbackMode$zh_Hant extends Translations$player$playbackMode$en {
+	Translations$player$playbackMode$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -936,8 +1018,8 @@ class _TranslationsPlayerPlaybackModeZhHant extends TranslationsPlayerPlaybackMo
 }
 
 // Path: player.lyricsMode
-class _TranslationsPlayerLyricsModeZhHant extends TranslationsPlayerLyricsModeEn {
-	_TranslationsPlayerLyricsModeZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$player$lyricsMode$zh_Hant extends Translations$player$lyricsMode$en {
+	Translations$player$lyricsMode$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -950,8 +1032,8 @@ class _TranslationsPlayerLyricsModeZhHant extends TranslationsPlayerLyricsModeEn
 }
 
 // Path: dialogs.home
-class _TranslationsDialogsHomeZhHant extends TranslationsDialogsHomeEn {
-	_TranslationsDialogsHomeZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$dialogs$home$zh_Hant extends Translations$dialogs$home$en {
+	Translations$dialogs$home$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -971,8 +1053,8 @@ class _TranslationsDialogsHomeZhHant extends TranslationsDialogsHomeEn {
 }
 
 // Path: dialogs.progressDialogs
-class _TranslationsDialogsProgressDialogsZhHant extends TranslationsDialogsProgressDialogsEn {
-	_TranslationsDialogsProgressDialogsZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$dialogs$progressDialogs$zh_Hant extends Translations$dialogs$progressDialogs$en {
+	Translations$dialogs$progressDialogs$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -982,8 +1064,8 @@ class _TranslationsDialogsProgressDialogsZhHant extends TranslationsDialogsProgr
 }
 
 // Path: dialogs.libraryLocationsError
-class _TranslationsDialogsLibraryLocationsErrorZhHant extends TranslationsDialogsLibraryLocationsErrorEn {
-	_TranslationsDialogsLibraryLocationsErrorZhHant._(TranslationsZhHant root) : this._root = root, super.internal(root);
+class Translations$dialogs$libraryLocationsError$zh_Hant extends Translations$dialogs$libraryLocationsError$en {
+	Translations$dialogs$libraryLocationsError$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
 
 	final TranslationsZhHant _root; // ignore: unused_field
 
@@ -1416,6 +1498,10 @@ extension on TranslationsZhHant {
 			'settings.connectionSuccess' => '連線成功！',
 			'settings.connectionFailed' => '連線失敗',
 			'settings.onlineProviders' => '線上源提供者',
+			'settings.openConfigDir' => '開啟設定目錄',
+			'settings.openConfigDirDesc' => '檢視設定與快取檔案',
+			'settings.openThumbnailCache' => '開啟縮圖快取',
+			'settings.openThumbnailCacheDesc' => '檢視快取的專輯封面',
 			'libraryLocations.title' => '音樂庫位置',
 			'libraryLocations.selectLocation' => '選擇音樂庫位置',
 			'libraryLocations.nameLocation' => '為此位置命名',
@@ -1509,12 +1595,12 @@ extension on TranslationsZhHant {
 			'dialogs.addLocationToStoreMusic' => '新增位置以儲存音樂庫',
 			'dialogs.noLocationsTitle' => '未設定音樂庫位置',
 			'dialogs.noLocationsMessage' => '新增位置以儲存音樂庫',
+			_ => null,
+		} ?? switch (path) {
 			'dialogs.addNestedGroup' => '新增巢狀群組',
 			'dialogs.removeGroup' => '移除群組',
 			'dialogs.removeGroupQuestion' => '如何移除 "{groupName}"？',
 			'dialogs.ungroupKeepSongs' => '取消群組（保留歌曲）',
-			_ => null,
-		} ?? switch (path) {
 			'dialogs.removeAll' => '全部移除',
 			'dialogs.renameGroup' => '重新命名群組',
 			'dialogs.createNestedGroup' => '建立巢狀群組',
@@ -1585,6 +1671,74 @@ extension on TranslationsZhHant {
 			'home_page.renameGroup' => '重新命名群組',
 			'song_unit_editor.addedToSources' => '已將 {title} 加入到源',
 			'song_unit_editor.aliasHint' => 'title',
+			'room.title' => '房間',
+			'room.roomSettings' => '房間設定',
+			'room.sharedRoom' => '共享房間',
+			'room.myRoom' => '我的房間',
+			'room.localPrivate' => '本地（私有）',
+			'room.sharingOnLan' => '正在區域網路共享',
+			'room.connectedAsParticipant' => '已作為參與者連線',
+			'room.shareThisRoom' => '共享此房間',
+			'room.roomIsSharedOnLan' => '房間已在區域網路共享',
+			'room.allowOthersToJoin' => '允許他人加入',
+			'room.viewHostSettings' => '檢視主機房間設定',
+			'room.settingsSubtitle' => '設定播放、權限等',
+			'room.participants' => '參與者',
+			'room.participantsCount' => '{count} 人已連線',
+			'room.joinRoom' => '加入房間',
+			'room.currentlyConnectedLeave' => '已連線 — 離開後加入另一個',
+			'room.connectLan' => '連線到區域網路上的另一個房間',
+			'room.shareUrl' => '將此URL分享給其他人',
+			'room.roleHost' => '主機',
+			'room.roleGuest' => '訪客',
+			'room.playbackSection' => '播放',
+			'room.playbackManaged' => '播放設定由房間主機管理。',
+			'room.lyricsMode' => '歌詞模式',
+			'room.displayMode' => '顯示模式',
+			'room.ktvMode' => 'KTV模式',
+			'room.ktvModeDesc' => '為卡拉OK最佳化顯示和歌詞',
+			'room.hideDisplayPanel' => '隱藏顯示面板',
+			'room.hideDisplayPanelDesc' => '隱藏影片/圖片顯示區域',
+			'room.lyricsProgress' => '歌詞進度',
+			'room.lyricsProgressDesc' => '模擬每個字的填充進度',
+			'room.deviceRouting' => '裝置播放路由',
+			'room.playbackOn' => '播放裝置',
+			'room.routingHostOnly' => '僅主機',
+			'room.routingAll' => '所有參與者',
+			'room.routingCustom' => '自訂裝置',
+			'room.defaultPermissions' => '預設參與者權限',
+			'room.permAddToQueue' => '加入佇列',
+			'room.permAddToQueueDesc' => '允許參與者將歌曲加入佇列',
+			'room.permViewLibrary' => '檢視曲庫',
+			'room.permViewLibraryDesc' => '允許參與者瀏覽您的曲庫',
+			'room.permViewPlaylists' => '檢視播放清單',
+			'room.permViewPlaylistsDesc' => '允許參與者瀏覽您的播放清單',
+			'room.permControlPlayback' => '控制播放',
+			'room.permControlPlaybackDesc' => '允許播放/暫停控制',
+			'room.permSkip' => '略過曲目',
+			'room.permSkipDesc' => '允許略過上一首/下一首',
+			'room.permSeek' => '拖曳進度',
+			'room.permSeekDesc' => '允許在曲目內拖曳進度',
+			'room.manualConnection' => '手動連線',
+			'room.serverUrl' => '伺服器URL',
+			'room.connect' => '連線',
+			'room.connecting' => '正在連線...',
+			'room.nearbyRooms' => '附近的房間',
+			'room.lanDiscovery' => '區域網路發現',
+			'room.refresh' => '重新整理',
+			'room.noNearbyRooms' => '未找到附近的房間。\n請確保其他裝置正在共享其房間。',
+			'room.scanQr' => '掃描QR碼',
+			'room.scanQrDesc' => '請主機顯示其房間QR碼',
+			'room.leaveRoom' => '離開房間',
+			'room.connectedTo' => '已連線到 {name}',
+			'room.connectedToDesc' => '您目前是此房間的參與者。',
+			'room.permissions' => '權限',
+			'room.hostFullPerm' => '主機擁有完整權限。',
+			'room.skipDisabled' => '主機已停用略過',
+			'room.playbackDisabled' => '主機已停用播放控制',
+			'room.addDisabled' => '主機已停用將歌曲加入佇列。',
+			'room.playlistsRestricted' => '主機已限制播放清單存取。',
+			'room.openLocation' => '開啟位置',
 			_ => null,
 		};
 	}

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../i18n/translations.g.dart';
 import '../../services/room_service.dart';
 import '../../viewmodels/room_view_model.dart';
 
@@ -35,7 +36,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Join a Room'),
+        title: Text(context.t.room.joinRoom),
       ),
       body: Consumer<RoomViewModel>(
         builder: (context, roomVM, child) {
@@ -60,13 +61,16 @@ class _RoomJoinViewState extends State<RoomJoinView> {
               const Icon(Icons.link, size: 48, color: Colors.green),
               const SizedBox(height: 16),
               Text(
-                'Connected to ${roomVM.activeRoom.remoteHostName ?? "unknown"}',
+                context.t.room.connectedTo.replaceAll(
+                  '{name}',
+                  roomVM.activeRoom.remoteHostName ?? 'unknown',
+                ),
                 style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                'You are currently a participant in this room.',
+                context.t.room.connectedToDesc,
                 style: Theme.of(context).textTheme.bodyMedium,
                 textAlign: TextAlign.center,
               ),
@@ -76,7 +80,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                   await roomVM.leaveRoom();
                 },
                 icon: const Icon(Icons.logout),
-                label: const Text('Leave Room'),
+                label: Text(context.t.room.leaveRoom),
               ),
             ],
           ),
@@ -92,7 +96,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
         // Manual connection
         _buildCard(
           context,
-          title: 'Manual Connection',
+          title: context.t.room.manualConnection,
           icon: Icons.edit,
           children: [
             Padding(
@@ -102,10 +106,10 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                 children: [
                   TextField(
                     controller: _urlController,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: 'beadline://host:port',
-                      labelText: 'Server URL',
-                      border: OutlineInputBorder(),
+                      labelText: context.t.room.serverUrl,
+                      border: const OutlineInputBorder(),
                       isDense: true,
                     ),
                     onSubmitted: (_) => _connectToUrl(context, roomVM),
@@ -131,12 +135,12 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                           ? const SizedBox(
                               width: 16,
                               height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                              ),
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.link),
-                      label: Text(_isJoining ? 'Connecting...' : 'Connect'),
+                      label: Text(_isJoining
+                          ? context.t.room.connecting
+                          : context.t.room.connect),
                     ),
                   ),
                 ],
@@ -148,7 +152,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
         // Nearby rooms
         _buildCard(
           context,
-          title: 'Nearby Rooms',
+          title: context.t.room.nearbyRooms,
           icon: Icons.wifi_find,
           children: [
             Padding(
@@ -158,12 +162,12 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                 children: [
                   Row(
                     children: [
-                      const Text('LAN Discovery'),
+                      Text(context.t.room.lanDiscovery),
                       const Spacer(),
                       TextButton.icon(
                         onPressed: () => roomVM.startDiscovering(),
                         icon: const Icon(Icons.refresh, size: 16),
-                        label: const Text('Refresh'),
+                        label: Text(context.t.room.refresh),
                       ),
                     ],
                   ),
@@ -172,14 +176,11 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                     valueListenable: roomVM.nearbyRooms,
                     builder: (context, rooms, _) {
                       if (rooms.isEmpty) {
-                        return const Padding(
-                          padding: EdgeInsets.all(16),
+                        return Padding(
+                          padding: const EdgeInsets.all(16),
                           child: Center(
-                            child: Text(
-                              'No nearby rooms found.\n'
-                              'Make sure other devices are sharing their room.',
-                              textAlign: TextAlign.center,
-                            ),
+                            child: Text(context.t.room.noNearbyRooms,
+                                textAlign: TextAlign.center),
                           ),
                         );
                       }
@@ -206,17 +207,14 @@ class _RoomJoinViewState extends State<RoomJoinView> {
         // QR code hint
         _buildCard(
           context,
-          title: 'Scan QR Code',
+          title: context.t.room.scanQr,
           icon: Icons.qr_code_scanner,
           children: [
             ListTile(
               leading: const Icon(Icons.qr_code),
-              title: const Text('Scan QR Code'),
-              subtitle: const Text(
-                'Ask the host to show their room QR code',
-              ),
+              title: Text(context.t.room.scanQr),
+              subtitle: Text(context.t.room.scanQrDesc),
               onTap: () {
-                // QR scanning will be implemented later
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
                     content: Text('QR scanning is not yet implemented.'),

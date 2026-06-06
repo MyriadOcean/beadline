@@ -585,7 +585,7 @@ class PlayerControlPanel extends StatelessWidget {
                   }
                 }
               : null,
-          tooltip: canSkip ? context.t.common.back : 'Skipping disabled by host',
+          tooltip: canSkip ? context.t.common.back : context.t.room.skipDisabled,
         ),
         SizedBox(width: isHorizontal ? 8 : 16),
         IconButton.filled(
@@ -604,7 +604,7 @@ class PlayerControlPanel extends StatelessWidget {
                 ),
           tooltip: canControl
               ? (isPlaying ? context.t.player.pause : context.t.player.play)
-              : 'Playback control disabled by host',
+              : context.t.room.playbackDisabled,
         ),
         SizedBox(width: isHorizontal ? 8 : 16),
         IconButton(
@@ -619,7 +619,7 @@ class PlayerControlPanel extends StatelessWidget {
                   }
                 }
               : null,
-          tooltip: canSkip ? context.t.player.next : 'Skipping disabled by host',
+          tooltip: canSkip ? context.t.player.next : context.t.room.skipDisabled,
         ),
       ],
     );

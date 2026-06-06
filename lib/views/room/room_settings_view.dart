@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../i18n/translations.g.dart';
 import '../../models/display_mode.dart';
 import '../../models/lyrics_mode.dart';
 import '../../models/room/participant_permissions.dart';
@@ -20,7 +21,7 @@ class RoomSettingsView extends StatelessWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Room Settings'),
+            title: Text(context.t.room.roomSettings),
           ),
           body: ListView(
             padding: const EdgeInsets.all(16),
@@ -39,10 +40,8 @@ class RoomSettingsView extends StatelessWidget {
                               .onTertiaryContainer,
                         ),
                         const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'These settings are managed by the room host.',
-                          ),
+                        Expanded(
+                          child: Text(context.t.room.playbackManaged),
                         ),
                       ],
                     ),
@@ -70,12 +69,12 @@ class RoomSettingsView extends StatelessWidget {
   ) {
     return _buildCard(
       context,
-      title: 'Playback',
+      title: context.t.room.playbackSection,
       icon: Icons.play_circle,
       children: [
         ListTile(
           leading: const Icon(Icons.lyrics),
-          title: const Text('Lyrics Mode'),
+          title: Text(context.t.room.lyricsMode),
           subtitle: Text(_lyricsModeLabel(settings.lyricsMode)),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
@@ -84,7 +83,7 @@ class RoomSettingsView extends StatelessWidget {
         ),
         ListTile(
           leading: const Icon(Icons.tv),
-          title: const Text('Display Mode'),
+          title: Text(context.t.room.displayMode),
           subtitle: Text(_displayModeLabel(settings.displayMode)),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
@@ -93,27 +92,25 @@ class RoomSettingsView extends StatelessWidget {
         ),
         SwitchListTile(
           secondary: const Icon(Icons.mic),
-          title: const Text('KTV Mode'),
-          subtitle: const Text('Optimize display and lyrics for karaoke'),
-          value: settings.ktvMode,
-          onChanged: isHost
-              ? (value) => roomVM.setKtvMode(value)
-              : null,
+          title: Text(context.t.room.ktvMode),
+          subtitle: Text(context.t.room.ktvModeDesc),
+          value: settings.ktvMode as bool,
+          onChanged: isHost ? (value) => roomVM.setKtvMode(value) : null,
         ),
         SwitchListTile(
           secondary: const Icon(Icons.visibility_off),
-          title: const Text('Hide Display Panel'),
-          subtitle: const Text('Hide the video/image display area'),
-          value: settings.hideDisplayPanel,
+          title: Text(context.t.room.hideDisplayPanel),
+          subtitle: Text(context.t.room.hideDisplayPanelDesc),
+          value: settings.hideDisplayPanel as bool,
           onChanged: isHost
               ? (value) => roomVM.setHideDisplayPanel(value)
               : null,
         ),
         SwitchListTile(
           secondary: const Icon(Icons.trending_up),
-          title: const Text('Lyrics Progress'),
-          subtitle: const Text('Simulate per-word fill progress on lyrics'),
-          value: settings.enableLyricsProgress,
+          title: Text(context.t.room.lyricsProgress),
+          subtitle: Text(context.t.room.lyricsProgressDesc),
+          value: settings.enableLyricsProgress as bool,
           onChanged: isHost
               ? (value) => roomVM.setEnableLyricsProgress(value)
               : null,
@@ -129,19 +126,19 @@ class RoomSettingsView extends StatelessWidget {
   ) {
     final routing = settings.playbackDeviceRouting as PlaybackDeviceRouting;
     final modeLabel = switch (routing.mode) {
-      PlaybackRoutingMode.hostOnly => 'Host Only',
-      PlaybackRoutingMode.all => 'All Participants',
-      PlaybackRoutingMode.custom => 'Custom Devices',
+      PlaybackRoutingMode.hostOnly => context.t.room.routingHostOnly,
+      PlaybackRoutingMode.all => context.t.room.routingAll,
+      PlaybackRoutingMode.custom => context.t.room.routingCustom,
     };
 
     return _buildCard(
       context,
-      title: 'Device Playback Routing',
+      title: context.t.room.deviceRouting,
       icon: Icons.speaker_group,
       children: [
         ListTile(
           leading: const Icon(Icons.router),
-          title: const Text('Playback On'),
+          title: Text(context.t.room.playbackOn),
           subtitle: Text(modeLabel),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => _showRoutingModeDialog(context, roomVM, routing),
@@ -160,13 +157,13 @@ class RoomSettingsView extends StatelessWidget {
 
     return _buildCard(
       context,
-      title: 'Default Participant Permissions',
+      title: context.t.room.defaultPermissions,
       icon: Icons.shield,
       children: [
         SwitchListTile(
           secondary: const Icon(Icons.queue_music),
-          title: const Text('Add to Queue'),
-          subtitle: const Text('Allow participants to add songs to the queue'),
+          title: Text(context.t.room.permAddToQueue),
+          subtitle: Text(context.t.room.permAddToQueueDesc),
           value: perms.canAddToQueue,
           onChanged: (value) {
             roomVM.updateRoomSettings(
@@ -180,8 +177,8 @@ class RoomSettingsView extends StatelessWidget {
         ),
         SwitchListTile(
           secondary: const Icon(Icons.library_music),
-          title: const Text('View Library'),
-          subtitle: const Text('Allow participants to browse your library'),
+          title: Text(context.t.room.permViewLibrary),
+          subtitle: Text(context.t.room.permViewLibraryDesc),
           value: perms.canViewLibrary,
           onChanged: (value) {
             roomVM.updateRoomSettings(
@@ -195,8 +192,8 @@ class RoomSettingsView extends StatelessWidget {
         ),
         SwitchListTile(
           secondary: const Icon(Icons.playlist_play),
-          title: const Text('View Playlists'),
-          subtitle: const Text('Allow participants to browse your playlists'),
+          title: Text(context.t.room.permViewPlaylists),
+          subtitle: Text(context.t.room.permViewPlaylistsDesc),
           value: perms.canViewPlaylists,
           onChanged: (value) {
             roomVM.updateRoomSettings(
@@ -210,8 +207,8 @@ class RoomSettingsView extends StatelessWidget {
         ),
         SwitchListTile(
           secondary: const Icon(Icons.play_arrow),
-          title: const Text('Control Playback'),
-          subtitle: const Text('Allow play/pause control'),
+          title: Text(context.t.room.permControlPlayback),
+          subtitle: Text(context.t.room.permControlPlaybackDesc),
           value: perms.canControlPlayback,
           onChanged: (value) {
             roomVM.updateRoomSettings(
@@ -225,8 +222,8 @@ class RoomSettingsView extends StatelessWidget {
         ),
         SwitchListTile(
           secondary: const Icon(Icons.skip_next),
-          title: const Text('Skip Tracks'),
-          subtitle: const Text('Allow skipping to next/previous'),
+          title: Text(context.t.room.permSkip),
+          subtitle: Text(context.t.room.permSkipDesc),
           value: perms.canSkip,
           onChanged: (value) {
             roomVM.updateRoomSettings(
@@ -240,8 +237,8 @@ class RoomSettingsView extends StatelessWidget {
         ),
         SwitchListTile(
           secondary: const Icon(Icons.fast_forward),
-          title: const Text('Seek'),
-          subtitle: const Text('Allow seeking within tracks'),
+          title: Text(context.t.room.permSeek),
+          subtitle: Text(context.t.room.permSeekDesc),
           value: perms.canSeek,
           onChanged: (value) {
             roomVM.updateRoomSettings(
@@ -291,8 +288,6 @@ class RoomSettingsView extends StatelessWidget {
     );
   }
 
-  // Dialogs
-
   void _showLyricsModeDialog(
     BuildContext context,
     RoomViewModel roomVM,
@@ -301,7 +296,7 @@ class RoomSettingsView extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Lyrics Mode'),
+        title: Text(context.t.room.lyricsMode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: LyricsMode.values.map((mode) {
@@ -330,7 +325,7 @@ class RoomSettingsView extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Display Mode'),
+        title: Text(context.t.room.displayMode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: DisplayMode.values.map((mode) {
@@ -359,15 +354,15 @@ class RoomSettingsView extends StatelessWidget {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Playback Device Routing'),
+        title: Text(context.t.room.deviceRouting),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: PlaybackRoutingMode.values.map((mode) {
             final isSelected = routing.mode == mode;
             final label = switch (mode) {
-              PlaybackRoutingMode.hostOnly => 'Host Only',
-              PlaybackRoutingMode.all => 'All Participants',
-              PlaybackRoutingMode.custom => 'Custom Devices',
+              PlaybackRoutingMode.hostOnly => context.t.room.routingHostOnly,
+              PlaybackRoutingMode.all => context.t.room.routingAll,
+              PlaybackRoutingMode.custom => context.t.room.routingCustom,
             };
             return ListTile(
               leading: Icon(_routingModeIcon(mode)),
@@ -386,8 +381,6 @@ class RoomSettingsView extends StatelessWidget {
       ),
     );
   }
-
-  // Label helpers
 
   String _lyricsModeLabel(LyricsMode mode) {
     return switch (mode) {

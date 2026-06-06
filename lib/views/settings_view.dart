@@ -402,8 +402,8 @@ class _SettingsViewState extends State<SettingsView> {
       children: [
         ListTile(
           leading: const Icon(Icons.folder_open),
-          title: const Text('Open Configuration Directory'),
-          subtitle: const Text('View settings and cache files'),
+          title: Text(context.t.settings.openConfigDir),
+          subtitle: Text(context.t.settings.openConfigDirDesc),
           onTap: () async {
             final dir = await getConfigDirectory();
             await revealInExplorer(dir);
@@ -411,8 +411,8 @@ class _SettingsViewState extends State<SettingsView> {
         ),
         ListTile(
           leading: const Icon(Icons.image),
-          title: const Text('Open Thumbnail Cache'),
-          subtitle: const Text('View cached album artwork'),
+          title: Text(context.t.settings.openThumbnailCache),
+          subtitle: Text(context.t.settings.openThumbnailCacheDesc),
           onTap: () async {
             final dir = await getThumbnailCacheDirectory();
             await revealInExplorer(dir);
@@ -463,13 +463,13 @@ class _SettingsViewState extends State<SettingsView> {
           title: Text(roomName),
           subtitle: Text(
             isGuest
-                ? 'Connected as Participant'
-                : (isHosting ? 'Sharing on LAN' : 'Local (private)'),
+                ? context.t.room.connectedAsParticipant
+                : (isHosting ? context.t.room.sharingOnLan : context.t.room.localPrivate),
           ),
           trailing: isGuest || isHosting
               ? Chip(
                   label: Text(
-                    isGuest ? 'Guest' : 'Host',
+                    isGuest ? context.t.room.roleGuest : context.t.room.roleHost,
                     style: const TextStyle(fontSize: 11),
                   ),
                   backgroundColor: isGuest
@@ -489,8 +489,10 @@ class _SettingsViewState extends State<SettingsView> {
               Icons.share,
               color: isHosting ? Colors.green : null,
             ),
-            title: const Text('Share This Room'),
-            subtitle: Text(isHosting ? 'Room is shared on LAN' : 'Allow others to join'),
+            title: Text(context.t.room.shareThisRoom),
+            subtitle: Text(isHosting
+                ? context.t.room.roomIsSharedOnLan
+                : context.t.room.allowOthersToJoin),
             value: isHosting,
             onChanged: (v) {
               if (v) {
@@ -504,11 +506,11 @@ class _SettingsViewState extends State<SettingsView> {
         // Room settings link
         ListTile(
           leading: const Icon(Icons.tune),
-          title: const Text('Room Settings'),
+          title: Text(context.t.room.roomSettings),
           subtitle: Text(
             isGuest
-                ? 'View host room settings'
-                : 'Configure playback, permissions, and more',
+                ? context.t.room.viewHostSettings
+                : context.t.room.settingsSubtitle,
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
@@ -519,9 +521,12 @@ class _SettingsViewState extends State<SettingsView> {
         if (isHosting) ...[
           ListTile(
             leading: const Icon(Icons.people),
-            title: const Text('Participants'),
+            title: Text(context.t.room.participants),
             subtitle: Text(
-              '${roomVM.activeRoom.participants.length} connected',
+              context.t.room.participantsCount.replaceAll(
+                '{count}',
+                roomVM.activeRoom.participants.length.toString(),
+              ),
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
@@ -533,9 +538,11 @@ class _SettingsViewState extends State<SettingsView> {
         // Join room link
         ListTile(
           leading: const Icon(Icons.sensors),
-          title: const Text('Join a Room'),
+          title: Text(context.t.room.joinRoom),
           subtitle: Text(
-            isGuest ? 'Currently connected — leave to join another' : 'Connect to another room on LAN',
+            isGuest
+                ? context.t.room.currentlyConnectedLeave
+                : context.t.room.connectLan,
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
@@ -553,7 +560,7 @@ class _SettingsViewState extends State<SettingsView> {
             title: SelectableText(
               'beadline://${Uri.base.host}:${roomVM.myRoom.port}',
             ),
-            subtitle: const Text('Share this URL with others'),
+            subtitle: Text(context.t.room.shareUrl),
           ),
       ],
     );
@@ -572,10 +579,9 @@ class _SettingsViewState extends State<SettingsView> {
       icon: Icons.play_circle,
       children: [
         if (isGuest)
-          const ListTile(
-            leading: Icon(Icons.info_outline),
-            title: Text('Playback settings are managed by the room host.'),
-            subtitle: Text('Open Room Settings to view current values.'),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: Text(context.t.room.playbackManaged),
           )
         else ...[
           ListTile(

@@ -63,13 +63,13 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   Widget _buildBody(BuildContext context) {
     final roomVM = context.watch<RoomViewModel>();
     if (!roomVM.canViewPlaylists) {
-      return const Center(
+      return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.lock, size: 48, color: Colors.grey),
-            SizedBox(height: 16),
-            Text('Playlists access is restricted by the room host.'),
+            const Icon(Icons.lock, size: 48, color: Colors.grey),
+            const SizedBox(height: 16),
+            Text(context.t.room.playlistsRestricted),
           ],
         ),
       );
