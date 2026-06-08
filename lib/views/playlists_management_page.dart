@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../i18n/translations.g.dart';
 
 import '../models/tag_extensions.dart';
@@ -16,17 +17,17 @@ import 'widgets/collection/collection_list_view.dart';
 import 'widgets/group_picker_dialog.dart';
 
 /// Playlists management page with unified tag-based collection system.
-/// Uses TagViewModel for all operations (no PlaylistViewModel dependency).
+/// Uses TagNotifier for all operations (no PlaylistViewModel dependency).
 /// Supports nested groups, references, lock/unlock, and expand/collapse.
-class PlaylistsManagementPage extends StatefulWidget {
+class PlaylistsManagementPage extends ConsumerStatefulWidget {
   const PlaylistsManagementPage({super.key});
 
   @override
-  State<PlaylistsManagementPage> createState() =>
+  ConsumerState<PlaylistsManagementPage> createState() =>
       PlaylistsManagementPageState();
 }
 
-class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
+class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage> {
   String? _selectedPlaylistId;
   bool _menuOpen = false;
 
@@ -61,8 +62,8 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   }
 
   Widget _buildBody(BuildContext context) {
-    final roomVM = context.watch<RoomViewModel>();
-    if (!roomVM.canViewPlaylists) {
+    final roomVM = ref.watch(roomViewModelProvider);
+    if (!ref.read(roomViewModelProvider.notifier).canViewPlaylists) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -75,9 +76,8 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
       );
     }
 
-    return Consumer<TagViewModel>(
-      builder: (context, tagViewModel, child) {
-        if (tagViewModel.isLoading) {
+    final tagViewModel = ref.watch(tagViewModelProvider);
+    if (tagViewModel.isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
 
@@ -114,8 +114,6 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
             ),
           ],
         );
-      },
-    );
   }
 
   Widget _buildPlaylistList(BuildContext context, List<Tag> playlistTags) {
@@ -188,7 +186,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
               final reordered = List<Tag>.from(sorted);
               final moved = reordered.removeAt(oldIndex);
               reordered.insert(newIndex, moved);
-              final tagVM = context.read<TagViewModel>();
+              final tagVM = ref.read(tagViewModelProvider.notifier);
               await tagVM.reorderPlaylists(reordered.map((t) => t.id).toList());
             },
             itemBuilder: (context, index) {
@@ -301,9 +299,8 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   }
 
   Widget _buildPlaylistContent(BuildContext context, String playlistTagId) {
-    return Consumer<TagViewModel>(
-      builder: (context, tagViewModel, child) {
-        final tag = tagViewModel.getTagById(playlistTagId);
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+    final tag = tagNotifier.getTagById(playlistTagId);
         if (tag == null || !tag.isCollection) {
           return Center(
             child: Column(
@@ -319,21 +316,20 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
 
         final metadata = tag.metadata;
         final items = metadata?.items ?? [];
-        final hasSelection = tagViewModel.hasSelection;
+        final hasSelection = tagNotifier.hasSelection;
 
         return Column(
           children: [
             if (hasSelection)
               BulkActionToolbar(
-                selectionCount: tagViewModel.selectionCount,
+                selectionCount: tagNotifier.selectionCount,
                 onMoveToGroup: () => _showBulkMoveGroupPicker(
                   context,
                   playlistTagId,
-                  tagViewModel,
                 ),
                 onRemoveFromGroup: () =>
-                    _bulkRemoveFromGroup(context, playlistTagId, tagViewModel),
-                onClearSelection: () => tagViewModel.clearSelection(),
+                    _bulkRemoveFromGroup(context, playlistTagId),
+                onClearSelection: tagNotifier.clearSelection,
               )
             else
               _buildPlaylistHeader(context, tag, items),
@@ -342,7 +338,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
               child: items.isEmpty
                   ? _buildEmptyPlaylistContent(context)
                   : FutureBuilder<List<QueueDisplayItem>>(
-                      future: tagViewModel.buildDisplayItemsForCollection(playlistTagId),
+                      future: tagNotifier.buildDisplayItemsForCollection(playlistTagId),
                       builder: (context, snapshot) {
                         if (!snapshot.hasData) {
                           return const Center(child: CircularProgressIndicator());
@@ -351,11 +347,11 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
                         if (displayItems.isEmpty) {
                           return _buildEmptyPlaylistContent(context);
                         }
-                        final libraryVM = context.read<LibraryViewModel>();
+                        final libraryVM = ref.read(libraryViewModelProvider.notifier);
                         return CollectionListView(
                           collectionId: playlistTagId,
                           displayItems: displayItems,
-                          tagViewModel: tagViewModel,
+                          tagViewModel: tagNotifier,
                           resolveSongUnit: (id) => libraryVM.songUnits
                               .where((s) => s.id == id)
                               .firstOrNull,
@@ -364,19 +360,19 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
                             showCheckbox: hasSelection,
                             showRemoveButton: !hasSelection,
                             draggableSongs: !hasSelection,
-                            isSelected: (itemId) => tagViewModel.isSelected(itemId),
-                            onToggleSelect: (itemId) => tagViewModel.toggleSelection(itemId),
+                            isSelected: tagNotifier.isSelected,
+                            onToggleSelect: tagNotifier.toggleSelection,
                             onSongTap: (song, _) => _playSong(context, song.id),
                             onSongRemove: (songUnitId, groupId) {
                               if (groupId != null) {
                                 // Find the PlaylistItem ID within the group's metadata
-                                final groupTag = tagViewModel.getTagById(groupId);
+                                final groupTag = tagNotifier.getTagById(groupId);
                                 final groupItems = groupTag?.metadata?.items ?? [];
                                 final item = groupItems
                                     .where((i) => i.itemType == TagItemType.songUnit && i.targetId == songUnitId)
                                     .firstOrNull;
                                 if (item != null) {
-                                  tagViewModel.removeFromCollection(groupId, item.id);
+                                  tagNotifier.removeFromCollection(groupId, item.id);
                                 }
                               } else {
                                 // Find the PlaylistItem ID for this song at root level
@@ -395,24 +391,22 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
             ),
           ],
         );
-      },
-    );
   }
 
   /// Show group picker dialog for bulk move in playlist
   Future<void> _showBulkMoveGroupPicker(
     BuildContext context,
     String playlistTagId,
-    TagViewModel tagViewModel,
   ) async {
-    final tag = tagViewModel.getTagById(playlistTagId);
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+    final tag = tagNotifier.getTagById(playlistTagId);
     if (tag == null) return;
 
     // Collect groups from the playlist's items
     final groups = <Tag>[];
     for (final item in tag.metadata?.items ?? []) {
       if (item.itemType == TagItemType.tagReference) {
-        final refTag = tagViewModel.getTagById(item.targetId);
+        final refTag = tagNotifier.getTagById(item.targetId);
         if (refTag != null && refTag.isGroup) {
           groups.add(refTag);
         }
@@ -425,7 +419,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
     );
 
     if (selectedGroupId != null && context.mounted) {
-      await tagViewModel.bulkMoveToGroup(playlistTagId, selectedGroupId);
+      await tagNotifier.bulkMoveToGroup(playlistTagId, selectedGroupId);
       // Event system will handle UI update
     }
   }
@@ -434,9 +428,9 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   Future<void> _bulkRemoveFromGroup(
     BuildContext context,
     String playlistTagId,
-    TagViewModel tagViewModel,
   ) async {
-    await tagViewModel.bulkRemoveFromGroup(playlistTagId);
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+    await tagNotifier.bulkRemoveFromGroup(playlistTagId);
     // Event system will handle UI update
   }
 
@@ -448,7 +442,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
     final theme = Theme.of(context);
     final metadata = tag.metadata;
     final isLocked = metadata?.isLocked ?? false;
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -783,7 +777,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
 
   void _showCreatePlaylistDialog(BuildContext context) {
     final nameController = TextEditingController();
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     showDialog(
       context: context,
@@ -818,7 +812,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   }
 
   void showAddSongsDialog(BuildContext context, String playlistId) async {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     // Get current playlist to find its items
     final currentPlaylist = tagViewModel.allTags
@@ -862,7 +856,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
 
   void showCreateGroupDialog(BuildContext context, String playlistId) {
     final nameController = TextEditingController();
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     showDialog(
       context: context,
@@ -907,7 +901,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
     BuildContext context,
     String playlistId,
   ) {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     final availableCollections = tagViewModel.allTags
         .where((t) => t.isCollection && !t.isGroup && !t.isQueueCollection && t.id != playlistId)
@@ -966,7 +960,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
 
   void _showRenamePlaylistDialog(BuildContext context, Tag tag) {
     final nameController = TextEditingController(text: tag.name);
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     showDialog(
       context: context,
@@ -1001,7 +995,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   }
 
   void _showDeletePlaylistDialog(BuildContext context, Tag tag) {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     showDialog(
       context: context,
@@ -1043,7 +1037,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   }
 
   int _countSongUnitsRecursive(List<TagItem> items, Set<String> visited) {
-    final tagVM = context.read<TagViewModel>();
+    final tagVM = ref.read(tagViewModelProvider.notifier);
     var count = 0;
     for (final item in items) {
       if (item.itemType == TagItemType.songUnit) {
@@ -1061,7 +1055,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   }
 
   // ===========================================================================
-  // Actions (all use TagViewModel generic collection operations)
+  // Actions (all use TagNotifier generic collection operations)
   // ===========================================================================
 
   void _handlePlaylistAction(BuildContext context, Tag tag, String action) {
@@ -1079,7 +1073,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
   }
 
   void _toggleLock(BuildContext context, String collectionId) async {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
     await tagViewModel.toggleLock(collectionId);
     // Event system will handle UI update
   }
@@ -1089,17 +1083,17 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
     String playlistId,
     String itemId,
   ) async {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
     await tagViewModel.removeFromCollection(playlistId, itemId);
     // Event system will handle UI update
   }
 
   void _playSong(BuildContext context, String songUnitId) {
-    context.read<TagViewModel>().requestSong(songUnitId);
+    ref.read(tagViewModelProvider.notifier).requestSong(songUnitId);
   }
 
   void _addPlaylistToQueue(BuildContext context, String playlistId) async {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
     final tag = tagViewModel.getTagById(playlistId);
     final playlistName = tag?.name ?? 'Playlist';
 
@@ -1168,7 +1162,7 @@ class PlaylistsManagementPageState extends State<PlaylistsManagementPage> {
 // Reference Song List - shows songs from a referenced collection (read-only)
 // =============================================================================
 
-class ReferenceSongList extends StatelessWidget {
+class ReferenceSongList extends ConsumerWidget {
   const ReferenceSongList({
     required this.refTag,
     required this.refItems,
@@ -1181,9 +1175,9 @@ class ReferenceSongList extends StatelessWidget {
   final ValueChanged<String> onPlaySong;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final libraryVM = context.read<LibraryViewModel>();
+    final libraryVM = ref.watch(libraryViewModelProvider);
 
     final songItems = refItems
         .where((i) => i.itemType == TagItemType.songUnit)

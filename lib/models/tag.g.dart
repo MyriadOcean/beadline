@@ -6,10 +6,10 @@ part of 'tag.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Tag _$TagFromJson(Map<String, dynamic> json) => Tag(
+_Tag _$TagFromJson(Map<String, dynamic> json) => _Tag(
   id: json['id'] as String,
   name: json['name'] as String,
-  type: $enumDecode(_$TagTypeEnumMap, json['type']),
+  type: $enumDecodeNullable(_$TagTypeEnumMap, json['type']) ?? TagType.builtIn,
   parentId: json['parentId'] as String?,
   aliasNames:
       (json['aliasNames'] as List<dynamic>?)
@@ -25,7 +25,7 @@ Tag _$TagFromJson(Map<String, dynamic> json) => Tag(
   isGroup: json['isGroup'] as bool? ?? false,
 );
 
-Map<String, dynamic> _$TagToJson(Tag instance) => <String, dynamic>{
+Map<String, dynamic> _$TagToJson(_Tag instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
   'type': _$TagTypeEnumMap[instance.type]!,

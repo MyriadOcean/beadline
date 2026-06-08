@@ -71,7 +71,12 @@ class OfflineCopyService {
 
     return SongUnit(
       id: _uuid.v4(),
-      metadata: Metadata(title: remoteUnit.metadata.title, artists: remoteUnit.metadata.artists),
+      metadata: Metadata(
+        title: remoteUnit.metadata.title,
+        artists: remoteUnit.metadata.artists,
+        album: remoteUnit.metadata.album,
+        duration: remoteUnit.metadata.duration,
+      ),
       sources: collection,
       preferences: remoteUnit.preferences,
       tagIds: remoteUnit.tagIds,

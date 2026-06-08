@@ -6,8 +6,8 @@ part of 'shared_queue_entry.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-SharedQueueEntry _$SharedQueueEntryFromJson(Map<String, dynamic> json) =>
-    SharedQueueEntry(
+_SharedQueueEntry _$SharedQueueEntryFromJson(Map<String, dynamic> json) =>
+    _SharedQueueEntry(
       id: json['id'] as String,
       songUnitId: json['songUnitId'] as String,
       addedByUserId: json['addedByUserId'] as String,
@@ -17,7 +17,7 @@ SharedQueueEntry _$SharedQueueEntryFromJson(Map<String, dynamic> json) =>
       originServerUrl: json['originServerUrl'] as String?,
     );
 
-Map<String, dynamic> _$SharedQueueEntryToJson(SharedQueueEntry instance) =>
+Map<String, dynamic> _$SharedQueueEntryToJson(_SharedQueueEntry instance) =>
     <String, dynamic>{
       'id': instance.id,
       'songUnitId': instance.songUnitId,

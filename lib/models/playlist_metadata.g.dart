@@ -6,15 +6,16 @@ part of 'playlist_metadata.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-PlaylistItem _$PlaylistItemFromJson(Map<String, dynamic> json) => PlaylistItem(
-  id: json['id'] as String,
-  type: $enumDecode(_$PlaylistItemTypeEnumMap, json['type']),
-  targetId: json['targetId'] as String,
-  order: (json['order'] as num).toInt(),
-  inheritLock: json['inheritLock'] as bool? ?? true,
-);
+_PlaylistItem _$PlaylistItemFromJson(Map<String, dynamic> json) =>
+    _PlaylistItem(
+      id: json['id'] as String,
+      type: $enumDecode(_$PlaylistItemTypeEnumMap, json['type']),
+      targetId: json['targetId'] as String,
+      order: (json['order'] as num).toInt(),
+      inheritLock: json['inheritLock'] as bool? ?? true,
+    );
 
-Map<String, dynamic> _$PlaylistItemToJson(PlaylistItem instance) =>
+Map<String, dynamic> _$PlaylistItemToJson(_PlaylistItem instance) =>
     <String, dynamic>{
       'id': instance.id,
       'type': _$PlaylistItemTypeEnumMap[instance.type]!,
@@ -28,8 +29,8 @@ const _$PlaylistItemTypeEnumMap = {
   PlaylistItemType.collectionReference: 'collectionReference',
 };
 
-PlaylistMetadata _$PlaylistMetadataFromJson(Map<String, dynamic> json) =>
-    PlaylistMetadata(
+_PlaylistMetadata _$PlaylistMetadataFromJson(Map<String, dynamic> json) =>
+    _PlaylistMetadata(
       isLocked: json['isLocked'] as bool,
       displayOrder: (json['displayOrder'] as num).toInt(),
       items: (json['items'] as List<dynamic>)
@@ -44,16 +45,16 @@ PlaylistMetadata _$PlaylistMetadataFromJson(Map<String, dynamic> json) =>
       isQueue: json['isQueue'] as bool? ?? false,
     );
 
-Map<String, dynamic> _$PlaylistMetadataToJson(PlaylistMetadata instance) =>
+Map<String, dynamic> _$PlaylistMetadataToJson(_PlaylistMetadata instance) =>
     <String, dynamic>{
       'isLocked': instance.isLocked,
       'displayOrder': instance.displayOrder,
       'items': instance.items,
+      'createdAt': instance.createdAt.toIso8601String(),
+      'updatedAt': instance.updatedAt.toIso8601String(),
       'currentIndex': instance.currentIndex,
       'playbackPositionMs': instance.playbackPositionMs,
       'wasPlaying': instance.wasPlaying,
       'removeAfterPlay': instance.removeAfterPlay,
       'isQueue': instance.isQueue,
-      'createdAt': instance.createdAt.toIso8601String(),
-      'updatedAt': instance.updatedAt.toIso8601String(),
     };

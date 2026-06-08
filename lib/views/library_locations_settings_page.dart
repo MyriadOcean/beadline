@@ -2,18 +2,17 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../i18n/translations.g.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../models/configuration_mode.dart';
+import '../i18n/translations.g.dart';
 import '../models/beadline_url.dart';
+import '../models/configuration_mode.dart';
 import '../models/library_location.dart';
 import '../models/remote_library_location.dart';
 import '../models/sharing_session.dart' as sharing;
-import '../services/file_explorer_service.dart';
-import '../viewmodels/sharing_view_model.dart';
 import '../services/configuration_migration_service.dart';
 import '../services/discovery_service.dart';
+import '../services/file_explorer_service.dart';
 import '../services/library_location_manager.dart';
 import '../viewmodels/library_view_model.dart';
 import '../viewmodels/sharing_view_model.dart';
@@ -22,7 +21,7 @@ import '../viewmodels/sharing_view_model.dart';
 /// Library locations are directories where Song Unit data and source files are stored.
 /// Discovery is automatically triggered when a new location is added.
 /// Requirements: 1.1, 1.3, 1.5, 6.2
-class LibraryLocationsSettingsPage extends StatefulWidget {
+class LibraryLocationsSettingsPage extends ConsumerStatefulWidget {
   const LibraryLocationsSettingsPage({
     super.key,
     required this.libraryLocationManager,
@@ -40,12 +39,12 @@ class LibraryLocationsSettingsPage extends StatefulWidget {
   final void Function(LibraryLocation location)? onLocationAdded;
 
   @override
-  State<LibraryLocationsSettingsPage> createState() =>
+  ConsumerState<LibraryLocationsSettingsPage> createState() =>
       _LibraryLocationsSettingsPageState();
 }
 
 class _LibraryLocationsSettingsPageState
-    extends State<LibraryLocationsSettingsPage> {
+    extends ConsumerState<LibraryLocationsSettingsPage> {
   List<LibraryLocation> _locations = [];
   List<RemoteLibraryLocation> _remoteLocations = [];
   bool _isLoading = true;
@@ -387,7 +386,7 @@ class _LibraryLocationsSettingsPageState
     try {
       // Remove all song units and temporary entries from this location
       try {
-        final libraryViewModel = context.read<LibraryViewModel>();
+        final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
         debugPrint('LibraryLocationsSettingsPage: Removing entries for location ${location.id}');
         await libraryViewModel.removeLocationEntries(location.id);
         debugPrint('LibraryLocationsSettingsPage: Entries removed');
@@ -502,9 +501,7 @@ class _LibraryLocationsSettingsPageState
           ),
         ],
       ),
-      body: Consumer<SharingViewModel>(
-        builder: (context, vm, _) => _buildBody(context),
-      ),
+      body: _buildBody(context),
       floatingActionButton: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -773,7 +770,7 @@ class _LibraryLocationsSettingsPageState
   Widget _buildRemoteLocationTile(BuildContext context, RemoteLibraryLocation location) {
     final theme = Theme.of(context);
     // Check sharing state for this remote location
-    final sharingVM = context.read<SharingViewModel>();
+    final sharingVM = ref.read(sharingViewModelProvider.notifier);
     final isConnected = sharingVM.connectionState == sharing.ConnectionState.connected &&
         sharingVM.connectedServerUrl == location.beadlineUrl.toUrlString();
     final itemCount = isConnected ? sharingVM.remoteCatalog.length : 0;

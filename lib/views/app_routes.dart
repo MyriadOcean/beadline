@@ -1,13 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/di/service_locator.dart';
+import '../core/providers.dart';
 import '../models/configuration_mode.dart';
-import '../repositories/settings_repository.dart';
-import '../services/audio_discovery_service.dart';
-import '../services/configuration_migration_service.dart';
-import '../services/discovery_service.dart';
-import '../services/file_system_watcher.dart';
-import '../services/library_location_manager.dart';
 import '../viewmodels/library_view_model.dart';
 import 'audio_entries_debug_view.dart';
 import 'home_page.dart';
@@ -79,21 +74,22 @@ class AppRouter {
         );
       case AppRoutes.libraryLocations:
         return MaterialPageRoute(
-          builder: (_) {
-            final settingsRepo = getIt<SettingsRepository>();
+          builder: (context) {
+            final container = ProviderScope.containerOf(context);
+            final settingsRepo = container.read(settingsRepositoryProvider);
             return FutureBuilder(
               future: settingsRepo.loadSettings(),
               builder: (context, snapshot) {
                 final configMode = snapshot.data?.configMode;
                 return LibraryLocationsSettingsPage(
-                  libraryLocationManager: getIt<LibraryLocationManager>(),
-                  discoveryService: getIt<DiscoveryService>(),
-                  migrationService: getIt<ConfigurationMigrationService>(),
+                  libraryLocationManager: container.read(libraryLocationManagerProvider),
+                  discoveryService: container.read(discoveryServiceProvider),
+                  migrationService: container.read(configurationMigrationServiceProvider),
                   globalConfigMode: configMode ?? ConfigurationMode.centralized,
                   onLocationAdded: (location) async {
               // Refresh file watcher to include the new location
               try {
-                final fileSystemWatcher = getIt<FileSystemWatcher>();
+                final fileSystemWatcher = container.read(fileSystemWatcherProvider);
                 await fileSystemWatcher.refreshWatchers();
               } catch (e) {
                 // ignore
@@ -101,13 +97,13 @@ class AppRouter {
 
               // Run audio discovery on the new location if auto-discover is enabled
               try {
-                final settingsRepo = getIt<SettingsRepository>();
-                final settings = await settingsRepo.loadSettings();
+                final sr = container.read(settingsRepositoryProvider);
+                final settings = await sr.loadSettings();
                 if (settings.autoDiscoverAudioFiles) {
-                  final audioDiscovery = getIt<AudioDiscoveryService>();
+                  final audioDiscovery = container.read(audioDiscoveryServiceProvider);
                   await audioDiscovery.discoverAudioFiles([location]);
                   // Refresh library view
-                  final libraryVM = getIt<LibraryViewModel>();
+                  final libraryVM = container.read(libraryViewModelProvider.notifier);
                   await libraryVM.refreshAudioEntries();
                 }
               } catch (e) {
@@ -116,7 +112,7 @@ class AppRouter {
 
               // Sync library to pick up any new song units
               try {
-                final libraryVM = getIt<LibraryViewModel>();
+                final libraryVM = container.read(libraryViewModelProvider.notifier);
                 await libraryVM.syncLibrary();
                 await libraryVM.loadAndSync();
               } catch (e) {

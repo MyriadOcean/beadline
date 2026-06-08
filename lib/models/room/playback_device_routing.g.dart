@@ -6,12 +6,11 @@ part of 'playback_device_routing.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-PlaybackDeviceRouting _$PlaybackDeviceRoutingFromJson(
+_PlaybackDeviceRouting _$PlaybackDeviceRoutingFromJson(
   Map<String, dynamic> json,
-) => PlaybackDeviceRouting(
-  mode: $enumDecodeNullable(
-        _$PlaybackRoutingModeEnumMap, json['mode'],
-      ) ??
+) => _PlaybackDeviceRouting(
+  mode:
+      $enumDecodeNullable(_$PlaybackRoutingModeEnumMap, json['mode']) ??
       PlaybackRoutingMode.hostOnly,
   customDeviceIds:
       (json['customDeviceIds'] as List<dynamic>?)
@@ -21,7 +20,7 @@ PlaybackDeviceRouting _$PlaybackDeviceRoutingFromJson(
 );
 
 Map<String, dynamic> _$PlaybackDeviceRoutingToJson(
-  PlaybackDeviceRouting instance,
+  _PlaybackDeviceRouting instance,
 ) => <String, dynamic>{
   'mode': _$PlaybackRoutingModeEnumMap[instance.mode]!,
   'customDeviceIds': instance.customDeviceIds,

@@ -122,4 +122,7 @@ Map<String, dynamic> _$HoverSourceToJson(HoverSource instance) =>
       'offset': instance.offset.inMicroseconds,
     };
 
-const _$LyricsFormatEnumMap = {LyricsFormat.lrc: 'lrc', LyricsFormat.blrc: 'blrc'};
+const _$LyricsFormatEnumMap = {
+  LyricsFormat.lrc: 'lrc',
+  LyricsFormat.blrc: 'blrc',
+};

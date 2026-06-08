@@ -2,15 +2,13 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
-import 'package:provider/provider.dart';
 
 import '../i18n/translations.g.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
 import '../src/rust/api/lyrics_api.dart';
-import '../viewmodels/library_view_model.dart';
-import '../viewmodels/settings_view_model.dart';
 import '../viewmodels/song_unit_editor_view_model.dart';
 import 'blrc_editor.dart';
 import 'song_unit_editor/metadata_section.dart';
@@ -20,33 +18,32 @@ import 'song_unit_editor/user_tags_section.dart';
 import 'widgets/video_removal_prompt.dart';
 
 /// Song Unit editor view.
-/// All business logic lives in [SongUnitEditorViewModel].
-class SongUnitEditor extends StatefulWidget {
+/// All business logic lives in [SongUnitEditorNotifier].
+class SongUnitEditor extends ConsumerStatefulWidget {
   const SongUnitEditor({super.key, this.songUnitId});
   final String? songUnitId;
 
   @override
-  State<SongUnitEditor> createState() => _SongUnitEditorState();
+  ConsumerState<SongUnitEditor> createState() => _SongUnitEditorState();
 }
 
-class _SongUnitEditorState extends State<SongUnitEditor> {
+class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
   final _formKey = GlobalKey<FormState>();
 
-  // Text controllers live in the view because they are UI-only concerns.
   final _nameController = TextEditingController();
   final _albumController = TextEditingController();
   final _timeController = TextEditingController();
 
-  late final SongUnitEditorViewModel _vm;
+  SongUnitEditorNotifier get _vm =>
+      ref.read(songUnitEditorViewModelProvider(widget.songUnitId).notifier);
 
   @override
   void initState() {
     super.initState();
-    _vm = SongUnitEditorViewModel(
-      libraryViewModel: context.read<LibraryViewModel>(),
-      settingsViewModel: context.read<SettingsViewModel>(),
-    );
-    _vm.addListener(_onViewModelChanged);
+
+    ref.listen(songUnitEditorViewModelProvider(widget.songUnitId), (prev, next) {
+      _onViewModelChanged();
+    });
 
     if (widget.songUnitId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -58,8 +55,6 @@ class _SongUnitEditorState extends State<SongUnitEditor> {
 
   @override
   void dispose() {
-    _vm.removeListener(_onViewModelChanged);
-    _vm.dispose();
     _nameController.dispose();
     _albumController.dispose();
     _timeController.dispose();
@@ -175,7 +170,7 @@ class _SongUnitEditorState extends State<SongUnitEditor> {
                     onEditOffset: _showOffsetDialog,
                     onConvertBlrc: _convertLrcToBlrc,
                     onEditBlrc: _editBlrc,
-                    getSourceName: SongUnitEditorViewModel.getSourceName,
+                    getSourceName: SongUnitEditorNotifier.getSourceName,
                     getLinkedVideoName: _vm.getLinkedVideoName,
                   ),
                   const SizedBox(height: 24),
@@ -369,7 +364,7 @@ class _SongUnitEditorState extends State<SongUnitEditor> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${context.t.songEditor.originalName}: ${SongUnitEditorViewModel.getSourceName(item.source)}',
+              '${context.t.songEditor.originalName}: ${SongUnitEditorNotifier.getSourceName(item.source)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),

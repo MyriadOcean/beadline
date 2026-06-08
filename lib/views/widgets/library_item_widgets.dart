@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../models/song_unit.dart';
@@ -131,7 +131,7 @@ class TagChipsRow extends StatelessWidget {
     super.key,
   });
   final List<String> tagIds;
-  final TagViewModel tagViewModel;
+  final TagState tagViewModel;
   final int? maxTags;
 
   @override
@@ -208,7 +208,7 @@ class TagChipsRow extends StatelessWidget {
     }
   }
 
-  String _getTagDisplayName(Tag tag, TagViewModel tagViewModel) {
+  String _getTagDisplayName(Tag tag, TagState tagViewModel) {
     if (tag.parentId == null) {
       return tag.name;
     }
@@ -241,7 +241,7 @@ class CompactTagChips extends StatelessWidget {
     super.key,
   });
   final List<String> tagIds;
-  final TagViewModel tagViewModel;
+  final TagState tagViewModel;
 
   @override
   Widget build(BuildContext context) {
@@ -294,7 +294,7 @@ class CompactTagChips extends StatelessWidget {
     }
   }
 
-  String _getTagDisplayName(Tag tag, TagViewModel tagViewModel) {
+  String _getTagDisplayName(Tag tag, TagState tagViewModel) {
     if (tag.parentId == null) {
       return tag.name;
     }
@@ -319,7 +319,7 @@ class CompactTagChips extends StatelessWidget {
 }
 
 /// List item widget for displaying a Song Unit in list view
-class LibraryListItem extends StatelessWidget {
+class LibraryListItem extends ConsumerWidget {
 
   const LibraryListItem({
     required this.songUnit,
@@ -340,12 +340,12 @@ class LibraryListItem extends StatelessWidget {
   final void Function(String action) onMenuAction;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final settingsVM = context.read<SettingsViewModel>();
+    final settingsVM = ref.watch(settingsViewModelProvider);
     final useThumbnailBackground =
-        settingsVM.settings.useThumbnailBackgroundInLibrary;
-    final tagViewModel = context.read<TagViewModel>();
+        settingsVM.useThumbnailBackgroundInLibrary;
+    final tagViewModel = ref.watch(tagViewModelProvider);
 
     return ThumbnailBackgroundContainer(
       metadata: songUnit.metadata,
@@ -536,7 +536,7 @@ class LibraryListItem extends StatelessWidget {
 }
 
 /// Grid item widget for displaying a Song Unit in grid view
-class LibraryGridItem extends StatelessWidget {
+class LibraryGridItem extends ConsumerWidget {
 
   const LibraryGridItem({
     required this.songUnit,
@@ -555,12 +555,12 @@ class LibraryGridItem extends StatelessWidget {
   final VoidCallback onLongPress;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final settingsVM = context.read<SettingsViewModel>();
+    final settingsVM = ref.watch(settingsViewModelProvider);
     final useThumbnailBackground =
-        settingsVM.settings.useThumbnailBackgroundInLibrary;
-    final tagViewModel = context.read<TagViewModel>();
+        settingsVM.useThumbnailBackgroundInLibrary;
+    final tagViewModel = ref.watch(tagViewModelProvider);
 
     return Card(
       clipBehavior: Clip.antiAlias,

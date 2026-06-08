@@ -6,8 +6,8 @@ part of 'room_participant.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-RoomParticipant _$RoomParticipantFromJson(Map<String, dynamic> json) =>
-    RoomParticipant(
+_RoomParticipant _$RoomParticipantFromJson(Map<String, dynamic> json) =>
+    _RoomParticipant(
       deviceId: json['deviceId'] as String,
       deviceName: json['deviceName'] as String,
       role: $enumDecode(_$RoomRoleEnumMap, json['role']),
@@ -16,7 +16,7 @@ RoomParticipant _$RoomParticipantFromJson(Map<String, dynamic> json) =>
       ),
     );
 
-Map<String, dynamic> _$RoomParticipantToJson(RoomParticipant instance) =>
+Map<String, dynamic> _$RoomParticipantToJson(_RoomParticipant instance) =>
     <String, dynamic>{
       'deviceId': instance.deviceId,
       'deviceName': instance.deviceName,

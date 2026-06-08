@@ -34,8 +34,7 @@ RemoteSourceOrigin _$RemoteSourceOriginFromJson(Map<String, dynamic> json) =>
       json['remoteSourceId'] as String,
     );
 
-Map<String, dynamic> _$RemoteSourceOriginToJson(
-        RemoteSourceOrigin instance) =>
+Map<String, dynamic> _$RemoteSourceOriginToJson(RemoteSourceOrigin instance) =>
     <String, dynamic>{
       'proxyUrl': instance.proxyUrl,
       'serverUrl': instance.serverUrl,

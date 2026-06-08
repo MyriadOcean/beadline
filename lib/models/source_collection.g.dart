@@ -6,8 +6,8 @@ part of 'source_collection.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-SourceCollection _$SourceCollectionFromJson(Map<String, dynamic> json) =>
-    SourceCollection(
+_SourceCollection _$SourceCollectionFromJson(Map<String, dynamic> json) =>
+    _SourceCollection(
       displaySources:
           (json['displaySources'] as List<dynamic>?)
               ?.map((e) => DisplaySource.fromJson(e as Map<String, dynamic>))
@@ -32,7 +32,7 @@ SourceCollection _$SourceCollectionFromJson(Map<String, dynamic> json) =>
           const [],
     );
 
-Map<String, dynamic> _$SourceCollectionToJson(SourceCollection instance) =>
+Map<String, dynamic> _$SourceCollectionToJson(_SourceCollection instance) =>
     <String, dynamic>{
       'displaySources': instance.displaySources.map((e) => e.toJson()).toList(),
       'audioSources': instance.audioSources.map((e) => e.toJson()).toList(),

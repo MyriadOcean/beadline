@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../services/room_service.dart';
 import '../../viewmodels/room_view_model.dart';
 
 /// View for discovering and joining LAN rooms.
-class RoomJoinView extends StatefulWidget {
+class RoomJoinView extends ConsumerStatefulWidget {
   const RoomJoinView({super.key});
 
   @override
-  State<RoomJoinView> createState() => _RoomJoinViewState();
+  ConsumerState<RoomJoinView> createState() => _RoomJoinViewState();
 }
 
-class _RoomJoinViewState extends State<RoomJoinView> {
+class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
   final _urlController = TextEditingController();
   bool _isJoining = false;
   String? _joinError;
@@ -22,7 +22,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<RoomViewModel>().startDiscovering();
+      ref.read(roomViewModelProvider.notifier).startDiscovering();
     });
   }
 
@@ -38,18 +38,20 @@ class _RoomJoinViewState extends State<RoomJoinView> {
       appBar: AppBar(
         title: Text(context.t.room.joinRoom),
       ),
-      body: Consumer<RoomViewModel>(
-        builder: (context, roomVM, child) {
-          if (roomVM.isGuest) {
-            return _buildConnectedState(context, roomVM);
+      body: Builder(
+        builder: (context) {
+          final roomVM = ref.watch(roomViewModelProvider);
+          final roomNotifier = ref.read(roomViewModelProvider.notifier);
+          if (roomNotifier.isGuest) {
+            return _buildConnectedState(context, roomNotifier);
           }
-          return _buildDisconnectedState(context, roomVM);
+          return _buildDisconnectedState(context, roomNotifier);
         },
       ),
     );
   }
 
-  Widget _buildConnectedState(BuildContext context, RoomViewModel roomVM) {
+  Widget _buildConnectedState(BuildContext context, RoomNotifier roomVM) {
     return Center(
       child: Card(
         margin: const EdgeInsets.all(32),
@@ -75,9 +77,9 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              FilledButton.icon(
+               FilledButton.icon(
                 onPressed: () async {
-                  await roomVM.leaveRoom();
+                  await ref.read(roomViewModelProvider.notifier).leaveRoom();
                 },
                 icon: const Icon(Icons.logout),
                 label: Text(context.t.room.leaveRoom),
@@ -89,7 +91,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
     );
   }
 
-  Widget _buildDisconnectedState(BuildContext context, RoomViewModel roomVM) {
+  Widget _buildDisconnectedState(BuildContext context, RoomNotifier roomVM) {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -112,7 +114,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                       border: const OutlineInputBorder(),
                       isDense: true,
                     ),
-                    onSubmitted: (_) => _connectToUrl(context, roomVM),
+                    onSubmitted: (_) => _connectToUrl(context),
                   ),
                   const SizedBox(height: 12),
                   if (_joinError != null)
@@ -130,7 +132,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                     child: FilledButton.icon(
                       onPressed: _isJoining
                           ? null
-                          : () => _connectToUrl(context, roomVM),
+                          : () => _connectToUrl(context),
                       icon: _isJoining
                           ? const SizedBox(
                               width: 16,
@@ -165,7 +167,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                       Text(context.t.room.lanDiscovery),
                       const Spacer(),
                       TextButton.icon(
-                        onPressed: () => roomVM.startDiscovering(),
+                        onPressed: () => ref.read(roomViewModelProvider.notifier).startDiscovering(),
                         icon: const Icon(Icons.refresh, size: 16),
                         label: Text(context.t.room.refresh),
                       ),
@@ -192,7 +194,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
                             subtitle: Text(room.serverUrl),
                             trailing: const Icon(Icons.arrow_forward),
                             onTap: () =>
-                                _connectToUrl(context, roomVM, room.serverUrl),
+                                _connectToUrl(context, room.serverUrl),
                           );
                         }).toList(),
                       );
@@ -229,8 +231,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
   }
 
   Future<void> _connectToUrl(
-    BuildContext context,
-    RoomViewModel roomVM, [
+    BuildContext context, [
     String? url,
   ]) async {
     final targetUrl = url ?? _urlController.text.trim();
@@ -242,7 +243,7 @@ class _RoomJoinViewState extends State<RoomJoinView> {
     });
 
     try {
-      await roomVM.joinRoom(targetUrl);
+      await ref.read(roomViewModelProvider.notifier).joinRoom(targetUrl);
     } catch (e) {
       setState(() {
         _joinError = 'Failed to connect: $e';

@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
+import '../core/providers.dart';
 import '../data/playback_state_storage.dart';
 import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
@@ -14,51 +16,99 @@ import '../services/platform_media_player.dart';
 import '../views/player_control_panel.dart';
 import 'player_view_model.dart';
 
-/// ViewModel for playlist management with unified tag-based collections
-/// Handles playlist creation, song requests, and queue management
-/// Collections are tags with TagMetadata, active queues have currentIndex >= 0
-class PlaylistViewModel extends ChangeNotifier {
-  PlaylistViewModel({
-    required LibraryRepository libraryRepository,
-    required TagRepository tagRepository,
-    required SettingsRepository settingsRepository,
-    required PlaybackStateStorage playbackStateStorage,
-  }) : _libraryRepository = libraryRepository,
-       _tagRepository = tagRepository,
-       _settingsRepository = settingsRepository,
-       _playbackStateStorage = playbackStateStorage {
-    _setupListeners();
-    _loadActiveQueue();
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+class PlaylistState {
+  const PlaylistState({
+    this.activeQueueId = 'default',
+    this.currentQueueSongs = const [],
+    this.isLoading = false,
+    this.error,
+    this.playbackMode = PlaybackMode.sequential,
+    this.cachedCurrentIndex = -1,
+    this.cachedRemoveAfterPlay = false,
+  });
+
+  final String activeQueueId;
+  final List<SongUnit> currentQueueSongs;
+  final bool isLoading;
+  final String? error;
+  final PlaybackMode playbackMode;
+  final int cachedCurrentIndex;
+  final bool cachedRemoveAfterPlay;
+
+  PlaylistState copyWith({
+    String? activeQueueId,
+    List<SongUnit>? currentQueueSongs,
+    bool? isLoading,
+    String? error,
+    PlaybackMode? playbackMode,
+    int? cachedCurrentIndex,
+    bool? cachedRemoveAfterPlay,
+    bool clearError = false,
+  }) {
+    return PlaylistState(
+      activeQueueId: activeQueueId ?? this.activeQueueId,
+      currentQueueSongs: currentQueueSongs ?? this.currentQueueSongs,
+      isLoading: isLoading ?? this.isLoading,
+      error: clearError ? null : (error ?? this.error),
+      playbackMode: playbackMode ?? this.playbackMode,
+      cachedCurrentIndex: cachedCurrentIndex ?? this.cachedCurrentIndex,
+      cachedRemoveAfterPlay:
+          cachedRemoveAfterPlay ?? this.cachedRemoveAfterPlay,
+    );
   }
-  final LibraryRepository _libraryRepository;
-  final TagRepository _tagRepository;
-  final SettingsRepository _settingsRepository;
-  final PlaybackStateStorage _playbackStateStorage;
+}
+
+// ---------------------------------------------------------------------------
+// Notifier
+// ---------------------------------------------------------------------------
+
+class PlaylistNotifier extends Notifier<PlaylistState> {
+  late final LibraryRepository _libraryRepository;
+  late final TagRepository _tagRepository;
+  late final SettingsRepository _settingsRepository;
+  late final PlaybackStateStorage _playbackStateStorage;
+  late final PlayerNotifier _playerNotifier;
   final Random _random = Random();
   final Uuid _uuid = const Uuid();
 
-  // Reference to PlayerViewModel for playing songs (set after initialization)
-  PlayerViewModel? _playerViewModel;
-
-  String _activeQueueId = 'default';
-  List<SongUnit> _currentQueueSongs = [];
-  bool _isLoading = false;
-  String? _error;
-  PlaybackMode _playbackMode = PlaybackMode.sequential;
   StreamSubscription<LibraryEvent>? _librarySubscription;
   Timer? _saveDebounceTimer;
+
+  @override
+  PlaylistState build() {
+    _libraryRepository = ref.watch(libraryRepositoryProvider);
+    _tagRepository = ref.watch(tagRepositoryProvider);
+    _settingsRepository = ref.watch(settingsRepositoryProvider);
+    _playbackStateStorage = ref.watch(playbackStateStorageProvider);
+    _playerNotifier = ref.watch(playerViewModelProvider.notifier);
+
+    _librarySubscription = _libraryRepository.events.listen(
+      _onLibraryEvent,
+      onError: _onLibraryError,
+    );
+    ref.onDispose(() {
+      _librarySubscription?.cancel();
+      _saveDebounceTimer?.cancel();
+    });
+
+    _loadActiveQueue();
+    return const PlaylistState();
+  }
 
   /// Load active queue from settings and load its songs
   Future<void> _loadActiveQueue() async {
     try {
-      _activeQueueId = await _settingsRepository.getActiveQueueId();
+      final queueId = await _settingsRepository.getActiveQueueId();
 
-      // Queue may not exist yet on first launch (created after language selection)
-      final activeQueue = await _tagRepository.getTag(_activeQueueId);
+      final activeQueue = await _tagRepository.getTag(queueId);
       if (activeQueue == null) return;
 
+      state = state.copyWith(activeQueueId: queueId);
       await _loadCurrentQueueSongs();
-      notifyListeners();
     } catch (e) {
       debugPrint('Failed to load active queue: $e');
     }
@@ -68,7 +118,7 @@ class PlaylistViewModel extends ChangeNotifier {
   Future<void> _loadCurrentQueueSongs() async {
     final activeQueue = await _getActiveQueue();
     if (activeQueue == null || activeQueue.metadata == null) {
-      _currentQueueSongs = [];
+      state = state.copyWith(currentQueueSongs: []);
       return;
     }
 
@@ -83,12 +133,12 @@ class PlaylistViewModel extends ChangeNotifier {
         songUnits.add(songUnit);
       }
     }
-    _currentQueueSongs = songUnits;
+    state = state.copyWith(currentQueueSongs: songUnits);
   }
 
   /// Get the active queue tag
   Future<Tag?> _getActiveQueue() async {
-    return _tagRepository.getCollectionTag(_activeQueueId);
+    return _tagRepository.getCollectionTag(state.activeQueueId);
   }
 
   /// Update the active queue's metadata
@@ -115,112 +165,92 @@ class PlaylistViewModel extends ChangeNotifier {
   }
 
   /// Get the active queue ID
-  String get activeQueueId => _activeQueueId;
+  String get activeQueueId => state.activeQueueId;
 
   /// Current playback queue (songs in active queue)
-  List<SongUnit> get queue => List.unmodifiable(_currentQueueSongs);
+  List<SongUnit> get queue => List.unmodifiable(state.currentQueueSongs);
 
   /// Current index in the queue (-1 if nothing playing)
-  int get currentIndex {
-    // This is synchronous, so we need to cache the value
-    // The actual value is updated via _loadCurrentQueueSongs
-    return _cachedCurrentIndex;
-  }
-
-  int _cachedCurrentIndex = -1;
+  int get currentIndex => state.cachedCurrentIndex;
 
   /// Currently playing Song Unit
   SongUnit? get currentSongUnit =>
-      _cachedCurrentIndex >= 0 &&
-          _cachedCurrentIndex < _currentQueueSongs.length
-      ? _currentQueueSongs[_cachedCurrentIndex]
-      : null;
+      state.cachedCurrentIndex >= 0 &&
+              state.cachedCurrentIndex < state.currentQueueSongs.length
+          ? state.currentQueueSongs[state.cachedCurrentIndex]
+          : null;
 
   /// Whether there's a next song in the queue
-  bool get hasNext => _cachedCurrentIndex < _currentQueueSongs.length - 1;
+  bool get hasNext =>
+      state.cachedCurrentIndex < state.currentQueueSongs.length - 1;
 
   /// Whether there's a previous song in the queue
-  bool get hasPrevious => _cachedCurrentIndex > 0;
+  bool get hasPrevious => state.cachedCurrentIndex > 0;
 
   /// Number of songs in the queue
-  int get queueLength => _currentQueueSongs.length;
+  int get queueLength => state.currentQueueSongs.length;
 
   /// Whether the queue is empty
-  bool get isEmpty => _currentQueueSongs.isEmpty;
+  bool get isEmpty => state.currentQueueSongs.isEmpty;
 
   /// Whether the playlist is loading
-  bool get isLoading => _isLoading;
+  bool get isLoading => state.isLoading;
 
   /// Error message if any
-  String? get error => _error;
+  String? get error => state.error;
 
   /// Current playback mode
-  PlaybackMode get playbackMode => _playbackMode;
+  PlaybackMode get playbackMode => state.playbackMode;
 
   /// Whether to remove song from queue after playing (from active queue)
-  bool get removeAfterPlay {
-    // This is synchronous, so we need to cache the value
-    return _cachedRemoveAfterPlay;
-  }
-
-  bool _cachedRemoveAfterPlay = false;
+  bool get removeAfterPlay => state.cachedRemoveAfterPlay;
 
   /// Update cached values from active queue
   Future<void> _updateCachedValues() async {
     final activeQueue = await _getActiveQueue();
     if (activeQueue?.metadata != null) {
-      _cachedCurrentIndex = activeQueue!.metadata!.currentIndex;
-      _cachedRemoveAfterPlay = activeQueue.metadata!.removeAfterPlay;
+      state = state.copyWith(
+        cachedCurrentIndex: activeQueue!.metadata!.currentIndex,
+        cachedRemoveAfterPlay: activeQueue.metadata!.removeAfterPlay,
+      );
     } else {
-      _cachedCurrentIndex = -1;
-      _cachedRemoveAfterPlay = false;
+      state = state.copyWith(
+        cachedCurrentIndex: -1,
+        cachedRemoveAfterPlay: false,
+      );
     }
-  }
-
-  void _setupListeners() {
-    _librarySubscription = _libraryRepository.events.listen(
-      _onLibraryEvent,
-      onError: _onLibraryError,
-    );
   }
 
   void _onLibraryEvent(LibraryEvent event) async {
     switch (event) {
       case SongUnitUpdated(songUnit: final songUnit):
-        // Update the song unit in the current queue if it exists
-        final index = _currentQueueSongs.indexWhere((s) => s.id == songUnit.id);
+        final index =
+            state.currentQueueSongs.indexWhere((s) => s.id == songUnit.id);
         if (index != -1) {
-          _currentQueueSongs = [
-            ..._currentQueueSongs.sublist(0, index),
+          state = state.copyWith(currentQueueSongs: [
+            ...state.currentQueueSongs.sublist(0, index),
             songUnit,
-            ..._currentQueueSongs.sublist(index + 1),
-          ];
-          notifyListeners();
+            ...state.currentQueueSongs.sublist(index + 1),
+          ]);
         }
       case SongUnitDeleted(songUnitId: final id):
-        // Remove the song unit from the current queue if it exists
-        final index = _currentQueueSongs.indexWhere((s) => s.id == id);
+        final index = state.currentQueueSongs.indexWhere((s) => s.id == id);
         if (index != -1) {
-          _currentQueueSongs = _currentQueueSongs
-              .where((s) => s.id != id)
-              .toList();
+          final updatedSongs =
+              state.currentQueueSongs.where((s) => s.id != id).toList();
 
-          // Update the active queue
           final activeQueue = await _getActiveQueue();
           if (activeQueue?.metadata != null) {
             final metadata = activeQueue!.metadata!;
             var newIndex = metadata.currentIndex;
-            // Adjust current index if needed
             if (index < newIndex) {
               newIndex--;
             } else if (index == newIndex) {
-              // Current song was deleted, stay at same index (next song)
-              if (newIndex >= _currentQueueSongs.length) {
-                newIndex = _currentQueueSongs.length - 1;
+              if (newIndex >= updatedSongs.length) {
+                newIndex = updatedSongs.length - 1;
               }
             }
 
-            // Update items list
             final updatedItems = metadata.items
                 .where((item) => item.targetId != id)
                 .toList();
@@ -229,32 +259,28 @@ class PlaylistViewModel extends ChangeNotifier {
               metadata.copyWith(items: updatedItems, currentIndex: newIndex),
             );
           }
-          notifyListeners();
+          state = state.copyWith(currentQueueSongs: updatedSongs);
         }
       case SongUnitAdded():
-        // No action needed for added songs
         break;
       case SongUnitMoved(songUnit: final songUnit):
-        // Update the song unit in the current queue if it exists (storage location changed)
-        final index = _currentQueueSongs.indexWhere((s) => s.id == songUnit.id);
+        final index =
+            state.currentQueueSongs.indexWhere((s) => s.id == songUnit.id);
         if (index != -1) {
-          _currentQueueSongs = [
-            ..._currentQueueSongs.sublist(0, index),
+          state = state.copyWith(currentQueueSongs: [
+            ...state.currentQueueSongs.sublist(0, index),
             songUnit,
-            ..._currentQueueSongs.sublist(index + 1),
-          ];
-          notifyListeners();
+            ...state.currentQueueSongs.sublist(index + 1),
+          ]);
         }
     }
   }
 
   void _onLibraryError(Object error) {
-    _error = error.toString();
-    notifyListeners();
+    state = state.copyWith(error: error.toString());
   }
 
   /// Update playback position for the active queue
-  /// Should be called periodically during playback
   void updatePlaybackPosition(Duration position, bool isPlaying) async {
     final activeQueue = await _getActiveQueue();
     if (activeQueue?.metadata == null) return;
@@ -278,10 +304,9 @@ class PlaylistViewModel extends ChangeNotifier {
   Future<void> createQueue(String name) async {
     try {
       await _tagRepository.createCollection(name);
-      notifyListeners();
+      state = state.copyWith();
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
@@ -290,17 +315,15 @@ class PlaylistViewModel extends ChangeNotifier {
     try {
       final queue = await _tagRepository.getTag(queueId);
       if (queue == null) {
-        _error = 'Queue not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Queue not found');
         return;
       }
 
       final updatedTag = queue.copyWith(name: newName);
       await _tagRepository.updateTag(updatedTag);
-      notifyListeners();
+      state = state.copyWith();
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
@@ -309,50 +332,44 @@ class PlaylistViewModel extends ChangeNotifier {
     try {
       final allQueues = await this.allQueues;
 
-      // Cannot delete the only queue
       if (allQueues.length <= 1) {
-        _error = 'Cannot delete the only queue';
-        notifyListeners();
+        state = state.copyWith(error: 'Cannot delete the only queue');
         return false;
       }
 
-      // Cannot delete the active queue
-      if (queueId == _activeQueueId) {
-        _error =
-            'Cannot delete the active queue. Switch to another queue first.';
-        notifyListeners();
+      if (queueId == state.activeQueueId) {
+        state = state.copyWith(
+          error:
+              'Cannot delete the active queue. Switch to another queue first.',
+        );
         return false;
       }
 
       await _tagRepository.deleteTag(queueId);
-      notifyListeners();
+      state = state.copyWith();
       return true;
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
       return false;
     }
   }
 
   /// Switch to a different queue
-  /// This will save current playback state and restore the target queue's state
   Future<void> switchQueue(
     String queueId, {
-    required PlayerViewModel playerVM,
+    required PlayerNotifier playerVM,
   }) async {
     try {
-      if (queueId == _activeQueueId) {
-        return; // Already on this queue
+      if (queueId == state.activeQueueId) {
+        return;
       }
 
       final targetQueue = await _tagRepository.getTag(queueId);
       if (targetQueue == null || !targetQueue.isCollection) {
-        _error = 'Queue not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Queue not found');
         return;
       }
 
-      // Save current queue's playback state
       final currentQueue = await _getActiveQueue();
       if (currentQueue?.metadata != null) {
         final currentPosition = playerVM.position.inMilliseconds;
@@ -366,25 +383,20 @@ class PlaylistViewModel extends ChangeNotifier {
         );
       }
 
-      // Switch to target queue
-      _activeQueueId = queueId;
+      state = state.copyWith(activeQueueId: queueId);
       await _settingsRepository.setActiveQueueId(queueId);
       await _loadCurrentQueueSongs();
       await _updateCachedValues();
-      notifyListeners();
 
-      // Restore target queue's playback state
       final targetMetadata = targetQueue.metadata;
       if (targetMetadata != null &&
           targetMetadata.currentIndex >= 0 &&
-          targetMetadata.currentIndex < _currentQueueSongs.length) {
-        final songToPlay = _currentQueueSongs[targetMetadata.currentIndex];
+          targetMetadata.currentIndex < state.currentQueueSongs.length) {
+        final songToPlay =
+            state.currentQueueSongs[targetMetadata.currentIndex];
 
-        // Start playing the song
         await playerVM.play(songToPlay);
 
-        // Wait for the player to be ready (status should be playing or paused)
-        // We need to wait for the audio source to be loaded before seeking
         var attempts = 0;
         while (attempts < 20 &&
             playerVM.status != PlaybackStatus.playing &&
@@ -393,24 +405,20 @@ class PlaylistViewModel extends ChangeNotifier {
           attempts++;
         }
 
-        // Restore playback position
         if (targetMetadata.playbackPositionMs > 0) {
           await playerVM.seekTo(
             Duration(milliseconds: targetMetadata.playbackPositionMs),
           );
         }
 
-        // If the queue wasn't playing when we left it, pause
         if (!targetMetadata.wasPlaying) {
           await playerVM.pause();
         }
       } else {
-        // No song to play, stop playback
         await playerVM.stop();
       }
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
@@ -419,21 +427,18 @@ class PlaylistViewModel extends ChangeNotifier {
     try {
       final sourceQueue = await _tagRepository.getCollectionTag(queueId);
       if (sourceQueue == null || !sourceQueue.isCollection) {
-        _error = 'Queue not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Queue not found');
         return;
       }
 
       final metadata = sourceQueue.metadata!;
 
-      // Create new collection with copied metadata
       final newTag = await _tagRepository.createCollection(
         '${sourceQueue.name} (Copy)',
       );
 
-      // Update with copied items and reset playback state
       final newMetadata = metadata.copyWith(
-        currentIndex: -1, // Reset playback position
+        currentIndex: -1,
         playbackPositionMs: 0,
         wasPlaying: false,
       );
@@ -441,10 +446,9 @@ class PlaylistViewModel extends ChangeNotifier {
       final updatedTag = newTag.copyWith(metadata: newMetadata);
       await _tagRepository.updateTag(updatedTag);
 
-      notifyListeners();
+      state = state.copyWith();
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
@@ -455,42 +459,36 @@ class PlaylistViewModel extends ChangeNotifier {
   /// Create a new playlist (creates a collection tag)
   Future<void> createPlaylist(String name) async {
     try {
-      _error = null;
+      state = state.copyWith(clearError: true);
       await _tagRepository.createCollection(name);
-      notifyListeners();
+      state = state.copyWith();
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
   /// Add a Song Unit to a playlist
   Future<void> addToPlaylist(String playlistId, String songUnitId) async {
     try {
-      _error = null;
+      state = state.copyWith(clearError: true);
 
-      // Get the playlist tag
       final playlistTag = await _tagRepository.getCollectionTag(playlistId);
       if (playlistTag == null || !playlistTag.isCollection) {
-        _error = 'Playlist not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Playlist not found');
         return;
       }
 
-      // Get the Song Unit
       final songUnit = await _libraryRepository.getSongUnit(songUnitId);
       if (songUnit == null) {
-        _error = 'Song Unit not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Song Unit not found');
         return;
       }
 
-      // Create a playlist item
       final metadata = playlistTag.metadata ?? TagMetadataExtensions.empty();
       final nextOrder = metadata.items.isEmpty
           ? 0
           : metadata.items.map((i) => i.order).reduce((a, b) => a > b ? a : b) +
-                1;
+              1;
 
       final item = TagItem(
         id: _uuid.v4(),
@@ -498,23 +496,21 @@ class PlaylistViewModel extends ChangeNotifier {
         targetId: songUnitId,
         order: nextOrder,
         inheritLock: true,
-        );
+      );
 
       await _tagRepository.addItemToPlaylist(playlistId, item);
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
   /// Remove a Song Unit from a playlist
   Future<void> removeFromPlaylist(String playlistId, String itemId) async {
     try {
-      _error = null;
+      state = state.copyWith(clearError: true);
       await _tagRepository.removeItemFromPlaylist(playlistId, itemId);
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
@@ -524,22 +520,22 @@ class PlaylistViewModel extends ChangeNotifier {
     String targetPlaylistId,
   ) async {
     try {
-      _error = null;
+      state = state.copyWith(clearError: true);
 
-      // Check for circular references
       if (await _wouldCreateCircularReference(
         parentPlaylistId,
         targetPlaylistId,
       )) {
-        _error = 'Cannot add playlist: would create circular reference';
-        notifyListeners();
+        state = state.copyWith(
+          error: 'Cannot add playlist: would create circular reference',
+        );
         return;
       }
 
-      final parentTag = await _tagRepository.getCollectionTag(parentPlaylistId);
+      final parentTag =
+          await _tagRepository.getCollectionTag(parentPlaylistId);
       if (parentTag == null || !parentTag.isCollection) {
-        _error = 'Parent playlist not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Parent playlist not found');
         return;
       }
 
@@ -547,7 +543,7 @@ class PlaylistViewModel extends ChangeNotifier {
       final nextOrder = metadata.items.isEmpty
           ? 0
           : metadata.items.map((i) => i.order).reduce((a, b) => a > b ? a : b) +
-                1;
+              1;
 
       final item = TagItem(
         id: _uuid.v4(),
@@ -555,12 +551,11 @@ class PlaylistViewModel extends ChangeNotifier {
         targetId: targetPlaylistId,
         order: nextOrder,
         inheritLock: true,
-        );
+      );
 
       await _tagRepository.addItemToPlaylist(parentPlaylistId, item);
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
@@ -569,10 +564,8 @@ class PlaylistViewModel extends ChangeNotifier {
     String parentId,
     String targetId,
   ) async {
-    // If parent and target are the same, it's circular
     if (parentId == targetId) return true;
 
-    // Check if target already references parent (directly or indirectly)
     final visited = <String>{};
     return _checkCircularReference(targetId, parentId, visited);
   }
@@ -611,20 +604,18 @@ class PlaylistViewModel extends ChangeNotifier {
   /// Toggle playlist lock state
   Future<void> togglePlaylistLock(String playlistId) async {
     try {
-      _error = null;
+      state = state.copyWith(clearError: true);
       final tag = await _tagRepository.getCollectionTag(playlistId);
       if (tag == null || !tag.isCollection) {
-        _error = 'Playlist not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Playlist not found');
         return;
       }
 
       final metadata = tag.metadata ?? TagMetadataExtensions.empty();
       await _tagRepository.setPlaylistLock(playlistId, !metadata.isLocked);
-      notifyListeners();
+      state = state.copyWith();
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
@@ -633,7 +624,6 @@ class PlaylistViewModel extends ChangeNotifier {
     String playlistId, {
     int depth = 0,
   }) async {
-    // Prevent infinite recursion
     if (depth > 5) {
       debugPrint('Max playlist nesting depth reached');
       return [];
@@ -657,7 +647,6 @@ class PlaylistViewModel extends ChangeNotifier {
           break;
 
         case TagItemType.tagReference:
-          // Recursively resolve referenced collection
           final nestedSongs = await resolvePlaylistContent(
             item.targetId,
             depth: depth + 1,
@@ -673,95 +662,85 @@ class PlaylistViewModel extends ChangeNotifier {
   /// Load a playlist into the active queue with lock support
   Future<void> loadPlaylist(String playlistId) async {
     try {
-      _isLoading = true;
-      _error = null;
-      notifyListeners();
+      state = state.copyWith(isLoading: true, clearError: true);
 
       final playlistTag = await _tagRepository.getTag(playlistId);
       if (playlistTag == null || !playlistTag.isCollection) {
-        _error = 'Playlist not found';
-        _isLoading = false;
-        notifyListeners();
+        state = state.copyWith(
+          error: 'Playlist not found',
+          isLoading: false,
+        );
         return;
       }
 
       final activeQueue = await _getActiveQueue();
       if (activeQueue?.metadata == null) {
-        _isLoading = false;
+        state = state.copyWith(isLoading: false);
         return;
       }
 
-      // Resolve playlist content
-      _currentQueueSongs = await resolvePlaylistContent(playlistId);
+      final songs = await resolvePlaylistContent(playlistId);
 
-      // Convert songs to playlist items
-      final items = _currentQueueSongs.asMap().entries.map((entry) {
+      final items = songs.asMap().entries.map((entry) {
         return TagItem(
           id: _uuid.v4(),
           itemType: TagItemType.songUnit,
           targetId: entry.value.id,
           order: entry.key,
           inheritLock: true,
-          );
+        );
       }).toList();
 
       await _updateActiveQueue(
         activeQueue!.metadata!.copyWith(
           items: items,
-          currentIndex: _currentQueueSongs.isNotEmpty ? 0 : -1,
+          currentIndex: songs.isNotEmpty ? 0 : -1,
         ),
       );
 
+      state = state.copyWith(currentQueueSongs: songs);
       await _updateCachedValues();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(isLoading: false);
     } catch (e) {
-      _error = e.toString();
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isLoading: false);
     }
   }
 
   /// Request a song (add to end of active queue)
-  /// Returns true if this was the first song added to an empty queue
   Future<bool> requestSong(String songUnitId) async {
     try {
-      _error = null;
+      state = state.copyWith(clearError: true);
       final songUnit = await _libraryRepository.getSongUnit(songUnitId);
       if (songUnit == null) {
-        _error = 'Song Unit not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Song Unit not found');
         return false;
       }
 
       return await requestSongWithUnit(songUnit);
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
       return false;
     }
   }
 
   /// Request a song with a SongUnit object (for temporary song units not in library)
-  /// Returns true if this was the first song added to an empty queue
   Future<bool> requestSongWithUnit(SongUnit songUnit) async {
     try {
-      _error = null;
+      state = state.copyWith(clearError: true);
       final activeQueue = await _getActiveQueue();
       if (activeQueue?.metadata == null) return false;
 
       final metadata = activeQueue!.metadata!;
-      final wasEmpty = _currentQueueSongs.isEmpty;
-      _currentQueueSongs = [..._currentQueueSongs, songUnit];
+      final wasEmpty = state.currentQueueSongs.isEmpty;
+      final updatedSongs = [...state.currentQueueSongs, songUnit];
 
-      // Create new playlist item
       final newItem = TagItem(
         id: _uuid.v4(),
         itemType: TagItemType.songUnit,
         targetId: songUnit.id,
         order: metadata.items.length,
         inheritLock: true,
-        );
+      );
 
       final newIndex = metadata.currentIndex < 0 ? 0 : metadata.currentIndex;
 
@@ -772,12 +751,11 @@ class PlaylistViewModel extends ChangeNotifier {
         ),
       );
 
+      state = state.copyWith(currentQueueSongs: updatedSongs);
       await _updateCachedValues();
-      notifyListeners();
       return wasEmpty;
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
       return false;
     }
   }
@@ -785,11 +763,10 @@ class PlaylistViewModel extends ChangeNotifier {
   /// Request a priority song (insert immediately after current song)
   Future<void> requestPrioritySong(String songUnitId) async {
     try {
-      _error = null;
+      state = state.copyWith(clearError: true);
       final songUnit = await _libraryRepository.getSongUnit(songUnitId);
       if (songUnit == null) {
-        _error = 'Song Unit not found';
-        notifyListeners();
+        state = state.copyWith(error: 'Song Unit not found');
         return;
       }
 
@@ -798,9 +775,8 @@ class PlaylistViewModel extends ChangeNotifier {
 
       final metadata = activeQueue!.metadata!;
 
-      if (_currentQueueSongs.isEmpty || metadata.currentIndex < 0) {
-        // Queue is empty, just add to the beginning
-        _currentQueueSongs = [songUnit];
+      if (state.currentQueueSongs.isEmpty || metadata.currentIndex < 0) {
+        state = state.copyWith(currentQueueSongs: [songUnit]);
 
         final newItem = TagItem(
           id: _uuid.v4(),
@@ -808,28 +784,26 @@ class PlaylistViewModel extends ChangeNotifier {
           targetId: songUnit.id,
           order: 0,
           inheritLock: true,
-          );
+        );
 
         await _updateActiveQueue(
           metadata.copyWith(items: [newItem], currentIndex: 0),
         );
       } else {
-        // Insert after current song
         final insertIndex = metadata.currentIndex + 1;
-        _currentQueueSongs = [
-          ..._currentQueueSongs.sublist(0, insertIndex),
+        final updatedSongs = [
+          ...state.currentQueueSongs.sublist(0, insertIndex),
           songUnit,
-          ..._currentQueueSongs.sublist(insertIndex),
+          ...state.currentQueueSongs.sublist(insertIndex),
         ];
 
-        // Create new item and reorder
         final newItem = TagItem(
           id: _uuid.v4(),
           itemType: TagItemType.songUnit,
           targetId: songUnit.id,
           order: insertIndex,
           inheritLock: true,
-          );
+        );
 
         final updatedItems = [
           ...metadata.items.sublist(0, insertIndex),
@@ -840,13 +814,12 @@ class PlaylistViewModel extends ChangeNotifier {
         ];
 
         await _updateActiveQueue(metadata.copyWith(items: updatedItems));
+        state = state.copyWith(currentQueueSongs: updatedSongs);
       }
 
       await _updateCachedValues();
-      notifyListeners();
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
     }
   }
 
@@ -857,61 +830,55 @@ class PlaylistViewModel extends ChangeNotifier {
 
     final metadata = activeQueue!.metadata!;
 
-    // Disable repeat modes when remove after play is enabled
     if (metadata.removeAfterPlay &&
         (mode == PlaybackMode.repeatAll || mode == PlaybackMode.repeatOne)) {
       return;
     }
-    _playbackMode = mode;
-
-    // Save playback mode to storage
+    state = state.copyWith(playbackMode: mode);
     _savePlaybackMode();
-
-    notifyListeners();
   }
 
-  /// Set the PlayerViewModel reference for playing songs
-  /// This should be called after both ViewModels are initialized
-  void setPlayerViewModel(PlayerViewModel playerViewModel) {
-    _playerViewModel = playerViewModel;
+  /// Set the PlayerNotifier reference for playing songs
+  /// Kept for backward compatibility
+  void setPlayerViewModel(PlayerNotifier playerNotifier) {
+    // Already set via build()
   }
 
   /// Save playback mode to storage
   void _savePlaybackMode() {
-    final modeStr = _playbackMode.toString().split('.').last;
+    final modeStr = state.playbackMode.toString().split('.').last;
     _playbackStateStorage.saveQueueState(
-      currentQueueId: activeQueueId,
+      currentQueueId: state.activeQueueId,
       repeatMode: modeStr,
-      shuffleEnabled:
-          false, // We don't have a shuffle mode, only random playback
+      shuffleEnabled: false,
     );
   }
 
   /// Restore playback mode from storage
   Future<void> restorePlaybackMode() async {
     try {
-      final state = await _playbackStateStorage.getQueueState();
-      final modeStr = state['repeatMode'] as String? ?? 'sequential';
+      final storedState = await _playbackStateStorage.getQueueState();
+      final modeStr = storedState['repeatMode'] as String? ?? 'sequential';
 
-      // Convert string back to enum
+      PlaybackMode mode;
       switch (modeStr) {
         case 'sequential':
-          _playbackMode = PlaybackMode.sequential;
+          mode = PlaybackMode.sequential;
           break;
         case 'repeatAll':
-          _playbackMode = PlaybackMode.repeatAll;
+          mode = PlaybackMode.repeatAll;
           break;
         case 'repeatOne':
-          _playbackMode = PlaybackMode.repeatOne;
+          mode = PlaybackMode.repeatOne;
           break;
         case 'random':
-          _playbackMode = PlaybackMode.random;
+          mode = PlaybackMode.random;
           break;
         default:
-          _playbackMode = PlaybackMode.sequential;
+          mode = PlaybackMode.sequential;
       }
 
-      notifyListeners();
+      state = state.copyWith(playbackMode: mode);
     } catch (e) {
       debugPrint('Failed to restore playback mode: $e');
     }
@@ -924,35 +891,33 @@ class PlaylistViewModel extends ChangeNotifier {
 
     final metadata = activeQueue!.metadata!;
 
-    // Disable repeat modes when remove after play is enabled
+    PlaybackMode? newMode;
     if (value &&
-        (_playbackMode == PlaybackMode.repeatAll ||
-            _playbackMode == PlaybackMode.repeatOne)) {
-      _playbackMode = PlaybackMode.sequential;
+        (state.playbackMode == PlaybackMode.repeatAll ||
+            state.playbackMode == PlaybackMode.repeatOne)) {
+      newMode = PlaybackMode.sequential;
     }
 
     await _updateActiveQueue(metadata.copyWith(removeAfterPlay: value));
     await _updateCachedValues();
-    notifyListeners();
+    if (newMode != null) {
+      state = state.copyWith(playbackMode: newMode);
+    }
   }
 
   /// Shuffle the queue (randomize order) with lock support
-  /// Locked playlists stay together as groups
   Future<void> shuffleQueue() async {
-    if (_currentQueueSongs.length <= 1) return;
+    if (state.currentQueueSongs.length <= 1) return;
 
     final activeQueue = await _getActiveQueue();
     if (activeQueue?.metadata == null) return;
 
     final metadata = activeQueue!.metadata!;
 
-    // Save current song if playing
     final currentSong = currentSongUnit;
 
-    // Group songs by their playlist source and lock state
     final groups = await _groupSongsByPlaylist();
 
-    // Shuffle unlocked songs and locked groups separately
     final shuffledSongs = <SongUnit>[];
     final unlockedSongs = <SongUnit>[];
     final lockedGroups = <List<SongUnit>>[];
@@ -965,59 +930,47 @@ class PlaylistViewModel extends ChangeNotifier {
       }
     }
 
-    // Shuffle unlocked songs
     unlockedSongs.shuffle(_random);
-
-    // Shuffle the order of locked groups (but not their contents)
     lockedGroups.shuffle(_random);
 
-    // Interleave unlocked songs and locked groups
     var unlockedIndex = 0;
     var lockedGroupIndex = 0;
 
     while (unlockedIndex < unlockedSongs.length ||
         lockedGroupIndex < lockedGroups.length) {
-      // Add some unlocked songs
-      final unlockedBatch = _random.nextInt(3) + 1; // 1-3 songs
-      for (
-        var i = 0;
-        i < unlockedBatch && unlockedIndex < unlockedSongs.length;
-        i++
-      ) {
+      final unlockedBatch = _random.nextInt(3) + 1;
+      for (var i = 0;
+          i < unlockedBatch && unlockedIndex < unlockedSongs.length;
+          i++) {
         shuffledSongs.add(unlockedSongs[unlockedIndex++]);
       }
 
-      // Add a locked group
       if (lockedGroupIndex < lockedGroups.length) {
         shuffledSongs.addAll(lockedGroups[lockedGroupIndex++]);
       }
     }
 
-    _currentQueueSongs = shuffledSongs;
-
-    // Restore current index to the current song's new position
     var newIndex = metadata.currentIndex;
     if (currentSong != null) {
-      newIndex = _currentQueueSongs.indexWhere((s) => s.id == currentSong.id);
+      newIndex = shuffledSongs.indexWhere((s) => s.id == currentSong.id);
     }
 
-    // Rebuild items list
-    final newItems = _currentQueueSongs.asMap().entries.map((entry) {
+    final newItems = shuffledSongs.asMap().entries.map((entry) {
       return TagItem(
         id: _uuid.v4(),
         itemType: TagItemType.songUnit,
         targetId: entry.value.id,
         order: entry.key,
         inheritLock: true,
-        );
+      );
     }).toList();
 
     await _updateActiveQueue(
       metadata.copyWith(items: newItems, currentIndex: newIndex),
     );
 
+    state = state.copyWith(currentQueueSongs: shuffledSongs);
     await _updateCachedValues();
-    notifyListeners();
   }
 
   /// Group songs by their playlist source and lock state
@@ -1025,19 +978,16 @@ class PlaylistViewModel extends ChangeNotifier {
     final groups = <_SongGroup>[];
     final processedSongs = <String>{};
 
-    // Get all collection tags
     final collectionTags = await _tagRepository.getCollections();
 
-    // Group songs by locked playlists
     for (final collectionTag in collectionTags) {
       final metadata = collectionTag.metadata;
       if (metadata == null || !metadata.isLocked) continue;
 
       final playlistSongs = <SongUnit>[];
-      for (final song in _currentQueueSongs) {
+      for (final song in state.currentQueueSongs) {
         if (processedSongs.contains(song.id)) continue;
 
-        // Check if this song belongs to this playlist
         if (await _songBelongsToPlaylist(song.id, collectionTag.id)) {
           playlistSongs.add(song);
           processedSongs.add(song.id);
@@ -1055,8 +1005,7 @@ class PlaylistViewModel extends ChangeNotifier {
       }
     }
 
-    // Add remaining unlocked songs as individual groups
-    for (final song in _currentQueueSongs) {
+    for (final song in state.currentQueueSongs) {
       if (!processedSongs.contains(song.id)) {
         groups.add(
           _SongGroup(playlistId: null, isLocked: false, songs: [song]),
@@ -1089,64 +1038,56 @@ class PlaylistViewModel extends ChangeNotifier {
   }
 
   /// Deduplicate the queue (remove duplicate songs, keep first occurrence)
-  /// Returns the number of duplicates removed
   Future<int> deduplicateQueue() async {
-    if (_currentQueueSongs.length <= 1) return 0;
+    if (state.currentQueueSongs.length <= 1) return 0;
 
     final activeQueue = await _getActiveQueue();
     if (activeQueue?.metadata == null) return 0;
 
     final metadata = activeQueue!.metadata!;
 
-    // Save current song if playing
     final currentSong = currentSongUnit;
-    final originalLength = _currentQueueSongs.length;
+    final originalLength = state.currentQueueSongs.length;
 
-    // Use a Set to track seen IDs and LinkedHashMap to preserve order
     final seenIds = <String>{};
     final deduplicated = <SongUnit>[];
 
-    for (final song in _currentQueueSongs) {
+    for (final song in state.currentQueueSongs) {
       if (!seenIds.contains(song.id)) {
         seenIds.add(song.id);
         deduplicated.add(song);
       }
     }
 
-    _currentQueueSongs = deduplicated;
-
-    // Restore current index to the current song's new position
     var newIndex = metadata.currentIndex;
     if (currentSong != null) {
-      newIndex = _currentQueueSongs.indexWhere((s) => s.id == currentSong.id);
-      // If current song was removed (shouldn't happen since we keep first occurrence)
-      if (newIndex == -1 && _currentQueueSongs.isNotEmpty) {
+      newIndex = deduplicated.indexWhere((s) => s.id == currentSong.id);
+      if (newIndex == -1 && deduplicated.isNotEmpty) {
         newIndex = 0;
       }
-    } else if (newIndex >= _currentQueueSongs.length) {
-      newIndex = _currentQueueSongs.length - 1;
+    } else if (newIndex >= deduplicated.length) {
+      newIndex = deduplicated.length - 1;
     }
 
-    final removedCount = originalLength - _currentQueueSongs.length;
+    final removedCount = originalLength - deduplicated.length;
 
     if (removedCount > 0) {
-      // Rebuild items list
-      final newItems = _currentQueueSongs.asMap().entries.map((entry) {
+      final newItems = deduplicated.asMap().entries.map((entry) {
         return TagItem(
           id: _uuid.v4(),
           itemType: TagItemType.songUnit,
           targetId: entry.value.id,
           order: entry.key,
           inheritLock: true,
-          );
+        );
       }).toList();
 
       await _updateActiveQueue(
         metadata.copyWith(items: newItems, currentIndex: newIndex),
       );
 
+      state = state.copyWith(currentQueueSongs: deduplicated);
       await _updateCachedValues();
-      notifyListeners();
     }
 
     return removedCount;
@@ -1158,18 +1099,16 @@ class PlaylistViewModel extends ChangeNotifier {
   }
 
   /// Move to next song and start playing it
-  /// This is a convenience method for notification buttons
   Future<void> playAndMoveToNext() async {
     final nextSong = await advanceToNext();
-    if (nextSong != null && _playerViewModel != null) {
-      await _playerViewModel!.play(nextSong);
+    if (nextSong != null) {
+      await _playerNotifier.play(nextSong);
     }
   }
 
   /// Advance to the next song based on playback mode
-  /// Returns the next song to play, or null if no more songs
   Future<SongUnit?> advanceToNext() async {
-    if (_currentQueueSongs.isEmpty) {
+    if (state.currentQueueSongs.isEmpty) {
       return null;
     }
 
@@ -1179,26 +1118,24 @@ class PlaylistViewModel extends ChangeNotifier {
     final metadata = activeQueue!.metadata!;
     var newIndex = metadata.currentIndex;
 
-    switch (_playbackMode) {
+    switch (state.playbackMode) {
       case PlaybackMode.sequential:
         if (hasNext) {
           newIndex++;
         } else {
-          // End of queue in sequential mode
-          notifyListeners();
+          state = state.copyWith();
           return null;
         }
         break;
       case PlaybackMode.repeatAll:
-        newIndex = (newIndex + 1) % _currentQueueSongs.length;
+        newIndex = (newIndex + 1) % state.currentQueueSongs.length;
         break;
       case PlaybackMode.repeatOne:
-        // Stay at current index, replay same song
         break;
       case PlaybackMode.random:
-        if (_currentQueueSongs.length > 1) {
+        if (state.currentQueueSongs.length > 1) {
           do {
-            newIndex = _random.nextInt(_currentQueueSongs.length);
+            newIndex = _random.nextInt(state.currentQueueSongs.length);
           } while (newIndex == metadata.currentIndex);
         }
         break;
@@ -1206,13 +1143,12 @@ class PlaylistViewModel extends ChangeNotifier {
 
     await _updateActiveQueue(metadata.copyWith(currentIndex: newIndex));
     await _updateCachedValues();
-    notifyListeners();
     return currentSongUnit;
   }
 
   /// Move to the previous song in the queue
   Future<void> previous() async {
-    if (_currentQueueSongs.isEmpty) return;
+    if (state.currentQueueSongs.isEmpty) return;
 
     final activeQueue = await _getActiveQueue();
     if (activeQueue?.metadata == null) return;
@@ -1220,7 +1156,7 @@ class PlaylistViewModel extends ChangeNotifier {
     final metadata = activeQueue!.metadata!;
     var newIndex = metadata.currentIndex;
 
-    switch (_playbackMode) {
+    switch (state.playbackMode) {
       case PlaybackMode.sequential:
       case PlaybackMode.repeatOne:
         if (hasPrevious) {
@@ -1228,14 +1164,13 @@ class PlaylistViewModel extends ChangeNotifier {
         }
         break;
       case PlaybackMode.repeatAll:
-        newIndex =
-            (newIndex - 1 + _currentQueueSongs.length) %
-            _currentQueueSongs.length;
+        newIndex = (newIndex - 1 + state.currentQueueSongs.length) %
+            state.currentQueueSongs.length;
         break;
       case PlaybackMode.random:
-        if (_currentQueueSongs.length > 1) {
+        if (state.currentQueueSongs.length > 1) {
           do {
-            newIndex = _random.nextInt(_currentQueueSongs.length);
+            newIndex = _random.nextInt(state.currentQueueSongs.length);
           } while (newIndex == metadata.currentIndex);
         }
         break;
@@ -1243,13 +1178,11 @@ class PlaylistViewModel extends ChangeNotifier {
 
     await _updateActiveQueue(metadata.copyWith(currentIndex: newIndex));
     await _updateCachedValues();
-    notifyListeners();
   }
 
   /// Move to previous song and start playing it
-  /// This is a convenience method for notification buttons
   Future<void> playAndMoveToPrevious() async {
-    if (_currentQueueSongs.isEmpty) return;
+    if (state.currentQueueSongs.isEmpty) return;
 
     final activeQueue = await _getActiveQueue();
     if (activeQueue?.metadata == null) return;
@@ -1257,24 +1190,23 @@ class PlaylistViewModel extends ChangeNotifier {
     final metadata = activeQueue!.metadata!;
     var newIndex = metadata.currentIndex;
 
-    switch (_playbackMode) {
+    switch (state.playbackMode) {
       case PlaybackMode.sequential:
       case PlaybackMode.repeatOne:
         if (hasPrevious) {
           newIndex--;
         } else {
-          return; // No previous song
+          return;
         }
         break;
       case PlaybackMode.repeatAll:
-        newIndex =
-            (newIndex - 1 + _currentQueueSongs.length) %
-            _currentQueueSongs.length;
+        newIndex = (newIndex - 1 + state.currentQueueSongs.length) %
+            state.currentQueueSongs.length;
         break;
       case PlaybackMode.random:
-        if (_currentQueueSongs.length > 1) {
+        if (state.currentQueueSongs.length > 1) {
           do {
-            newIndex = _random.nextInt(_currentQueueSongs.length);
+            newIndex = _random.nextInt(state.currentQueueSongs.length);
           } while (newIndex == metadata.currentIndex);
         }
         break;
@@ -1282,18 +1214,16 @@ class PlaylistViewModel extends ChangeNotifier {
 
     await _updateActiveQueue(metadata.copyWith(currentIndex: newIndex));
     await _updateCachedValues();
-    notifyListeners();
 
-    // Play the new song
     final previousSong = currentSongUnit;
-    if (previousSong != null && _playerViewModel != null) {
-      await _playerViewModel!.play(previousSong);
+    if (previousSong != null) {
+      await _playerNotifier.play(previousSong);
     }
   }
 
   /// Jump to a specific index in the queue
   Future<void> jumpTo(int index) async {
-    if (index < 0 || index >= _currentQueueSongs.length) return;
+    if (index < 0 || index >= state.currentQueueSongs.length) return;
 
     final activeQueue = await _getActiveQueue();
     if (activeQueue?.metadata == null) return;
@@ -1302,13 +1232,11 @@ class PlaylistViewModel extends ChangeNotifier {
       activeQueue!.metadata!.copyWith(currentIndex: index),
     );
     await _updateCachedValues();
-    notifyListeners();
   }
 
   /// Remove a song from the queue by index
-  /// Returns true if the currently playing song was removed
   Future<bool> removeFromQueue(int index) async {
-    if (index < 0 || index >= _currentQueueSongs.length) {
+    if (index < 0 || index >= state.currentQueueSongs.length) {
       return false;
     }
 
@@ -1318,45 +1246,43 @@ class PlaylistViewModel extends ChangeNotifier {
     final metadata = activeQueue!.metadata!;
     final wasCurrentlyPlaying = index == metadata.currentIndex;
 
-    _currentQueueSongs = [
-      ..._currentQueueSongs.sublist(0, index),
-      ..._currentQueueSongs.sublist(index + 1),
+    final updatedSongs = [
+      ...state.currentQueueSongs.sublist(0, index),
+      ...state.currentQueueSongs.sublist(index + 1),
     ];
 
-    // Adjust current index if needed
     var newIndex = metadata.currentIndex;
     if (index < newIndex) {
       newIndex--;
     } else if (index == newIndex) {
-      if (newIndex >= _currentQueueSongs.length) {
-        newIndex = _currentQueueSongs.length - 1;
+      if (newIndex >= updatedSongs.length) {
+        newIndex = updatedSongs.length - 1;
       }
     }
 
-    // Rebuild items list
-    final newItems = _currentQueueSongs.asMap().entries.map((entry) {
+    final newItems = updatedSongs.asMap().entries.map((entry) {
       return TagItem(
         id: _uuid.v4(),
         itemType: TagItemType.songUnit,
         targetId: entry.value.id,
         order: entry.key,
         inheritLock: true,
-        );
+      );
     }).toList();
 
     await _updateActiveQueue(
       metadata.copyWith(items: newItems, currentIndex: newIndex),
     );
 
+    state = state.copyWith(currentQueueSongs: updatedSongs);
     await _updateCachedValues();
-    notifyListeners();
     return wasCurrentlyPlaying;
   }
 
   /// Reorder a song in the queue
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
-    if (oldIndex < 0 || oldIndex >= _currentQueueSongs.length) return;
-    if (newIndex < 0 || newIndex >= _currentQueueSongs.length) return;
+    if (oldIndex < 0 || oldIndex >= state.currentQueueSongs.length) return;
+    if (newIndex < 0 || newIndex >= state.currentQueueSongs.length) return;
     if (oldIndex == newIndex) return;
 
     final activeQueue = await _getActiveQueue();
@@ -1364,13 +1290,11 @@ class PlaylistViewModel extends ChangeNotifier {
 
     final metadata = activeQueue!.metadata!;
 
-    final songUnit = _currentQueueSongs[oldIndex];
-    final newQueue = List<SongUnit>.from(_currentQueueSongs);
+    final songUnit = state.currentQueueSongs[oldIndex];
+    final newQueue = List<SongUnit>.from(state.currentQueueSongs);
     newQueue.removeAt(oldIndex);
     newQueue.insert(newIndex, songUnit);
-    _currentQueueSongs = newQueue;
 
-    // Adjust current index
     var newCurrentIndex = metadata.currentIndex;
     if (newCurrentIndex == oldIndex) {
       newCurrentIndex = newIndex;
@@ -1380,23 +1304,22 @@ class PlaylistViewModel extends ChangeNotifier {
       newCurrentIndex++;
     }
 
-    // Rebuild items list
-    final newItems = _currentQueueSongs.asMap().entries.map((entry) {
+    final newItems = newQueue.asMap().entries.map((entry) {
       return TagItem(
         id: _uuid.v4(),
         itemType: TagItemType.songUnit,
         targetId: entry.value.id,
         order: entry.key,
         inheritLock: true,
-        );
+      );
     }).toList();
 
     await _updateActiveQueue(
       metadata.copyWith(items: newItems, currentIndex: newCurrentIndex),
     );
 
+    state = state.copyWith(currentQueueSongs: newQueue);
     await _updateCachedValues();
-    notifyListeners();
   }
 
   /// Clear the queue
@@ -1404,26 +1327,17 @@ class PlaylistViewModel extends ChangeNotifier {
     final activeQueue = await _getActiveQueue();
     if (activeQueue?.metadata == null) return;
 
-    _currentQueueSongs = [];
+    state = state.copyWith(currentQueueSongs: []);
     await _updateActiveQueue(
       activeQueue!.metadata!.copyWith(items: [], currentIndex: -1),
     );
 
     await _updateCachedValues();
-    notifyListeners();
   }
 
   /// Clear any error state
   void clearError() {
-    _error = null;
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _librarySubscription?.cancel();
-    _saveDebounceTimer?.cancel();
-    super.dispose();
+    state = state.copyWith(clearError: true);
   }
 }
 
@@ -1439,3 +1353,6 @@ class _SongGroup {
   final bool isLocked;
   final List<SongUnit> songs;
 }
+
+final playlistViewModelProvider =
+    NotifierProvider<PlaylistNotifier, PlaylistState>(PlaylistNotifier.new);

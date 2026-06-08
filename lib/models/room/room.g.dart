@@ -6,20 +6,17 @@ part of 'room.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-Room _$RoomFromJson(Map<String, dynamic> json) => Room(
+_Room _$RoomFromJson(Map<String, dynamic> json) => _Room(
   id: json['id'] as String,
   name: json['name'] as String,
   isShared: json['isShared'] as bool? ?? false,
-  settings:
-      json['settings'] != null
-          ? RoomSettings.fromJson(
-            json['settings'] as Map<String, dynamic>,
-          )
-          : const RoomSettings(),
+  settings: json['settings'] == null
+      ? const RoomSettings()
+      : RoomSettings.fromJson(json['settings'] as Map<String, dynamic>),
   port: (json['port'] as num?)?.toInt(),
 );
 
-Map<String, dynamic> _$RoomToJson(Room instance) => <String, dynamic>{
+Map<String, dynamic> _$RoomToJson(_Room instance) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,
   'isShared': instance.isShared,

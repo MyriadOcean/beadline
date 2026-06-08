@@ -19,9 +19,9 @@ class QueueView extends StatefulWidget {
     super.key,
   });
 
-  final TagViewModel tagViewModel;
-  final PlayerViewModel playerViewModel;
-  final SettingsViewModel settingsViewModel;
+  final TagNotifier tagViewModel;
+  final PlayerNotifier playerViewModel;
+  final SettingsState settingsViewModel;
 
   @override
   State<QueueView> createState() => QueueViewState();
@@ -63,7 +63,7 @@ class QueueViewState extends State<QueueView> {
     final queue = tagVM.queue;
     final displayItems = tagVM.queueDisplayItems;
     final useThumbnailBg =
-        widget.settingsViewModel.settings.useThumbnailBackgroundInQueue;
+        widget.settingsViewModel.useThumbnailBackgroundInQueue;
 
     return Card(
       margin: const EdgeInsets.all(8),

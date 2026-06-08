@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../models/tag_extensions.dart';
@@ -7,7 +7,7 @@ import '../../viewmodels/tag_view_model.dart';
 import '../app_theme.dart';
 
 /// User tags selection section.
-class UserTagsSection extends StatelessWidget {
+class UserTagsSection extends ConsumerWidget {
   const UserTagsSection({
     super.key,
     required this.selectedUserTagIds,
@@ -18,7 +18,7 @@ class UserTagsSection extends StatelessWidget {
   final void Function(String tagId, bool selected) onToggleTag;
 
   /// Get display name for tag (full path for child tags).
-  String _getTagDisplayName(Tag tag, TagViewModel tagViewModel) {
+  String _getTagDisplayName(Tag tag, TagState tagViewModel) {
     if (tag.parentId == null) return tag.name;
 
     final pathParts = <String>[tag.name];
@@ -39,7 +39,7 @@ class UserTagsSection extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
@@ -64,8 +64,9 @@ class UserTagsSection extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 16),
-            Consumer<TagViewModel>(
-              builder: (context, tagViewModel, child) {
+            Builder(
+              builder: (context) {
+                final tagViewModel = ref.watch(tagViewModelProvider);
                 if (tagViewModel.isLoading) {
                   return const Center(child: CircularProgressIndicator());
                 }

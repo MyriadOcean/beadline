@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:beadline/services/player_engine.dart' show PlayerEngine;
 import 'package:flutter/material.dart';
-import 'package:media_kit/media_kit.dart';
+import 'package:media_kit/media_kit.dart' hide PlayerState;
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../i18n/translations.g.dart';
@@ -17,12 +17,13 @@ import 'lyrics_widgets.dart' show RollingLyricsWidget, ScreenLyricsWidget;
 /// Display screen widget for video/image rendering.
 ///
 /// Uses the shared media_kit [Player] owned by [PlayerEngine]
-/// (exposed via [PlayerViewModel.videoNativePlayer]) so that
+/// (exposed via [PlayerNotifier.videoNativePlayer]) so that
 /// volume / mute routing from PlayerEngine affects rendered video.
 class DisplayScreen extends StatefulWidget {
   const DisplayScreen({
     super.key,
     required this.viewModel,
+    required this.notifier,
     this.lyrics,
     this.lyricsMode = LyricsMode.off,
     this.displayMode = DisplayMode.enabled,
@@ -32,7 +33,8 @@ class DisplayScreen extends StatefulWidget {
     this.onToggleFullscreen,
   });
 
-  final PlayerViewModel viewModel;
+  final PlayerState viewModel;
+  final PlayerNotifier notifier;
   final LyricsDocument? lyrics;
   final LyricsMode lyricsMode;
   final DisplayMode displayMode;
@@ -51,12 +53,11 @@ class _DisplayScreenState extends State<DisplayScreen> {
   @override
   void initState() {
     super.initState();
-    widget.viewModel.addListener(_onViewModelChanged);
 
     // When display becomes visible after being hidden, reload the display source.
     if (widget.displayMode != DisplayMode.hidden &&
         widget.displayMode != DisplayMode.disabled) {
-      widget.viewModel.setDisplayMode(widget.displayMode);
+      widget.notifier.setDisplayMode(widget.displayMode);
     }
 
     _ensureVideoController();
@@ -65,18 +66,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
   @override
   void didUpdateWidget(DisplayScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-
-    if (oldWidget.viewModel != widget.viewModel) {
-      oldWidget.viewModel.removeListener(_onViewModelChanged);
-      widget.viewModel.addListener(_onViewModelChanged);
-    }
-
     _ensureVideoController();
-  }
-
-  void _onViewModelChanged() {
-    _ensureVideoController();
-    if (mounted) setState(() {});
   }
 
   /// Ensure the video controller exists.
@@ -91,7 +81,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
       }
       return;
     }
-    final nativePlayer = widget.viewModel.videoNativePlayer;
+    final nativePlayer = widget.notifier.videoNativePlayer;
     if (nativePlayer == null) return;
     if (_videoController != null) return;
 
@@ -104,7 +94,6 @@ class _DisplayScreenState extends State<DisplayScreen> {
 
   @override
   void dispose() {
-    widget.viewModel.removeListener(_onViewModelChanged);
     super.dispose();
   }
 
@@ -314,7 +303,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
   }
 
   Widget _buildSourceSelector(BuildContext context) {
-    final displaySources = widget.viewModel.getDisplaySources();
+    final displaySources = widget.notifier.getDisplaySources();
 
     if (displaySources.length <= 1) {
       return const SizedBox.shrink();
@@ -324,7 +313,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
       icon: const Icon(Icons.switch_video, color: Colors.white70),
       onSelected: (source) {
         if (source is DisplaySource) {
-          widget.viewModel.switchDisplaySource(source);
+          widget.notifier.switchDisplaySource(source);
         }
       },
       itemBuilder: (context) {

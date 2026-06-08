@@ -1,10 +1,12 @@
-import 'package:json_annotation/json_annotation.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 
+part 'metadata.freezed.dart';
 part 'metadata.g.dart';
 
 /// Metadata for a Song Unit
+@freezed
 @JsonSerializable()
-class Metadata {
+class Metadata with _$Metadata {
   const Metadata({
     required this.title,
     required this.artists,
@@ -60,10 +62,15 @@ class Metadata {
       duration: Duration.zero,
     );
   }
+  @override
   final String title;
+  @override
   final List<String> artists;
+  @override
   final String album;
+  @override
   final int? year;
+  @override
   final Duration duration;
 
   /// Path to thumbnail image (can be local file path or URL)
@@ -71,18 +78,21 @@ class Metadata {
   /// For custom thumbnails: use relative path like "./thumbnail.jpg" for portability
   /// For extracted thumbnails: use thumbnailSourceId instead
   @JsonKey(includeToJson: true, includeFromJson: true)
+  @override
   final String? thumbnailPath;
 
   /// ID of the source from which the thumbnail was extracted
   /// If set, the thumbnail should be extracted from this source at runtime
   /// This makes the Song Unit portable without absolute paths
   /// Only used for thumbnails extracted from audio sources
+  @override
   final String? thumbnailSourceId;
 
   /// List of custom thumbnail paths added by the user
   /// DEPRECATED: Not saved to JSON anymore - use internal cache
   @Deprecated('Custom thumbnails are not saved to avoid absolute paths')
   @JsonKey(includeToJson: false, includeFromJson: false)
+  @override
   final List<String>? customThumbnailPaths;
 
   /// Parse artist string with multiple separators
@@ -110,62 +120,4 @@ class Metadata {
   /// Legacy getter for backward compatibility
   @Deprecated('Use artists list instead')
   String get artist => artistDisplay;
-
-  Metadata copyWith({
-    String? title,
-    List<String>? artists,
-    String? album,
-    int? year,
-    Duration? duration,
-    String? thumbnailPath,
-    String? thumbnailSourceId,
-    List<String>? customThumbnailPaths,
-  }) {
-    return Metadata(
-      title: title ?? this.title,
-      artists: artists ?? this.artists,
-      album: album ?? this.album,
-      year: year ?? this.year,
-      duration: duration ?? this.duration,
-      thumbnailPath: thumbnailPath ?? this.thumbnailPath,
-      thumbnailSourceId: thumbnailSourceId ?? this.thumbnailSourceId,
-      customThumbnailPaths: customThumbnailPaths ?? this.customThumbnailPaths,
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Metadata &&
-          runtimeType == other.runtimeType &&
-          title == other.title &&
-          _listEquals(artists, other.artists) &&
-          album == other.album &&
-          year == other.year &&
-          duration == other.duration &&
-          thumbnailPath == other.thumbnailPath &&
-          thumbnailSourceId == other.thumbnailSourceId &&
-          _listEquals(
-            customThumbnailPaths ?? [],
-            other.customThumbnailPaths ?? [],
-          );
-
-  @override
-  int get hashCode =>
-      title.hashCode ^
-      artists.hashCode ^
-      album.hashCode ^
-      year.hashCode ^
-      duration.hashCode ^
-      thumbnailPath.hashCode ^
-      thumbnailSourceId.hashCode ^
-      (customThumbnailPaths?.hashCode ?? 0);
-
-  bool _listEquals(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
-  }
 }

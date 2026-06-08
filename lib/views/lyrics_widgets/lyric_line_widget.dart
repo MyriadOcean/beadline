@@ -85,7 +85,7 @@ class LyricLineWidget extends StatelessWidget {
         // 1) Check for a compound channel whose id matches the joined key
         //    e.g. ["s1","s2"] matches a channel with id "s1,s2".
         final compoundKey = chIds.join(',');
-        bool found = false;
+        var found = false;
         for (final c in doc.metadata.channels) {
           if (c.id == compoundKey) {
             wDone = parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending) ?? doneC;

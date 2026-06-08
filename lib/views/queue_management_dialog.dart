@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../i18n/translations.g.dart';
 import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
@@ -11,14 +12,14 @@ import 'widgets/cached_thumbnail.dart';
 import 'widgets/group_picker_dialog.dart';
 
 /// Dialog for managing multiple queues and viewing queue contents
-class QueueManagementDialog extends StatefulWidget {
+class QueueManagementDialog extends ConsumerStatefulWidget {
   const QueueManagementDialog({super.key});
 
   @override
-  State<QueueManagementDialog> createState() => _QueueManagementDialogState();
+  ConsumerState<QueueManagementDialog> createState() => _QueueManagementDialogState();
 }
 
-class _QueueManagementDialogState extends State<QueueManagementDialog> {
+class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
   bool _showQueueContent = false;
   String? _selectedQueueId;
   List<Tag>? _queues;
@@ -32,7 +33,7 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
 
   Future<void> _loadQueues() async {
     setState(() => _isLoadingQueues = true);
-    final tagVM = context.read<TagViewModel>();
+    final tagVM = ref.read(tagViewModelProvider.notifier);
     final queues = await tagVM.allQueues;
     if (mounted) {
       setState(() {
@@ -45,9 +46,12 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final tagVM = context.watch<TagViewModel>();
-    final playerVM = context.watch<PlayerViewModel>();
-    final libraryVM = context.watch<LibraryViewModel>();
+    final tagVM = ref.watch(tagViewModelProvider);
+    final playerVM = ref.watch(playerViewModelProvider);
+    final libraryVM = ref.watch(libraryViewModelProvider);
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+    final libraryNotifier = ref.read(libraryViewModelProvider.notifier);
+    final playerNotifier = ref.read(playerViewModelProvider.notifier);
     final activeQueueId = tagVM.activeQueueId;
 
     return Dialog(
@@ -95,8 +99,8 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
               child: _showQueueContent && _selectedQueueId != null
                   ? _QueueContentView(
                       queueId: _selectedQueueId!,
-                      tagVM: tagVM,
-                      libraryVM: libraryVM,
+                      tagVM: tagNotifier,
+                      libraryVM: libraryNotifier,
                     )
                   : _buildQueueList(context, tagVM, playerVM, activeQueueId),
             ),
@@ -122,8 +126,8 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
 
   Widget _buildQueueList(
     BuildContext context,
-    TagViewModel tagVM,
-    PlayerViewModel playerVM,
+    TagState tagVM,
+    PlayerState playerVM,
     String activeQueueId,
   ) {
     final theme = Theme.of(context);
@@ -179,9 +183,11 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
                 ),
                 PopupMenuButton<String>(
                   onSelected: (value) async {
+                    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+                    final playerNotifier = ref.read(playerViewModelProvider.notifier);
                     switch (value) {
                       case 'switch':
-                        await tagVM.switchQueue(queue.id, playerVM: playerVM);
+                        await tagNotifier.switchQueue(queue.id, playerVM: playerNotifier);
                         if (context.mounted) {
                           Navigator.of(context).pop();
                         }
@@ -190,7 +196,7 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
                         _showRenameDialog(context, queue);
                         break;
                       case 'duplicate':
-                        await tagVM.duplicateQueue(queue.id);
+                        await tagNotifier.duplicateQueue(queue.id);
                         _loadQueues();
                         break;
                       case 'delete':
@@ -247,7 +253,9 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
             onTap: isActive
                 ? null
                 : () async {
-                    await tagVM.switchQueue(queue.id, playerVM: playerVM);
+                    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+                    final playerNotifier = ref.read(playerViewModelProvider.notifier);
+                    await tagNotifier.switchQueue(queue.id, playerVM: playerNotifier);
                     if (context.mounted) {
                       Navigator.of(context).pop();
                     }
@@ -260,7 +268,7 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
 
   void _showCreateDialog(BuildContext context) {
     final nameController = TextEditingController();
-    final tagVM = context.read<TagViewModel>();
+    final tagVM = ref.read(tagViewModelProvider.notifier);
 
     showDialog(
       context: context,
@@ -304,7 +312,7 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
 
   void _showRenameDialog(BuildContext context, Tag queue) {
     final nameController = TextEditingController(text: queue.name);
-    final tagVM = context.read<TagViewModel>();
+    final tagVM = ref.read(tagViewModelProvider.notifier);
 
     showDialog(
       context: context,
@@ -347,7 +355,7 @@ class _QueueManagementDialogState extends State<QueueManagementDialog> {
   }
 
   void _showDeleteDialog(BuildContext context, Tag queue) {
-    final tagVM = context.read<TagViewModel>();
+    final tagVM = ref.read(tagViewModelProvider.notifier);
 
     showDialog(
       context: context,
@@ -456,8 +464,8 @@ class _QueueContentView extends StatefulWidget {
   });
 
   final String queueId;
-  final TagViewModel tagVM;
-  final LibraryViewModel libraryVM;
+  final TagNotifier tagVM;
+  final LibraryNotifier libraryVM;
 
   @override
   State<_QueueContentView> createState() => _QueueContentViewState();

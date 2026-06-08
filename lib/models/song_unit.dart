@@ -1,12 +1,13 @@
 import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
-import 'package:json_annotation/json_annotation.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 
 import 'metadata.dart';
 import 'playback_preferences.dart';
 import 'source_collection.dart';
 
+part 'song_unit.freezed.dart';
 part 'song_unit.g.dart';
 
 /// Song Unit - the core playback entity
@@ -15,8 +16,9 @@ part 'song_unit.g.dart';
 /// temporary one auto-generated from a discovered audio file. Temporary
 /// Song Units have [isTemporary] set to true and carry a [discoveredAt]
 /// timestamp. They can be promoted to full Song Units by the user.
+@freezed
 @JsonSerializable(explicitToJson: true)
-class SongUnit {
+class SongUnit with _$SongUnit {
   const SongUnit({
     required this.id,
     required this.metadata,
@@ -31,19 +33,26 @@ class SongUnit {
 
   factory SongUnit.fromJson(Map<String, dynamic> json) =>
       _$SongUnitFromJson(json);
+  @override
   final String id;
+  @override
   final Metadata metadata;
+  @override
   final SourceCollection sources;
+  @override
   final List<String> tagIds;
+  @override
   final PlaybackPreferences preferences;
 
   /// The ID of the library location containing this Song Unit's entry point file.
   /// Null if the Song Unit is not associated with a library location (e.g., centralized mode).
+  @override
   final String? libraryLocationId;
 
   /// Whether this Song Unit was auto-generated from a discovered audio file.
   /// Temporary Song Units are shown differently in the UI and can be promoted
   /// to full Song Units by the user.
+  @override
   final bool isTemporary;
 
   /// When this Song Unit was discovered (only set for temporary Song Units).
@@ -51,10 +60,12 @@ class SongUnit {
     fromJson: _dateTimeFromMillisOrNull,
     toJson: _dateTimeToMillisOrNull,
   )
+  @override
   final DateTime? discoveredAt;
 
   /// Original file path for temporary Song Units (the discovered audio file).
   /// Used for deduplication during discovery scans.
+  @override
   final String? originalFilePath;
 
   /// Whether this Song Unit originated from a remote room.
@@ -109,70 +120,11 @@ class SongUnit {
     return '';
   }
 
-  SongUnit copyWith({
-    String? id,
-    Metadata? metadata,
-    SourceCollection? sources,
-    List<String>? tagIds,
-    PlaybackPreferences? preferences,
-    String? libraryLocationId,
-    bool? isTemporary,
-    DateTime? discoveredAt,
-    String? originalFilePath,
-  }) {
-    return SongUnit(
-      id: id ?? this.id,
-      metadata: metadata ?? this.metadata,
-      sources: sources ?? this.sources,
-      tagIds: tagIds ?? this.tagIds,
-      preferences: preferences ?? this.preferences,
-      libraryLocationId: libraryLocationId ?? this.libraryLocationId,
-      isTemporary: isTemporary ?? this.isTemporary,
-      discoveredAt: discoveredAt ?? this.discoveredAt,
-      originalFilePath: originalFilePath ?? this.originalFilePath,
-    );
-  }
-
   /// Promote a temporary Song Unit to a full one (clear temporary flag).
   SongUnit promote() {
     return copyWith(
       isTemporary: false,
       // Keep discoveredAt and originalFilePath for history
     );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SongUnit &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          metadata == other.metadata &&
-          sources == other.sources &&
-          _listEquals(tagIds, other.tagIds) &&
-          preferences == other.preferences &&
-          libraryLocationId == other.libraryLocationId &&
-          isTemporary == other.isTemporary &&
-          discoveredAt == other.discoveredAt &&
-          originalFilePath == other.originalFilePath;
-
-  @override
-  int get hashCode =>
-      id.hashCode ^
-      metadata.hashCode ^
-      sources.hashCode ^
-      tagIds.hashCode ^
-      preferences.hashCode ^
-      libraryLocationId.hashCode ^
-      isTemporary.hashCode ^
-      discoveredAt.hashCode ^
-      originalFilePath.hashCode;
-
-  bool _listEquals(List<String> a, List<String> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 }

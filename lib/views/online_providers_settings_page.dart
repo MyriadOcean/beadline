@@ -1,21 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../i18n/translations.g.dart';
 
 import '../models/online_provider_config.dart';
 import '../viewmodels/settings_view_model.dart';
 
 /// Settings page for managing online source providers
-class OnlineProvidersSettingsPage extends StatefulWidget {
+class OnlineProvidersSettingsPage extends ConsumerStatefulWidget {
   const OnlineProvidersSettingsPage({super.key});
 
   @override
-  State<OnlineProvidersSettingsPage> createState() =>
+  ConsumerState<OnlineProvidersSettingsPage> createState() =>
       _OnlineProvidersSettingsPageState();
 }
 
 class _OnlineProvidersSettingsPageState
-    extends State<OnlineProvidersSettingsPage> {
+    extends ConsumerState<OnlineProvidersSettingsPage> {
   List<OnlineProviderConfig> _providers = [];
   bool _isLoading = true;
 
@@ -28,7 +29,7 @@ class _OnlineProvidersSettingsPageState
   Future<void> _loadProviders() async {
     if (!mounted) return;
 
-    final viewModel = context.read<SettingsViewModel>();
+    final viewModel = ref.read(settingsViewModelProvider.notifier);
     final providers = await viewModel.getOnlineProviders();
 
     if (mounted) {
@@ -46,7 +47,7 @@ class _OnlineProvidersSettingsPageState
     );
 
     if (result != null && mounted) {
-      final viewModel = context.read<SettingsViewModel>();
+      final viewModel = ref.read(settingsViewModelProvider.notifier);
       await viewModel.saveOnlineProvider(result);
       await _loadProviders();
     }
@@ -74,7 +75,7 @@ class _OnlineProvidersSettingsPageState
     );
 
     if (confirmed == true && mounted) {
-      final viewModel = context.read<SettingsViewModel>();
+      final viewModel = ref.read(settingsViewModelProvider.notifier);
       await viewModel.removeOnlineProvider(providerId);
       await _loadProviders();
     }
@@ -82,7 +83,7 @@ class _OnlineProvidersSettingsPageState
 
   Future<void> _toggleProvider(String providerId, bool enabled) async {
     if (!mounted) return;
-    final viewModel = context.read<SettingsViewModel>();
+    final viewModel = ref.read(settingsViewModelProvider.notifier);
     await viewModel.setOnlineProviderEnabled(providerId, enabled);
     if (mounted) {
       await _loadProviders();
@@ -92,7 +93,7 @@ class _OnlineProvidersSettingsPageState
   Future<void> _testConnection(OnlineProviderConfig config) async {
     if (!mounted) return;
 
-    final viewModel = context.read<SettingsViewModel>();
+    final viewModel = ref.read(settingsViewModelProvider.notifier);
 
     if (mounted) {
       ScaffoldMessenger.of(

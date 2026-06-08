@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../models/display_mode.dart';
@@ -9,15 +9,15 @@ import '../../models/room/playback_device_routing.dart';
 import '../../viewmodels/room_view_model.dart';
 
 /// Room settings sub-page — editable by host, read-only for participants.
-class RoomSettingsView extends StatelessWidget {
+class RoomSettingsView extends ConsumerWidget {
   const RoomSettingsView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Consumer<RoomViewModel>(
-      builder: (context, roomVM, child) {
-        final isHost = roomVM.role.name == 'host';
-        final settings = roomVM.effectiveSettings;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final roomVM = ref.watch(roomViewModelProvider);
+    final roomNotifier = ref.read(roomViewModelProvider.notifier);
+        final isHost = roomNotifier.role.name == 'host';
+        final settings = roomNotifier.effectiveSettings;
 
         return Scaffold(
           appBar: AppBar(
@@ -48,22 +48,21 @@ class RoomSettingsView extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 8),
-              _buildPlaybackSection(context, roomVM, settings, isHost),
+              _buildPlaybackSection(context, roomVM, roomNotifier, settings, isHost),
               const SizedBox(height: 24),
-              if (isHost) _buildDeviceRoutingSection(context, roomVM, settings),
+              if (isHost) _buildDeviceRoutingSection(context, roomVM, roomNotifier, settings),
               if (isHost) const SizedBox(height: 24),
               if (isHost)
-                _buildPermissionsSection(context, roomVM, settings),
+                _buildPermissionsSection(context, roomVM, roomNotifier, settings),
             ],
           ),
         );
-      },
-    );
-  }
+    }
 
   Widget _buildPlaybackSection(
     BuildContext context,
-    RoomViewModel roomVM,
+    RoomState roomVM,
+    RoomNotifier roomNotifier,
     dynamic settings,
     bool isHost,
   ) {
@@ -78,7 +77,7 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(_lyricsModeLabel(settings.lyricsMode)),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
-              ? () => _showLyricsModeDialog(context, roomVM, settings)
+              ? () => _showLyricsModeDialog(context, roomNotifier, settings)
               : null,
         ),
         ListTile(
@@ -87,7 +86,7 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(_displayModeLabel(settings.displayMode)),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
-              ? () => _showDisplayModeDialog(context, roomVM, settings)
+              ? () => _showDisplayModeDialog(context, roomNotifier, settings)
               : null,
         ),
         SwitchListTile(
@@ -95,7 +94,7 @@ class RoomSettingsView extends StatelessWidget {
           title: Text(context.t.room.ktvMode),
           subtitle: Text(context.t.room.ktvModeDesc),
           value: settings.ktvMode as bool,
-          onChanged: isHost ? (value) => roomVM.setKtvMode(value) : null,
+          onChanged: isHost ? (value) => roomNotifier.setKtvMode(value) : null,
         ),
         SwitchListTile(
           secondary: const Icon(Icons.trending_up),
@@ -103,7 +102,7 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(context.t.room.lyricsProgressDesc),
           value: settings.enableLyricsProgress as bool,
           onChanged: isHost
-              ? (value) => roomVM.setEnableLyricsProgress(value)
+              ? (value) => roomNotifier.setEnableLyricsProgress(value)
               : null,
         ),
       ],
@@ -112,7 +111,8 @@ class RoomSettingsView extends StatelessWidget {
 
   Widget _buildDeviceRoutingSection(
     BuildContext context,
-    RoomViewModel roomVM,
+    RoomState roomVM,
+    RoomNotifier roomNotifier,
     dynamic settings,
   ) {
     final routing = settings.playbackDeviceRouting as PlaybackDeviceRouting;
@@ -132,7 +132,7 @@ class RoomSettingsView extends StatelessWidget {
           title: Text(context.t.room.playbackOn),
           subtitle: Text(modeLabel),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showRoutingModeDialog(context, roomVM, routing),
+          onTap: () => _showRoutingModeDialog(context, roomNotifier, routing),
         ),
       ],
     );
@@ -140,7 +140,8 @@ class RoomSettingsView extends StatelessWidget {
 
   Widget _buildPermissionsSection(
     BuildContext context,
-    RoomViewModel roomVM,
+    RoomState roomVM,
+    RoomNotifier roomNotifier,
     dynamic settings,
   ) {
     final perms = settings.defaultParticipantPermissions
@@ -157,8 +158,8 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(context.t.room.permAddToQueueDesc),
           value: perms.canAddToQueue,
           onChanged: (value) {
-            roomVM.updateRoomSettings(
-              roomVM.effectiveSettings.copyWith(
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
                 defaultParticipantPermissions: perms.copyWith(
                   canAddToQueue: value,
                 ),
@@ -172,8 +173,8 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(context.t.room.permViewLibraryDesc),
           value: perms.canViewLibrary,
           onChanged: (value) {
-            roomVM.updateRoomSettings(
-              roomVM.effectiveSettings.copyWith(
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
                 defaultParticipantPermissions: perms.copyWith(
                   canViewLibrary: value,
                 ),
@@ -187,8 +188,8 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(context.t.room.permViewPlaylistsDesc),
           value: perms.canViewPlaylists,
           onChanged: (value) {
-            roomVM.updateRoomSettings(
-              roomVM.effectiveSettings.copyWith(
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
                 defaultParticipantPermissions: perms.copyWith(
                   canViewPlaylists: value,
                 ),
@@ -202,8 +203,8 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(context.t.room.permControlPlaybackDesc),
           value: perms.canControlPlayback,
           onChanged: (value) {
-            roomVM.updateRoomSettings(
-              roomVM.effectiveSettings.copyWith(
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
                 defaultParticipantPermissions: perms.copyWith(
                   canControlPlayback: value,
                 ),
@@ -217,8 +218,8 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(context.t.room.permSkipDesc),
           value: perms.canSkip,
           onChanged: (value) {
-            roomVM.updateRoomSettings(
-              roomVM.effectiveSettings.copyWith(
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
                 defaultParticipantPermissions: perms.copyWith(
                   canSkip: value,
                 ),
@@ -232,8 +233,8 @@ class RoomSettingsView extends StatelessWidget {
           subtitle: Text(context.t.room.permSeekDesc),
           value: perms.canSeek,
           onChanged: (value) {
-            roomVM.updateRoomSettings(
-              roomVM.effectiveSettings.copyWith(
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
                 defaultParticipantPermissions: perms.copyWith(
                   canSeek: value,
                 ),
@@ -281,7 +282,7 @@ class RoomSettingsView extends StatelessWidget {
 
   void _showLyricsModeDialog(
     BuildContext context,
-    RoomViewModel roomVM,
+    RoomNotifier roomVM,
     dynamic settings,
   ) {
     showDialog(
@@ -310,7 +311,7 @@ class RoomSettingsView extends StatelessWidget {
 
   void _showDisplayModeDialog(
     BuildContext context,
-    RoomViewModel roomVM,
+    RoomNotifier roomVM,
     dynamic settings,
   ) {
     showDialog(
@@ -339,7 +340,7 @@ class RoomSettingsView extends StatelessWidget {
 
   void _showRoutingModeDialog(
     BuildContext context,
-    RoomViewModel roomVM,
+    RoomNotifier roomVM,
     PlaybackDeviceRouting routing,
   ) {
     showDialog(

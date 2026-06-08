@@ -61,7 +61,7 @@ class CollectionListView extends StatefulWidget {
 
   final String collectionId;
   final List<QueueDisplayItem> displayItems;
-  final TagViewModel tagViewModel;
+  final TagNotifier tagViewModel;
   final CollectionListConfig config;
   final SongUnit? Function(String songUnitId) resolveSongUnit;
   /// Optional external scroll controller. If null, an internal one is created.
@@ -186,7 +186,7 @@ class _CollectionListViewState extends State<CollectionListView> {
 
   /// Handle a drop at root level.
   void _handleRootDrop(CollectionDragData data, int insertIdx,
-      List<QueueDisplayItem> topLevel, TagViewModel tagVM) {
+      List<QueueDisplayItem> topLevel, TagNotifier tagVM) {
     if (data.isSong && data.songUnitId != null) {
       if (data.sourceGroupId != null) {
         unawaited(tagVM.moveSongUnitOutOfGroup(

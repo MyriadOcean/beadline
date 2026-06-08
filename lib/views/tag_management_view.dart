@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../i18n/translations.g.dart';
 
 import '../models/tag_extensions.dart';
@@ -11,21 +12,21 @@ import 'widgets/loading_indicator.dart';
 
 /// Tag management view widget
 /// Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 5.5
-class TagManagementView extends StatefulWidget {
+class TagManagementView extends ConsumerStatefulWidget {
   const TagManagementView({super.key});
 
   @override
-  State<TagManagementView> createState() => _TagManagementViewState();
+  ConsumerState<TagManagementView> createState() => _TagManagementViewState();
 }
 
-class _TagManagementViewState extends State<TagManagementView> {
+class _TagManagementViewState extends ConsumerState<TagManagementView> {
   String? _expandedTagId;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<TagViewModel>().loadTags();
+      ref.read(tagViewModelProvider.notifier).loadAllTags();
     });
   }
 
@@ -37,13 +38,14 @@ class _TagManagementViewState extends State<TagManagementView> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: () => context.read<TagViewModel>().loadTags(),
+            onPressed: () => ref.read(tagViewModelProvider.notifier).loadAllTags(),
             tooltip: context.t.common.refresh,
           ),
         ],
       ),
-      body: Consumer<TagViewModel>(
-        builder: (context, viewModel, child) {
+      body: Builder(
+        builder: (context) {
+          final viewModel = ref.watch(tagViewModelProvider);
           return LoadingOverlay(
             isLoading: viewModel.isLoading,
             message: context.t.common.loading,
@@ -59,8 +61,9 @@ class _TagManagementViewState extends State<TagManagementView> {
     );
   }
 
-  Widget _buildContent(BuildContext context, TagViewModel viewModel) {
-    if (viewModel.error != null && viewModel.getTagPanelTags().isEmpty) {
+  Widget _buildContent(BuildContext context, TagState viewModel) {
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+    if (viewModel.error != null && tagNotifier.getTagPanelTags().isEmpty) {
       return _buildErrorState(context, viewModel);
     }
 
@@ -69,17 +72,18 @@ class _TagManagementViewState extends State<TagManagementView> {
         if (viewModel.error != null)
           ErrorBanner(
             message: viewModel.error!,
-            onDismiss: viewModel.clearError,
-            onRetry: viewModel.loadTags,
+            onDismiss: tagNotifier.clearError,
+            onRetry: tagNotifier.loadAllTags,
           ),
         Expanded(child: _buildTagList(context, viewModel)),
       ],
     );
   }
 
-  Widget _buildTagList(BuildContext context, TagViewModel viewModel) {
+  Widget _buildTagList(BuildContext context, TagState viewModel) {
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
     // Only show user-created, non-group tags (Requirements: 19.1-19.4)
-    final tags = viewModel.getTagPanelTags();
+    final tags = tagNotifier.getTagPanelTags();
 
     if (tags.isEmpty) {
       return _buildEmptyState(context);
@@ -96,9 +100,10 @@ class _TagManagementViewState extends State<TagManagementView> {
   List<Widget> _buildTagHierarchy(
     BuildContext context,
     List<Tag> tags,
-    TagViewModel viewModel,
+    TagState viewModel,
     int depth,
   ) {
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
     final widgets = <Widget>[];
 
     for (final tag in tags) {
@@ -106,7 +111,7 @@ class _TagManagementViewState extends State<TagManagementView> {
 
       // Add children if expanded (filter out groups)
       if (_expandedTagId == tag.id) {
-        final children = viewModel
+        final children = tagNotifier
             .getChildTags(tag.id)
             .where((t) => !t.isGroup)
             .toList();
@@ -124,12 +129,13 @@ class _TagManagementViewState extends State<TagManagementView> {
   Widget _buildTagTile(
     BuildContext context,
     Tag tag,
-    TagViewModel viewModel, {
+    TagState viewModel, {
     int depth = 0,
   }) {
     final theme = Theme.of(context);
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
     // Filter out groups when checking for visible children
-    final hasChildren = viewModel
+    final hasChildren = tagNotifier
         .getChildTags(tag.id)
         .where((t) => !t.isGroup)
         .isNotEmpty;
@@ -137,7 +143,7 @@ class _TagManagementViewState extends State<TagManagementView> {
     final tagColor = _getTagColor(tag.tagType);
 
     // Get song unit count for this tag
-    final libraryViewModel = context.watch<LibraryViewModel>();
+    final libraryViewModel = ref.watch(libraryViewModelProvider);
     final songUnitCount = libraryViewModel.songUnits
         .where((s) => s.tagIds.contains(tag.id))
         .length;
@@ -302,7 +308,7 @@ class _TagManagementViewState extends State<TagManagementView> {
   }
 
   void _removeAlias(BuildContext context, Tag tag, String alias) {
-    context.read<TagViewModel>().removeAlias(tag.id, alias);
+    ref.read(tagViewModelProvider.notifier).removeAlias(tag.id, alias);
   }
 
   Color _getTagColor(TagType type) {
@@ -347,8 +353,9 @@ class _TagManagementViewState extends State<TagManagementView> {
     );
   }
 
-  Widget _buildErrorState(BuildContext context, TagViewModel viewModel) {
+  Widget _buildErrorState(BuildContext context, TagState viewModel) {
     final theme = Theme.of(context);
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
 
     return Center(
       child: Column(
@@ -368,9 +375,9 @@ class _TagManagementViewState extends State<TagManagementView> {
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () {
-              viewModel
+              tagNotifier
                 ..clearError()
-                ..loadTags();
+                ..loadAllTags();
             },
             icon: const Icon(Icons.refresh),
             label: Text(context.t.common.retry),
@@ -398,8 +405,8 @@ class _TagManagementViewState extends State<TagManagementView> {
   }
 
   void _showTaggedSongUnitsDialog(BuildContext context, Tag tag) async {
-    // Import LibraryViewModel to get song units
-    final libraryViewModel = context.read<LibraryViewModel>();
+    // Import LibraryNotifier to get song units
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
 
     // Get all song units with this tag
     final allSongUnits = libraryViewModel.songUnits;
@@ -536,7 +543,7 @@ class _TagManagementViewState extends State<TagManagementView> {
           FilledButton(
             onPressed: () {
               if (controller.text.isNotEmpty) {
-                context.read<TagViewModel>().createTag(
+                ref.read(tagViewModelProvider.notifier).createTag(
                   controller.text,
                   parentId: parentId,
                 );
@@ -573,7 +580,7 @@ class _TagManagementViewState extends State<TagManagementView> {
           FilledButton(
             onPressed: () {
               if (controller.text.isNotEmpty) {
-                context.read<TagViewModel>().addAlias(tag.id, controller.text);
+                ref.read(tagViewModelProvider.notifier).addAlias(tag.id, controller.text);
                 Navigator.of(context).pop();
               }
             },
@@ -585,7 +592,7 @@ class _TagManagementViewState extends State<TagManagementView> {
   }
 
   void _showDeleteTagDialog(BuildContext context, Tag tag) {
-    final viewModel = context.read<TagViewModel>();
+    final viewModel = ref.read(tagViewModelProvider.notifier);
     final hasChildren = viewModel.getChildTags(tag.id).isNotEmpty;
 
     showDialog(

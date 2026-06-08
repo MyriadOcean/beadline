@@ -6,23 +6,22 @@ part of 'sharing_permissions.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-SharingPermissions _$SharingPermissionsFromJson(Map<String, dynamic> json) =>
-    SharingPermissions(
+_SharingPermissions _$SharingPermissionsFromJson(Map<String, dynamic> json) =>
+    _SharingPermissions(
       libraryLocationPermissions:
           (json['libraryLocationPermissions'] as Map<String, dynamic>?)?.map(
-                (k, e) => MapEntry(k, e as bool),
-              ) ??
-              const {},
+            (k, e) => MapEntry(k, e as bool),
+          ) ??
+          const {},
       queuePermissions:
           (json['queuePermissions'] as Map<String, dynamic>?)?.map(
-                (k, e) => MapEntry(k, e as bool),
-              ) ??
-              const {},
+            (k, e) => MapEntry(k, e as bool),
+          ) ??
+          const {},
       allowOfflineSave: json['allowOfflineSave'] as bool? ?? false,
     );
 
-Map<String, dynamic> _$SharingPermissionsToJson(
-        SharingPermissions instance) =>
+Map<String, dynamic> _$SharingPermissionsToJson(_SharingPermissions instance) =>
     <String, dynamic>{
       'libraryLocationPermissions': instance.libraryLocationPermissions,
       'queuePermissions': instance.queuePermissions,

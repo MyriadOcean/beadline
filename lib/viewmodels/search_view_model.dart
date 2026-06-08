@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/providers.dart';
 import '../data/search_history_storage.dart';
 import '../models/dart_suggestion.dart';
 import '../models/online_provider_config.dart';
@@ -13,716 +15,407 @@ import '../src/rust/api/evaluator_api.dart' as rust_evaluator;
 import '../src/rust/api/parser_api.dart' as rust_parser;
 import '../src/rust/api/suggestion_api.dart' as rust_suggestion;
 
-/// ViewModel for search functionality.
-///
-/// Thin FRB wrapper: delegates query parsing, evaluation, and suggestions
-/// to the Rust `beadline-tags` crate via Flutter Rust Bridge.
-/// Source search (local/online) remains Dart-side via [SearchRepository].
-class SearchViewModel extends ChangeNotifier {
-  SearchViewModel({
-    required SearchRepository searchRepository,
-    required SettingsRepository settingsRepository,
-    SearchHistoryStorage? searchHistoryStorage,
-  }) : _searchRepository = searchRepository,
-       _settingsRepository = settingsRepository,
-       _searchHistory = searchHistoryStorage ?? SearchHistoryStorage() {
-    _loadHistory();
+class SearchState {
+  const SearchState({
+    this.queryText = '',
+    this.currentQuery,
+    this.chips = const [],
+    this.parseError,
+    this.suggestions = const [],
+    this.recentSearches = const [],
+    this.matchingIds = const [],
+    this.songUnitResults = const [],
+    this.isSearching = false,
+    this.error,
+    this.totalSongUnitCount = 0,
+    this.sourceResults = const [],
+    this.totalSourceCount = 0,
+    this.currentPage = 0,
+  });
+
+  final String queryText;
+  final rust_evaluator.QueryExpression? currentQuery;
+  final List<rust_parser.DartQueryChip> chips;
+  final String? parseError;
+  final List<DartSuggestion> suggestions;
+  final List<String> recentSearches;
+  final List<String> matchingIds;
+  final List<SongUnit> songUnitResults;
+  final bool isSearching;
+  final String? error;
+  final int totalSongUnitCount;
+  final List<OnlineSourceResult> sourceResults;
+  final int totalSourceCount;
+  final int currentPage;
+
+  SearchState copyWith({
+    String? queryText,
+    rust_evaluator.QueryExpression? currentQuery,
+    List<rust_parser.DartQueryChip>? chips,
+    String? parseError,
+    List<DartSuggestion>? suggestions,
+    List<String>? recentSearches,
+    List<String>? matchingIds,
+    List<SongUnit>? songUnitResults,
+    bool? isSearching,
+    String? error,
+    int? totalSongUnitCount,
+    List<OnlineSourceResult>? sourceResults,
+    int? totalSourceCount,
+    int? currentPage,
+  }) {
+    return SearchState(
+      queryText: queryText ?? this.queryText,
+      currentQuery: currentQuery ?? this.currentQuery,
+      chips: chips ?? this.chips,
+      parseError: parseError ?? this.parseError,
+      suggestions: suggestions ?? this.suggestions,
+      recentSearches: recentSearches ?? this.recentSearches,
+      matchingIds: matchingIds ?? this.matchingIds,
+      songUnitResults: songUnitResults ?? this.songUnitResults,
+      isSearching: isSearching ?? this.isSearching,
+      error: error ?? this.error,
+      totalSongUnitCount: totalSongUnitCount ?? this.totalSongUnitCount,
+      sourceResults: sourceResults ?? this.sourceResults,
+      totalSourceCount: totalSourceCount ?? this.totalSourceCount,
+      currentPage: currentPage ?? this.currentPage,
+    );
   }
+}
 
-  final SearchRepository _searchRepository;
-  final SettingsRepository _settingsRepository;
-  final SearchHistoryStorage _searchHistory;
+class SearchNotifier extends Notifier<SearchState> {
+  late final SearchRepository _repo;
+  late final SettingsRepository _settingsRepo;
+  late final SearchHistoryStorage _history;
 
-  // Query state
-  String _queryText = '';
-  rust_evaluator.QueryExpression? _currentQuery;
-  List<rust_parser.DartQueryChip> _chips = [];
-  String? _parseError;
-
-  // Suggestion state
-  List<DartSuggestion> _suggestions = [];
   Timer? _suggestionDebounce;
   static const _suggestionDebounceMs = 100;
   static const _maxSuggestions = 10;
-
-  // Search history state
-  List<String> _recentSearches = [];
   static const _maxHistoryItems = 20;
+  static const _pageSize = 50;
+  static const _builtInMetadataKeys = {'name', 'artist', 'album'};
 
-  // Song Unit search results (via Rust evaluator)
-  List<String> _matchingIds = [];
-  List<SongUnit> _songUnitResults = [];
-  bool _isSearching = false;
-  String? _error;
-  int _totalSongUnitCount = 0;
+  @override
+  SearchState build() {
+    _repo = ref.watch(searchRepositoryProvider);
+    _settingsRepo = ref.watch(settingsRepositoryProvider);
+    _history = SearchHistoryStorage();
+    _loadHistory();
+    ref.onDispose(() => _suggestionDebounce?.cancel());
+    return const SearchState();
+  }
 
-  // Source search results (Dart-side, unchanged)
-  List<OnlineSourceResult> _sourceResults = [];
-  int _totalSourceCount = 0;
-  int _currentPage = 0;
-  static const int _pageSize = 50;
+  // --- Getters (on state) ---
+  bool get hasMoreSongUnits => (state.currentPage + 1) * _pageSize < state.totalSongUnitCount;
+  bool get hasMoreSources => (state.currentPage + 1) * _pageSize < state.totalSourceCount;
 
-  // ---------------------------------------------------------------------------
-  // Getters
-  // ---------------------------------------------------------------------------
+  // --- History ---
+  Future<void> _loadHistory() async {
+    final h = await _history.loadHistory();
+    state = state.copyWith(recentSearches: h);
+  }
 
-  String get queryText => _queryText;
-  rust_evaluator.QueryExpression? get currentQuery => _currentQuery;
-  List<rust_parser.DartQueryChip> get chips => List.unmodifiable(_chips);
-  List<DartSuggestion> get suggestions => List.unmodifiable(_suggestions);
-  List<String> get recentSearches => List.unmodifiable(_recentSearches);
-  List<SongUnit> get songUnitResults => List.unmodifiable(_songUnitResults);
-  List<String> get matchingIds => List.unmodifiable(_matchingIds);
-  List<OnlineSourceResult> get sourceResults =>
-      List.unmodifiable(_sourceResults);
-  bool get isSearching => _isSearching;
-  String? get error => _error;
-  String? get parseError => _parseError;
-  int get totalSongUnitCount => _totalSongUnitCount;
-  int get totalSourceCount => _totalSourceCount;
-  int get currentPage => _currentPage;
-  bool get hasMoreSongUnits =>
-      (_currentPage + 1) * _pageSize < _totalSongUnitCount;
-  bool get hasMoreSources => (_currentPage + 1) * _pageSize < _totalSourceCount;
+  Future<void> addToHistory(String term) async {
+    final trimmed = term.trim();
+    if (trimmed.isEmpty) return;
+    var h = List<String>.of(state.recentSearches);
+    h.remove(trimmed);
+    h.insert(0, trimmed);
+    if (h.length > _maxHistoryItems) h = h.sublist(0, _maxHistoryItems);
+    await _history.saveHistory(h);
+    state = state.copyWith(recentSearches: h);
+  }
 
-  // ---------------------------------------------------------------------------
-  // Query text & parsing (Rust FRB)
-  // ---------------------------------------------------------------------------
+  Future<void> clearHistory() async {
+    await _history.saveHistory([]);
+    state = state.copyWith(recentSearches: []);
+  }
 
-  /// Update the query text, parse it via Rust, and trigger suggestions.
-  ///
-  /// This is intentionally synchronous for use as an `onChanged` callback.
-  /// The async Rust calls are fired internally and notify listeners on completion.
+  // --- Query parsing ---
   void updateQueryText(String text) {
-    _queryText = text;
-    _parseError = null;
-
+    state = state.copyWith(queryText: text);
     if (text.isEmpty) {
-      _currentQuery = null;
-      _chips = [];
+      state = state.copyWith(chips: []);
       _suggestionDebounce?.cancel();
-      // Show recent searches + all tags when input is empty
       _fetchSuggestions(text);
-      notifyListeners();
       return;
     }
-
-    notifyListeners();
-
-    // Fire async parsing and chip extraction
     _parseQueryAsync(text);
-
-    // Debounced suggestions
     _scheduleSuggestions(text);
   }
 
+  void requestSuggestions() => _fetchSuggestions(state.queryText);
+
   Future<void> _parseQueryAsync(String text) async {
     final nameAutoSearch = await _getNameAutoSearch();
-
     try {
-      _currentQuery = await rust_parser.parseQuery(
-        input: text,
-        nameAutoSearch: nameAutoSearch,
-      );
-      _parseError = null;
+      final q = await rust_parser.parseQuery(input: text, nameAutoSearch: nameAutoSearch);
+      state = state.copyWith(currentQuery: q);
     } catch (e) {
-      _parseError = e.toString();
-      _currentQuery = null;
+      state = state.copyWith(parseError: e.toString());
     }
-
-    // Parse chips for UI rendering
     try {
-      _chips = await rust_parser.parseToDartChips(
-        input: text,
-        nameAutoSearch: nameAutoSearch,
-      );
+      final chips = await rust_parser.parseToDartChips(input: text, nameAutoSearch: nameAutoSearch);
+      state = state.copyWith(chips: chips);
     } catch (_) {
-      _chips = [];
+      state = state.copyWith(chips: []);
     }
-
-    notifyListeners();
   }
 
-  /// Serialize the current query AST back to text via Rust.
   Future<String?> getSerializedQuery() async {
-    if (_currentQuery == null) return null;
+    if (state.currentQuery == null) return null;
     try {
-      return await rust_parser.serializeQuery(expr: _currentQuery!);
+      return await rust_parser.serializeQuery(expr: state.currentQuery!);
     } catch (e) {
-      _error = e.toString();
-      notifyListeners();
+      state = state.copyWith(error: e.toString());
       return null;
     }
   }
 
-  /// Build a query from a Rust QueryExpression and update query text.
-  Future<void> buildQueryFromExpression(
-    rust_evaluator.QueryExpression expr,
-  ) async {
-    _currentQuery = expr;
+  Future<void> buildQueryFromExpression(rust_evaluator.QueryExpression expr) async {
     try {
-      _queryText = await rust_parser.serializeQuery(expr: expr);
-      _parseError = null;
+      final text = await rust_parser.serializeQuery(expr: expr);
+      state = state.copyWith(currentQuery: expr, queryText: text);
     } catch (e) {
-      _parseError = e.toString();
+      state = state.copyWith(parseError: e.toString());
     }
-    notifyListeners();
   }
 
-  // ---------------------------------------------------------------------------
-  // Suggestions (Rust FRB, debounced)
-  // ---------------------------------------------------------------------------
-
+  // --- Suggestions ---
   void _scheduleSuggestions(String text) {
     _suggestionDebounce?.cancel();
-    _suggestionDebounce = Timer(
-      const Duration(milliseconds: _suggestionDebounceMs),
-      () => _fetchSuggestions(text),
-    );
+    _suggestionDebounce = Timer(const Duration(milliseconds: _suggestionDebounceMs), () => _fetchSuggestions(text));
+  }
+
+  void clearSuggestions() {
+    _suggestionDebounce?.cancel();
+    state = state.copyWith(suggestions: []);
   }
 
   Future<void> _fetchSuggestions(String text) async {
     try {
-      // Extract the current fragment (last space-separated token) for suggestions
       final fragment = _extractCurrentFragment(text);
-
-      final rustSuggestions = await rust_suggestion.getDartSuggestions(
-        fragment: fragment,
-        maxResults: _maxSuggestions,
-      );
-
-      _suggestions = [];
-
-      // If input is empty or fragment is empty, prepend recent searches
+      final rustSugs = await rust_suggestion.getDartSuggestions(fragment: fragment, maxResults: _maxSuggestions);
+      final sugs = <DartSuggestion>[];
       if (text.isEmpty || fragment.isEmpty) {
-        for (final recent in _recentSearches) {
-          if (_suggestions.length >= _maxSuggestions) break;
-          _suggestions.add(DartSuggestion(
-            displayText: recent,
-            insertText: recent,
-            suggestionType: 'history',
-          ));
+        for (final r in state.recentSearches) {
+          if (sugs.length >= _maxSuggestions) break;
+          sugs.add(DartSuggestion(displayText: r, insertText: r, suggestionType: 'history'));
         }
       }
-
-      // Add Rust suggestions up to the limit
-      for (final s in rustSuggestions) {
-        if (_suggestions.length >= _maxSuggestions) break;
-        _suggestions.add(DartSuggestion(
-          displayText: s.displayText,
-          insertText: s.insertText,
-          suggestionType: s.suggestionType,
-        ));
+      for (final s in rustSugs) {
+        if (sugs.length >= _maxSuggestions) break;
+        sugs.add(DartSuggestion(displayText: s.displayText, insertText: s.insertText, suggestionType: s.suggestionType));
       }
-
-      // For built-in key queries (name:, artist:, album:), supplement with
-      // metadata from song units since these values aren't stored as tags.
       if (fragment.contains(':')) {
-        final colonPos = fragment.indexOf(':');
-        final key = fragment.substring(0, colonPos).toLowerCase();
-        final partial = fragment.substring(colonPos + 1);
+        final colon = fragment.indexOf(':');
+        final key = fragment.substring(0, colon).toLowerCase();
+        final partial = fragment.substring(colon + 1);
         if (_builtInMetadataKeys.contains(key) && partial.isNotEmpty) {
-          await _addMetadataSuggestions(key, partial);
+          await _addMetadataSuggestions(key, partial, sugs);
         }
       }
+      state = state.copyWith(suggestions: sugs);
     } catch (e) {
       debugPrint('Suggestion error: $e');
-      // Fallback: show history even if Rust call fails
-      _suggestions = _recentSearches
-          .take(_maxSuggestions)
-          .map((r) => DartSuggestion(
-                displayText: r,
-                insertText: r,
-                suggestionType: 'history',
-              ))
-          .toList();
+      final fallback = state.recentSearches.take(_maxSuggestions)
+          .map((r) => DartSuggestion(displayText: r, insertText: r, suggestionType: 'history')).toList();
+      state = state.copyWith(suggestions: fallback);
     }
-    notifyListeners();
   }
 
-  /// Built-in keys whose values come from song unit metadata, not the tags table.
-  static const _builtInMetadataKeys = {'name', 'artist', 'album'};
-
-  /// Add suggestions from song unit metadata for built-in key queries.
-  Future<void> _addMetadataSuggestions(String key, String partial) async {
+  Future<void> _addMetadataSuggestions(String key, String partial, List<DartSuggestion> sugs) async {
     try {
-      final allSongUnits = await _searchRepository.getAllSongUnitsForSuggestions();
-      final partialLower = partial.toLowerCase();
-      final seen = <String>{};
-
-      // Collect existing suggestion display texts to avoid duplicates
-      for (final s in _suggestions) {
-        seen.add(s.displayText.toLowerCase());
-      }
-
-      for (final su in allSongUnits) {
-        if (_suggestions.length >= _maxSuggestions) break;
-
-        final String value;
+      final units = await _repo.getAllSongUnitsForSuggestions();
+      final seen = sugs.map((s) => s.displayText.toLowerCase()).toSet();
+      for (final su in units) {
+        if (sugs.length >= _maxSuggestions) break;
+        final String val;
         switch (key) {
-          case 'name':
-            value = su.metadata.title;
-            break;
-          case 'artist':
-            value = su.metadata.artistDisplay;
-            break;
-          case 'album':
-            value = su.metadata.album;
-            break;
-          default:
-            continue;
+          case 'name': val = su.metadata.title; break;
+          case 'artist': val = su.metadata.artistDisplay; break;
+          case 'album': val = su.metadata.album; break;
+          default: continue;
         }
-
-        if (value.isEmpty) continue;
-        final valueLower = value.toLowerCase();
-        if (seen.contains(valueLower)) continue;
-
-        // Match: contains check (covers CJK partial matching)
-        if (valueLower.contains(partialLower)) {
-          seen.add(valueLower);
-          // Quote values containing spaces for proper query syntax
-          final insertValue = value.contains(' ') ? '$key:"$value"' : '$key:$value';
-          _suggestions.add(DartSuggestion(
-            displayText: value,
-            insertText: insertValue,
-            suggestionType: 'named_tag_value',
-          ));
-        }
+        if (val.isEmpty) continue;
+        final vl = val.toLowerCase();
+        if (seen.contains(vl) || !vl.contains(partial.toLowerCase())) continue;
+        seen.add(vl);
+        sugs.add(DartSuggestion(
+          displayText: val,
+          insertText: val.contains(' ') ? '$key:"$val"' : '$key:$val',
+          suggestionType: 'named_tag_value',
+        ));
       }
     } catch (e) {
       debugPrint('Metadata suggestion error: $e');
     }
   }
 
-  /// Extract the current fragment being typed (the last token in the query).
-  /// This is used for suggestion context — we suggest based on what the user
-  /// is currently typing, not the entire query.
-  /// Quote-aware: treats `key:"value with spaces"` as a single token.
   String _extractCurrentFragment(String text) {
     if (text.isEmpty) return '';
-    final trimmed = text.trimRight();
-    if (trimmed.isEmpty) return '';
-
-    // Walk backwards to find the start of the current token,
-    // respecting quoted strings.
-    var i = trimmed.length - 1;
-    var inQuotes = false;
+    final t = text.trimRight();
+    if (t.isEmpty) return '';
+    var i = t.length - 1;
+    var inQ = false;
     while (i >= 0) {
-      final ch = trimmed[i];
-      if (ch == '"') {
-        inQuotes = !inQuotes;
-      } else if (ch == ' ' && !inQuotes) {
-        break;
-      }
+      final ch = t[i];
+      if (ch == '"') { inQ = !inQ; } else if (ch == ' ' && !inQ) { break; }
       i--;
     }
-    return trimmed.substring(i + 1);
+    return t.substring(i + 1);
   }
 
-  /// Dismiss the suggestion dropdown.
-  void clearSuggestions() {
-    _suggestions = [];
-    _suggestionDebounce?.cancel();
-    notifyListeners();
-  }
-
-  /// Accept a suggestion: replace the current fragment in the query with the
-  /// suggestion's insert text.
-  ///
-  /// If the suggestion is a named tag key (insert_text ends with ':'),
-  /// keep suggestions open and fetch values for that key.
-  /// Otherwise, append a space and clear suggestions.
-  ///
-  /// Returns the new query text so the caller can update the TextField controller.
-  String acceptSuggestion(DartSuggestion suggestion) {
-    final isKeySelection = suggestion.insertText.endsWith(':');
-    final fragment = _extractCurrentFragment(_queryText);
-
-    if (fragment.isEmpty) {
-      _queryText = suggestion.insertText;
-      if (!isKeySelection) _queryText += ' ';
+  String acceptSuggestion(DartSuggestion s) {
+    final isKey = s.insertText.endsWith(':');
+    final frag = _extractCurrentFragment(state.queryText);
+    var q = state.queryText;
+    if (frag.isEmpty) {
+      q = s.insertText + (isKey ? '' : ' ');
     } else {
-      final lastIndex = _queryText.lastIndexOf(fragment);
-      if (lastIndex >= 0) {
-        _queryText =
-            '${_queryText.substring(0, lastIndex)}${suggestion.insertText}';
-        if (!isKeySelection) _queryText += ' ';
-      } else {
-        _queryText = suggestion.insertText;
-        if (!isKeySelection) _queryText += ' ';
-      }
+      final idx = q.lastIndexOf(frag);
+      q = idx >= 0 ? '${q.substring(0, idx)}${s.insertText}${isKey ? '' : ' '}' : s.insertText + (isKey ? '' : ' ');
     }
-
     _suggestionDebounce?.cancel();
-
-    if (isKeySelection) {
-      // Key selected (e.g. "album:") — fetch values for this key
-      _fetchSuggestions(_queryText);
+    if (isKey) {
+      _fetchSuggestions(q);
     } else {
-      // Value selected — close suggestions and re-parse
-      _suggestions = [];
-      _parseQueryAsync(_queryText.trimRight());
+      _parseQueryAsync(q.trimRight());
     }
-
-    // Don't call notifyListeners() here - let the caller update the TextField
-    // controller directly to avoid race conditions with text input
-    return _queryText;
+    state = state.copyWith(queryText: q, suggestions: isKey ? state.suggestions : []);
+    return q;
   }
 
-  // ---------------------------------------------------------------------------
-  // Search history
-  // ---------------------------------------------------------------------------
-
-  Future<void> _loadHistory() async {
-    _recentSearches = await _searchHistory.loadHistory();
-  }
-
-  /// Add a search term to history. Called when the user executes a search.
-  Future<void> addToHistory(String term) async {
-    final trimmed = term.trim();
-    if (trimmed.isEmpty) return;
-
-    // Remove duplicate if exists, then prepend
-    _recentSearches.remove(trimmed);
-    _recentSearches.insert(0, trimmed);
-    if (_recentSearches.length > _maxHistoryItems) {
-      _recentSearches = _recentSearches.sublist(0, _maxHistoryItems);
-    }
-    await _searchHistory.saveHistory(_recentSearches);
-    notifyListeners();
-  }
-
-  /// Clear all search history.
-  Future<void> clearHistory() async {
-    _recentSearches = [];
-    await _searchHistory.saveHistory(_recentSearches);
-    notifyListeners();
-  }
-
-  /// Request suggestions to show (e.g. when the search field gains focus).
-  void requestSuggestions() {
-    _fetchSuggestions(_queryText);
-  }
-
-  // ---------------------------------------------------------------------------
-  // Song Unit search (Rust evaluator via FRB)
-  // ---------------------------------------------------------------------------
-
-  /// Execute search for Song Units using the current parsed query.
-  ///
-  /// Currently delegates to the Dart-side [SearchRepository] for evaluation.
-  /// When the FRB bridge exposes a `SongUnitView` constructor, this will
-  /// switch to the Rust evaluator for full named/nameless tag support.
+  // --- Search execution ---
   Future<void> executeSearch() async {
-    final trimmedQuery = _queryText.trim();
-    if (trimmedQuery.isEmpty) {
-      _songUnitResults = [];
-      _matchingIds = [];
-      _totalSongUnitCount = 0;
-      _currentPage = 0;
-      notifyListeners();
+    final q = state.queryText.trim();
+    if (q.isEmpty) {
+      state = state.copyWith(songUnitResults: [], matchingIds: [], totalSongUnitCount: 0, currentPage: 0);
       return;
     }
-
-    // Save to search history
-    await addToHistory(_queryText);
-
+    await addToHistory(state.queryText);
     try {
-      _isSearching = true;
-      _error = null;
-      _currentPage = 0;
-      notifyListeners();
-
-      final result = await _searchRepository.searchSongUnitsByText(trimmedQuery);
-
-      _songUnitResults = result.items;
-      _totalSongUnitCount = result.totalCount;
-
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(isSearching: true, currentPage: 0);
+      final r = await _repo.searchSongUnitsByText(q);
+      state = state.copyWith(songUnitResults: r.items, totalSongUnitCount: r.totalCount, isSearching: false);
     } catch (e) {
-      _error = e.toString();
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isSearching: false);
     }
   }
 
-  /// Load more Song Unit results (pagination).
   Future<void> loadMoreSongUnits() async {
-    if (!hasMoreSongUnits || _isSearching) return;
-
+    if (!hasMoreSongUnits || state.isSearching) return;
     try {
-      _isSearching = true;
-      notifyListeners();
-
-      final nextPage = _currentPage + 1;
-      final result = await _searchRepository.searchSongUnitsByText(
-        _queryText,
-        page: nextPage,
+      state = state.copyWith(isSearching: true);
+      final np = state.currentPage + 1;
+      final r = await _repo.searchSongUnitsByText(state.queryText, page: np);
+      state = state.copyWith(
+        songUnitResults: [...state.songUnitResults, ...r.items],
+        currentPage: np,
+        isSearching: false,
       );
-
-      _songUnitResults = [..._songUnitResults, ...result.items];
-      _currentPage = nextPage;
-
-      _isSearching = false;
-      notifyListeners();
     } catch (e) {
-      _error = e.toString();
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isSearching: false);
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Source search (Dart-side, unchanged)
-  // ---------------------------------------------------------------------------
-
-  /// Search for sources (local files).
-  Future<void> searchSources(
-    String query, {
-    SourceType? type,
-    String? directoryPath,
-  }) async {
-    if (query.isEmpty) {
-      _sourceResults = [];
-      _totalSourceCount = 0;
-      notifyListeners();
-      return;
-    }
-
+  // --- Source search ---
+  Future<void> searchSources(String query, {SourceType? type, String? directoryPath}) async {
+    if (query.isEmpty) { state = state.copyWith(sourceResults: [], totalSourceCount: 0); return; }
     try {
-      _isSearching = true;
-      _error = null;
-      notifyListeners();
-
-      final result = await _searchRepository.searchSources(
-        query,
-        type: type,
-        directoryPath: directoryPath,
-      );
-
-      _sourceResults = result.items;
-      _totalSourceCount = result.totalCount;
-
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(isSearching: true);
+      final r = await _repo.searchSources(query, type: type, directoryPath: directoryPath);
+      state = state.copyWith(sourceResults: r.items, totalSourceCount: r.totalCount, isSearching: false);
     } catch (e) {
-      _error = e.toString();
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isSearching: false);
     }
   }
 
-  /// Load more Source results (pagination).
-  Future<void> loadMoreSources(
-    String query, {
-    SourceType? type,
-    String? directoryPath,
-  }) async {
-    if (!hasMoreSources || _isSearching) return;
-
+  Future<void> loadMoreSources(String query, {SourceType? type, String? directoryPath}) async {
+    if (!hasMoreSources || state.isSearching) return;
     try {
-      _isSearching = true;
-      notifyListeners();
-
-      final nextPage = _currentPage + 1;
-      final result = await _searchRepository.searchSources(
-        query,
-        type: type,
-        directoryPath: directoryPath,
-        page: nextPage,
+      state = state.copyWith(isSearching: true);
+      final np = state.currentPage + 1;
+      final r = await _repo.searchSources(query, type: type, directoryPath: directoryPath, page: np);
+      state = state.copyWith(
+        sourceResults: [...state.sourceResults, ...r.items],
+        currentPage: np,
+        isSearching: false,
       );
-
-      _sourceResults = [..._sourceResults, ...result.items];
-      _currentPage = nextPage;
-
-      _isSearching = false;
-      notifyListeners();
     } catch (e) {
-      _error = e.toString();
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isSearching: false);
     }
   }
 
-  /// Search for online sources from third-party APIs.
-  Future<void> searchOnlineSources(
-    String query, {
-    SourceType? type,
-    String? providerName,
-  }) async {
-    if (query.isEmpty) {
-      _sourceResults = [];
-      _totalSourceCount = 0;
-      notifyListeners();
-      return;
-    }
-
+  Future<void> searchOnlineSources(String query, {SourceType? type, String? providerName}) async {
+    if (query.isEmpty) { state = state.copyWith(sourceResults: [], totalSourceCount: 0); return; }
     try {
-      _isSearching = true;
-      _error = null;
-      notifyListeners();
-
-      final result = await _searchRepository.searchOnlineSources(
-        query,
-        type: type,
-        providerName: providerName,
-        pageSize: _pageSize,
-      );
-
-      _sourceResults = result.items;
-      _totalSourceCount = result.totalCount;
-
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(isSearching: true);
+      final r = await _repo.searchOnlineSources(query, type: type, providerName: providerName, pageSize: _pageSize);
+      state = state.copyWith(sourceResults: r.items, totalSourceCount: r.totalCount, isSearching: false);
     } catch (e) {
-      _error = e.toString();
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isSearching: false);
     }
   }
 
-  /// Search for sources from both local and online sources.
-  Future<void> searchAllSources(
-    String query, {
-    SourceType? type,
-    String? directoryPath,
-    bool includeLocal = true,
-    bool includeOnline = true,
-  }) async {
-    if (query.isEmpty) {
-      _sourceResults = [];
-      _totalSourceCount = 0;
-      notifyListeners();
-      return;
-    }
-
+  Future<void> searchAllSources(String query, {SourceType? type, String? directoryPath, bool includeLocal = true, bool includeOnline = true}) async {
+    if (query.isEmpty) { state = state.copyWith(sourceResults: [], totalSourceCount: 0); return; }
     try {
-      _isSearching = true;
-      _error = null;
-      notifyListeners();
-
-      final result = await _searchRepository.searchAllSources(
-        query,
-        type: type,
-        directoryPath: directoryPath,
-        includeLocal: includeLocal,
-        includeOnline: includeOnline,
-      );
-
-      _sourceResults = result.items;
-      _totalSourceCount = result.totalCount;
-
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(isSearching: true);
+      final r = await _repo.searchAllSources(query, type: type, directoryPath: directoryPath, includeLocal: includeLocal, includeOnline: includeOnline);
+      state = state.copyWith(sourceResults: r.items, totalSourceCount: r.totalCount, isSearching: false);
     } catch (e) {
-      _error = e.toString();
-      _isSearching = false;
-      notifyListeners();
+      state = state.copyWith(error: e.toString(), isSearching: false);
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Chip operations (delete, edit)
-  // ---------------------------------------------------------------------------
-
-  /// Delete a chip at the given index by removing its text span from the query
-  /// and re-serializing.
+  // --- Chip ops ---
   Future<void> deleteChip(int chipIndex) async {
-    if (chipIndex < 0 || chipIndex >= _chips.length) return;
-
-    final chip = _chips[chipIndex];
-    final start = chip.start.toInt();
-    final end = chip.end.toInt();
-
-    // Build new query text by removing the chip's span
-    var newText = _queryText.substring(0, start) + _queryText.substring(end);
-
-    // If we deleted an OR chip or a condition next to an OR, clean up
-    // Remove double spaces and leading/trailing whitespace
-    newText = newText.replaceAll(RegExp(r'\s+'), ' ').trim();
-    // Remove orphaned OR at start/end
-    newText = newText.replaceAll(RegExp(r'^\s*OR\s+'), '');
-    newText = newText.replaceAll(RegExp(r'\s+OR\s*$'), '');
-    // Remove double OR
-    newText = newText.replaceAll(RegExp(r'\s+OR\s+OR\s+'), ' OR ');
-
-    _queryText = newText;
-    notifyListeners();
-
-    // Re-parse
-    if (newText.isEmpty) {
-      _currentQuery = null;
-      _chips = [];
-      _parseError = null;
-      notifyListeners();
+    final chips = state.chips;
+    if (chipIndex < 0 || chipIndex >= chips.length) return;
+    final chip = chips[chipIndex];
+    final s = chip.start.toInt();
+    final e = chip.end.toInt();
+    var t = state.queryText.substring(0, s) + state.queryText.substring(e);
+    t = t.replaceAll(RegExp(r'\s+'), ' ').trim();
+    t = t.replaceAll(RegExp(r'^\s*OR\s+'), '');
+    t = t.replaceAll(RegExp(r'\s+OR\s*$'), '');
+    t = t.replaceAll(RegExp(r'\s+OR\s+OR\s+'), ' OR ');
+    if (t.isEmpty) {
+      state = state.copyWith(queryText: '', chips: []);
     } else {
-      await _parseQueryAsync(newText);
+      state = state.copyWith(queryText: t);
+      await _parseQueryAsync(t);
     }
   }
 
-  /// Replace a chip's text with new text and re-parse the full query.
   Future<void> editChip(int chipIndex, String newChipText) async {
-    if (chipIndex < 0 || chipIndex >= _chips.length) return;
-
-    final chip = _chips[chipIndex];
-    final start = chip.start.toInt();
-    final end = chip.end.toInt();
-
-    final newText =
-        _queryText.substring(0, start) +
-        newChipText +
-        _queryText.substring(end);
-
-    _queryText = newText;
-    notifyListeners();
-
-    await _parseQueryAsync(newText);
+    final chips = state.chips;
+    if (chipIndex < 0 || chipIndex >= chips.length) return;
+    final chip = chips[chipIndex];
+    final s = chip.start.toInt();
+    final e = chip.end.toInt();
+    final t = state.queryText.substring(0, s) + newChipText + state.queryText.substring(e);
+    state = state.copyWith(queryText: t);
+    await _parseQueryAsync(t);
   }
-
-  // ---------------------------------------------------------------------------
-  // Clear / reset
-  // ---------------------------------------------------------------------------
 
   void clearSearch() {
-    _queryText = '';
-    _currentQuery = null;
-    _chips = [];
-    _suggestions = [];
-    _songUnitResults = [];
-    _matchingIds = [];
-    _sourceResults = [];
-    _totalSongUnitCount = 0;
-    _totalSourceCount = 0;
-    _currentPage = 0;
-    _error = null;
-    _parseError = null;
     _suggestionDebounce?.cancel();
-    notifyListeners();
+    state = const SearchState();
   }
 
-  void clearError() {
-    _error = null;
-    _parseError = null;
-    notifyListeners();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Helpers
-  // ---------------------------------------------------------------------------
+  void clearError() => state = state.copyWith();
 
   Future<bool> _getNameAutoSearch() async {
     try {
-      final settings = await _settingsRepository.loadSettings();
-      return settings.nameAutoSearch;
+      final s = await _settingsRepo.loadSettings();
+      return s.nameAutoSearch;
     } catch (_) {
-      return true; // default: enabled
+      return true;
     }
   }
-
-  @override
-  void dispose() {
-    _suggestionDebounce?.cancel();
-    super.dispose();
-  }
 }
+
+final searchViewModelProvider =
+    NotifierProvider<SearchNotifier, SearchState>(SearchNotifier.new);

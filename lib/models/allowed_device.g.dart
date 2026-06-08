@@ -6,17 +6,15 @@ part of 'allowed_device.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-AllowedDevice _$AllowedDeviceFromJson(Map<String, dynamic> json) =>
-    AllowedDevice(
+_AllowedDevice _$AllowedDeviceFromJson(Map<String, dynamic> json) =>
+    _AllowedDevice(
       deviceId: json['deviceId'] as String,
       deviceName: json['deviceName'] as String,
-      firstAllowedAt:
-          DateTime.parse(json['firstAllowedAt'] as String),
-      lastConnectedAt:
-          DateTime.parse(json['lastConnectedAt'] as String),
+      firstAllowedAt: DateTime.parse(json['firstAllowedAt'] as String),
+      lastConnectedAt: DateTime.parse(json['lastConnectedAt'] as String),
     );
 
-Map<String, dynamic> _$AllowedDeviceToJson(AllowedDevice instance) =>
+Map<String, dynamic> _$AllowedDeviceToJson(_AllowedDevice instance) =>
     <String, dynamic>{
       'deviceId': instance.deviceId,
       'deviceName': instance.deviceName,

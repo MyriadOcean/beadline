@@ -6,7 +6,6 @@ import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
 import '../models/online_provider_config.dart';
 import '../models/room/room.dart';
-import '../models/room/room_settings.dart';
 
 /// Events emitted by the SettingsRepository
 sealed class SettingsEvent {
@@ -274,9 +273,9 @@ class SettingsRepository {
   /// Set the active queue ID in the first room's settings.
   Future<void> setActiveQueueId(String queueId) async {
     final settings = await loadSettings();
-    List<Room> rooms = List.of(settings.rooms);
+    var rooms = List<Room>.of(settings.rooms);
     if (rooms.isEmpty) {
-      rooms = [Room(id: 'default', name: 'My Room', settings: const RoomSettings())];
+      rooms = [const Room(id: 'default', name: 'My Room')];
     }
     rooms[0] = rooms[0].copyWith(
       settings: rooms[0].settings.copyWith(activeQueueId: queueId),

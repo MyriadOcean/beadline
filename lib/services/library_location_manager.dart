@@ -273,7 +273,7 @@ class LibraryLocationManager {
     final updatedLocations = settings.libraryLocations.map((loc) {
       if (loc.id == id) {
         return configMode == null
-            ? loc.copyWith(clearConfigMode: true)
+            ? loc.copyWith(configMode: null)
             : loc.copyWith(configMode: configMode);
       }
       return loc;

@@ -6,9 +6,9 @@ part of 'remote_library_location.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-RemoteLibraryLocation _$RemoteLibraryLocationFromJson(
+_RemoteLibraryLocation _$RemoteLibraryLocationFromJson(
   Map<String, dynamic> json,
-) => RemoteLibraryLocation(
+) => _RemoteLibraryLocation(
   id: json['id'] as String,
   name: json['name'] as String,
   beadlineUrl: const BeadlineUrlJsonConverter().fromJson(
@@ -17,7 +17,7 @@ RemoteLibraryLocation _$RemoteLibraryLocationFromJson(
 );
 
 Map<String, dynamic> _$RemoteLibraryLocationToJson(
-  RemoteLibraryLocation instance,
+  _RemoteLibraryLocation instance,
 ) => <String, dynamic>{
   'id': instance.id,
   'name': instance.name,

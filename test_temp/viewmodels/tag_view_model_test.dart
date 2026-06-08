@@ -453,7 +453,7 @@ class MockTagRepository implements TagRepository {
     for (final name in BuiltInTags.all) {
       if (_storage.getByName(name) == null) {
         final id = _storage.generateId();
-        final tag = Tag(id: id, name: name, type: TagType.builtIn);
+        final tag = Tag(id: id, name: name);
         _storage.add(tag);
       }
     }
@@ -934,7 +934,7 @@ void main() {
       () async {
         tagStorage
           // Add built-in tag
-          ..add(const Tag(id: 'bi1', name: 'name', type: TagType.builtIn))
+          ..add(const Tag(id: 'bi1', name: 'name'))
           // Add automatic tag
           ..add(
             const Tag(id: 'auto1', name: 'user:alice', type: TagType.automatic),
@@ -991,7 +991,7 @@ void main() {
       () async {
         tagStorage
           // Only built-in and automatic tags (plus the default queue from setUp)
-          ..add(const Tag(id: 'bi1', name: 'artist', type: TagType.builtIn))
+          ..add(const Tag(id: 'bi1', name: 'artist'))
           ..add(
             const Tag(
               id: 'auto1',

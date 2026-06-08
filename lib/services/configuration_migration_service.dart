@@ -1,4 +1,4 @@
-import 'dart:convert';
+ï»¿import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -296,7 +296,7 @@ class ConfigurationMigrationService {
 
   /// Create an entry point file in a specific directory.
   ///
-  /// Used when updating a song unit that already has an entry point file â€?  /// the new file is written back to the same directory as the old one,
+  /// Used when updating a song unit that already has an entry point file ï¿½?  /// the new file is written back to the same directory as the old one,
   /// regardless of the current configuration mode.
   /// If [libraryLocations] is provided, updates the PathResolver for correct
   /// @library/ path generation.
@@ -503,3 +503,4 @@ class ConfigurationMigrationService {
     }
   }
 }
+

@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../i18n/translations.g.dart';
 import '../viewmodels/library_view_model.dart';
 import '../viewmodels/search_view_model.dart';
 import 'widgets/cached_thumbnail.dart';
 
 /// Dialog for picking songs from the library
-class SongPickerDialog extends StatefulWidget {
+class SongPickerDialog extends ConsumerStatefulWidget {
   const SongPickerDialog({
     super.key,
     this.multiSelect = true,
@@ -17,10 +18,10 @@ class SongPickerDialog extends StatefulWidget {
   final List<String> excludeSongIds;
 
   @override
-  State<SongPickerDialog> createState() => _SongPickerDialogState();
+  ConsumerState<SongPickerDialog> createState() => _SongPickerDialogState();
 }
 
-class _SongPickerDialogState extends State<SongPickerDialog> {
+class _SongPickerDialogState extends ConsumerState<SongPickerDialog> {
   final TextEditingController _searchController = TextEditingController();
   final Set<String> _selectedSongIds = {};
   bool _isSearching = false;
@@ -34,8 +35,9 @@ class _SongPickerDialogState extends State<SongPickerDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final libraryVM = context.watch<LibraryViewModel>();
-    final searchVM = context.watch<SearchViewModel>();
+    final libraryVM = ref.watch(libraryViewModelProvider);
+    final searchVM = ref.watch(searchViewModelProvider);
+    final searchNotifier = ref.read(searchViewModelProvider.notifier);
 
     final songs = _isSearching && _searchController.text.isNotEmpty
         ? searchVM.songUnitResults
@@ -98,7 +100,7 @@ class _SongPickerDialogState extends State<SongPickerDialog> {
                             setState(() {
                               _isSearching = false;
                             });
-                            searchVM.clearSearch();
+                            searchNotifier.clearSearch();
                           },
                         )
                       : null,
@@ -111,11 +113,11 @@ class _SongPickerDialogState extends State<SongPickerDialog> {
                     _isSearching = value.isNotEmpty;
                   });
                   if (value.isNotEmpty) {
-                    searchVM
+                    searchNotifier
                       ..updateQueryText(value)
                       ..executeSearch();
                   } else {
-                    searchVM.clearSearch();
+                    searchNotifier.clearSearch();
                   }
                 },
               ),

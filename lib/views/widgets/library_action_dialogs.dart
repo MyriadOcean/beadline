@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../models/song_unit.dart';
@@ -9,7 +9,7 @@ import '../../viewmodels/tag_view_model.dart';
 import 'error_display.dart';
 
 /// Dialog for adding a song unit to a playlist
-class AddToPlaylistDialog extends StatelessWidget {
+class AddToPlaylistDialog extends ConsumerWidget {
 
   const AddToPlaylistDialog({
     required this.songUnit,
@@ -20,8 +20,9 @@ class AddToPlaylistDialog extends StatelessWidget {
   final VoidCallback? onCreatePlaylist;
 
   @override
-  Widget build(BuildContext context) {
-    final tagViewModel = context.read<TagViewModel>();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tagViewModel = ref.watch(tagViewModelProvider);
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
 
     // Get all playlist tags
     final playlistTags = tagViewModel.allTags
@@ -56,7 +57,7 @@ class AddToPlaylistDialog extends StatelessWidget {
                   onTap: isInPlaylist
                       ? null
                       : () async {
-                          await tagViewModel.addToPlaylist(
+                          await tagNotifier.addToPlaylist(
                             playlistName,
                             songUnit.id,
                           );
@@ -95,7 +96,7 @@ class AddToPlaylistDialog extends StatelessWidget {
 }
 
 /// Dialog for creating a new playlist and adding a song unit to it
-class CreatePlaylistDialog extends StatefulWidget {
+class CreatePlaylistDialog extends ConsumerStatefulWidget {
 
   const CreatePlaylistDialog({
     required this.songUnit,
@@ -104,10 +105,10 @@ class CreatePlaylistDialog extends StatefulWidget {
   final SongUnit songUnit;
 
   @override
-  State<CreatePlaylistDialog> createState() => _CreatePlaylistDialogState();
+  ConsumerState<CreatePlaylistDialog> createState() => _CreatePlaylistDialogState();
 }
 
-class _CreatePlaylistDialogState extends State<CreatePlaylistDialog> {
+class _CreatePlaylistDialogState extends ConsumerState<CreatePlaylistDialog> {
   final _nameController = TextEditingController();
 
   @override
@@ -118,7 +119,7 @@ class _CreatePlaylistDialogState extends State<CreatePlaylistDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     return AlertDialog(
       title: Text(context.t.playlists.createPlaylist),
@@ -160,7 +161,7 @@ class _CreatePlaylistDialogState extends State<CreatePlaylistDialog> {
 }
 
 /// Dialog for deleting a song unit with optional config file deletion
-class DeleteSongUnitDialog extends StatefulWidget {
+class DeleteSongUnitDialog extends ConsumerStatefulWidget {
 
   const DeleteSongUnitDialog({
     required this.songUnit,
@@ -169,15 +170,15 @@ class DeleteSongUnitDialog extends StatefulWidget {
   final SongUnit songUnit;
 
   @override
-  State<DeleteSongUnitDialog> createState() => _DeleteSongUnitDialogState();
+  ConsumerState<DeleteSongUnitDialog> createState() => _DeleteSongUnitDialogState();
 }
 
-class _DeleteSongUnitDialogState extends State<DeleteSongUnitDialog> {
+class _DeleteSongUnitDialogState extends ConsumerState<DeleteSongUnitDialog> {
   bool _deleteConfigFile = false;
 
   @override
   Widget build(BuildContext context) {
-    final viewModel = context.read<LibraryViewModel>();
+    final viewModel = ref.read(libraryViewModelProvider.notifier);
 
     return AlertDialog(
       title: Text(context.t.library.deleteSongUnit),
@@ -216,12 +217,12 @@ class _DeleteSongUnitDialogState extends State<DeleteSongUnitDialog> {
 
             if (_deleteConfigFile) {
               // Delete with config file - no undo support for this
-              final settingsViewModel = context.read<SettingsViewModel>();
+              final settingsViewModel = ref.read(settingsViewModelProvider.notifier);
               final success = await viewModel.deleteSongUnitWithConfig(
                 id: widget.songUnit.id,
                 deleteConfigFile: true,
                 currentMode: settingsViewModel.configMode,
-                libraryLocations: settingsViewModel.settings.libraryLocations,
+                libraryLocations: settingsViewModel.settings?.libraryLocations ?? [],
               );
 
               if (context.mounted) {

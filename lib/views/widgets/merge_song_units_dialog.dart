@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../i18n/translations.g.dart';
@@ -10,17 +10,17 @@ import '../../models/source.dart';
 import '../../models/source_collection.dart';
 import '../../models/source_origin.dart';
 import '../../viewmodels/tag_view_model.dart';
-class MergeSongUnitsDialog extends StatefulWidget {
+class MergeSongUnitsDialog extends ConsumerStatefulWidget {
   const MergeSongUnitsDialog({super.key, required this.songUnits, required this.onMerge});
   final List<SongUnit> songUnits;
   final Future<void> Function(SongUnit mergedSongUnit, bool deleteOriginals)
   onMerge;
 
   @override
-  State<MergeSongUnitsDialog> createState() => MergeSongUnitsDialogState();
+  ConsumerState<MergeSongUnitsDialog> createState() => MergeSongUnitsDialogState();
 }
 
-class MergeSongUnitsDialogState extends State<MergeSongUnitsDialog> {
+class MergeSongUnitsDialogState extends ConsumerState<MergeSongUnitsDialog> {
   // Selected metadata field values (index into unique values list)
   int _selectedTitleIndex = 0;
   int _selectedArtistsIndex = 0;
@@ -595,7 +595,7 @@ class MergeSongUnitsDialogState extends State<MergeSongUnitsDialog> {
 
   Widget _buildTagsSection(BuildContext context) {
     final theme = Theme.of(context);
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.watch(tagViewModelProvider);
 
     // Build a map of tag ID to tag for quick lookup
     final tagMap = {for (final t in tagViewModel.allTags) t.id: t};

@@ -1,26 +1,24 @@
-import 'package:json_annotation/json_annotation.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'source.dart';
 
+part 'source_collection.freezed.dart';
 part 'source_collection.g.dart';
 
 /// Collection of sources for a Song Unit
-@JsonSerializable(explicitToJson: true)
-class SourceCollection {
-  const SourceCollection({
-    this.displaySources = const [],
-    this.audioSources = const [],
-    this.accompanimentSources = const [],
-    this.hoverSources = const [],
-  });
+@freezed
+abstract class SourceCollection with _$SourceCollection {
+
+  @JsonSerializable(explicitToJson: true)
+  const factory SourceCollection({
+    @Default([]) List<DisplaySource> displaySources,
+    @Default([]) List<AudioSource> audioSources,
+    @Default([]) List<AccompanimentSource> accompanimentSources,
+    @Default([]) List<HoverSource> hoverSources,
+  }) = _SourceCollection;
+  const SourceCollection._();
 
   factory SourceCollection.fromJson(Map<String, dynamic> json) =>
       _$SourceCollectionFromJson(json);
-  final List<DisplaySource> displaySources;
-  final List<AudioSource> audioSources;
-  final List<AccompanimentSource> accompanimentSources;
-  final List<HoverSource> hoverSources;
-
-  Map<String, dynamic> toJson() => _$SourceCollectionToJson(this);
 
   /// Get the active source of a given type based on priority
   /// Returns the source with the lowest priority number (highest priority)
@@ -58,45 +56,6 @@ class SourceCollection {
       ...accompanimentSources,
       ...hoverSources,
     ];
-  }
-
-  SourceCollection copyWith({
-    List<DisplaySource>? displaySources,
-    List<AudioSource>? audioSources,
-    List<AccompanimentSource>? accompanimentSources,
-    List<HoverSource>? hoverSources,
-  }) {
-    return SourceCollection(
-      displaySources: displaySources ?? this.displaySources,
-      audioSources: audioSources ?? this.audioSources,
-      accompanimentSources: accompanimentSources ?? this.accompanimentSources,
-      hoverSources: hoverSources ?? this.hoverSources,
-    );
-  }
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SourceCollection &&
-          runtimeType == other.runtimeType &&
-          _listEquals(displaySources, other.displaySources) &&
-          _listEquals(audioSources, other.audioSources) &&
-          _listEquals(accompanimentSources, other.accompanimentSources) &&
-          _listEquals(hoverSources, other.hoverSources);
-
-  @override
-  int get hashCode =>
-      displaySources.hashCode ^
-      audioSources.hashCode ^
-      accompanimentSources.hashCode ^
-      hoverSources.hashCode;
-
-  bool _listEquals<T>(List<T> a, List<T> b) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (a[i] != b[i]) return false;
-    }
-    return true;
   }
 }
 

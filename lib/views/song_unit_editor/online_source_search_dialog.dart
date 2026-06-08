@@ -14,7 +14,7 @@ class OnlineSourceSearchDialog extends StatefulWidget {
     required this.onSourceSelected,
   });
 
-  final SearchViewModel searchViewModel;
+  final SearchNotifier searchViewModel;
   final List<OnlineProviderConfig> providers;
   final void Function(OnlineSourceResult result, SourceType sourceType)
       onSourceSelected;
@@ -62,7 +62,7 @@ class _OnlineSourceSearchDialogState extends State<OnlineSourceSearchDialog> {
 
       if (mounted) {
         setState(() {
-          _results = widget.searchViewModel.sourceResults;
+          _results = widget.searchViewModel.state.sourceResults;
           _isSearching = false;
         });
       }

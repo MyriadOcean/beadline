@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../i18n/translations.g.dart';
 
 import '../models/display_mode.dart';
@@ -18,66 +19,62 @@ import 'widgets/cached_thumbnail.dart';
 
 /// Player control panel widget
 /// Requirements: 12.2, 13.1
-class PlayerControlPanel extends StatelessWidget {
+class PlayerControlPanel extends ConsumerWidget {
   const PlayerControlPanel({
     super.key,
-    required this.viewModel,
     this.isHorizontal = false,
     this.onSongInfoTap,
   });
-  final PlayerViewModel viewModel;
   final bool isHorizontal;
   /// Called when the user taps the song info area (title/artist/thumbnail).
   final VoidCallback? onSongInfoTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     if (isHorizontal) {
-      return _buildHorizontalLayout(context);
+      return _buildHorizontalLayout(context, ref);
     }
-    return _buildVerticalLayout(context);
+    return _buildVerticalLayout(context, ref);
   }
 
   /// Horizontal layout for bottom bar
-  Widget _buildHorizontalLayout(BuildContext context) {
+  Widget _buildHorizontalLayout(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
     final isMobile = MediaQuery.of(context).size.width < 600;
 
     if (isMobile) {
-      return _buildMobileLayout(context);
+      return _buildMobileLayout(context, ref);
     }
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: Row(
         children: [
-          // Song info (left)
           Expanded(flex: 2, child: _TappableSongInfo(
-            enabled: viewModel.currentSongUnit != null,
+            enabled: vm.currentSongUnit != null,
             onTap: onSongInfoTap,
-            child: _buildCompactSongInfo(context),
+            child: _buildCompactSongInfo(context, ref),
           )),
-          // Main controls (center)
           Expanded(
             flex: 3,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildMainControls(context),
-                _buildCompactProgressBar(context),
+                _buildMainControls(context, ref),
+                _buildCompactProgressBar(context, ref),
               ],
             ),
           ),
-          // Secondary controls (right)
           Expanded(
             flex: 2,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                _buildSourceSelectionButton(context),
-                _buildDisplayModeButton(context),
-                _buildAudioModeButton(context),
-                _buildPlaybackModeButton(context),
-                _buildLyricsModeButton(context),
+                _buildSourceSelectionButton(context, ref),
+                _buildDisplayModeButton(context, ref),
+                _buildAudioModeButton(context, ref),
+                _buildPlaybackModeButton(context, ref),
+                _buildLyricsModeButton(context, ref),
                 _buildFullscreenButton(context),
               ],
             ),
@@ -88,21 +85,19 @@ class PlayerControlPanel extends StatelessWidget {
   }
 
   /// Mobile-optimized layout
-  Widget _buildMobileLayout(BuildContext context) {
-    final tagViewModel = context.read<TagViewModel>();
+  Widget _buildMobileLayout(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Progress bar at top
-          _buildCompactProgressBar(context),
+          _buildCompactProgressBar(context, ref),
           const SizedBox(height: 4),
-          // Controls row
           Row(
             children: [
-              // Previous button
               IconButton(
                 icon: const Icon(Icons.skip_previous),
                 onPressed: tagViewModel.hasPrevious
@@ -110,7 +105,7 @@ class PlayerControlPanel extends StatelessWidget {
                         await tagViewModel.previous();
                         final songUnit = tagViewModel.currentSongUnit;
                         if (songUnit != null) {
-                          await viewModel.play(songUnit);
+                          await vm.play(songUnit);
                         }
                       }
                     : null,
@@ -118,21 +113,19 @@ class PlayerControlPanel extends StatelessWidget {
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
               ),
-              // Play/Pause button
               IconButton(
                 icon: Icon(
-                  viewModel.status == PlaybackStatus.playing
+                  vm.status == PlaybackStatus.playing
                       ? Icons.pause_circle_filled
                       : Icons.play_circle_filled,
                 ),
-                onPressed: () => viewModel.togglePlayPause(
+                onPressed: () => vm.togglePlayPause(
                   songUnit: tagViewModel.currentSongUnit,
                 ),
                 iconSize: 48,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
               ),
-              // Next button
               IconButton(
                 icon: const Icon(Icons.skip_next),
                 onPressed: tagViewModel.hasNext
@@ -140,7 +133,7 @@ class PlayerControlPanel extends StatelessWidget {
                         await tagViewModel.next();
                         final songUnit = tagViewModel.currentSongUnit;
                         if (songUnit != null) {
-                          await viewModel.play(songUnit);
+                          await vm.play(songUnit);
                         }
                       }
                     : null,
@@ -149,18 +142,16 @@ class PlayerControlPanel extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
               ),
               const SizedBox(width: 8),
-              // Song info
               Expanded(child: _TappableSongInfo(
-                enabled: viewModel.currentSongUnit != null,
+                enabled: vm.currentSongUnit != null,
                 onTap: onSongInfoTap,
-                child: _buildMobileSongInfo(context),
+                child: _buildMobileSongInfo(context, ref),
               )),
-              // More options button
               PopupMenuButton<String>(
                 icon: const Icon(Icons.more_vert),
                 iconSize: 20,
                 padding: EdgeInsets.zero,
-                onSelected: (value) => _handleMobileMenuAction(context, value),
+                onSelected: (value) => _handleMobileMenuAction(context, ref, value),
                 itemBuilder: (context) => [
                   PopupMenuItem(
                     value: 'source',
@@ -216,8 +207,9 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildMobileSongInfo(BuildContext context) {
-    final songUnit = viewModel.currentSongUnit;
+  Widget _buildMobileSongInfo(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final songUnit = vm.currentSongUnit;
     final theme = Theme.of(context);
 
     if (songUnit == null) {
@@ -253,24 +245,25 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  void _handleMobileMenuAction(BuildContext context, String action) {
-    final songUnit = viewModel.currentSongUnit;
-    final settingsVM = context.read<SettingsViewModel>();
+  void _handleMobileMenuAction(BuildContext context, WidgetRef ref, String action) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final songUnit = vm.currentSongUnit;
+    final settingsVM = ref.read(settingsViewModelProvider.notifier);
 
     switch (action) {
       case 'source':
         if (songUnit != null) {
-          _showSourceSelectionDialog(context, songUnit);
+          _showSourceSelectionDialog(context, vm, songUnit);
         }
         break;
       case 'display':
         _showDisplayModeMenu(context, settingsVM);
         break;
       case 'audio':
-        _showAudioModeMenu(context);
+        _showAudioModeMenu(context, ref);
         break;
       case 'playback':
-        _showPlaybackModeMenu(context);
+        _showPlaybackModeMenu(context, ref);
         break;
       case 'lyrics':
         _showLyricsModeMenu(context, settingsVM);
@@ -280,7 +273,7 @@ class PlayerControlPanel extends StatelessWidget {
 
   void _showDisplayModeMenu(
     BuildContext context,
-    SettingsViewModel settingsVM,
+    SettingsNotifier settingsVM,
   ) {
     showDialog(
       context: context,
@@ -303,7 +296,8 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  void _showAudioModeMenu(BuildContext context) {
+  void _showAudioModeMenu(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
@@ -312,14 +306,14 @@ class PlayerControlPanel extends StatelessWidget {
           ListTile(
             title: Text(context.t.player.audioMode.original),
             onTap: () {
-              viewModel.switchToOriginal();
+              vm.switchToOriginal();
               Navigator.pop(context);
             },
           ),
           ListTile(
             title: Text(context.t.player.audioMode.accompaniment),
             onTap: () {
-              viewModel.switchToAccompaniment();
+              vm.switchToAccompaniment();
               Navigator.pop(context);
             },
           ),
@@ -328,8 +322,8 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  void _showPlaybackModeMenu(BuildContext context) {
-    final tagVM = context.read<TagViewModel>();
+  void _showPlaybackModeMenu(BuildContext context, WidgetRef ref) {
+    final tagVM = ref.read(tagViewModelProvider.notifier);
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
@@ -351,13 +345,12 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  void _showLyricsModeMenu(BuildContext context, SettingsViewModel settingsVM) {
+  void _showLyricsModeMenu(BuildContext context, SettingsNotifier settingsVM) {
     showDialog(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(context.t.player.lyricsMode.label),
         children: LyricsMode.values.map((mode) {
-          // Skip floating mode in KTV mode
           if (settingsVM.ktvMode && mode == LyricsMode.floating) {
             return const SizedBox.shrink();
           }
@@ -417,7 +410,7 @@ class PlayerControlPanel extends StatelessWidget {
   }
 
   /// Vertical layout for side panel
-  Widget _buildVerticalLayout(BuildContext context) {
+  Widget _buildVerticalLayout(BuildContext context, WidgetRef ref) {
     return Card(
       margin: const EdgeInsets.all(8),
       child: Padding(
@@ -425,24 +418,25 @@ class PlayerControlPanel extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildSongInfo(context),
+            _buildSongInfo(context, ref),
             const SizedBox(height: 16),
-            _buildProgressBar(context),
+            _buildProgressBar(context, ref),
             const SizedBox(height: 16),
-            _buildMainControls(context),
+            _buildMainControls(context, ref),
             const SizedBox(height: 8),
-            _buildSecondaryControls(context),
+            _buildSecondaryControls(context, ref),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildCompactSongInfo(BuildContext context) {
-    final songUnit = viewModel.currentSongUnit;
+  Widget _buildCompactSongInfo(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final songUnit = vm.currentSongUnit;
     final theme = Theme.of(context);
-    final error = viewModel.error;
-    final hasError = viewModel.status == PlaybackStatus.error;
+    final error = vm.error;
+    final hasError = vm.status == PlaybackStatus.error;
 
     if (songUnit == null) {
       return Text(
@@ -455,7 +449,6 @@ class PlayerControlPanel extends StatelessWidget {
 
     return Row(
       children: [
-        // Album art/thumbnail using cached thumbnail
         CachedThumbnail(
           metadata: songUnit.metadata,
           width: 48,
@@ -506,8 +499,9 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildSongInfo(BuildContext context) {
-    final songUnit = viewModel.currentSongUnit;
+  Widget _buildSongInfo(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final songUnit = vm.currentSongUnit;
     final theme = Theme.of(context);
 
     if (songUnit == null) {
@@ -540,35 +534,38 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildCompactProgressBar(BuildContext context) {
-    final roomVM = context.watch<RoomViewModel>();
+  Widget _buildCompactProgressBar(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final roomNotifier = ref.read(roomViewModelProvider.notifier);
     return _SeekSlider(
-      viewModel: viewModel,
+      notifier: vm,
       trackHeight: 3,
       thumbRadius: 5,
       compact: true,
-      canSeek: roomVM.canSeek,
+      canSeek: roomNotifier.canSeek,
     );
   }
 
-  Widget _buildProgressBar(BuildContext context) {
-    final roomVM = context.watch<RoomViewModel>();
+  Widget _buildProgressBar(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final roomNotifier = ref.read(roomViewModelProvider.notifier);
     return _SeekSlider(
-      viewModel: viewModel,
+      notifier: vm,
       trackHeight: 4,
       thumbRadius: 6,
       compact: false,
-      canSeek: roomVM.canSeek,
+      canSeek: roomNotifier.canSeek,
     );
   }
 
-  Widget _buildMainControls(BuildContext context) {
-    final isPlaying = viewModel.isPlaying;
-    final isLoading = viewModel.isLoading;
-    final tagViewModel = context.read<TagViewModel>();
-    final roomVM = context.watch<RoomViewModel>();
-    final canControl = roomVM.canControlPlayback;
-    final canSkip = roomVM.canSkip;
+  Widget _buildMainControls(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final isPlaying = vm.isPlaying;
+    final isLoading = vm.isLoading;
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
+    final roomNotifier = ref.read(roomViewModelProvider.notifier);
+    final canControl = roomNotifier.canControlPlayback;
+    final canSkip = roomNotifier.canSkip;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -581,7 +578,7 @@ class PlayerControlPanel extends StatelessWidget {
                   await tagViewModel.previous();
                   final songUnit = tagViewModel.currentSongUnit;
                   if (songUnit != null) {
-                    await viewModel.play(songUnit);
+                    await vm.play(songUnit);
                   }
                 }
               : null,
@@ -599,7 +596,7 @@ class PlayerControlPanel extends StatelessWidget {
           iconSize: isHorizontal ? 36 : 48,
           onPressed: isLoading || !canControl
               ? null
-              : () => viewModel.togglePlayPause(
+              : () => vm.togglePlayPause(
                   songUnit: tagViewModel.currentSongUnit,
                 ),
           tooltip: canControl
@@ -615,7 +612,7 @@ class PlayerControlPanel extends StatelessWidget {
                   await tagViewModel.next();
                   final songUnit = tagViewModel.currentSongUnit;
                   if (songUnit != null) {
-                    await viewModel.play(songUnit);
+                    await vm.play(songUnit);
                   }
                 }
               : null,
@@ -625,28 +622,27 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildSecondaryControls(BuildContext context) {
+  Widget _buildSecondaryControls(BuildContext context, WidgetRef ref) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
-        _buildSourceSelectionButton(context),
-        _buildDisplayModeButton(context),
-        _buildAudioModeButton(context),
-        _buildPlaybackModeButton(context),
-        _buildLyricsModeButton(context),
+        _buildSourceSelectionButton(context, ref),
+        _buildDisplayModeButton(context, ref),
+        _buildAudioModeButton(context, ref),
+        _buildPlaybackModeButton(context, ref),
+        _buildLyricsModeButton(context, ref),
         _buildFullscreenButton(context),
       ],
     );
   }
 
-  /// Build source selection button for switching between multiple sources
-  Widget _buildSourceSelectionButton(BuildContext context) {
-    final songUnit = viewModel.currentSongUnit;
+  Widget _buildSourceSelectionButton(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final songUnit = vm.currentSongUnit;
     if (songUnit == null) {
       return const SizedBox.shrink();
     }
 
-    // Check if there are multiple sources of any type
     final hasMultipleAudio = songUnit.sources.audioSources.length > 1;
     final hasMultipleAccompaniment =
         songUnit.sources.accompanimentSources.length > 1;
@@ -665,22 +661,22 @@ class PlayerControlPanel extends StatelessWidget {
 
     return IconButton(
       icon: const Icon(Icons.tune),
-      onPressed: () => _showSourceSelectionDialog(context, songUnit),
+      onPressed: () => _showSourceSelectionDialog(context, vm, songUnit),
       tooltip: context.t.player.selectSources,
     );
   }
 
-  /// Build display mode button for controlling display behavior
-  Widget _buildDisplayModeButton(BuildContext context) {
-    final settingsViewModel = context.watch<SettingsViewModel>();
-    final currentMode = settingsViewModel.displayMode;
+  Widget _buildDisplayModeButton(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
+    final currentMode = settingsNotifier.displayMode;
 
     return PopupMenuButton<DisplayMode>(
       icon: Icon(_getDisplayModeIcon(currentMode)),
       tooltip: '${context.t.player.displayMode.label}: ${_getDisplayModeName(context, currentMode)}',
       onSelected: (mode) {
-        settingsViewModel.setDisplayMode(mode);
-        viewModel.setDisplayMode(mode);
+        settingsNotifier.setDisplayMode(mode);
+        vm.setDisplayMode(mode);
       },
       itemBuilder: (context) => [
         PopupMenuItem(
@@ -757,25 +753,25 @@ class PlayerControlPanel extends StatelessWidget {
     }
   }
 
-  /// Show dialog for selecting active sources
-  void _showSourceSelectionDialog(BuildContext context, dynamic songUnit) {
+  void _showSourceSelectionDialog(BuildContext context, PlayerNotifier vm, dynamic songUnit) {
     showDialog(
       context: context,
       builder: (dialogContext) => _SourceSelectionDialog(
         songUnit: songUnit,
-        playerViewModel: viewModel,
+        playerNotifier: vm,
       ),
     );
   }
 
-  Widget _buildAudioModeButton(BuildContext context) {
-    final audioMode = viewModel.audioMode;
+  Widget _buildAudioModeButton(BuildContext context, WidgetRef ref) {
+    final vm = ref.read(playerViewModelProvider.notifier);
+    final audioMode = vm.audioMode;
     final isOriginal = audioMode == AudioMode.original;
 
     if (isHorizontal) {
       return IconButton(
         icon: Icon(isOriginal ? Icons.music_note : Icons.mic),
-        onPressed: viewModel.toggleAudioMode,
+        onPressed: vm.toggleAudioMode,
         tooltip: isOriginal ? context.t.player.audioMode.original : context.t.player.audioMode.accompaniment,
         color: isOriginal
             ? Theme.of(context).colorScheme.primary
@@ -786,7 +782,7 @@ class PlayerControlPanel extends StatelessWidget {
     return TextButton.icon(
       icon: Icon(isOriginal ? Icons.music_note : Icons.mic),
       label: Text(isOriginal ? context.t.player.audioMode.original : context.t.player.audioMode.accompaniment),
-      onPressed: viewModel.toggleAudioMode,
+      onPressed: vm.toggleAudioMode,
       style: TextButton.styleFrom(
         foregroundColor: isOriginal
             ? Theme.of(context).colorScheme.primary
@@ -795,14 +791,15 @@ class PlayerControlPanel extends StatelessWidget {
     );
   }
 
-  Widget _buildPlaybackModeButton(BuildContext context) {
-    final tagViewModel = context.watch<TagViewModel>();
-    final currentMode = tagViewModel.playbackMode;
+  Widget _buildPlaybackModeButton(BuildContext context, WidgetRef ref) {
+    final tagVM = ref.watch(tagViewModelProvider);
+    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+    final currentMode = tagVM.playbackMode;
 
     return PopupMenuButton<PlaybackMode>(
       icon: Icon(_getPlaybackModeIcon(currentMode)),
       tooltip: '${context.t.player.playbackMode.label}: ${_getPlaybackModeName(context, currentMode)}',
-      onSelected: tagViewModel.setPlaybackMode,
+      onSelected: tagNotifier.setPlaybackMode,
       itemBuilder: (context) => [
         PopupMenuItem(
           value: PlaybackMode.sequential,
@@ -817,15 +814,15 @@ class PlayerControlPanel extends StatelessWidget {
         ),
         PopupMenuItem(
           value: PlaybackMode.repeatAll,
-          enabled: !tagViewModel.removeAfterPlay,
+          enabled: !tagNotifier.removeAfterPlay,
           child: ListTile(
             leading: Icon(
               Icons.repeat,
-              color: tagViewModel.removeAfterPlay ? Colors.grey : null,
+              color: tagNotifier.removeAfterPlay ? Colors.grey : null,
             ),
             title: Text(
               context.t.player.playbackMode.repeatAll,
-              style: tagViewModel.removeAfterPlay
+              style: tagNotifier.removeAfterPlay
                   ? const TextStyle(color: Colors.grey)
                   : null,
             ),
@@ -837,15 +834,15 @@ class PlayerControlPanel extends StatelessWidget {
         ),
         PopupMenuItem(
           value: PlaybackMode.repeatOne,
-          enabled: !tagViewModel.removeAfterPlay,
+          enabled: !tagNotifier.removeAfterPlay,
           child: ListTile(
             leading: Icon(
               Icons.repeat_one,
-              color: tagViewModel.removeAfterPlay ? Colors.grey : null,
+              color: tagNotifier.removeAfterPlay ? Colors.grey : null,
             ),
             title: Text(
               context.t.player.playbackMode.repeatOne,
-              style: tagViewModel.removeAfterPlay
+              style: tagNotifier.removeAfterPlay
                   ? const TextStyle(color: Colors.grey)
                   : null,
             ),
@@ -896,10 +893,10 @@ class PlayerControlPanel extends StatelessWidget {
     }
   }
 
-  Widget _buildLyricsModeButton(BuildContext context) {
-    final settingsViewModel = context.watch<SettingsViewModel>();
-    final currentMode = settingsViewModel.lyricsMode;
-    final isKtvMode = settingsViewModel.ktvMode;
+  Widget _buildLyricsModeButton(BuildContext context, WidgetRef ref) {
+    final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
+    final currentMode = settingsNotifier.lyricsMode;
+    final isKtvMode = settingsNotifier.ktvMode;
 
     return PopupMenuButton<LyricsMode>(
       icon: Icon(
@@ -909,7 +906,7 @@ class PlayerControlPanel extends StatelessWidget {
             : null,
       ),
       tooltip: '${context.t.player.lyricsMode.label}: ${currentMode.name}',
-      onSelected: settingsViewModel.setLyricsMode,
+      onSelected: settingsNotifier.setLyricsMode,
       itemBuilder: (context) => [
         PopupMenuItem(
           value: LyricsMode.off,
@@ -1003,14 +1000,14 @@ class PlayerControlPanel extends StatelessWidget {
 /// While dragging, it shows the dragged position locally without calling seekTo.
 class _SeekSlider extends StatefulWidget {
   const _SeekSlider({
-    required this.viewModel,
+    required this.notifier,
     required this.trackHeight,
     required this.thumbRadius,
     required this.compact,
     this.canSeek = true,
   });
 
-  final PlayerViewModel viewModel;
+  final PlayerNotifier notifier;
   final double trackHeight;
   final double thumbRadius;
   final bool compact;
@@ -1021,12 +1018,11 @@ class _SeekSlider extends StatefulWidget {
 }
 
 class _SeekSliderState extends State<_SeekSlider> {
-  /// Non-null while the user is dragging the thumb.
   double? _dragValue;
 
   double _progress() {
-    final d = widget.viewModel.duration;
-    final p = widget.viewModel.position;
+    final d = widget.notifier.duration;
+    final p = widget.notifier.position;
     return d.inMilliseconds > 0
         ? (p.inMilliseconds / d.inMilliseconds).clamp(0.0, 1.0)
         : 0.0;
@@ -1041,14 +1037,14 @@ class _SeekSliderState extends State<_SeekSlider> {
   Duration _positionFromValue(double value) {
     return Duration(
       milliseconds:
-          (value * widget.viewModel.duration.inMilliseconds).round(),
+          (value * widget.notifier.duration.inMilliseconds).round(),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final position = widget.viewModel.position;
-    final duration = widget.viewModel.duration;
+    final position = widget.notifier.position;
+    final duration = widget.notifier.duration;
     final displayValue = _dragValue ?? _progress();
     final canSeek = widget.canSeek;
 
@@ -1069,7 +1065,7 @@ class _SeekSliderState extends State<_SeekSlider> {
         onChangeEnd: canSeek
             ? (value) {
                 setState(() => _dragValue = null);
-                widget.viewModel.seekTo(_positionFromValue(value));
+                widget.notifier.seekTo(_positionFromValue(value));
               }
             : null,
       ),
@@ -1170,10 +1166,10 @@ enum PlaybackMode { sequential, repeatAll, repeatOne, random }
 class _SourceSelectionDialog extends StatefulWidget {
   const _SourceSelectionDialog({
     required this.songUnit,
-    required this.playerViewModel,
+    required this.playerNotifier,
   });
   final SongUnit songUnit;
-  final PlayerViewModel playerViewModel;
+  final PlayerNotifier playerNotifier;
 
   @override
   State<_SourceSelectionDialog> createState() => _SourceSelectionDialogState();
@@ -1217,7 +1213,6 @@ class _SourceSelectionDialogState extends State<_SourceSelectionDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Audio sources
               if (sources.audioSources.length > 1) ...[
                 Text(context.t.player.audio, style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
@@ -1232,7 +1227,6 @@ class _SourceSelectionDialogState extends State<_SourceSelectionDialog> {
                 const Divider(),
               ],
 
-              // Accompaniment sources
               if (sources.accompanimentSources.length > 1) ...[
                 Text(context.t.player.audioMode.accompaniment, style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
@@ -1249,7 +1243,6 @@ class _SourceSelectionDialogState extends State<_SourceSelectionDialog> {
                 const Divider(),
               ],
 
-              // Lyrics sources
               if (sources.hoverSources.length > 1) ...[
                 Text(context.t.player.lyrics, style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
@@ -1265,7 +1258,6 @@ class _SourceSelectionDialogState extends State<_SourceSelectionDialog> {
                 const Divider(),
               ],
 
-              // Display sources
               if (sources.displaySources.length > 1) ...[
                 Text(context.t.player.display, style: theme.textTheme.titleSmall),
                 const SizedBox(height: 8),
@@ -1306,7 +1298,6 @@ class _SourceSelectionDialogState extends State<_SourceSelectionDialog> {
     final origin = source.origin;
     var originPath = '';
 
-    // Get source name from origin
     if (origin is LocalFileOrigin) {
       originPath = origin.path.split('/').last.split('\\').last;
     } else if (origin is UrlOrigin) {
@@ -1315,10 +1306,8 @@ class _SourceSelectionDialogState extends State<_SourceSelectionDialog> {
       originPath = '${origin.provider}: ${origin.resourceId}';
     }
 
-    // Use display name if available, otherwise use origin path
     final displayName = source.displayName ?? originPath;
 
-    // Add offset info if applicable
     Duration? offset;
     if (showOffset) {
       if (source is DisplaySource) {
@@ -1379,8 +1368,7 @@ class _SourceSelectionDialogState extends State<_SourceSelectionDialog> {
   }
 
   void _applySelection() {
-    // Update the song unit preferences and notify the player
-    widget.playerViewModel.updateSourceSelection(
+    widget.playerNotifier.updateSourceSelection(
       audioSourceId: _selectedAudioId,
       accompanimentSourceId: _selectedAccompanimentId,
       hoverSourceId: _selectedLyricsId,

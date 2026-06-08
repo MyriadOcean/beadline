@@ -1,5 +1,6 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../core/providers.dart';
 import '../models/remote_song_unit.dart';
 import '../models/sharing_permissions.dart';
 import '../models/sharing_session.dart';
@@ -10,39 +11,41 @@ import '../services/sharing_discovery_service.dart';
 import '../services/sharing_server.dart';
 import '../services/sharing_settings_manager.dart';
 
-/// ViewModel for the sharing feature.
-///
-/// Exposes server state, client state, shared queue state, and sync mode
-/// to the UI layer.
-class SharingViewModel extends ChangeNotifier {
-  SharingViewModel({
-    required SharingServer server,
-    required SharingClient client,
-    required SharedQueueManager sharedQueueManager,
-    required PlaybackSyncManager syncManager,
-    required SharingSettingsManager settingsManager,
-    required SharingDiscoveryService discoveryService,
-  })  : _server = server,
-        _client = client,
-        _sharedQueueManager = sharedQueueManager,
-        _syncManager = syncManager,
-        _settingsManager = settingsManager,
-        _discoveryService = discoveryService {
+class SharingState {
+  const SharingState({this.version = 0});
+  final int version;
+  SharingState bump() => SharingState(version: version + 1);
+}
+
+class SharingNotifier extends Notifier<SharingState> {
+  late final SharingServer _server;
+  late final SharingClient _client;
+  late final SharedQueueManager _sharedQueueManager;
+  late final PlaybackSyncManager _syncManager;
+  late final SharingSettingsManager _settingsManager;
+  late final SharingDiscoveryService _discoveryService;
+
+  @override
+  SharingState build() {
+    _server = ref.watch(sharingServerProvider);
+    _client = ref.watch(sharingClientProvider);
+    _sharedQueueManager = ref.watch(sharedQueueManagerProvider);
+    _syncManager = ref.watch(playbackSyncManagerProvider);
+    _settingsManager = ref.watch(sharingSettingsManagerProvider);
+    _discoveryService = ref.watch(sharingDiscoveryServiceProvider);
+
     _client.connectionState.addListener(_onClientStateChanged);
     _client.remoteCatalog.addListener(_onClientStateChanged);
+    ref.onDispose(() {
+      _client.connectionState.removeListener(_onClientStateChanged);
+      _client.remoteCatalog.removeListener(_onClientStateChanged);
+    });
+    return const SharingState();
   }
 
-  void _onClientStateChanged() => notifyListeners();
-
-  final SharingServer _server;
-  final SharingClient _client;
-  final SharedQueueManager _sharedQueueManager;
-  final PlaybackSyncManager _syncManager;
-  final SharingSettingsManager _settingsManager;
-  final SharingDiscoveryService _discoveryService;
+  void _onClientStateChanged() => state = state.bump();
 
   // ---- Server state ----
-
   bool get isServerRunning => _server.isRunning;
   String? get beadlineUrl => _server.beadlineUrl;
   List<SharingSession> get activeSessions => _server.activeSessions;
@@ -50,16 +53,15 @@ class SharingViewModel extends ChangeNotifier {
   Future<void> startSharing() async {
     final port = await _settingsManager.port;
     await _server.start(port: port);
-    notifyListeners();
+    state = state.bump();
   }
 
   Future<void> stopSharing() async {
     await _server.stop();
-    notifyListeners();
+    state = state.bump();
   }
 
   // ---- Client state ----
-
   ConnectionState? get connectionState => _client.connectionState.value;
   List<RemoteSongUnit> get remoteCatalog => _client.remoteCatalog.value;
   String? get connectedServerUrl => _client.connectedServerUrl;
@@ -69,35 +71,33 @@ class SharingViewModel extends ChangeNotifier {
       await _client.disconnect();
     }
     await _client.connect(beadlineUrl);
-    notifyListeners();
+    state = state.bump();
   }
 
   Future<void> disconnect() async {
     await _client.disconnect();
-    notifyListeners();
+    state = state.bump();
   }
 
   // ---- Shared queue state ----
-
   SharedQueueState get sharedQueueState => _sharedQueueManager.state.value;
 
   Future<void> addToSharedQueue(String songUnitId, String addedByUserId) async {
     await _sharedQueueManager.addToQueue(songUnitId, addedByUserId);
-    notifyListeners();
+    state = state.bump();
   }
 
   Future<void> removeFromSharedQueue(String entryId) async {
     await _sharedQueueManager.removeFromQueue(entryId);
-    notifyListeners();
+    state = state.bump();
   }
 
   Future<void> reorderSharedQueue(List<String> entryIds) async {
     await _sharedQueueManager.reorder(entryIds);
-    notifyListeners();
+    state = state.bump();
   }
 
   // ---- Sync mode ----
-
   SyncMode get currentSyncMode => _syncManager.mode;
   bool get isListenTogether => _syncManager.mode == SyncMode.listenTogether;
   bool get isKtv => _syncManager.mode == SyncMode.ktv;
@@ -105,32 +105,30 @@ class SharingViewModel extends ChangeNotifier {
   Future<void> startListenTogether() async {
     _syncManager.setMode(SyncMode.listenTogether);
     await _server.startListenTogether();
-    notifyListeners();
+    state = state.bump();
   }
 
   Future<void> startKtvSession() async {
     _syncManager.setMode(SyncMode.ktv);
     await _server.startKtvSession();
-    notifyListeners();
+    state = state.bump();
   }
 
   Future<void> endSessionMode() async {
     _syncManager.setMode(SyncMode.none);
     await _server.endSessionMode();
-    notifyListeners();
+    state = state.bump();
   }
 
   // ---- Permissions ----
-
   Future<SharingPermissions> get permissions => _settingsManager.permissions;
 
   Future<void> updateSharingPermissions(SharingPermissions permissions) async {
     await _settingsManager.setPermissions(permissions);
-    notifyListeners();
+    state = state.bump();
   }
 
   // ---- Discovery ----
-
   List<DiscoveredServer> get nearbyServers => _discoveryService.nearbyServers.value;
   bool get isAdvertising => _discoveryService.isAdvertising;
   bool get isDiscovering => _discoveryService.isDiscovering;
@@ -138,7 +136,7 @@ class SharingViewModel extends ChangeNotifier {
   Future<void> connectToDiscoveredServer(DiscoveredServer server) async {
     await connectToServer(server.beadlineUrl);
   }
-
-  // ---- Cleanup ----
-
 }
+
+final sharingViewModelProvider =
+    NotifierProvider<SharingNotifier, SharingState>(SharingNotifier.new);

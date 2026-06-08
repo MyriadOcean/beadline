@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../i18n/translations.g.dart';
 import '../../models/room/room_role.dart';
 import '../../viewmodels/room_view_model.dart';
 
 /// View for managing room participants (host only).
-class ParticipantListView extends StatelessWidget {
+class ParticipantListView extends ConsumerWidget {
   const ParticipantListView({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Consumer<RoomViewModel>(
-      builder: (context, roomVM, child) {
-        final participants = roomVM.activeRoom.participants;
-        final isHost = roomVM.role == RoomRole.host;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final roomVM = ref.watch(roomViewModelProvider);
+    final roomNotifier = ref.read(roomViewModelProvider.notifier);
+        final participants = roomNotifier.activeRoom.participants;
+        final isHost = roomNotifier.role == RoomRole.host;
 
         return Scaffold(
           appBar: AppBar(
@@ -29,7 +29,7 @@ class ParticipantListView extends StatelessWidget {
                       participant: p,
                       isHost: isHost,
                       onPermissionsChanged: (perms) {
-                        roomVM.updateParticipantPermissions(
+                        roomNotifier.updateParticipantPermissions(
                           p.deviceId,
                           perms,
                         );
@@ -38,10 +38,8 @@ class ParticipantListView extends StatelessWidget {
                   }).toList(),
                 ),
         );
-      },
-    );
+    }
   }
-}
 
 class _ParticipantTile extends StatelessWidget {
   const _ParticipantTile({

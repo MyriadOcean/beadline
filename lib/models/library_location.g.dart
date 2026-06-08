@@ -6,8 +6,8 @@ part of 'library_location.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-LibraryLocation _$LibraryLocationFromJson(Map<String, dynamic> json) =>
-    LibraryLocation(
+_LibraryLocation _$LibraryLocationFromJson(Map<String, dynamic> json) =>
+    _LibraryLocation(
       id: json['id'] as String,
       name: json['name'] as String,
       rootPath: json['rootPath'] as String,
@@ -19,7 +19,7 @@ LibraryLocation _$LibraryLocationFromJson(Map<String, dynamic> json) =>
       ),
     );
 
-Map<String, dynamic> _$LibraryLocationToJson(LibraryLocation instance) =>
+Map<String, dynamic> _$LibraryLocationToJson(_LibraryLocation instance) =>
     <String, dynamic>{
       'id': instance.id,
       'name': instance.name,

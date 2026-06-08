@@ -6,8 +6,8 @@ part of 'playback_preferences.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-PlaybackPreferences _$PlaybackPreferencesFromJson(Map<String, dynamic> json) =>
-    PlaybackPreferences(
+_PlaybackPreferences _$PlaybackPreferencesFromJson(Map<String, dynamic> json) =>
+    _PlaybackPreferences(
       preferAccompaniment: json['preferAccompaniment'] as bool? ?? false,
       preferredDisplaySourceId: json['preferredDisplaySourceId'] as String?,
       preferredAudioSourceId: json['preferredAudioSourceId'] as String?,
@@ -17,7 +17,7 @@ PlaybackPreferences _$PlaybackPreferencesFromJson(Map<String, dynamic> json) =>
     );
 
 Map<String, dynamic> _$PlaybackPreferencesToJson(
-  PlaybackPreferences instance,
+  _PlaybackPreferences instance,
 ) => <String, dynamic>{
   'preferAccompaniment': instance.preferAccompaniment,
   'preferredDisplaySourceId': instance.preferredDisplaySourceId,

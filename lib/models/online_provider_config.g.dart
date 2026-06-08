@@ -6,9 +6,9 @@ part of 'online_provider_config.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-OnlineProviderConfig _$OnlineProviderConfigFromJson(
+_OnlineProviderConfig _$OnlineProviderConfigFromJson(
   Map<String, dynamic> json,
-) => OnlineProviderConfig(
+) => _OnlineProviderConfig(
   providerId: json['providerId'] as String,
   displayName: json['displayName'] as String,
   baseUrl: json['baseUrl'] as String,
@@ -23,7 +23,7 @@ OnlineProviderConfig _$OnlineProviderConfigFromJson(
 );
 
 Map<String, dynamic> _$OnlineProviderConfigToJson(
-  OnlineProviderConfig instance,
+  _OnlineProviderConfig instance,
 ) => <String, dynamic>{
   'providerId': instance.providerId,
   'displayName': instance.displayName,
@@ -34,8 +34,8 @@ Map<String, dynamic> _$OnlineProviderConfigToJson(
   'timeout': instance.timeout,
 };
 
-OnlineSourceResult _$OnlineSourceResultFromJson(Map<String, dynamic> json) =>
-    OnlineSourceResult(
+_OnlineSourceResult _$OnlineSourceResultFromJson(Map<String, dynamic> json) =>
+    _OnlineSourceResult(
       id: json['id'] as String,
       title: json['title'] as String,
       platform: json['platform'] as String,
@@ -47,7 +47,7 @@ OnlineSourceResult _$OnlineSourceResultFromJson(Map<String, dynamic> json) =>
       description: json['description'] as String?,
     );
 
-Map<String, dynamic> _$OnlineSourceResultToJson(OnlineSourceResult instance) =>
+Map<String, dynamic> _$OnlineSourceResultToJson(_OnlineSourceResult instance) =>
     <String, dynamic>{
       'id': instance.id,
       'title': instance.title,

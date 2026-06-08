@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
 import '../models/configuration_mode.dart';
@@ -28,14 +28,14 @@ import 'widgets/suggestion_dropdown.dart';
 
 /// Library view widget for managing Song Units
 /// Requirements: 1.1, 1.2, 1.3, 1.4, 1.5
-class LibraryView extends StatefulWidget {
+class LibraryView extends ConsumerStatefulWidget {
   const LibraryView({super.key});
 
   @override
-  State<LibraryView> createState() => _LibraryViewState();
+  ConsumerState<LibraryView> createState() => _LibraryViewState();
 }
 
-class _LibraryViewState extends State<LibraryView> {
+class _LibraryViewState extends ConsumerState<LibraryView> {
   bool _isGridView = false;
   final Set<String> _selectedIds = {};
   bool _isSelectionMode = false;
@@ -64,7 +64,7 @@ class _LibraryViewState extends State<LibraryView> {
         event.logicalKey == LogicalKeyboardKey.escape) {
       if (_showSuggestions) {
         setState(() => _showSuggestions = false);
-        context.read<SearchViewModel>().clearSuggestions();
+        ref.read(searchViewModelProvider.notifier).clearSuggestions();
         return KeyEventResult.handled;
       }
       // If suggestions already hidden, unfocus the field
@@ -80,7 +80,7 @@ class _LibraryViewState extends State<LibraryView> {
 
     // Load library on init
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<LibraryViewModel>().loadAndSync();
+      ref.read(libraryViewModelProvider.notifier).loadAndSync();
       _loadLibraryLocations();
     });
 
@@ -93,13 +93,13 @@ class _LibraryViewState extends State<LibraryView> {
         }
         setState(() => _showSuggestions = true);
         // Trigger suggestions (shows history + all tags when empty)
-        context.read<SearchViewModel>().requestSuggestions();
+        ref.read(searchViewModelProvider.notifier).requestSuggestions();
       } else {
         // Delay hiding so that suggestion tap handlers can fire first
         Future.delayed(const Duration(milliseconds: 200), () {
           if (mounted && !_searchFocusNode.hasFocus) {
             setState(() => _showSuggestions = false);
-            context.read<SearchViewModel>().clearSuggestions();
+            ref.read(searchViewModelProvider.notifier).clearSuggestions();
           }
         });
       }
@@ -107,8 +107,8 @@ class _LibraryViewState extends State<LibraryView> {
 
     // Listen to search changes - update suggestions and trigger rebuild for clear button
     _searchController.addListener(() {
-      // Update suggestions via SearchViewModel
-      context.read<SearchViewModel>().updateQueryText(_searchController.text);
+      // Update suggestions via SearchNotifier
+      ref.read(searchViewModelProvider.notifier).updateQueryText(_searchController.text);
       // Force rebuild so clear button visibility updates
       setState(() {});
     });
@@ -123,8 +123,8 @@ class _LibraryViewState extends State<LibraryView> {
 
   /// Execute search: save to history and apply filter via ViewModel
   Future<void> _executeSearch() async {
-    final searchVM = context.read<SearchViewModel>();
-    final libraryVM = context.read<LibraryViewModel>();
+    final searchVM = ref.read(searchViewModelProvider.notifier);
+    final libraryVM = ref.read(libraryViewModelProvider.notifier);
     final text = _searchController.text;
     if (text.isNotEmpty) {
       searchVM.addToHistory(text);
@@ -153,13 +153,14 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   /// Build clear button using ValueListenableBuilder so it reacts to text changes
-  Widget? _buildClearButton(SearchViewModel searchVM) {
+  Widget? _buildClearButton(SearchState searchVM) {
+    final searchNotifier = ref.read(searchViewModelProvider.notifier);
     if (_searchController.text.isNotEmpty || _searchQuery.isNotEmpty) {
       return IconButton(
         icon: const Icon(Icons.clear),
         onPressed: () {
           _searchController.clear();
-          searchVM.clearSearch();
+          searchNotifier.clearSearch();
           setState(() {
             _searchQuery = '';
             _matchingSearchIds = null;
@@ -172,7 +173,7 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   Future<void> _loadLibraryLocations() async {
-    final locations = await context.read<LibraryViewModel>().loadLibraryLocations();
+    final locations = await ref.read(libraryViewModelProvider.notifier).loadLibraryLocations();
     setState(() {
       _libraryLocations = locations;
     });
@@ -186,23 +187,21 @@ class _LibraryViewState extends State<LibraryView> {
 
   @override
   Widget build(BuildContext context) {
+    final viewModel = ref.watch(libraryViewModelProvider);
+    final sharingVM = ref.watch(sharingViewModelProvider);
     return Scaffold(
       appBar: _buildAppBar(context),
-      body: Consumer2<LibraryViewModel, SharingViewModel>(
-        builder: (context, viewModel, sharingVM, child) {
-          return Stack(
-            children: [
-              LoadingOverlay(
-                isLoading: viewModel.isLoading,
-                message: context.t.library.loading,
-                child: _buildContent(context, viewModel),
-              ),
-              // Progress overlay for import/export
-              if (viewModel.isOperationInProgress)
-                _buildProgressOverlay(context, viewModel),
-            ],
-          );
-        },
+      body: Stack(
+        children: [
+          LoadingOverlay(
+            isLoading: viewModel.isLoading,
+            message: context.t.library.loading,
+            child: _buildContent(context, viewModel),
+          ),
+          // Progress overlay for import/export
+          if (viewModel.isOperationInProgress)
+            _buildProgressOverlay(context, viewModel),
+        ],
       ),
       floatingActionButton: _buildFab(context),
     );
@@ -210,7 +209,7 @@ class _LibraryViewState extends State<LibraryView> {
 
   Widget _buildProgressOverlay(
     BuildContext context,
-    LibraryViewModel viewModel,
+    LibraryState viewModel,
   ) {
     final progress = viewModel.operationProgress;
     return Container(
@@ -248,7 +247,7 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  Widget _buildContent(BuildContext context, LibraryViewModel viewModel) {
+  Widget _buildContent(BuildContext context, LibraryState viewModel) {
     final allItems = _mergeRemoteItems(context, viewModel.libraryItems);
 
     if (viewModel.error != null && allItems.isEmpty) {
@@ -264,7 +263,7 @@ class _LibraryViewState extends State<LibraryView> {
         // Dismiss suggestions when tapping outside the search bar
         if (_showSuggestions) {
           setState(() => _showSuggestions = false);
-          context.read<SearchViewModel>().clearSuggestions();
+          ref.read(searchViewModelProvider.notifier).clearSuggestions();
         }
         _searchFocusNode.unfocus();
       },
@@ -277,8 +276,8 @@ class _LibraryViewState extends State<LibraryView> {
           if (viewModel.error != null)
             ErrorBanner(
               message: viewModel.error!,
-              onDismiss: viewModel.clearError,
-              onRetry: viewModel.refresh,
+              onDismiss: ref.read(libraryViewModelProvider.notifier).clearError,
+              onRetry: ref.read(libraryViewModelProvider.notifier).refresh,
             ),
           // Content
           Expanded(
@@ -294,7 +293,7 @@ class _LibraryViewState extends State<LibraryView> {
   /// Build search bar with suggestion dropdown
   Widget _buildSearchBar(BuildContext context) {
     final theme = Theme.of(context);
-    final searchVM = context.watch<SearchViewModel>();
+    final searchVM = ref.watch(searchViewModelProvider);
     final suggestions = searchVM.suggestions;
 
     return Container(
@@ -349,7 +348,7 @@ class _LibraryViewState extends State<LibraryView> {
                 suggestions: suggestions,
                 onSuggestionSelected: (suggestion) {
                   final isKeySelection = suggestion.insertText.endsWith(':');
-                  final newText = searchVM.acceptSuggestion(suggestion);
+                    final newText = ref.read(searchViewModelProvider.notifier).acceptSuggestion(suggestion);
                   // Update the text field to match the new query text
                   _searchController.text = newText;
                   _searchController.selection = TextSelection.fromPosition(
@@ -372,7 +371,7 @@ class _LibraryViewState extends State<LibraryView> {
                 },
                 onDismiss: () {
                   setState(() => _showSuggestions = false);
-                  searchVM.clearSuggestions();
+                  ref.read(searchViewModelProvider.notifier).clearSuggestions();
                 },
               ),
             ),
@@ -382,7 +381,7 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   AppBar _buildAppBar(BuildContext context) {
-    final viewModel = context.watch<LibraryViewModel>();
+    final viewModel = ref.watch(libraryViewModelProvider);
 
     if (_isSelectionMode) {
       // Check what types are selected
@@ -496,7 +495,7 @@ class _LibraryViewState extends State<LibraryView> {
           onSelected: (value) {
             switch (value) {
               case 'refresh':
-                viewModel.refresh();
+                ref.read(libraryViewModelProvider.notifier).refresh();
                 _loadLibraryLocations();
                 break;
             }
@@ -619,7 +618,7 @@ class _LibraryViewState extends State<LibraryView> {
 
   List<LibraryItem> _mergeRemoteItems(BuildContext context, List<LibraryItem> localItems) {
     try {
-      final sharingVM = context.read<SharingViewModel>();
+      final sharingVM = ref.read(sharingViewModelProvider.notifier);
       if (sharingVM.connectionState != sharing.ConnectionState.connected) return localItems;
       final remoteItems = sharingVM.remoteCatalog.map((remote) {
         final songUnit = SongUnit(
@@ -672,7 +671,7 @@ class _LibraryViewState extends State<LibraryView> {
     return filtered;
   }
 
-  Widget _buildListView(BuildContext context, LibraryViewModel viewModel, List<LibraryItem> allItems) {
+  Widget _buildListView(BuildContext context, LibraryState viewModel, List<LibraryItem> allItems) {
     final filteredItems = _getFilteredLibraryItems(allItems);
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 88),
@@ -708,7 +707,7 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  Widget _buildGridView(BuildContext context, LibraryViewModel viewModel, List<LibraryItem> allItems) {
+  Widget _buildGridView(BuildContext context, LibraryState viewModel, List<LibraryItem> allItems) {
     final filteredItems = _getFilteredLibraryItems(allItems);
     return GridView.builder(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
@@ -787,7 +786,7 @@ class _LibraryViewState extends State<LibraryView> {
     );
   }
 
-  Widget _buildErrorState(BuildContext context, LibraryViewModel viewModel) {
+  Widget _buildErrorState(BuildContext context, LibraryState viewModel) {
     final theme = Theme.of(context);
 
     return Center(
@@ -808,7 +807,7 @@ class _LibraryViewState extends State<LibraryView> {
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () {
-              viewModel
+              ref.read(libraryViewModelProvider.notifier)
                 ..clearError()
                 ..loadAndSync();
             },
@@ -825,11 +824,11 @@ class _LibraryViewState extends State<LibraryView> {
       return const SizedBox.shrink();
     }
 
-    final settingsViewModel = context.watch<SettingsViewModel>();
+    final settingsViewModel = ref.watch(settingsViewModelProvider);
     final isInPlaceMode =
         settingsViewModel.configMode == ConfigurationMode.inPlace;
     final hasLibraryLocations =
-        settingsViewModel.settings.libraryLocations.isNotEmpty;
+        settingsViewModel.settings?.libraryLocations.isNotEmpty ?? false;
 
     // Disable FAB in in-place mode without library locations
     final isDisabled = isInPlaceMode && !hasLibraryLocations;
@@ -877,10 +876,10 @@ class _LibraryViewState extends State<LibraryView> {
     SongUnit songUnit,
     String action,
   ) {
-    final tagViewModel = context.read<TagViewModel>();
-    final playerViewModel = context.read<PlayerViewModel>();
-    final libraryViewModel = context.read<LibraryViewModel>();
-    final roomVM = context.read<RoomViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
+    final playerViewModel = ref.read(playerViewModelProvider.notifier);
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
 
     // Block add-to-queue actions if permission is disabled
     if ((action == 'add_to_queue' || action == 'play') && !roomVM.canAddToQueue) {
@@ -975,7 +974,7 @@ class _LibraryViewState extends State<LibraryView> {
   void _showDeleteDialog(
     BuildContext context,
     SongUnit songUnit,
-    LibraryViewModel viewModel,
+    LibraryNotifier viewModel,
   ) {
     showDialog(
       context: context,
@@ -984,7 +983,7 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   void _deleteSelected() {
-    final libraryViewModel = context.read<LibraryViewModel>();
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
 
     final selectedItems = libraryViewModel.songUnits
         .where((s) => _selectedIds.contains(s.id))
@@ -1016,9 +1015,9 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   void _addSelectedToQueue() async {
-    final tagViewModel = context.read<TagViewModel>();
-    final libraryViewModel = context.read<LibraryViewModel>();
-    final playerViewModel = context.read<PlayerViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
+    final playerViewModel = ref.read(playerViewModelProvider.notifier);
 
     // Get all selected song units (both full and temporary)
     final allSongUnits = libraryViewModel.songUnits
@@ -1043,8 +1042,8 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   void _convertSelectedToSongUnits() async {
-    final libraryViewModel = context.read<LibraryViewModel>();
-    final settingsViewModel = context.read<SettingsViewModel>();
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
+    final settingsViewModel = ref.read(settingsViewModelProvider.notifier);
 
     // Get selected temporary song units
     final selectedTemporary = libraryViewModel.songUnits
@@ -1089,7 +1088,7 @@ class _LibraryViewState extends State<LibraryView> {
         await libraryViewModel.updateSongUnitWithConfig(
           songUnit: promoted,
           configMode: settingsViewModel.configMode,
-          libraryLocations: settingsViewModel.settings.libraryLocations,
+          libraryLocations: settingsViewModel.settings?.libraryLocations ?? [],
         );
         successCount++;
       } catch (e) {
@@ -1111,7 +1110,7 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   void _addSelectedToPlaylist() {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     // Find actual playlists: collections that are not groups and not queues
     final playlistTags = tagViewModel.allTags
@@ -1180,8 +1179,8 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   void _addTagsToSelected() {
-    final tagViewModel = context.read<TagViewModel>();
-    final libraryViewModel = context.read<LibraryViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
 
     // Only show pure user tags (not playlists, queues, or groups)
     final userTags = tagViewModel.getTagPanelTags();
@@ -1304,7 +1303,7 @@ class _LibraryViewState extends State<LibraryView> {
 
   void _showCreatePlaylistForSelectedDialog() {
     final nameController = TextEditingController();
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     showDialog(
       context: context,
@@ -1354,7 +1353,7 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   void _mergeSelected() {
-    final libraryViewModel = context.read<LibraryViewModel>();
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
     final selectedSongs = libraryViewModel.songUnits
         .where((s) => _selectedIds.contains(s.id))
         .toList();
@@ -1392,7 +1391,7 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   Future<void> _exportSongUnit(BuildContext context, String id) async {
-    final libraryViewModel = context.read<LibraryViewModel>();
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
     final songUnit = await libraryViewModel.getSongUnit(id);
     if (songUnit == null) return;
 
@@ -1425,7 +1424,7 @@ class _LibraryViewState extends State<LibraryView> {
   }
 
   Future<void> _exportSelected() async {
-    final libraryViewModel = context.read<LibraryViewModel>();
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
 
     // Generate filename based on selection
     String defaultFileName;
@@ -1493,7 +1492,7 @@ class _LibraryViewState extends State<LibraryView> {
     final filePath = result.files.single.path;
     if (filePath == null) return;
 
-    final viewModel = context.read<LibraryViewModel>();
+    final viewModel = ref.read(libraryViewModelProvider.notifier);
     final importResult = await viewModel.importFromZip(File(filePath));
 
     if (importResult != null && mounted) {
@@ -1517,13 +1516,13 @@ class _LibraryViewState extends State<LibraryView> {
     BuildContext context,
     SongUnit tempSongUnit,
   ) async {
-    final libraryViewModel = context.read<LibraryViewModel>();
-    final settingsViewModel = context.read<SettingsViewModel>();
+    final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
+    final settingsViewModel = ref.read(settingsViewModelProvider.notifier);
 
     final result = await libraryViewModel.promoteSongUnit(
       tempSongUnit,
       configMode: settingsViewModel.configMode,
-      libraryLocations: settingsViewModel.settings.libraryLocations,
+      libraryLocations: settingsViewModel.settings?.libraryLocations ?? [],
     );
 
     if (!result.success) {

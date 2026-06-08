@@ -307,7 +307,7 @@ class MockTagRepository implements TagRepository {
     for (final name in BuiltInTags.all) {
       if (_storage.getByName(name) == null) {
         final id = _storage.generateId();
-        _storage.add(Tag(id: id, name: name, type: TagType.builtIn));
+        _storage.add(Tag(id: id, name: name));
       }
     }
   }

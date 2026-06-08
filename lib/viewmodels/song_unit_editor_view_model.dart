@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:uuid/uuid.dart';
 
@@ -17,136 +18,214 @@ import '../services/source_auto_matcher.dart';
 import '../services/thumbnail_cache.dart';
 import '../services/thumbnail_extractor.dart';
 import '../services/video_audio_extraction_service.dart';
-import '../viewmodels/library_view_model.dart';
-import '../viewmodels/settings_view_model.dart';
 import '../views/song_unit_editor/source_with_validation.dart';
+import 'library_view_model.dart';
+import 'settings_view_model.dart';
 
-/// ViewModel for the Song Unit editor.
-/// Owns all business logic: metadata extraction, thumbnail management,
-/// source validation, duration calculation, auto-discovery, and save/load.
-class SongUnitEditorViewModel extends ChangeNotifier {
-  SongUnitEditorViewModel({
-    required LibraryViewModel libraryViewModel,
-    required SettingsViewModel settingsViewModel,
-    MetadataExtractor? metadataExtractor,
-    ThumbnailExtractor? thumbnailExtractor,
-    SourceAutoMatcher? sourceAutoMatcher,
-    VideoAudioExtractionService? videoAudioExtractionService,
-  })  : _libraryViewModel = libraryViewModel,
-        _settingsViewModel = settingsViewModel,
-        _metadataExtractor = metadataExtractor ?? MetadataExtractor(),
-        _thumbnailExtractor = thumbnailExtractor ?? ThumbnailExtractor(),
-        _sourceAutoMatcher = sourceAutoMatcher ?? SourceAutoMatcher(),
-        _videoAudioExtractionService =
-            videoAudioExtractionService ?? VideoAudioExtractionService();
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
 
-  final LibraryViewModel _libraryViewModel;
-  final SettingsViewModel _settingsViewModel;
-  final MetadataExtractor _metadataExtractor;
-  final ThumbnailExtractor _thumbnailExtractor;
-  final SourceAutoMatcher _sourceAutoMatcher;
-  final VideoAudioExtractionService _videoAudioExtractionService;
+class SongUnitEditorState {
+  const SongUnitEditorState({
+    this.name = '',
+    this.album = '',
+    this.time = '',
+    this.artistValues = const [],
+    this.thumbnailPath,
+    this.availableThumbnails = const {},
+    this.thumbnailToSourceId = const {},
+    this.isExtractingThumbnails = false,
+    this.displaySources = const [],
+    this.audioSources = const [],
+    this.accompanimentSources = const [],
+    this.hoverSources = const [],
+    this.selectedUserTagIds = const {},
+    this.isLoading = false,
+    this.isEditing = false,
+    this.originalSongUnit,
+    this.message,
+    this.shouldPop = false,
+  });
+
+  final String name;
+  final String album;
+  final String time;
+  final List<String> artistValues;
+
+  final String? thumbnailPath;
+  final Map<String, String> availableThumbnails;
+  final Map<String, String> thumbnailToSourceId;
+  final bool isExtractingThumbnails;
+
+  final List<SourceWithValidation> displaySources;
+  final List<SourceWithValidation> audioSources;
+  final List<SourceWithValidation> accompanimentSources;
+  final List<SourceWithValidation> hoverSources;
+
+  final Set<String> selectedUserTagIds;
+
+  final bool isLoading;
+  final bool isEditing;
+  final SongUnit? originalSongUnit;
+
+  final EditorMessage? message;
+  final bool shouldPop;
+
+  SongUnitEditorState copyWith({
+    String? name,
+    String? album,
+    String? time,
+    List<String>? artistValues,
+    String? thumbnailPath,
+    Map<String, String>? availableThumbnails,
+    Map<String, String>? thumbnailToSourceId,
+    bool? isExtractingThumbnails,
+    List<SourceWithValidation>? displaySources,
+    List<SourceWithValidation>? audioSources,
+    List<SourceWithValidation>? accompanimentSources,
+    List<SourceWithValidation>? hoverSources,
+    Set<String>? selectedUserTagIds,
+    bool? isLoading,
+    bool? isEditing,
+    SongUnit? originalSongUnit,
+    EditorMessage? message,
+    bool? shouldPop,
+    bool clearMessage = false,
+  }) {
+    return SongUnitEditorState(
+      name: name ?? this.name,
+      album: album ?? this.album,
+      time: time ?? this.time,
+      artistValues: artistValues ?? this.artistValues,
+      thumbnailPath: thumbnailPath ?? this.thumbnailPath,
+      availableThumbnails: availableThumbnails ?? this.availableThumbnails,
+      thumbnailToSourceId: thumbnailToSourceId ?? this.thumbnailToSourceId,
+      isExtractingThumbnails:
+          isExtractingThumbnails ?? this.isExtractingThumbnails,
+      displaySources: displaySources ?? this.displaySources,
+      audioSources: audioSources ?? this.audioSources,
+      accompanimentSources:
+          accompanimentSources ?? this.accompanimentSources,
+      hoverSources: hoverSources ?? this.hoverSources,
+      selectedUserTagIds: selectedUserTagIds ?? this.selectedUserTagIds,
+      isLoading: isLoading ?? this.isLoading,
+      isEditing: isEditing ?? this.isEditing,
+      originalSongUnit: originalSongUnit ?? this.originalSongUnit,
+      message: clearMessage ? null : (message ?? this.message),
+      shouldPop: shouldPop ?? this.shouldPop,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Notifier
+// ---------------------------------------------------------------------------
+
+class SongUnitEditorNotifier
+    extends Notifier<SongUnitEditorState> {
+
+  SongUnitEditorNotifier([this._songUnitId]);
+  final String? _songUnitId;
+
+  late final LibraryNotifier _libraryNotifier;
+  late final SettingsNotifier _settingsNotifier;
   final _uuid = const Uuid();
 
-  // ---------------------------------------------------------------------------
-  // State
-  // ---------------------------------------------------------------------------
+  final MetadataExtractor _metadataExtractor = MetadataExtractor();
+  final ThumbnailExtractor _thumbnailExtractor = ThumbnailExtractor();
+  final SourceAutoMatcher _sourceAutoMatcher = SourceAutoMatcher();
+  final VideoAudioExtractionService _videoAudioExtractionService =
+      VideoAudioExtractionService();
 
-  String _name = '';
-  String _album = '';
-  String _time = '';
-  List<String> _artistValues = [];
+  @override
+  SongUnitEditorState build() {
+    _libraryNotifier = ref.watch(libraryViewModelProvider.notifier);
+    _settingsNotifier = ref.watch(settingsViewModelProvider.notifier);
 
-  String? _thumbnailPath;
-  final Map<String, String> _availableThumbnails = {};
-  final Map<String, String> _thumbnailToSourceId = {};
-  bool _isExtractingThumbnails = false;
+    if (_songUnitId != null) {
+      // Schedule load after build
+      Future.microtask(() => loadSongUnit(_songUnitId));
+    }
 
-  List<SourceWithValidation> _displaySources = [];
-  List<SourceWithValidation> _audioSources = [];
-  List<SourceWithValidation> _accompanimentSources = [];
-  List<SourceWithValidation> _hoverSources = [];
-
-  Set<String> _selectedUserTagIds = {};
-
-  bool _isLoading = false;
-  bool _isEditing = false;
-  SongUnit? _originalSongUnit;
-
-  /// User-facing message from the last operation.
-  EditorMessage? _message;
-
-  /// Whether the last save succeeded and the view should pop.
-  bool _shouldPop = false;
+    return const SongUnitEditorState();
+  }
 
   // ---------------------------------------------------------------------------
   // Getters
   // ---------------------------------------------------------------------------
 
-  String get name => _name;
-  String get album => _album;
-  String get time => _time;
-  List<String> get artistValues => List.unmodifiable(_artistValues);
+  String get name => state.name;
+  String get album => state.album;
+  String get time => state.time;
+  List<String> get artistValues => List.unmodifiable(state.artistValues);
 
-  String? get thumbnailPath => _thumbnailPath;
+  String? get thumbnailPath => state.thumbnailPath;
   Map<String, String> get availableThumbnails =>
-      Map.unmodifiable(_availableThumbnails);
-  bool get isExtractingThumbnails => _isExtractingThumbnails;
+      Map.unmodifiable(state.availableThumbnails);
+  bool get isExtractingThumbnails => state.isExtractingThumbnails;
 
-  List<SourceWithValidation> get displaySources => _displaySources;
-  List<SourceWithValidation> get audioSources => _audioSources;
-  List<SourceWithValidation> get accompanimentSources => _accompanimentSources;
-  List<SourceWithValidation> get hoverSources => _hoverSources;
+  List<SourceWithValidation> get displaySources => state.displaySources;
+  List<SourceWithValidation> get audioSources => state.audioSources;
+  List<SourceWithValidation> get accompanimentSources =>
+      state.accompanimentSources;
+  List<SourceWithValidation> get hoverSources => state.hoverSources;
 
-  Set<String> get selectedUserTagIds => Set.unmodifiable(_selectedUserTagIds);
+  Set<String> get selectedUserTagIds =>
+      Set.unmodifiable(state.selectedUserTagIds);
 
-  bool get isLoading => _isLoading;
-  bool get isEditing => _isEditing;
+  bool get isLoading => state.isLoading;
+  bool get isEditing => state.isEditing;
   bool get hasAudioSources =>
-      _audioSources.isNotEmpty || _accompanimentSources.isNotEmpty;
+      state.audioSources.isNotEmpty || state.accompanimentSources.isNotEmpty;
 
   EditorMessage? consumeMessage() {
-    final msg = _message;
-    _message = null;
+    final msg = state.message;
+    state = state.copyWith(clearMessage: true);
     return msg;
   }
 
   bool consumeShouldPop() {
-    final v = _shouldPop;
-    _shouldPop = false;
+    final v = state.shouldPop;
+    state = state.copyWith(shouldPop: false);
     return v;
   }
 
   // ---------------------------------------------------------------------------
-  // Metadata setters (called from text field callbacks)
+  // Metadata setters
   // ---------------------------------------------------------------------------
 
-  void setName(String v) => _name = v;
-  void setAlbum(String v) => _album = v;
-  void setTime(String v) => _time = v;
+  void setName(String v) => state = state.copyWith(name: v);
+  void setAlbum(String v) => state = state.copyWith(album: v);
+  void setTime(String v) => state = state.copyWith(time: v);
 
   void addArtists(String artistString) {
-    _artistValues.addAll(_parseArtists(artistString));
-    notifyListeners();
+    state = state.copyWith(
+      artistValues: [
+        ...state.artistValues,
+        ..._parseArtists(artistString),
+      ],
+    );
   }
 
   void removeArtist(int index) {
-    _artistValues.removeAt(index);
-    notifyListeners();
+    final updated = List<String>.from(state.artistValues);
+    updated.removeAt(index);
+    state = state.copyWith(artistValues: updated);
   }
 
   void toggleUserTag(String tagId, bool selected) {
+    final updated = Set<String>.from(state.selectedUserTagIds);
     if (selected) {
-      _selectedUserTagIds.add(tagId);
+      updated.add(tagId);
     } else {
-      _selectedUserTagIds.remove(tagId);
+      updated.remove(tagId);
     }
-    notifyListeners();
+    state = state.copyWith(selectedUserTagIds: updated);
   }
 
   void clearThumbnail() {
-    _thumbnailPath = null;
-    notifyListeners();
+    state = state.copyWith();
   }
 
   // ---------------------------------------------------------------------------
@@ -154,44 +233,37 @@ class SongUnitEditorViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> loadSongUnit(String songUnitId) async {
-    _isEditing = true;
-    _isLoading = true;
-    notifyListeners();
+    state = state.copyWith(isEditing: true, isLoading: true);
 
-    final songUnit = await _libraryViewModel.getSongUnit(songUnitId);
+    final songUnit = await _libraryNotifier.getSongUnit(songUnitId);
 
     if (songUnit != null) {
-      _originalSongUnit = songUnit;
-      _name = songUnit.metadata.title;
-      _artistValues = List.from(songUnit.metadata.artists);
-      _album = songUnit.metadata.album;
-      _time = songUnit.metadata.year?.toString() ?? '';
+      state = state.copyWith(
+        originalSongUnit: songUnit,
+        name: songUnit.metadata.title,
+        artistValues: List.from(songUnit.metadata.artists),
+        album: songUnit.metadata.album,
+        time: songUnit.metadata.year?.toString() ?? '',
+        displaySources: songUnit.sources.displaySources
+            .map((s) => SourceWithValidation(s, null))
+            .toList(),
+        audioSources: songUnit.sources.audioSources
+            .map((s) => SourceWithValidation(s, null))
+            .toList(),
+        accompanimentSources: songUnit.sources.accompanimentSources
+            .map((s) => SourceWithValidation(s, null))
+            .toList(),
+        hoverSources: songUnit.sources.hoverSources
+            .map((s) => SourceWithValidation(s, null))
+            .toList(),
+        selectedUserTagIds: Set.from(songUnit.tagIds),
+        isLoading: false,
+      );
 
-      _displaySources = songUnit.sources.displaySources
-          .map((s) => SourceWithValidation(s, null))
-          .toList();
-      _audioSources = songUnit.sources.audioSources
-          .map((s) => SourceWithValidation(s, null))
-          .toList();
-      _accompanimentSources = songUnit.sources.accompanimentSources
-          .map((s) => SourceWithValidation(s, null))
-          .toList();
-      _hoverSources = songUnit.sources.hoverSources
-          .map((s) => SourceWithValidation(s, null))
-          .toList();
-
-      _selectedUserTagIds = Set.from(songUnit.tagIds);
-      _isLoading = false;
-      notifyListeners();
-
-      // Load thumbnail from cache
       await _loadThumbnailFromCache(songUnit);
-
-      // Extract thumbnails silently in background
       await _extractThumbnailsSilently();
     } else {
-      _isLoading = false;
-      notifyListeners();
+      state = state.copyWith(isLoading: false);
     }
   }
 
@@ -203,8 +275,9 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     );
     if (cachedPath == null) return;
 
-    _thumbnailPath = cachedPath;
-    _thumbnailToSourceId[cachedPath] = songUnit.metadata.thumbnailSourceId!;
+    final updatedThumbToSource =
+        Map<String, String>.from(state.thumbnailToSourceId);
+    updatedThumbToSource[cachedPath] = songUnit.metadata.thumbnailSourceId!;
 
     final isCustom =
         songUnit.metadata.thumbnailSourceId!.startsWith('custom_');
@@ -236,29 +309,34 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       }
     }
 
-    _availableThumbnails[displayName] = cachedPath;
-    notifyListeners();
+    final updatedAvail = Map<String, String>.from(state.availableThumbnails);
+    updatedAvail[displayName] = cachedPath;
+    state = state.copyWith(
+      thumbnailPath: cachedPath,
+      availableThumbnails: updatedAvail,
+      thumbnailToSourceId: updatedThumbToSource,
+    );
   }
 
   // ---------------------------------------------------------------------------
   // Save
   // ---------------------------------------------------------------------------
 
-  /// Returns true if validation passes and save can proceed.
-  /// The view should check [consumeShouldPop] after calling this.
   Future<bool> saveSongUnit() async {
-    if (_settingsViewModel.configMode == ConfigurationMode.inPlace &&
-        _settingsViewModel.settings.libraryLocations.isEmpty) {
-      _message = const EditorMessage.cannotSaveInPlaceNoLocations();
-      notifyListeners();
+    if (_settingsNotifier.configMode == ConfigurationMode.inPlace &&
+        _settingsNotifier.settings!.libraryLocations.isEmpty) {
+      state = state.copyWith(
+        message: const EditorMessage.cannotSaveInPlaceNoLocations(),
+      );
       return false;
     }
 
     final duration = _calculateDurationFromSources();
 
     String? thumbnailSourceId;
-    if (_thumbnailPath != null) {
-      final fileName = _thumbnailPath!.split('/').last.split('\\').last;
+    if (state.thumbnailPath != null) {
+      final fileName =
+          state.thumbnailPath!.split('/').last.split('\\').last;
       final hash = fileName.endsWith('.jpg')
           ? fileName.substring(0, fileName.length - 4)
           : fileName;
@@ -266,63 +344,62 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     }
 
     final metadata = Metadata(
-      title: _name,
-      artists: _artistValues,
-      album: _album,
-      year: _time.isNotEmpty ? int.tryParse(_time) : null,
+      title: state.name,
+      artists: state.artistValues,
+      album: state.album,
+      year: state.time.isNotEmpty ? int.tryParse(state.time) : null,
       duration: duration,
       thumbnailSourceId: thumbnailSourceId,
     );
 
     final sources = SourceCollection(
       displaySources:
-          _displaySources.map((s) => s.source as DisplaySource).toList(),
+          state.displaySources.map((s) => s.source as DisplaySource).toList(),
       audioSources:
-          _audioSources.map((s) => s.source as AudioSource).toList(),
-      accompanimentSources: _accompanimentSources
+          state.audioSources.map((s) => s.source as AudioSource).toList(),
+      accompanimentSources: state.accompanimentSources
           .map((s) => s.source as AccompanimentSource)
           .toList(),
       hoverSources:
-          _hoverSources.map((s) => s.source as HoverSource).toList(),
+          state.hoverSources.map((s) => s.source as HoverSource).toList(),
     );
 
-    if (_isEditing && _originalSongUnit != null) {
-      final updated = _originalSongUnit!.copyWith(
+    if (state.isEditing && state.originalSongUnit != null) {
+      final updated = state.originalSongUnit!.copyWith(
         metadata: metadata,
         sources: sources,
-        tagIds: _selectedUserTagIds.toList(),
+        tagIds: state.selectedUserTagIds.toList(),
       );
-      await _libraryViewModel.updateSongUnitWithConfig(
+      await _libraryNotifier.updateSongUnitWithConfig(
         songUnit: updated,
-        configMode: _settingsViewModel.configMode,
-        libraryLocations: _settingsViewModel.settings.libraryLocations,
+        configMode: _settingsNotifier.configMode,
+        libraryLocations: _settingsNotifier.settings!.libraryLocations,
       );
     } else {
       final songUnit = SongUnit(
         id: _uuid.v4(),
         metadata: metadata,
         sources: sources,
-        tagIds: _selectedUserTagIds.toList(),
+        tagIds: state.selectedUserTagIds.toList(),
         preferences: const PlaybackPreferences(),
       );
-      await _libraryViewModel.addSongUnitWithConfig(
+      await _libraryNotifier.addSongUnitWithConfig(
         songUnit: songUnit,
-        configMode: _settingsViewModel.configMode,
-        libraryLocations: _settingsViewModel.settings.libraryLocations,
+        configMode: _settingsNotifier.configMode,
+        libraryLocations: _settingsNotifier.settings!.libraryLocations,
       );
     }
 
-    _shouldPop = true;
-    notifyListeners();
+    state = state.copyWith(shouldPop: true);
     return true;
   }
 
   Duration _calculateDurationFromSources() {
-    for (final s in _audioSources) {
+    for (final s in state.audioSources) {
       final d = s.source.getDuration();
       if (d != null && d > Duration.zero) return d;
     }
-    for (final s in _accompanimentSources) {
+    for (final s in state.accompanimentSources) {
       final d = s.source.getDuration();
       if (d != null && d > Duration.zero) return d;
     }
@@ -343,21 +420,27 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     final item = sources.removeAt(oldIndex);
     sources.insert(newIndex, item);
     _updateSourcePriorities(sources, type);
-    notifyListeners();
+    _emitSourceState(type, sources);
   }
 
-  /// Replace a source at the given index in the list.
   void replaceSource(
     List<SourceWithValidation> sources,
     int index,
     SourceWithValidation newItem,
   ) {
     sources[index] = newItem;
-    notifyListeners();
+    // Determine type from the list reference and emit
+    if (identical(sources, state.displaySources)) {
+      state = state.copyWith(displaySources: List.from(sources));
+    } else if (identical(sources, state.audioSources)) {
+      state = state.copyWith(audioSources: List.from(sources));
+    } else if (identical(sources, state.accompanimentSources)) {
+      state = state.copyWith(accompanimentSources: List.from(sources));
+    } else if (identical(sources, state.hoverSources)) {
+      state = state.copyWith(hoverSources: List.from(sources));
+    }
   }
 
-  /// Remove a source. Returns a [VideoRemovalQuery] if the view needs to
-  /// prompt the user about linked video/audio removal, otherwise null.
   VideoRemovalQuery? prepareRemoveSource(
     List<SourceWithValidation> sources,
     SourceType type,
@@ -366,8 +449,8 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     if (type == SourceType.display) {
       final source = sources[index].source;
       if (source is DisplaySource && source.displayType == DisplayType.video) {
-        for (var i = 0; i < _audioSources.length; i++) {
-          final audio = _audioSources[i].source;
+        for (var i = 0; i < state.audioSources.length; i++) {
+          final audio = state.audioSources[i].source;
           if (audio is AudioSource && audio.linkedVideoSourceId == source.id) {
             return VideoRemovalQuery(
               sources: sources,
@@ -381,14 +464,12 @@ class SongUnitEditorViewModel extends ChangeNotifier {
         }
       }
     }
-    // No prompt needed — remove directly
     sources.removeAt(index);
     _updateSourcePriorities(sources, type);
-    notifyListeners();
+    _emitSourceState(type, sources);
     return null;
   }
 
-  /// Execute removal after user chose an action from the video removal prompt.
   void executeVideoRemoval(VideoRemovalQuery query, VideoRemovalChoice choice) {
     switch (choice) {
       case VideoRemovalChoice.cancel:
@@ -396,8 +477,13 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       case VideoRemovalChoice.removeBoth:
         query.sources.removeAt(query.index);
         _updateSourcePriorities(query.sources, query.type);
-        _audioSources.removeAt(query.linkedAudioIndex);
-        _updateSourcePriorities(_audioSources, SourceType.audio);
+        final updatedAudio = List<SourceWithValidation>.from(state.audioSources);
+        updatedAudio.removeAt(query.linkedAudioIndex);
+        _updateSourcePriorities(updatedAudio, SourceType.audio);
+        state = state.copyWith(
+          displaySources: List.from(query.sources),
+          audioSources: updatedAudio,
+        );
       case VideoRemovalChoice.keepAudio:
         query.sources.removeAt(query.index);
         _updateSourcePriorities(query.sources, query.type);
@@ -411,13 +497,17 @@ class SongUnitEditorViewModel extends ChangeNotifier {
           duration: la.duration,
           offset: la.offset,
         );
-        _audioSources[query.linkedAudioIndex] = SourceWithValidation(
+        final updatedAudio = List<SourceWithValidation>.from(state.audioSources);
+        updatedAudio[query.linkedAudioIndex] = SourceWithValidation(
           updated,
-          _audioSources[query.linkedAudioIndex].error,
+          state.audioSources[query.linkedAudioIndex].error,
         );
-        _updateSourcePriorities(_audioSources, SourceType.audio);
+        _updateSourcePriorities(updatedAudio, SourceType.audio);
+        state = state.copyWith(
+          displaySources: List.from(query.sources),
+          audioSources: updatedAudio,
+        );
     }
-    notifyListeners();
   }
 
   void updateSourceOffset(
@@ -440,7 +530,7 @@ class SongUnitEditorViewModel extends ChangeNotifier {
         updated = (item.source as HoverSource).copyWith(offset: offset);
     }
     sources[index] = SourceWithValidation(updated, item.error);
-    notifyListeners();
+    _emitSourceState(type, sources);
   }
 
   void updateSourceDisplayName(
@@ -467,7 +557,7 @@ class SongUnitEditorViewModel extends ChangeNotifier {
             (item.source as HoverSource).copyWith(displayName: displayName);
     }
     sources[index] = SourceWithValidation(updated, item.error);
-    notifyListeners();
+    _emitSourceState(type, sources);
   }
 
   void _updateSourcePriorities(
@@ -491,16 +581,29 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     }
   }
 
+  void _emitSourceState(SourceType type, List<SourceWithValidation> sources) {
+    switch (type) {
+      case SourceType.display:
+        state = state.copyWith(displaySources: List.from(sources));
+      case SourceType.audio:
+        state = state.copyWith(audioSources: List.from(sources));
+      case SourceType.accompaniment:
+        state = state.copyWith(accompanimentSources: List.from(sources));
+      case SourceType.hover:
+        state = state.copyWith(hoverSources: List.from(sources));
+    }
+  }
+
   List<SourceWithValidation> getSourceList(SourceType type) {
     switch (type) {
       case SourceType.display:
-        return _displaySources;
+        return state.displaySources;
       case SourceType.audio:
-        return _audioSources;
+        return state.audioSources;
       case SourceType.accompaniment:
-        return _accompanimentSources;
+        return state.accompanimentSources;
       case SourceType.hover:
-        return _hoverSources;
+        return state.hoverSources;
     }
   }
 
@@ -508,13 +611,11 @@ class SongUnitEditorViewModel extends ChangeNotifier {
   // Add source
   // ---------------------------------------------------------------------------
 
-  /// Add a source. Returns true if a URL validation warning should be shown.
   Future<bool> addSource(SourceType type, SourceOrigin origin) async {
     final id = _uuid.v4();
     Source source;
     var urlWarning = false;
 
-    // Validate URL
     if (origin is UrlOrigin &&
         (type == SourceType.audio ||
             type == SourceType.accompaniment ||
@@ -534,46 +635,63 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       }
     }
 
-    // Create source immediately
     switch (type) {
       case SourceType.display:
         source = DisplaySource(
           id: id,
           origin: origin,
-          priority: _displaySources.length,
+          priority: state.displaySources.length,
           displayType: _isVideoOrigin(origin)
               ? DisplayType.video
               : DisplayType.image,
         );
-        _displaySources.add(SourceWithValidation(source, null));
+        state = state.copyWith(
+          displaySources: [
+            ...state.displaySources,
+            SourceWithValidation(source, null),
+          ],
+        );
       case SourceType.audio:
         source = AudioSource(
           id: id,
           origin: origin,
-          priority: _audioSources.length,
+          priority: state.audioSources.length,
           format: _getAudioFormat(origin),
         );
-        _audioSources.add(SourceWithValidation(source, null));
+        state = state.copyWith(
+          audioSources: [
+            ...state.audioSources,
+            SourceWithValidation(source, null),
+          ],
+        );
       case SourceType.accompaniment:
         source = AccompanimentSource(
           id: id,
           origin: origin,
-          priority: _accompanimentSources.length,
+          priority: state.accompanimentSources.length,
           format: _getAudioFormat(origin),
         );
-        _accompanimentSources.add(SourceWithValidation(source, null));
+        state = state.copyWith(
+          accompanimentSources: [
+            ...state.accompanimentSources,
+            SourceWithValidation(source, null),
+          ],
+        );
       case SourceType.hover:
         source = HoverSource(
           id: id,
           origin: origin,
-          priority: _hoverSources.length,
+          priority: state.hoverSources.length,
           format: LyricsFormat.lrc,
         );
-        _hoverSources.add(SourceWithValidation(source, null));
+        state = state.copyWith(
+          hoverSources: [
+            ...state.hoverSources,
+            SourceWithValidation(source, null),
+          ],
+        );
     }
-    notifyListeners();
 
-    // Background: extract duration
     if (type == SourceType.audio ||
         type == SourceType.accompaniment ||
         type == SourceType.display) {
@@ -598,18 +716,18 @@ class SongUnitEditorViewModel extends ChangeNotifier {
               updatedSource = sourceList[idx].source;
           }
           sourceList[idx] = SourceWithValidation(updatedSource, null);
-          notifyListeners();
+          _emitSourceState(type, sourceList);
         }
       }
       if (duration == null && origin is UrlOrigin) {
-        _message = const EditorMessage.failedToLoadUrl();
-        notifyListeners();
+        state = state.copyWith(
+          message: const EditorMessage.failedToLoadUrl(),
+        );
       }
     }
 
-    // Extract metadata from first real audio source
     if (type == SourceType.audio) {
-      final hasOtherReal = _audioSources.any((s) {
+      final hasOtherReal = state.audioSources.any((s) {
         final src = s.source;
         return src.id != id &&
             src is AudioSource &&
@@ -620,17 +738,14 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       }
     }
 
-    // Extract thumbnail
     if (type == SourceType.audio || type == SourceType.accompaniment) {
       await _extractThumbnailFromOrigin(origin, id);
     }
 
-    // Auto-discover related sources
     if (origin is LocalFileOrigin) {
       await _autoDiscoverRelatedSources(origin.path);
     }
 
-    // Extract audio from video
     if (type == SourceType.display &&
         source is DisplaySource &&
         source.displayType == DisplayType.video) {
@@ -662,7 +777,7 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       return null;
     }
     final videoId = source.linkedVideoSourceId!;
-    for (final item in _displaySources) {
+    for (final item in state.displaySources) {
       if (item.source.id == videoId) {
         return item.source.displayName ?? getSourceName(item.source);
       }
@@ -730,7 +845,6 @@ class SongUnitEditorViewModel extends ChangeNotifier {
         .toList();
   }
 
-  /// File extensions for the file picker per source type.
   List<String> getFileExtensions(SourceType type) {
     switch (type) {
       case SourceType.display:
@@ -758,12 +872,18 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       final videoName = videoSource.displayName ?? getSourceName(videoSource);
 
       if (audioSource != null) {
-        _audioSources.add(SourceWithValidation(audioSource, null));
-        _message = EditorMessage.audioExtracted(name: videoName);
+        state = state.copyWith(
+          audioSources: [
+            ...state.audioSources,
+            SourceWithValidation(audioSource, null),
+          ],
+          message: EditorMessage.audioExtracted(name: videoName),
+        );
       } else {
-        _message = EditorMessage.noAudioFound(name: videoName);
+        state = state.copyWith(
+          message: EditorMessage.noAudioFound(name: videoName),
+        );
       }
-      notifyListeners();
     } catch (e) {
       debugPrint('Video audio extraction error: $e');
     }
@@ -777,23 +897,36 @@ class SongUnitEditorViewModel extends ChangeNotifier {
 
       final addedTypes = <String>[];
 
-      _addDiscovered(discovered.audioSources, _audioSources, 'audio', addedTypes);
-      _addDiscovered(discovered.videoSources, _displaySources, 'video', addedTypes);
-      _addDiscovered(discovered.imageSources, _displaySources, 'image', addedTypes);
-      _addDiscovered(discovered.lyricsSources, _hoverSources, 'lyrics', addedTypes);
-      _addDiscovered(
-        discovered.accompanimentSources,
-        _accompanimentSources,
-        'accompaniment',
-        addedTypes,
+      final updatedDisplay = List<SourceWithValidation>.from(state.displaySources);
+      final updatedAudio = List<SourceWithValidation>.from(state.audioSources);
+      final updatedAccomp =
+          List<SourceWithValidation>.from(state.accompanimentSources);
+      final updatedHover = List<SourceWithValidation>.from(state.hoverSources);
+
+      _addDiscoveredToList(
+          discovered.audioSources, updatedAudio, 'audio', addedTypes);
+      _addDiscoveredToList(
+          discovered.videoSources, updatedDisplay, 'video', addedTypes);
+      _addDiscoveredToList(
+          discovered.imageSources, updatedDisplay, 'image', addedTypes);
+      _addDiscoveredToList(
+          discovered.lyricsSources, updatedHover, 'lyrics', addedTypes);
+      _addDiscoveredToList(discovered.accompanimentSources, updatedAccomp,
+          'accompaniment', addedTypes);
+
+      EditorMessage? msg;
+      if (addedTypes.isNotEmpty) {
+        msg = EditorMessage.autoDiscovered(types: addedTypes.join(', '));
+      }
+
+      state = state.copyWith(
+        displaySources: updatedDisplay,
+        audioSources: updatedAudio,
+        accompanimentSources: updatedAccomp,
+        hoverSources: updatedHover,
+        message: msg,
       );
 
-      if (addedTypes.isNotEmpty) {
-        _message = EditorMessage.autoDiscovered(types: addedTypes.join(', '));
-      }
-      notifyListeners();
-
-      // Extract thumbnails from newly added audio/accompaniment
       for (final source in [
         ...discovered.audioSources,
         ...discovered.accompanimentSources,
@@ -803,17 +936,18 @@ class SongUnitEditorViewModel extends ChangeNotifier {
         }
       }
 
-      // Extract duration for video sources
       for (final source in discovered.videoSources) {
         if (source.origin is LocalFileOrigin) {
           final dur = await _extractDuration(source.origin);
           if (dur != null) {
             final idx =
-                _displaySources.indexWhere((s) => s.source.id == source.id);
+                state.displaySources.indexWhere((s) => s.source.id == source.id);
             if (idx != -1) {
               final updated = source.copyWith(duration: dur);
-              _displaySources[idx] = SourceWithValidation(updated, null);
-              notifyListeners();
+              final updatedDisplay2 =
+                  List<SourceWithValidation>.from(state.displaySources);
+              updatedDisplay2[idx] = SourceWithValidation(updated, null);
+              state = state.copyWith(displaySources: updatedDisplay2);
             }
           }
         }
@@ -823,7 +957,7 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     }
   }
 
-  void _addDiscovered<T extends Source>(
+  void _addDiscoveredToList<T extends Source>(
     List<T> discovered,
     List<SourceWithValidation> target,
     String label,
@@ -909,15 +1043,16 @@ class SongUnitEditorViewModel extends ChangeNotifier {
 
       final result = await _metadataExtractor.extractFromFile(filePath);
       if (result.success && result.metadata != null) {
-        if (_name.isEmpty) _name = result.metadata!.title;
-        if (_artistValues.isEmpty && result.metadata!.artist.isNotEmpty) {
-          _artistValues = _parseArtists(result.metadata!.artist);
-        }
-        if (_album.isEmpty) _album = result.metadata!.album;
-        if (_time.isEmpty && result.metadata!.year != null) {
-          _time = result.metadata!.year.toString();
-        }
-        notifyListeners();
+        state = state.copyWith(
+          name: state.name.isEmpty ? result.metadata!.title : state.name,
+          artistValues: state.artistValues.isEmpty && result.metadata!.artist.isNotEmpty
+              ? _parseArtists(result.metadata!.artist)
+              : state.artistValues,
+          album: state.album.isEmpty ? result.metadata!.album : state.album,
+          time: state.time.isEmpty && result.metadata!.year != null
+              ? result.metadata!.year.toString()
+              : state.time,
+        );
       }
     } catch (e) {
       debugPrint('Metadata extraction error: $e');
@@ -937,17 +1072,24 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       final filePath = origin.path;
       final fileName = filePath.split('/').last.split('\\').last;
       final displayName = 'From: $fileName';
-      if (_availableThumbnails.containsKey(displayName)) return;
+      if (state.availableThumbnails.containsKey(displayName)) return;
 
       final artworkBytes =
           await _thumbnailExtractor.extractThumbnailBytes(filePath);
       if (artworkBytes != null && artworkBytes.isNotEmpty) {
         final cachedPath =
             await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
-        _availableThumbnails[displayName] = cachedPath;
-        _thumbnailToSourceId[cachedPath] = sourceId;
-        _thumbnailPath ??= cachedPath;
-        notifyListeners();
+        final updatedAvail =
+            Map<String, String>.from(state.availableThumbnails);
+        updatedAvail[displayName] = cachedPath;
+        final updatedMap =
+            Map<String, String>.from(state.thumbnailToSourceId);
+        updatedMap[cachedPath] = sourceId;
+        state = state.copyWith(
+          availableThumbnails: updatedAvail,
+          thumbnailToSourceId: updatedMap,
+          thumbnailPath: state.thumbnailPath ?? cachedPath,
+        );
       }
     } catch (e) {
       // Silently ignore
@@ -956,7 +1098,7 @@ class SongUnitEditorViewModel extends ChangeNotifier {
 
   Future<void> _extractThumbnailsSilently() async {
     final audioFilePaths = <String, String>{};
-    for (final s in [..._audioSources, ..._accompanimentSources]) {
+    for (final s in [...state.audioSources, ...state.accompanimentSources]) {
       final origin = s.source.origin;
       if (origin is LocalFileOrigin) {
         audioFilePaths[origin.path] = s.source.id;
@@ -967,7 +1109,7 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     for (final entry in audioFilePaths.entries) {
       final fileName = entry.key.split('/').last.split('\\').last;
       final displayName = 'From: $fileName';
-      if (_availableThumbnails.containsKey(displayName)) continue;
+      if (state.availableThumbnails.containsKey(displayName)) continue;
 
       try {
         final artworkBytes =
@@ -975,9 +1117,16 @@ class SongUnitEditorViewModel extends ChangeNotifier {
         if (artworkBytes != null && artworkBytes.isNotEmpty) {
           final cachedPath =
               await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
-          _availableThumbnails[displayName] = cachedPath;
-          _thumbnailToSourceId[cachedPath] = entry.value;
-          notifyListeners();
+          final updatedAvail =
+              Map<String, String>.from(state.availableThumbnails);
+          updatedAvail[displayName] = cachedPath;
+          final updatedMap =
+              Map<String, String>.from(state.thumbnailToSourceId);
+          updatedMap[cachedPath] = entry.value;
+          state = state.copyWith(
+            availableThumbnails: updatedAvail,
+            thumbnailToSourceId: updatedMap,
+          );
         }
       } catch (e) {
         // Silently ignore
@@ -987,7 +1136,7 @@ class SongUnitEditorViewModel extends ChangeNotifier {
 
   Future<void> reloadThumbnailsFromSources() async {
     final audioFilePaths = <String, String>{};
-    for (final s in [..._audioSources, ..._accompanimentSources]) {
+    for (final s in [...state.audioSources, ...state.accompanimentSources]) {
       final origin = s.source.origin;
       if (origin is LocalFileOrigin) {
         audioFilePaths[origin.path] = s.source.id;
@@ -995,30 +1144,36 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     }
     if (audioFilePaths.isEmpty) return;
 
-    _isExtractingThumbnails = true;
-    notifyListeners();
+    state = state.copyWith(isExtractingThumbnails: true);
 
     try {
       for (final entry in audioFilePaths.entries) {
         final fileName = entry.key.split('/').last.split('\\').last;
         final displayName = 'From: $fileName';
-        if (_availableThumbnails.containsKey(displayName)) continue;
+        if (state.availableThumbnails.containsKey(displayName)) continue;
 
         final artworkBytes =
             await _thumbnailExtractor.extractThumbnailBytes(entry.key);
         if (artworkBytes != null && artworkBytes.isNotEmpty) {
           final cachedPath =
               await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
-          _availableThumbnails[displayName] = cachedPath;
-          _thumbnailToSourceId[cachedPath] = entry.value;
+          final updatedAvail =
+              Map<String, String>.from(state.availableThumbnails);
+          updatedAvail[displayName] = cachedPath;
+          final updatedMap =
+              Map<String, String>.from(state.thumbnailToSourceId);
+          updatedMap[cachedPath] = entry.value;
+          state = state.copyWith(
+            availableThumbnails: updatedAvail,
+            thumbnailToSourceId: updatedMap,
+          );
         }
       }
     } catch (e) {
       // Silently ignore
     }
 
-    _isExtractingThumbnails = false;
-    notifyListeners();
+    state = state.copyWith(isExtractingThumbnails: false);
   }
 
   Future<void> pickThumbnailFromBytes(
@@ -1028,22 +1183,29 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     final customId = 'custom_${_uuid.v4()}';
     final cachedPath = await ThumbnailCache.instance.cacheFromBytes(bytes);
     final displayName = 'Custom: $fileName';
-    _availableThumbnails[displayName] = cachedPath;
-    _thumbnailToSourceId[cachedPath] = customId;
-    _thumbnailPath = cachedPath;
-    notifyListeners();
+    final updatedAvail = Map<String, String>.from(state.availableThumbnails);
+    updatedAvail[displayName] = cachedPath;
+    final updatedMap = Map<String, String>.from(state.thumbnailToSourceId);
+    updatedMap[cachedPath] = customId;
+    state = state.copyWith(
+      availableThumbnails: updatedAvail,
+      thumbnailToSourceId: updatedMap,
+      thumbnailPath: cachedPath,
+    );
   }
 
   void selectThumbnail(String path) {
-    _thumbnailPath = path;
-    notifyListeners();
+    state = state.copyWith(thumbnailPath: path);
   }
 
   void removeThumbnailEntry(String displayName) {
-    final path = _availableThumbnails[displayName];
-    _availableThumbnails.remove(displayName);
-    if (_thumbnailPath == path) _thumbnailPath = null;
-    notifyListeners();
+    final path = state.availableThumbnails[displayName];
+    final updatedAvail = Map<String, String>.from(state.availableThumbnails);
+    updatedAvail.remove(displayName);
+    state = state.copyWith(
+      availableThumbnails: updatedAvail,
+      thumbnailPath: state.thumbnailPath == path ? null : state.thumbnailPath,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -1051,13 +1213,14 @@ class SongUnitEditorViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> reloadMetadataFromSource() async {
-    if (_audioSources.isEmpty) {
-      _message = const EditorMessage.noAudioSourcesForMetadata();
-      notifyListeners();
+    if (state.audioSources.isEmpty) {
+      state = state.copyWith(
+        message: const EditorMessage.noAudioSourcesForMetadata(),
+      );
       return;
     }
 
-    final source = _audioSources.first.source;
+    final source = state.audioSources.first.source;
     String? filePath;
     switch (source.origin) {
       case LocalFileOrigin(:final path):
@@ -1065,26 +1228,31 @@ class SongUnitEditorViewModel extends ChangeNotifier {
       case UrlOrigin(:final url):
         filePath = url;
       case ApiOrigin():
-        _message = const EditorMessage.cannotExtractFromApi();
-        notifyListeners();
+        state = state.copyWith(
+          message: const EditorMessage.cannotExtractFromApi(),
+        );
         return;
       case RemoteSourceOrigin():
-        _message = const EditorMessage.cannotExtractFromApi();
-        notifyListeners();
+        state = state.copyWith(
+          message: const EditorMessage.cannotExtractFromApi(),
+        );
         return;
     }
 
     final result = await _metadataExtractor.extractFromFile(filePath);
     if (result.success && result.metadata != null) {
-      _name = result.metadata!.title;
-      _artistValues = _parseArtists(result.metadata!.artist);
-      _album = result.metadata!.album;
-      _time = result.metadata!.year?.toString() ?? '';
-      _message = const EditorMessage.metadataReloaded();
+      state = state.copyWith(
+        name: result.metadata!.title,
+        artistValues: _parseArtists(result.metadata!.artist),
+        album: result.metadata!.album,
+        time: result.metadata!.year?.toString() ?? '',
+        message: const EditorMessage.metadataReloaded(),
+      );
     } else {
-      _message = EditorMessage.error(detail: result.errorMessage ?? '');
+      state = state.copyWith(
+        message: EditorMessage.error(detail: result.errorMessage ?? ''),
+      );
     }
-    notifyListeners();
   }
 
   // ---------------------------------------------------------------------------
@@ -1126,17 +1294,26 @@ class SongUnitEditorViewModel extends ChangeNotifier {
     final sv = SourceWithValidation(source, null);
     switch (sourceType) {
       case SourceType.display:
-        _displaySources.add(sv);
+        state = state.copyWith(
+          displaySources: [...state.displaySources, sv],
+        );
       case SourceType.audio:
-        _audioSources.add(sv);
+        state = state.copyWith(
+          audioSources: [...state.audioSources, sv],
+        );
       case SourceType.accompaniment:
-        _accompanimentSources.add(sv);
+        state = state.copyWith(
+          accompanimentSources: [...state.accompanimentSources, sv],
+        );
       case SourceType.hover:
-        _hoverSources.add(sv);
+        state = state.copyWith(
+          hoverSources: [...state.hoverSources, sv],
+        );
     }
 
-    _message = EditorMessage.addedSource(title: result.title);
-    notifyListeners();
+    state = state.copyWith(
+      message: EditorMessage.addedSource(title: result.title),
+    );
 
     if (sourceType == SourceType.display &&
         source is DisplaySource &&
@@ -1170,7 +1347,6 @@ class VideoRemovalQuery {
 }
 
 /// Typed messages emitted by the ViewModel.
-/// The view translates these into localized strings via `context.t`.
 sealed class EditorMessage {
   const EditorMessage();
 
@@ -1236,3 +1412,7 @@ class ErrorMsg extends EditorMessage {
   const ErrorMsg({required this.detail});
   final String detail;
 }
+
+final songUnitEditorViewModelProvider =
+    NotifierProvider.family<SongUnitEditorNotifier, SongUnitEditorState, String?>(
+        SongUnitEditorNotifier.new);

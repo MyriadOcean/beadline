@@ -1,25 +1,17 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
-import 'package:provider/provider.dart';
-
 import 'package:url_launcher/url_launcher.dart';
 
-import '../core/di/service_locator.dart';
-import '../data/playback_state_storage.dart';
-import '../data/settings_storage.dart';
+import '../core/providers.dart';
 import '../i18n/translations.g.dart';
 import '../models/configuration_mode.dart';
 import '../models/lyrics_mode.dart';
-import '../repositories/library_repository.dart';
-import '../services/audio_discovery_service.dart';
 import '../services/file_explorer_service.dart';
-import '../services/library_location_manager.dart';
-import '../services/permission_service.dart';
-import '../services/player_engine.dart';
 import '../services/thumbnail_cache.dart';
 import '../src/rust/api/database_api.dart' as rust_db;
 import '../viewmodels/library_view_model.dart';
@@ -29,32 +21,27 @@ import '../viewmodels/sharing_view_model.dart';
 
 /// Settings view widget with comprehensive settings
 /// Requirements: 14.1, 14.2, 14.3, 14.4, 14.5
-class SettingsView extends StatefulWidget {
+class SettingsView extends ConsumerStatefulWidget {
   const SettingsView({super.key});
 
   @override
-  State<SettingsView> createState() => _SettingsViewState();
+  ConsumerState<SettingsView> createState() => _SettingsViewState();
 }
 
-class _SettingsViewState extends State<SettingsView> {
+class _SettingsViewState extends ConsumerState<SettingsView> {
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      context.read<SettingsViewModel>()
+      final notifier = ref.read(settingsViewModelProvider.notifier);
+      notifier
         ..loadSettings()
-        // Set up callback for when auto-discovery is enabled
         ..setAutoDiscoverCallback(() async {
           if (!mounted) return;
-
-          // Trigger a re-scan when auto-discovery is enabled
           await _triggerAutoDiscoveryScan();
         })
-        // Set up callback for when auto-discovery is disabled
         ..setAutoDiscoverDisabledCallback(() async {
           if (!mounted) return;
-
-          // Clear all audio entries when auto-discovery is disabled
           await _clearAudioEntries();
         });
     });
@@ -64,7 +51,7 @@ class _SettingsViewState extends State<SettingsView> {
   Future<void> _triggerAutoDiscoveryScan() async {
     try {
       // Check and request permissions first
-      final permissionService = getIt<PermissionService>();
+      final permissionService = ref.read(permissionServiceProvider);
       final hasPermissions = await permissionService.hasStoragePermissions();
 
       if (!hasPermissions) {
@@ -109,8 +96,8 @@ class _SettingsViewState extends State<SettingsView> {
         builder: (dialogContext) => _AutoDiscoveryProgressDialog(),
       );
 
-      final audioDiscoveryService = getIt<AudioDiscoveryService>();
-      final libraryLocationManager = getIt<LibraryLocationManager>();
+      final audioDiscoveryService = ref.read(audioDiscoveryServiceProvider);
+      final libraryLocationManager = ref.read(libraryLocationManagerProvider);
       final locations = await libraryLocationManager.getLocations();
 
       if (locations.isEmpty) {
@@ -141,7 +128,7 @@ class _SettingsViewState extends State<SettingsView> {
       Navigator.of(context, rootNavigator: true).pop();
 
       // Refresh library view to show new audio entries
-      final libraryViewModel = getIt<LibraryViewModel>();
+      final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
       await libraryViewModel.refreshAudioEntries();
 
       if (mounted) {
@@ -167,11 +154,11 @@ class _SettingsViewState extends State<SettingsView> {
   /// Clear all temporary song units when auto-discovery is disabled
   Future<void> _clearAudioEntries() async {
     try {
-      final libraryRepo = getIt<LibraryRepository>();
+      final libraryRepo = ref.read(libraryRepositoryProvider);
       await libraryRepo.deleteAllTemporarySongUnits();
 
       // Refresh library view to remove temporary song units
-      final libraryViewModel = getIt<LibraryViewModel>();
+      final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
       await libraryViewModel.refreshAudioEntries();
 
       if (mounted) {
@@ -195,9 +182,11 @@ class _SettingsViewState extends State<SettingsView> {
 
   @override
   Widget build(BuildContext context) {
-    return Consumer3<SettingsViewModel, SharingViewModel, RoomViewModel>(
-      builder: (context, viewModel, sharingVM, roomVM, child) {
-        if (viewModel.isLoading) {
+    final viewModel = ref.watch(settingsViewModelProvider);
+    final sharingVM = ref.watch(sharingViewModelProvider);
+    final roomNotifier = ref.read(roomViewModelProvider.notifier);
+    ref.watch(roomViewModelProvider); // for room-data reactivity
+    if (viewModel.isLoading) {
           return const Center(child: CircularProgressIndicator());
         }
 
@@ -210,32 +199,30 @@ class _SettingsViewState extends State<SettingsView> {
             ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                _buildRoomSection(context, roomVM, sharingVM),
+                _buildRoomSection(context, roomNotifier, sharingVM),
                 const SizedBox(height: 24),
                 _buildUserSection(context, viewModel),
                 const SizedBox(height: 24),
                 _buildAppearanceSection(context, viewModel),
                 const SizedBox(height: 24),
-                _buildPlaybackSection(context, roomVM, viewModel),
+                _buildPlaybackSection(context, roomNotifier, viewModel),
                 const SizedBox(height: 24),
                 _buildStorageSection(context, viewModel),
                 const SizedBox(height: 24),
                 _buildDebugSection(context),
                 const SizedBox(height: 24),
-                _buildAboutSection(context),
+                _buildAboutSection(context, viewModel),
               ],
             ),
             if (viewModel.isMigrating)
               _buildMigrationOverlay(context, viewModel),
           ],
         );
-      },
-    );
   }
 
   Widget _buildMigrationOverlay(
     BuildContext context,
-    SettingsViewModel viewModel,
+    SettingsState viewModel,
   ) {
     final theme = Theme.of(context);
     final progress = viewModel.migrationTotal > 0
@@ -281,7 +268,7 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  Widget _buildUserSection(BuildContext context, SettingsViewModel viewModel) {
+  Widget _buildUserSection(BuildContext context, SettingsState viewModel) {
     return _buildSection(
       context,
       title: context.t.settings.user,
@@ -302,7 +289,7 @@ class _SettingsViewState extends State<SettingsView> {
           title: Text(context.t.settings.username),
           subtitle: Text(viewModel.username),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showUsernameDialog(context, viewModel),
+          onTap: () => _showUsernameDialog(context),
         ),
       ],
     );
@@ -310,7 +297,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   Widget _buildAppearanceSection(
     BuildContext context,
-    SettingsViewModel viewModel,
+    SettingsState viewModel,
   ) {
     return _buildSection(
       context,
@@ -322,7 +309,7 @@ class _SettingsViewState extends State<SettingsView> {
           title: Text(context.t.settings.theme),
           subtitle: Text(_getThemeModeLabel(context, viewModel.themeMode)),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showThemeModeDialog(context, viewModel),
+          onTap: () => _showThemeModeDialog(context),
         ),
         ListTile(
           leading: const Icon(Icons.color_lens),
@@ -338,14 +325,14 @@ class _SettingsViewState extends State<SettingsView> {
               shape: BoxShape.circle,
             ),
           ),
-          onTap: () => _showColorPickerDialog(context, viewModel),
+          onTap: () => _showColorPickerDialog(context),
         ),
         ListTile(
           leading: const Icon(Icons.language),
           title: Text(context.t.settings.language),
           subtitle: Text(_getLanguageLabel(context, viewModel.languageCode)),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showLanguageDialog(context, viewModel),
+          onTap: () => _showLanguageDialog(context),
         ),
       ],
     );
@@ -353,7 +340,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   Widget _buildStorageSection(
     BuildContext context,
-    SettingsViewModel viewModel,
+    SettingsState viewModel,
   ) {
     return _buildSection(
       context,
@@ -365,7 +352,7 @@ class _SettingsViewState extends State<SettingsView> {
           title: Text(context.t.settings.configMode),
           subtitle: Text(_getConfigModeLabel(context, viewModel.configMode)),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => _showConfigModeDialog(context, viewModel),
+          onTap: () => _showConfigModeDialog(context),
         ),
         ListTile(
           leading: const Icon(Icons.folder_open),
@@ -379,7 +366,7 @@ class _SettingsViewState extends State<SettingsView> {
           title: Text(context.t.settings.metadataWriteback),
           subtitle: Text(context.t.settings.metadataWritebackHint),
           value: viewModel.metadataWriteBack,
-          onChanged: (value) => viewModel.setMetadataWriteBack(value),
+          onChanged: (value) => ref.read(settingsViewModelProvider.notifier).setMetadataWriteBack(value),
         ),
         SwitchListTile(
           secondary: const Icon(Icons.library_music),
@@ -387,7 +374,7 @@ class _SettingsViewState extends State<SettingsView> {
           subtitle: Text(context.t.settings.autoDiscoverAudioHint),
           value: viewModel.autoDiscoverAudioFiles,
           onChanged: (value) async {
-            await viewModel.setAutoDiscoverAudioFiles(value);
+            await ref.read(settingsViewModelProvider.notifier).setAutoDiscoverAudioFiles(value);
           },
         ),
       ],
@@ -438,8 +425,8 @@ class _SettingsViewState extends State<SettingsView> {
 
   Widget _buildRoomSection(
     BuildContext context,
-    RoomViewModel roomVM,
-    SharingViewModel sharingVM,
+    RoomNotifier roomVM,
+    SharingState sharingVM,
   ) {
     final isHosting = roomVM.isHosting;
     final isGuest = roomVM.isGuest;
@@ -568,8 +555,8 @@ class _SettingsViewState extends State<SettingsView> {
 
   Widget _buildPlaybackSection(
     BuildContext context,
-    RoomViewModel roomVM,
-    SettingsViewModel viewModel,
+    RoomNotifier roomVM,
+    SettingsState viewModel,
   ) {
     final isGuest = roomVM.isGuest;
 
@@ -611,7 +598,7 @@ class _SettingsViewState extends State<SettingsView> {
             subtitle: const Text('Show album art as background in library'),
             value: viewModel.useThumbnailBackgroundInLibrary,
             onChanged: (value) =>
-                viewModel.setUseThumbnailBackgroundInLibrary(value),
+                ref.read(settingsViewModelProvider.notifier).setUseThumbnailBackgroundInLibrary(value),
           ),
           SwitchListTile(
             secondary: const Icon(Icons.queue_music),
@@ -619,7 +606,7 @@ class _SettingsViewState extends State<SettingsView> {
             subtitle: const Text('Show album art as background in queue'),
             value: viewModel.useThumbnailBackgroundInQueue,
             onChanged: (value) =>
-                viewModel.setUseThumbnailBackgroundInQueue(value),
+                ref.read(settingsViewModelProvider.notifier).setUseThumbnailBackgroundInQueue(value),
           ),
         ],
       ],
@@ -659,12 +646,12 @@ class _SettingsViewState extends State<SettingsView> {
       );
 
       // Clear all temporary song units
-      final libraryRepo = getIt<LibraryRepository>();
+      final libraryRepo = ref.read(libraryRepositoryProvider);
       await libraryRepo.deleteAllTemporarySongUnits();
 
       // Trigger re-discovery with progress callback
-      final audioDiscoveryService = getIt<AudioDiscoveryService>();
-      final libraryLocationManager = getIt<LibraryLocationManager>();
+      final audioDiscoveryService = ref.read(audioDiscoveryServiceProvider);
+      final libraryLocationManager = ref.read(libraryLocationManagerProvider);
       final locations = await libraryLocationManager.getLocations();
 
       await audioDiscoveryService.discoverAudioFiles(
@@ -684,7 +671,7 @@ class _SettingsViewState extends State<SettingsView> {
         );
 
         // Refresh library in background (don't await)
-        final libraryViewModel = getIt<LibraryViewModel>();
+        final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
         libraryViewModel
             .refreshAudioEntries()
             .then((_) {
@@ -720,7 +707,7 @@ class _SettingsViewState extends State<SettingsView> {
     }
   }
 
-  Widget _buildAboutSection(BuildContext context) {
+  Widget _buildAboutSection(BuildContext context, SettingsState viewModel) {
     return _buildSection(
       context,
       title: context.t.settings.about,
@@ -747,8 +734,7 @@ class _SettingsViewState extends State<SettingsView> {
             mode: LaunchMode.externalApplication,
           ),
         ),
-        Consumer<SettingsViewModel>(
-          builder: (context, viewModel, _) => ListTile(
+        ListTile(
             leading: Icon(
               Icons.restore,
               color: Theme.of(context).colorScheme.error,
@@ -760,14 +746,13 @@ class _SettingsViewState extends State<SettingsView> {
             subtitle: Text(context.t.settings.resetFactoryHint),
             onTap: () => _showResetConfirmationDialog(context, viewModel),
           ),
-        ),
       ],
     );
   }
 
   void _showResetConfirmationDialog(
     BuildContext context,
-    SettingsViewModel viewModel,
+    SettingsState viewModel,
   ) {
     final errorColor = Theme.of(context).colorScheme.error;
 
@@ -804,24 +789,24 @@ class _SettingsViewState extends State<SettingsView> {
   /// The next launch starts completely fresh.
   Future<void> _performFullFactoryReset(
     BuildContext context,
-    SettingsViewModel viewModel,
+    SettingsState viewModel,
   ) async {
     try {
       // 0. Stop all playback first
       try {
-        final playerEngine = getIt<PlayerEngine>();
+        final playerEngine = ref.read(playerEngineProvider);
         await playerEngine.stop();
       } catch (_) {}
 
       // 1. Clear playback state
       try {
-        final playbackStorage = getIt<PlaybackStateStorage>();
+        final playbackStorage = ref.read(playbackStateStorageProvider);
         await playbackStorage.clearPlaybackState();
       } catch (_) {}
 
       // 2. Delete the settings file
       try {
-        final settingsStorage = getIt<SettingsStorage>();
+        final settingsStorage = ref.read(settingsStorageProvider);
         await settingsStorage.deleteSettings();
       } catch (_) {}
 
@@ -890,7 +875,7 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  Widget _buildErrorState(BuildContext context, SettingsViewModel viewModel) {
+  Widget _buildErrorState(BuildContext context, SettingsState viewModel) {
     final theme = Theme.of(context);
 
     return Center(
@@ -911,7 +896,7 @@ class _SettingsViewState extends State<SettingsView> {
           const SizedBox(height: 24),
           FilledButton.icon(
             onPressed: () {
-              viewModel
+              ref.read(settingsViewModelProvider.notifier)
                 ..clearError()
                 ..loadSettings();
             },
@@ -923,8 +908,10 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  void _showUsernameDialog(BuildContext context, SettingsViewModel viewModel) {
-    final controller = TextEditingController(text: viewModel.username);
+  void _showUsernameDialog(BuildContext context) {
+    final state = ref.watch(settingsViewModelProvider);
+    final notifier = ref.read(settingsViewModelProvider.notifier);
+    final controller = TextEditingController(text: state.username);
 
     showDialog(
       context: context,
@@ -945,7 +932,7 @@ class _SettingsViewState extends State<SettingsView> {
           FilledButton(
             onPressed: () {
               if (controller.text.isNotEmpty) {
-                viewModel.setUsername(controller.text);
+                notifier.setUsername(controller.text);
               }
               Navigator.of(context).pop();
             },
@@ -956,7 +943,9 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  void _showThemeModeDialog(BuildContext context, SettingsViewModel viewModel) {
+  void _showThemeModeDialog(BuildContext context) {
+    final state = ref.watch(settingsViewModelProvider);
+    final notifier = ref.read(settingsViewModelProvider.notifier);
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -964,9 +953,9 @@ class _SettingsViewState extends State<SettingsView> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildThemeOption(context, viewModel, 'system', context.t.settings.themeSystem, Icons.brightness_auto),
-            _buildThemeOption(context, viewModel, 'light', context.t.settings.themeLight, Icons.light_mode),
-            _buildThemeOption(context, viewModel, 'dark', context.t.settings.themeDark, Icons.dark_mode),
+            _buildThemeOption(context, state.themeMode == 'system', 'system', context.t.settings.themeSystem, Icons.brightness_auto, notifier),
+            _buildThemeOption(context, state.themeMode == 'light', 'light', context.t.settings.themeLight, Icons.light_mode, notifier),
+            _buildThemeOption(context, state.themeMode == 'dark', 'dark', context.t.settings.themeDark, Icons.dark_mode, notifier),
           ],
         ),
       ),
@@ -975,19 +964,19 @@ class _SettingsViewState extends State<SettingsView> {
 
   Widget _buildThemeOption(
     BuildContext context,
-    SettingsViewModel viewModel,
+    bool isSelected,
     String value,
     String label,
     IconData icon,
+    SettingsNotifier notifier,
   ) {
-    final isSelected = viewModel.themeMode == value;
     return ListTile(
       leading: Icon(icon),
       title: Text(label),
       trailing: isSelected ? const Icon(Icons.check) : null,
       selected: isSelected,
       onTap: () {
-        viewModel.setThemeMode(value);
+        notifier.setThemeMode(value);
         Navigator.of(context).pop();
       },
     );
@@ -995,8 +984,9 @@ class _SettingsViewState extends State<SettingsView> {
 
   void _showColorPickerDialog(
     BuildContext context,
-    SettingsViewModel viewModel,
   ) {
+    final state = ref.watch(settingsViewModelProvider);
+    final notifier = ref.read(settingsViewModelProvider.notifier);
     final colors = [
       Colors.blue, Colors.indigo, Colors.purple, Colors.pink, Colors.red,
       Colors.orange, Colors.amber, Colors.green, Colors.teal, Colors.cyan,
@@ -1013,7 +1003,7 @@ class _SettingsViewState extends State<SettingsView> {
             // Default option
             InkWell(
               onTap: () {
-                viewModel.setPrimaryColorSeed(null);
+                notifier.setPrimaryColorSeed(null);
                 Navigator.of(context).pop();
               },
               child: Container(
@@ -1024,21 +1014,21 @@ class _SettingsViewState extends State<SettingsView> {
                     colors: [Colors.blue, Colors.purple],
                   ),
                   shape: BoxShape.circle,
-                  border: viewModel.primaryColorSeed == null
+                  border: state.primaryColorSeed == null
                       ? Border.all(color: Colors.white, width: 3)
                       : null,
                 ),
-                child: viewModel.primaryColorSeed == null
+                child: state.primaryColorSeed == null
                     ? const Icon(Icons.check, color: Colors.white)
                     : null,
               ),
             ),
             ...colors.map((color) {
               final colorValue = color.value;
-              final isSelected = viewModel.primaryColorSeed == colorValue;
+              final isSelected = state.primaryColorSeed == colorValue;
               return InkWell(
                 onTap: () {
-                  viewModel.setPrimaryColorSeed(colorValue);
+                  notifier.setPrimaryColorSeed(colorValue);
                   Navigator.of(context).pop();
                 },
                 child: Container(
@@ -1063,12 +1053,14 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
-  void _showLanguageDialog(BuildContext context, SettingsViewModel viewModel) {
+  void _showLanguageDialog(BuildContext context) {
+    final state = ref.watch(settingsViewModelProvider);
+    final notifier = ref.read(settingsViewModelProvider.notifier);
     showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (ctx, setDialogState) {
-          final current = viewModel.languageCode;
+          final current = state.languageCode;
           final languages = [
             (null, ctx.t.settings.languageSystemDefault, ''),
             ('en', 'English', ''),
@@ -1086,7 +1078,7 @@ class _SettingsViewState extends State<SettingsView> {
                   trailing: isSelected ? const Icon(Icons.check) : null,
                   selected: isSelected,
                   onTap: () async {
-                    await viewModel.setLanguageCode(lang.$1);
+                    await notifier.setLanguageCode(lang.$1);
                     if (lang.$1 != null) {
                       await LocaleSettings.setLocaleRaw(lang.$1!);
                     } else {
@@ -1106,7 +1098,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   void _showLyricsModeDialog(
     BuildContext context,
-    RoomViewModel roomVM,
+    RoomNotifier roomVM,
   ) {
     showDialog(
       context: context,
@@ -1207,54 +1199,51 @@ class _SettingsViewState extends State<SettingsView> {
 
   void _showConfigModeDialog(
     BuildContext context,
-    SettingsViewModel viewModel,
   ) {
     showDialog(
       context: context,
       builder: (dialogContext) {
-        // Use Consumer to get fresh viewModel state in the dialog
-        return Consumer<SettingsViewModel>(
-          builder: (_, vm, _) => AlertDialog(
-            title: Text(context.t.settings.configMode),
-            content: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(context.t.configModeChange.description),
-                const SizedBox(height: 16),
-                ...ConfigurationMode.values.map((mode) {
-                  final isSelected = vm.configMode == mode;
-                  return ListTile(
-                    leading: Icon(
-                      mode == ConfigurationMode.centralized
-                          ? Icons.folder_special
-                          : Icons.folder_open,
-                    ),
-                    title: Text(_getConfigModeLabel(context, mode)),
-                    subtitle: Text(
-                      mode == ConfigurationMode.centralized
-                          ? context.t.settings.configModeCentralized
-                          : context.t.settings.configModeInPlace,
-                    ),
-                    trailing: isSelected ? const Icon(Icons.check) : null,
-                    selected: isSelected,
-                    onTap: () async {
-                      Navigator.of(dialogContext).pop();
-                      if (!isSelected) {
-                        await _confirmConfigModeChange(context, vm, mode);
-                      }
-                    },
-                  );
-                }),
-              ],
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: Text(context.t.common.cancel),
-              ),
+        final vm = ref.watch(settingsViewModelProvider);
+        return AlertDialog(
+          title: Text(context.t.settings.configMode),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(context.t.configModeChange.description),
+              const SizedBox(height: 16),
+              ...ConfigurationMode.values.map((mode) {
+                final isSelected = vm.configMode == mode;
+                return ListTile(
+                  leading: Icon(
+                    mode == ConfigurationMode.centralized
+                        ? Icons.folder_special
+                        : Icons.folder_open,
+                  ),
+                  title: Text(_getConfigModeLabel(context, mode)),
+                  subtitle: Text(
+                    mode == ConfigurationMode.centralized
+                        ? context.t.settings.configModeCentralized
+                        : context.t.settings.configModeInPlace,
+                  ),
+                  trailing: isSelected ? const Icon(Icons.check) : null,
+                  selected: isSelected,
+                  onTap: () async {
+                    Navigator.of(dialogContext).pop();
+                    if (!isSelected) {
+                      await _confirmConfigModeChange(context, ref.read(settingsViewModelProvider.notifier), mode);
+                    }
+                  },
+                );
+              }),
             ],
           ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              child: Text(context.t.common.cancel),
+            ),
+          ],
         );
       },
     );
@@ -1262,7 +1251,7 @@ class _SettingsViewState extends State<SettingsView> {
 
   Future<void> _confirmConfigModeChange(
     BuildContext context,
-    SettingsViewModel viewModel,
+    SettingsNotifier notifier,
     ConfigurationMode newMode,
   ) async {
     final confirmed = await showDialog<bool>(
@@ -1288,7 +1277,7 @@ class _SettingsViewState extends State<SettingsView> {
     );
 
     if (confirmed == true && context.mounted) {
-      final success = await viewModel.changeConfigurationModeWithMigration(
+      final success = await notifier.changeConfigurationModeWithMigration(
         newMode,
       );
 
@@ -1298,7 +1287,7 @@ class _SettingsViewState extends State<SettingsView> {
             content: Text(
               success
                   ? 'Configuration mode changed to ${_getConfigModeLabel(context, newMode)}'
-                  : 'Failed to change configuration mode: ${viewModel.error ?? "Unknown error"}',
+                  : 'Failed to change configuration mode: ${notifier.error ?? "Unknown error"}',
             ),
             backgroundColor: success
                 ? null

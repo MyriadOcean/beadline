@@ -6,18 +6,20 @@ part of 'sharing_session.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-SharingSession _$SharingSessionFromJson(Map<String, dynamic> json) =>
-    SharingSession(
+_SharingSession _$SharingSessionFromJson(Map<String, dynamic> json) =>
+    _SharingSession(
       sessionToken: json['sessionToken'] as String,
       deviceId: json['deviceId'] as String,
       deviceName: json['deviceName'] as String,
       connectedAt: DateTime.parse(json['connectedAt'] as String),
       mode: $enumDecode(_$SessionModeEnumMap, json['mode']),
-      connectionState:
-          $enumDecode(_$ConnectionStateEnumMap, json['connectionState']),
+      connectionState: $enumDecode(
+        _$ConnectionStateEnumMap,
+        json['connectionState'],
+      ),
     );
 
-Map<String, dynamic> _$SharingSessionToJson(SharingSession instance) =>
+Map<String, dynamic> _$SharingSessionToJson(_SharingSession instance) =>
     <String, dynamic>{
       'sessionToken': instance.sessionToken,
       'deviceId': instance.deviceId,

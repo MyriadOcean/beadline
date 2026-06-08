@@ -6,9 +6,9 @@ part of 'participant_permissions.dart';
 // JsonSerializableGenerator
 // **************************************************************************
 
-ParticipantPermissions _$ParticipantPermissionsFromJson(
+_ParticipantPermissions _$ParticipantPermissionsFromJson(
   Map<String, dynamic> json,
-) => ParticipantPermissions(
+) => _ParticipantPermissions(
   canAddToQueue: json['canAddToQueue'] as bool? ?? true,
   canViewLibrary: json['canViewLibrary'] as bool? ?? true,
   canViewPlaylists: json['canViewPlaylists'] as bool? ?? true,
@@ -18,7 +18,7 @@ ParticipantPermissions _$ParticipantPermissionsFromJson(
 );
 
 Map<String, dynamic> _$ParticipantPermissionsToJson(
-  ParticipantPermissions instance,
+  _ParticipantPermissions instance,
 ) => <String, dynamic>{
   'canAddToQueue': instance.canAddToQueue,
   'canViewLibrary': instance.canViewLibrary,

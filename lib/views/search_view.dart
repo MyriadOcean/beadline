@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
 import '../i18n/translations.g.dart';
 
 import '../models/online_provider_config.dart';
@@ -15,14 +16,14 @@ import 'widgets/suggestion_dropdown.dart';
 
 /// Search view widget for searching Song Units and Sources
 /// Requirements: 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.7, 7.1, 7.2, 7.3, 7.4
-class SearchView extends StatefulWidget {
+class SearchView extends ConsumerStatefulWidget {
   const SearchView({super.key});
 
   @override
-  State<SearchView> createState() => _SearchViewState();
+  ConsumerState<SearchView> createState() => _SearchViewState();
 }
 
-class _SearchViewState extends State<SearchView>
+class _SearchViewState extends ConsumerState<SearchView>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
   final TextEditingController _searchController = TextEditingController();
@@ -78,7 +79,8 @@ class _SearchViewState extends State<SearchView>
   }
 
   Widget _buildSearchBar(BuildContext context) {
-    final viewModel = context.watch<SearchViewModel>();
+    final viewModel = ref.watch(searchViewModelProvider);
+    final searchNotifier = ref.read(searchViewModelProvider.notifier);
     final chips = viewModel.chips;
     final suggestions = viewModel.suggestions;
 
@@ -114,7 +116,7 @@ class _SearchViewState extends State<SearchView>
                             icon: const Icon(Icons.clear),
                             onPressed: () {
                               _searchController.clear();
-                              viewModel.clearSearch();
+                              searchNotifier.clearSearch();
                               setState(() {
                                 _editingChipIndex = -1;
                               });
@@ -138,16 +140,16 @@ class _SearchViewState extends State<SearchView>
                     errorText: viewModel.parseError,
                   ),
                   onChanged: (text) {
-                    viewModel.updateQueryText(text);
+                    searchNotifier.updateQueryText(text);
                     setState(() {
                       _editingChipIndex = -1;
                     });
                   },
-                  onTap: viewModel.requestSuggestions,
+                  onTap: searchNotifier.requestSuggestions,
                   onSubmitted: (_) {
-                    viewModel.clearSuggestions();
+                    searchNotifier.clearSuggestions();
                     if (_tabController.index == 0) {
-                      viewModel.executeSearch();
+                      searchNotifier.executeSearch();
                     } else {
                       _executeSourceSearch(context);
                     }
@@ -157,9 +159,9 @@ class _SearchViewState extends State<SearchView>
               const SizedBox(width: 8),
               FilledButton(
                 onPressed: () {
-                  viewModel.clearSuggestions();
+                  searchNotifier.clearSuggestions();
                   if (_tabController.index == 0) {
-                    viewModel.executeSearch();
+                    searchNotifier.executeSearch();
                   } else {
                     _executeSourceSearch(context);
                   }
@@ -175,13 +177,13 @@ class _SearchViewState extends State<SearchView>
               child: SuggestionDropdown(
                 suggestions: suggestions,
                 onSuggestionSelected: (suggestion) {
-                  final newText = viewModel.acceptSuggestion(suggestion);
+                  final newText = searchNotifier.acceptSuggestion(suggestion);
                   _searchController.text = newText;
                   _searchController.selection = TextSelection.fromPosition(
                     TextPosition(offset: newText.length),
                   );
                 },
-                onDismiss: viewModel.clearSuggestions,
+                onDismiss: searchNotifier.clearSuggestions,
               ),
             ),
           if (_showQueryBuilder) ...[
@@ -199,9 +201,10 @@ class _SearchViewState extends State<SearchView>
   /// Requirements: 10.1, 10.2, 10.4, 10.5
   List<Widget> _buildChipWidgets(
     BuildContext context,
-    SearchViewModel viewModel,
+    SearchState viewModel,
     List<dynamic> chips,
   ) {
+    final searchNotifier = ref.read(searchViewModelProvider.notifier);
     final widgets = <Widget>[];
     var conditionColorIndex = 0;
 
@@ -241,7 +244,7 @@ class _SearchViewState extends State<SearchView>
                 ),
               ),
               onSubmitted: (newText) {
-                viewModel.editChip(i, newText);
+                searchNotifier.editChip(i, newText);
                 _searchController.text = viewModel.queryText;
                 _searchController.selection = TextSelection.fromPosition(
                   TextPosition(offset: viewModel.queryText.length),
@@ -265,7 +268,7 @@ class _SearchViewState extends State<SearchView>
             text: chipText,
             colorIndex: conditionColorIndex,
             onDeleted: () {
-              viewModel.deleteChip(i);
+              searchNotifier.deleteChip(i);
               // Sync the text controller with the updated query
               _searchController.text = viewModel.queryText;
               _searchController.selection = TextSelection.fromPosition(
@@ -381,11 +384,12 @@ class _SearchViewState extends State<SearchView>
     _searchController.selection = TextSelection.fromPosition(
       TextPosition(offset: newText.length),
     );
-    context.read<SearchViewModel>().updateQueryText(newText);
+    ref.read(searchViewModelProvider.notifier).updateQueryText(newText);
   }
 
   Widget _buildSongUnitResults(BuildContext context) {
-    final viewModel = context.watch<SearchViewModel>();
+    final viewModel = ref.watch(searchViewModelProvider);
+    final searchNotifier = ref.read(searchViewModelProvider.notifier);
 
     if (viewModel.isSearching && viewModel.songUnitResults.isEmpty) {
       return CenteredLoading(message: context.t.search.searching);
@@ -395,7 +399,7 @@ class _SearchViewState extends State<SearchView>
       return ErrorDisplay(
         title: context.t.search.searchError,
         message: viewModel.error,
-        onRetry: viewModel.executeSearch,
+        onRetry: searchNotifier.executeSearch,
       );
     }
 
@@ -409,13 +413,13 @@ class _SearchViewState extends State<SearchView>
         if (viewModel.error != null)
           ErrorBanner(
             message: viewModel.error!,
-            onDismiss: viewModel.clearError,
+            onDismiss: searchNotifier.clearError,
           ),
         Expanded(
           child: ListView.builder(
             itemCount:
                 viewModel.songUnitResults.length +
-                (viewModel.hasMoreSongUnits ? 1 : 0),
+                (searchNotifier.hasMoreSongUnits ? 1 : 0),
             itemBuilder: (context, index) {
               if (index == viewModel.songUnitResults.length) {
                 return viewModel.isSearching
@@ -425,7 +429,7 @@ class _SearchViewState extends State<SearchView>
                       )
                     : _buildLoadMoreButton(
                         context,
-                        onPressed: viewModel.loadMoreSongUnits,
+                        onPressed: searchNotifier.loadMoreSongUnits,
                       );
               }
               return _buildSongUnitItem(
@@ -440,7 +444,7 @@ class _SearchViewState extends State<SearchView>
   }
 
   Widget _buildSongUnitItem(BuildContext context, SongUnit songUnit) {
-    final tagViewModel = context.read<TagViewModel>();
+    final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
     return ListTile(
       leading: songUnit.metadata.thumbnailSourceId != null
@@ -502,7 +506,8 @@ class _SearchViewState extends State<SearchView>
   }
 
   Widget _buildSourceResults(BuildContext context) {
-    final viewModel = context.watch<SearchViewModel>();
+    final viewModel = ref.watch(searchViewModelProvider);
+    final searchNotifier = ref.read(searchViewModelProvider.notifier);
 
     return Column(
       children: [
@@ -511,7 +516,7 @@ class _SearchViewState extends State<SearchView>
         if (viewModel.error != null)
           ErrorBanner(
             message: viewModel.error!,
-            onDismiss: viewModel.clearError,
+            onDismiss: searchNotifier.clearError,
           ),
         Expanded(child: _buildSourceResultsList(context, viewModel)),
       ],
@@ -554,7 +559,7 @@ class _SearchViewState extends State<SearchView>
   }
 
   void _executeSourceSearch(BuildContext context) {
-    final viewModel = context.read<SearchViewModel>();
+    final viewModel = ref.read(searchViewModelProvider.notifier);
     final query = _searchController.text;
 
     switch (_sourceSearchMode) {
@@ -573,8 +578,10 @@ class _SearchViewState extends State<SearchView>
 
   Widget _buildSourceResultsList(
     BuildContext context,
-    SearchViewModel viewModel,
+    SearchState viewModel,
   ) {
+    final searchNotifier = ref.read(searchViewModelProvider.notifier);
+
     if (viewModel.isSearching && viewModel.sourceResults.isEmpty) {
       return CenteredLoading(message: context.t.search.searchingSources);
     }
@@ -600,7 +607,7 @@ class _SearchViewState extends State<SearchView>
 
     return ListView.builder(
       itemCount:
-          viewModel.sourceResults.length + (viewModel.hasMoreSources ? 1 : 0),
+          viewModel.sourceResults.length + (searchNotifier.hasMoreSources ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == viewModel.sourceResults.length) {
           return viewModel.isSearching
@@ -611,7 +618,7 @@ class _SearchViewState extends State<SearchView>
               : _buildLoadMoreButton(
                   context,
                   onPressed: () =>
-                      viewModel.loadMoreSources(_searchController.text),
+                      searchNotifier.loadMoreSources(_searchController.text),
                 );
         }
         return _buildSourceItem(context, viewModel.sourceResults[index]);

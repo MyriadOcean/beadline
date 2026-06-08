@@ -3,7 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide UndoManager;
-import 'package:provider/provider.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
 import '../models/display_mode.dart';
@@ -31,14 +31,14 @@ enum NavDestination { home, library, playlists, tags, settings }
 
 
 /// Main home page with side navigation, main content area, and bottom control panel
-class HomePage extends StatefulWidget {
+class HomePage extends ConsumerStatefulWidget {
   const HomePage({super.key});
 
   @override
-  State<HomePage> createState() => HomePageState();
+  ConsumerState<HomePage> createState() => HomePageState();
 }
 
-class HomePageState extends State<HomePage> {
+class HomePageState extends ConsumerState<HomePage> {
   NavDestination _currentDestination = NavDestination.home;
 
   // Navigation history for back button (tracks tab switches)
@@ -97,8 +97,8 @@ class HomePageState extends State<HomePage> {
   Future<void> _restorePlaybackState() async {
     debugPrint('HomePage: Restoring playback state');
     try {
-      final playerVM = context.read<PlayerViewModel>();
-      final tagVM = context.read<TagViewModel>();
+      final playerVM = ref.read(playerViewModelProvider.notifier);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
 
       // Restore playback mode first
       await tagVM.restorePlaybackMode();
@@ -132,8 +132,8 @@ class HomePageState extends State<HomePage> {
   }
 
   void _setupAutoAdvance() {
-    final playerVM = context.read<PlayerViewModel>();
-    final tagVM = context.read<TagViewModel>();
+    final playerVM = ref.read(playerViewModelProvider.notifier);
+    final tagVM = ref.read(tagViewModelProvider.notifier);
 
     playerVM.onPlaybackCompleted = () {
       _handlePlaybackCompleted(playerVM, tagVM);
@@ -143,8 +143,8 @@ class HomePageState extends State<HomePage> {
   void _setupPlaybackPositionUpdater() {
     // Update playback position every 5 seconds
     _playbackPositionTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      final playerVM = context.read<PlayerViewModel>();
-      final tagVM = context.read<TagViewModel>();
+      final playerVM = ref.read(playerViewModelProvider.notifier);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
 
       // Only update if there's a current song
       if (playerVM.currentSongUnit != null) {
@@ -154,8 +154,8 @@ class HomePageState extends State<HomePage> {
   }
 
   void _handlePlaybackCompleted(
-    PlayerViewModel playerVM,
-    TagViewModel tagVM,
+    PlayerNotifier playerVM,
+    TagNotifier tagVM,
   ) async {
     // Handle remove after play
     if (tagVM.removeAfterPlay && tagVM.currentIndex >= 0) {
@@ -337,38 +337,37 @@ class HomePageState extends State<HomePage> {
   }
 
   Widget _buildFloatingLyrics(BuildContext context) {
-    return Consumer2<PlayerViewModel, SettingsViewModel>(
-      builder: (context, playerVM, settingsVM, child) {
-        final lyrics = playerVM.currentLyrics;
+    final playerVM = ref.watch(playerViewModelProvider);
+    ref.watch(roomViewModelProvider); // for room-data reactivity
+    final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
+    final lyrics = playerVM.currentLyrics;
 
-        // Only show floating lyrics when:
-        // 1. Lyrics mode is floating
-        // 2. KTV mode is NOT enabled (floating disabled in KTV mode)
-        // 3. There are valid lyrics to display (not null and not empty)
-        final hasValidLyrics = lyrics != null && lyrics.isNotEmpty;
-        final shouldShow =
-            settingsVM.lyricsMode == LyricsMode.floating &&
-            !settingsVM.ktvMode &&
-            hasValidLyrics;
+    // Only show floating lyrics when:
+    // 1. Lyrics mode is floating
+    // 2. KTV mode is NOT enabled (floating disabled in KTV mode)
+    // 3. There are valid lyrics to display (not null and not empty)
+    final hasValidLyrics = lyrics != null && lyrics.isNotEmpty;
+    final shouldShow =
+        settingsNotifier.lyricsMode == LyricsMode.floating &&
+        !settingsNotifier.ktvMode &&
+        hasValidLyrics;
 
-        // Use in-app overlay for all platforms (desktop_multi_window breaks playback)
-        if (!shouldShow) {
-          return const SizedBox.shrink();
-        }
+    // Use in-app overlay for all platforms (desktop_multi_window breaks playback)
+    if (!shouldShow) {
+      return const SizedBox.shrink();
+    }
 
-        // Apply lyrics offset for floating lyrics
-        final activeHoverSource = playerVM.activeHoverSource;
-        final lyricsOffset = (activeHoverSource is HoverSource)
-            ? activeHoverSource.offset
-            : Duration.zero;
-        final lyricsPosition = playerVM.position - lyricsOffset;
+    // Apply lyrics offset for floating lyrics
+    final activeHoverSource = playerVM.activeHoverSource;
+    final lyricsOffset = (activeHoverSource is HoverSource)
+        ? activeHoverSource.offset
+        : Duration.zero;
+    final lyricsPosition = playerVM.position - lyricsOffset;
 
-        return FloatingLyricsWindow(
-          lyrics: lyrics,
-          position: lyricsPosition,
-          onClose: () => settingsVM.setLyricsMode(LyricsMode.off),
-        );
-      },
+    return FloatingLyricsWindow(
+      lyrics: lyrics,
+      position: lyricsPosition,
+      onClose: () => settingsNotifier.setLyricsMode(LyricsMode.off),
     );
   }
 
@@ -558,94 +557,92 @@ class HomePageState extends State<HomePage> {
   Widget _buildHomeContent(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
 
-    return Consumer<SettingsViewModel>(
-      builder: (context, settingsVM, child) {
-        final hideDisplay =
-            settingsVM.displayMode == DisplayMode.hidden;
+    final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
+    final hideDisplay =
+        settingsNotifier.displayMode == DisplayMode.hidden;
 
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            // Mobile layout: Single column, no tabs
-            if (isMobile) {
-              if (hideDisplay) {
-                return _buildPlaylistSection(context);
-              }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // Mobile layout: Single column, no tabs
+        if (isMobile) {
+          if (hideDisplay) {
+            return _buildPlaylistSection(context);
+          }
 
-              return Column(
-                children: [
-                  // Display section (compact)
-                  SizedBox(
-                    height: constraints.maxHeight * 0.4,
-                    child: _buildDisplaySection(context),
-                  ),
-                  const Divider(height: 1),
-                  // Playlist section
-                  Expanded(child: _buildPlaylistSection(context)),
-                ],
-              );
-            }
+          return Column(
+            children: [
+              // Display section (compact)
+              SizedBox(
+                height: constraints.maxHeight * 0.4,
+                child: _buildDisplaySection(context),
+              ),
+              const Divider(height: 1),
+              // Playlist section
+              Expanded(child: _buildPlaylistSection(context)),
+            ],
+          );
+        }
 
-            // Tablet layout: Tabbed Display/Playlist
-            if (constraints.maxWidth < 800) {
-              if (hideDisplay) {
-                return _buildPlaylistSection(context);
-              }
+        // Tablet layout: Tabbed Display/Playlist
+        if (constraints.maxWidth < 800) {
+          if (hideDisplay) {
+            return _buildPlaylistSection(context);
+          }
 
-              return DefaultTabController(
-                length: 2,
-                child: Column(
-                  children: [
-                    const TabBar(
-                      tabs: [
-                        Tab(icon: Icon(Icons.tv), text: 'Display'),
-                        Tab(icon: Icon(Icons.queue_music), text: 'Playlist'),
-                      ],
-                    ),
-                    Expanded(
-                      child: TabBarView(
-                        children: [
-                          _buildDisplaySection(context),
-                          _buildPlaylistSection(context),
-                        ],
-                      ),
-                    ),
+          return DefaultTabController(
+            length: 2,
+            child: Column(
+              children: [
+                const TabBar(
+                  tabs: [
+                    Tab(icon: Icon(Icons.tv), text: 'Display'),
+                    Tab(icon: Icon(Icons.queue_music), text: 'Playlist'),
                   ],
                 ),
-              );
-            }
-
-            // Desktop layout: Display and Playlist side by side
-            if (hideDisplay) {
-              return _buildPlaylistSection(context);
-            }
-
-            return Row(
-              children: [
-                Expanded(flex: 2, child: _buildDisplaySection(context)),
-                const VerticalDivider(width: 1),
-                SizedBox(width: 320, child: _buildPlaylistSection(context)),
+                Expanded(
+                  child: TabBarView(
+                    children: [
+                      _buildDisplaySection(context),
+                      _buildPlaylistSection(context),
+                    ],
+                  ),
+                ),
               ],
-            );
-          },
+            ),
+          );
+        }
+
+        // Desktop layout: Display and Playlist side by side
+        if (hideDisplay) {
+          return _buildPlaylistSection(context);
+        }
+
+        return Row(
+          children: [
+            Expanded(flex: 2, child: _buildDisplaySection(context)),
+            const VerticalDivider(width: 1),
+            SizedBox(width: 320, child: _buildPlaylistSection(context)),
+          ],
         );
       },
     );
   }
 
   Widget _buildDisplaySection(BuildContext context) {
-    return Consumer2<PlayerViewModel, SettingsViewModel>(
-      builder: (context, playerViewModel, settingsViewModel, child) {
-        return DisplayScreen(
-          viewModel: playerViewModel,
-          lyrics: playerViewModel.currentLyrics,
-          lyricsMode: settingsViewModel.lyricsMode,
-          displayMode: settingsViewModel.displayMode,
-          ktvMode: settingsViewModel.ktvMode,
-          enableProgress: settingsViewModel.enableLyricsProgress,
-          isFullscreen: _isFullscreen,
-          onToggleFullscreen: toggleFullscreen,
-        );
-      },
+    final playerVM = ref.watch(playerViewModelProvider);
+    ref.watch(roomViewModelProvider); // for room-data reactivity
+    final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
+    final playerNotifier = ref.read(playerViewModelProvider.notifier);
+    return DisplayScreen(
+      viewModel: playerVM,
+      notifier: playerNotifier,
+      lyrics: playerVM.currentLyrics,
+      lyricsMode: settingsNotifier.lyricsMode,
+      displayMode: settingsNotifier.displayMode,
+      ktvMode: settingsNotifier.ktvMode,
+      enableProgress: settingsNotifier.enableLyricsProgress,
+      isFullscreen: _isFullscreen,
+      onToggleFullscreen: toggleFullscreen,
     );
   }
 
@@ -661,135 +658,126 @@ class HomePageState extends State<HomePage> {
   }
 
   Widget _buildPlaylistSection(BuildContext context) {
-    return Consumer3<PlayerViewModel, TagViewModel, SettingsViewModel>(
-      builder: (context, playerVM, tagVM, settingsVM, child) {
-        return QueueView(
-          key: _queueViewKey,
-          tagViewModel: tagVM,
-          playerViewModel: playerVM,
-          settingsViewModel: settingsVM,
-        );
-      },
+    final playerVM = ref.read(playerViewModelProvider.notifier);
+    final tagVM = ref.read(tagViewModelProvider.notifier);
+    final settingsVM = ref.watch(settingsViewModelProvider);
+    return QueueView(
+      key: _queueViewKey,
+      tagViewModel: tagVM,
+      playerViewModel: playerVM,
+      settingsViewModel: settingsVM,
     );
   }
 
   Widget _buildBottomControlPanel(BuildContext context) {
-    return Consumer<PlayerViewModel>(
-      builder: (context, playerViewModel, child) {
-        return Container(
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surface,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.1),
-                blurRadius: 8,
-                offset: const Offset(0, -2),
-              ),
-            ],
+    return Container(
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.1),
+            blurRadius: 8,
+            offset: const Offset(0, -2),
           ),
-          child: PlayerControlPanel(
-            viewModel: playerViewModel,
-            isHorizontal: true,
-            onSongInfoTap: () {
-              // Navigate to home (queue) tab and scroll to current song
-              _navigateTo(NavDestination.home);
-              // Delay slightly to let the queue view build if switching tabs
-              Future.delayed(const Duration(milliseconds: 100), () {
-                _queueViewKey.currentState?.scrollToCurrentSong();
-              });
-            },
-          ),
-        );
-      },
+        ],
+      ),
+      child: PlayerControlPanel(
+        isHorizontal: true,
+        onSongInfoTap: () {
+          // Navigate to home (queue) tab and scroll to current song
+          _navigateTo(NavDestination.home);
+          // Delay slightly to let the queue view build if switching tabs
+          Future.delayed(const Duration(milliseconds: 100), () {
+            _queueViewKey.currentState?.scrollToCurrentSong();
+          });
+        },
+      ),
     );
   }
 
   Widget _buildRoomIndicator(BuildContext context) {
-    return Consumer<RoomViewModel>(
-      builder: (context, roomVM, child) {
-        final theme = Theme.of(context);
-        final isGuest = roomVM.isGuest;
-        final isHosting = roomVM.isHosting;
-        final isLocal = roomVM.isLocalRoom;
+    ref.watch(roomViewModelProvider); // for reactivity on version bumps
+    final roomNotifier = ref.read(roomViewModelProvider.notifier);
+    final theme = Theme.of(context);
+    final isGuest = roomNotifier.isGuest;
+    final isHosting = roomNotifier.isHosting;
+    final isLocal = roomNotifier.isLocalRoom;
 
-        // No indicator needed for local private room (default state)
-        if (isLocal) {
-          return const SizedBox.shrink();
-        }
+    // No indicator needed for local private room (default state)
+    if (isLocal) {
+      return const SizedBox.shrink();
+    }
 
-        final icon = isGuest ? Icons.link : Icons.share;
-        final label = isGuest
-            ? roomVM.activeRoom.remoteHostName ?? 'Remote Room'
-            : roomVM.myRoom.name;
-        final roleLabel = isGuest ? 'Participant' : 'Host';
-        final color = isGuest
-            ? theme.colorScheme.tertiary
-            : theme.colorScheme.primary;
+    final icon = isGuest ? Icons.link : Icons.share;
+    final label = isGuest
+        ? roomNotifier.activeRoom.remoteHostName ?? 'Remote Room'
+        : roomNotifier.myRoom.name;
+    final roleLabel = isGuest ? 'Participant' : 'Host';
+    final color = isGuest
+        ? theme.colorScheme.tertiary
+        : theme.colorScheme.primary;
 
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          color: color.withValues(alpha: 0.1),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(color: color),
-              ),
-              const SizedBox(width: 6),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  roleLabel,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: color,
-                    fontSize: 9,
-                  ),
-                ),
-              ),
-              if (isHosting) ...[
-                const SizedBox(width: 8),
-                Text(
-                  '${roomVM.activeRoom.participants.length} connected',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                    fontSize: 9,
-                  ),
-                ),
-              ],
-            ],
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      color: color.withValues(alpha: 0.1),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 14, color: color),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(color: color),
           ),
-        );
-      },
+          const SizedBox(width: 6),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.2),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              roleLabel,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                fontSize: 9,
+              ),
+            ),
+          ),
+          if (isHosting) ...[
+            const SizedBox(width: 8),
+            Text(
+              '${roomNotifier.activeRoom.participants.length} connected',
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                fontSize: 9,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
 
   Widget _buildErrorBanner(BuildContext context) {
-    return Consumer3<PlayerViewModel, LibraryViewModel, TagViewModel>(
-      builder: (context, playerVM, libraryVM, tagVM, child) {
-        final errors = <String>[];
-        if (playerVM.error != null) errors.add(playerVM.error!);
-        if (libraryVM.error != null) errors.add(libraryVM.error!);
-        if (tagVM.error != null) errors.add(tagVM.error!);
+    final playerVM = ref.watch(playerViewModelProvider);
+    final libraryVM = ref.watch(libraryViewModelProvider);
+    final tagVM = ref.watch(tagViewModelProvider);
+    final errors = <String>[];
+    if (playerVM.error != null) errors.add(playerVM.error!);
+    if (libraryVM.error != null) errors.add(libraryVM.error!);
+    if (tagVM.error != null) errors.add(tagVM.error!);
 
-        if (errors.isEmpty) return const SizedBox.shrink();
+    if (errors.isEmpty) return const SizedBox.shrink();
 
-        return ErrorBanner(
-          message: errors.first,
-          onDismiss: () {
-            playerVM.clearError();
-            libraryVM.clearError();
-            tagVM.clearError();
-          },
-        );
+    return ErrorBanner(
+      message: errors.first,
+      onDismiss: () {
+        ref.read(playerViewModelProvider.notifier).clearError();
+        ref.read(libraryViewModelProvider.notifier).clearError();
+        ref.read(tagViewModelProvider.notifier).clearError();
       },
     );
   }

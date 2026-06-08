@@ -1,21 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../core/di/service_locator.dart';
+import '../core/providers.dart';
 import '../i18n/translations.g.dart';
 import '../models/song_unit.dart';
-import '../repositories/library_repository.dart';
 
 /// Debug view to check if temporary song units (discovered audio files) exist
-class AudioEntriesDebugView extends StatefulWidget {
+class AudioEntriesDebugView extends ConsumerStatefulWidget {
   const AudioEntriesDebugView({super.key});
 
   @override
-  State<AudioEntriesDebugView> createState() => _AudioEntriesDebugViewState();
+  ConsumerState<AudioEntriesDebugView> createState() => _AudioEntriesDebugViewState();
 }
 
-class _AudioEntriesDebugViewState extends State<AudioEntriesDebugView> {
+class _AudioEntriesDebugViewState extends ConsumerState<AudioEntriesDebugView> {
   int _count = 0;
   bool _loading = true;
   List<SongUnit> _tempUnits = [];
@@ -28,7 +28,7 @@ class _AudioEntriesDebugViewState extends State<AudioEntriesDebugView> {
 
   Future<void> _loadCount() async {
     try {
-      final repo = getIt<LibraryRepository>();
+      final repo = ref.read(libraryRepositoryProvider);
       final units = await repo.getTemporarySongUnits();
       setState(() {
         _tempUnits = units;
