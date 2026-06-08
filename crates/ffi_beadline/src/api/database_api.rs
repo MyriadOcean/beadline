@@ -1,6 +1,5 @@
-use sea_orm::{
-    DatabaseConnection, Statement, DbBackend, ConnectionTrait,
-};
+use sea_orm::{DatabaseConnection, Statement, DbBackend, ConnectionTrait};
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use tokio::sync::Mutex;
 
@@ -21,11 +20,28 @@ pub(crate) async fn lock_db() -> Result<tokio::sync::MutexGuard<'static, Option<
 }
 
 pub async fn init_database(db_path: String) -> Result<(), String> {
+    // Derive config directory from the database path.
+    let parent = Path::new(&db_path).parent().unwrap_or(Path::new("."));
+    let config_dir = parent.join("beadline");
+    let tags_dir = config_dir.join("tags");
+    let coll_dir = config_dir.join("collections");
+
+    // Create directories.
+    std::fs::create_dir_all(&tags_dir).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&coll_dir).map_err(|e| e.to_string())?;
+
+    // Set global directories for file stores.
+    if beadline_tags::tag_store::set_tags_dir(tags_dir).is_err() {
+        eprintln!("tag_store directory already set — skipping");
+    }
+    if beadline_tags::collection_store::set_collections_dir(coll_dir).is_err() {
+        eprintln!("collection_store directory already set — skipping");
+    }
+
     let conn = beadline_tags::database::open_database(&db_path)
         .await
         .map_err(|e| e.to_string())?;
 
-    // Check stored schema version.
     if read_schema_version(&conn).await.as_deref() != Ok(SCHEMA_VERSION) {
         drop_all_tables(&conn).await?;
     }
@@ -42,14 +58,20 @@ pub async fn init_database(db_path: String) -> Result<(), String> {
         .await
         .map_err(|e| e.to_string())?;
 
+    // Sync tags and collections from file stores into the database cache.
+    beadline_tags::database::sync_tags_from_files(&conn)
+        .await
+        .map_err(|e| e.to_string())?;
+    beadline_tags::database::sync_collections_from_files(&conn)
+        .await
+        .map_err(|e| e.to_string())?;
+
     write_schema_version(&conn).await?;
 
     let mut guard = db_slot().lock().await;
     *guard = Some(conn);
     Ok(())
 }
-
-// -- schema_info helpers ----------------------------------------------------
 
 async fn read_schema_version(conn: &DatabaseConnection) -> Result<String, String> {
     conn.query_one(Statement::from_string(
@@ -88,8 +110,6 @@ async fn write_schema_version(conn: &DatabaseConnection) -> Result<(), String> {
     Ok(())
 }
 
-// -- table operations -------------------------------------------------------
-
 async fn drop_all_tables(conn: &DatabaseConnection) -> Result<(), String> {
     conn.execute(Statement::from_string(
         DbBackend::Sqlite,
@@ -98,14 +118,7 @@ async fn drop_all_tables(conn: &DatabaseConnection) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())?;
 
-    // Drop in reverse dependency order (children first).
-    for table in [
-        "song_unit_tags",
-        "tag_aliases",
-        "collections",
-        "song_units",
-        "tags",
-    ] {
+    for table in ["song_unit_tags", "tag_aliases", "collections", "song_units", "tags"] {
         conn.execute(Statement::from_string(
             DbBackend::Sqlite,
             format!("DROP TABLE IF EXISTS {}", table),

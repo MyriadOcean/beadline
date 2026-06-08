@@ -33,32 +33,36 @@ AppSettings _$AppSettingsFromJson(Map<String, dynamic> json) => AppSettings(
       const [],
   autoDiscoverAudioFiles: json['autoDiscoverAudioFiles'] as bool? ?? false,
   nameAutoSearch: json['nameAutoSearch'] as bool? ?? true,
-  ownRoom: json['ownRoom'] != null
-      ? Room.fromJson(json['ownRoom'] as Map<String, dynamic>)
-      : null,
+  rooms:
+      (json['rooms'] as List<dynamic>?)
+          ?.map((e) => Room.fromJson(e as Map<String, dynamic>))
+          .toList() ??
+      const [],
   activeRoomId: json['activeRoomId'] as String?,
 );
 
-Map<String, dynamic> _$AppSettingsToJson(
-  AppSettings instance,
-) => <String, dynamic>{
-  'libraryPath': instance.libraryPath,
-  'metadataWriteBack': instance.metadataWriteBack,
-  'themeMode': instance.themeMode,
-  'languageCode': instance.languageCode,
-  'username': instance.username,
-  'primaryColorSeed': instance.primaryColorSeed,
-  'configMode': instance.configMode.toJson(),
-  'libraryLocations': instance.libraryLocations.map((e) => e.toJson()).toList(),
-  'isConfigured': instance.isConfigured,
-  'useThumbnailBackgroundInQueue': instance.useThumbnailBackgroundInQueue,
-  'useThumbnailBackgroundInLibrary': instance.useThumbnailBackgroundInLibrary,
-  'onlineProviders': instance.onlineProviders.map((e) => e.toJson()).toList(),
-  'autoDiscoverAudioFiles': instance.autoDiscoverAudioFiles,
-  'nameAutoSearch': instance.nameAutoSearch,
-  'ownRoom': instance.ownRoom?.toJson(),
-  'activeRoomId': instance.activeRoomId,
-};
+Map<String, dynamic> _$AppSettingsToJson(AppSettings instance) =>
+    <String, dynamic>{
+      'libraryPath': instance.libraryPath,
+      'metadataWriteBack': instance.metadataWriteBack,
+      'themeMode': instance.themeMode,
+      'languageCode': instance.languageCode,
+      'username': instance.username,
+      'primaryColorSeed': instance.primaryColorSeed,
+      'configMode': instance.configMode.toJson(),
+      'libraryLocations':
+          instance.libraryLocations.map((e) => e.toJson()).toList(),
+      'isConfigured': instance.isConfigured,
+      'useThumbnailBackgroundInQueue': instance.useThumbnailBackgroundInQueue,
+      'useThumbnailBackgroundInLibrary':
+          instance.useThumbnailBackgroundInLibrary,
+      'onlineProviders':
+          instance.onlineProviders.map((e) => e.toJson()).toList(),
+      'autoDiscoverAudioFiles': instance.autoDiscoverAudioFiles,
+      'nameAutoSearch': instance.nameAutoSearch,
+      'rooms': instance.rooms.map((e) => e.toJson()).toList(),
+      'activeRoomId': instance.activeRoomId,
+    };
 
 const _$ConfigurationModeEnumMap = {
   ConfigurationMode.centralized: 'centralized',

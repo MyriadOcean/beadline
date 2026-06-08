@@ -1,10 +1,10 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, ConnectOptions, Database, DatabaseConnection,
-    ConnectionTrait, EntityTrait, QueryFilter, Set, Statement,
-    DbBackend, Schema,
+    ActiveModelTrait, ColumnTrait, Condition, ConnectOptions, ConnectionTrait,
+    Database, DatabaseConnection, DbBackend, EntityTrait, PaginatorTrait,
+    QueryFilter, Schema, Set, Statement,
 };
 
-use crate::entity::{tag, tag_alias, collection};
+use crate::entity::{collection, tag, tag_alias};
 use crate::error::DbError;
 use crate::model::tag::BUILT_IN_KEYS;
 
@@ -36,9 +36,12 @@ pub async fn open_database(db_path: &str) -> Result<DatabaseConnection, DbError>
 
 /// Close the database connection.
 pub async fn close_database(conn: DatabaseConnection) -> Result<(), DbError> {
-    conn.execute(Statement::from_string(DbBackend::Sqlite, "PRAGMA optimize".to_owned()))
-        .await
-        .ok();
+    conn.execute(Statement::from_string(
+        DbBackend::Sqlite,
+        "PRAGMA optimize".to_owned(),
+    ))
+    .await
+    .ok();
     drop(conn);
     Ok(())
 }
@@ -98,11 +101,13 @@ pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
             "ALTER TABLE tags RENAME COLUMN type TO tag_type".to_owned(),
         ))
         .await
-        .map_err(|e| DbError::MigrationFailed(format!(
-            "Failed to rename 'type' to 'tag_type': {}. \
+        .map_err(|e| {
+            DbError::MigrationFailed(format!(
+                "Failed to rename 'type' to 'tag_type': {}. \
              Your SQLite version may not support RENAME COLUMN.",
-            e
-        )))?;
+                e
+            ))
+        })?;
     }
 
     // Migrate existing data: set `key` for built-in tags that don't have it yet.
@@ -118,7 +123,9 @@ pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
         for model in tags_to_migrate {
             let mut active: tag::ActiveModel = model.into();
             active.key = Set(Some(built_in_key.to_owned()));
-            active.update(conn).await
+            active
+                .update(conn)
+                .await
                 .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
         }
     }
@@ -139,7 +146,9 @@ pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
             let mut active: tag::ActiveModel = model.into();
             active.key = Set(Some(key_part));
             active.name = Set(name_part);
-            active.update(conn).await
+            active
+                .update(conn)
+                .await
                 .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
         }
     }
@@ -214,7 +223,9 @@ mod tests {
 
     /// Helper to create an in-memory SQLite database for testing.
     async fn test_db() -> DatabaseConnection {
-        init_database(":memory:").await.expect("init_database failed")
+        init_database(":memory:")
+            .await
+            .expect("init_database failed")
     }
 
     #[tokio::test]
@@ -305,4 +316,138 @@ mod tests {
         let conn = test_db().await;
         close_database(conn).await.unwrap();
     }
+}
+
+// ---------------------------------------------------------------------------
+// File sync — mirrors tag/collection files into the SQLite cache
+// ---------------------------------------------------------------------------
+
+/// Sync tags from JSON files into the database.
+/// Skips tags that already exist (checked by id, then by key+name+parent_id).
+pub async fn sync_tags_from_files(conn: &DatabaseConnection) -> Result<(), DbError> {
+    let file_tags =
+        crate::tag_store::scan_all_tags().map_err(|e| DbError::MigrationFailed(e.to_string()))?;
+
+    for tag in file_tags {
+        // Check by id first.
+        let existing = tag::Entity::find_by_id(&tag.id)
+            .one(conn)
+            .await
+            .map_err(|e| DbError::QueryFailed(e.to_string()))?;
+
+        if existing.is_some() {
+            continue;
+        }
+
+        // Also check for duplicate by key+name+parent_id.
+        if tag_exists(
+            conn,
+            tag.key.as_deref(),
+            &tag.name,
+            tag.parent_id.as_deref(),
+        )
+        .await?
+        {
+            continue;
+        }
+
+        let model = tag::ActiveModel {
+            id: Set(tag.id),
+            key: Set(tag.key),
+            name: Set(tag.name),
+            tag_type: Set(tag_type_to_str(&tag.tag_type).to_owned()),
+            parent_id: Set(tag.parent_id),
+            include_children: Set(tag.include_children),
+            is_locked: Set(tag.is_locked),
+            display_order: Set(tag.display_order),
+            playlist_metadata_json: Set(None),
+            is_group: Set(tag.is_group),
+            collection_id: Set(None),
+        };
+        tag::Entity::insert(model)
+            .exec(conn)
+            .await
+            .map_err(|e| DbError::QueryFailed(e.to_string()))?;
+    }
+    Ok(())
+}
+
+/// Sync collections from JSON files into the database.
+/// Inserts new collection tags, skips existing ones.
+pub async fn sync_collections_from_files(conn: &DatabaseConnection) -> Result<(), DbError> {
+    let collections = crate::collection_store::scan_all_collections()
+        .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
+
+    for (id, name, _coll_type, is_group, metadata) in collections {
+        let existing = tag::Entity::find_by_id(&id)
+            .one(conn)
+            .await
+            .map_err(|e| DbError::QueryFailed(e.to_string()))?;
+
+        if existing.is_none() {
+            let json = serde_json::to_string(&metadata)
+                .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
+
+            let model = tag::ActiveModel {
+                id: Set(id),
+                key: Set(Some("playlist".to_owned())),
+                name: Set(name),
+                tag_type: Set(tag_type_to_str(&crate::model::tag::TagType::Automatic).to_owned()),
+                parent_id: Set(None),
+                include_children: Set(true),
+                is_locked: Set(metadata.is_locked),
+                display_order: Set(metadata.display_order),
+                playlist_metadata_json: Set(Some(json)),
+                is_group: Set(is_group),
+                collection_id: Set(None),
+            };
+            tag::Entity::insert(model)
+                .exec(conn)
+                .await
+                .map_err(|e| DbError::QueryFailed(e.to_string()))?;
+        }
+    }
+    Ok(())
+}
+
+fn tag_type_to_str(tt: &crate::model::tag::TagType) -> &str {
+    match tt {
+        crate::model::tag::TagType::BuiltIn => "builtin",
+        crate::model::tag::TagType::User => "user",
+        crate::model::tag::TagType::Automatic => "automatic",
+    }
+}
+
+/// Check if a tag with the given key, name, and parent_id already exists.
+async fn tag_exists(
+    conn: &DatabaseConnection,
+    key: Option<&str>,
+    name: &str,
+    parent_id: Option<&str>,
+) -> Result<bool, DbError> {
+    let mut cond = Condition::all().add(tag::Column::Name.eq(name));
+    match key {
+        Some(k) => {
+            cond = cond.add(tag::Column::Key.eq(k));
+        }
+        None => {
+            cond = cond.add(tag::Column::Key.is_null());
+        }
+    }
+    match parent_id {
+        Some(pid) => {
+            cond = cond.add(tag::Column::ParentId.eq(pid));
+        }
+        None => {
+            cond = cond.add(tag::Column::ParentId.is_null());
+        }
+    }
+
+    let count = tag::Entity::find()
+        .filter(cond)
+        .count(conn)
+        .await
+        .map_err(|e| DbError::QueryFailed(e.to_string()))?;
+
+    Ok(count > 0)
 }

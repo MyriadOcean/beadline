@@ -75,8 +75,8 @@ class RoomViewModel extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   /// Load the user's own room from persisted settings, or create default.
-  Future<void> initialize({Room? persistedOwnRoom}) async {
-    _roomService.loadOrCreateRoom(persistedRoom: persistedOwnRoom);
+  Future<void> initialize({List<Room>? rooms, String defaultName = 'My Room'}) async {
+    _roomService.loadOrCreateRoom(rooms: rooms, defaultName: defaultName);
     notifyListeners();
   }
 

@@ -131,19 +131,27 @@ pub async fn create_tag(
         .exec(conn)
         .await
         .map_err(|e| TagError::Database(e.into()))?;
-    Ok(Tag {
-        id,
-        key,
-        name: value,
+
+    let tag = Tag {
+        id: id.clone(),
+        key: key.clone(),
+        name: value.clone(),
         tag_type: TagType::User,
-        parent_id,
+        parent_id: parent_id.clone(),
         alias_names: vec![],
         include_children: true,
         is_group: false,
         is_locked: false,
         display_order: 0,
         metadata: None,
-    })
+    };
+
+    // Write-through to file store.
+    if let Err(e) = crate::tag_store::write_tag(&tag) {
+        eprintln!("Failed to write tag file: {e}");
+    }
+
+    Ok(tag)
 }
 
 /// Create a hierarchical tag path like "a/b/c", auto-creating parents.
@@ -269,6 +277,14 @@ pub async fn delete_tag(conn: &DatabaseConnection, id: &str) -> Result<(), TagEr
         .await
         .map_err(|e| TagError::Database(e.into()))?;
 
+    // Delete from file stores.
+    if let Err(e) = crate::tag_store::delete_tag_file(id) {
+        eprintln!("Failed to delete tag file: {e}");
+    }
+    if let Err(e) = crate::collection_store::delete_collection_file(id) {
+        eprintln!("Failed to delete collection file: {e}");
+    }
+
     Ok(())
 }
 
@@ -303,9 +319,16 @@ pub async fn update_tag(conn: &DatabaseConnection, tag: &Tag) -> Result<Tag, Tag
         .await
         .map_err(|e| TagError::Database(e.into()))?;
 
-    get_tag(conn, &tag.id)
+    let updated = get_tag(conn, &tag.id)
         .await?
-        .ok_or_else(|| TagError::NotFound(tag.id.clone()))
+        .ok_or_else(|| TagError::NotFound(tag.id.clone()))?;
+
+    // Write-through to file store.
+    if let Err(e) = crate::tag_store::write_tag(&updated) {
+        eprintln!("Failed to write tag file: {e}");
+    }
+
+    Ok(updated)
 }
 
 /// Get a single tag by ID, including its aliases.

@@ -28,6 +28,7 @@ import '../../services/room_service.dart';
 import '../../services/shared_queue_manager.dart';
 import '../../services/sharing_client.dart';
 import '../../services/sharing_discovery_service.dart';
+import '../../models/room/room.dart';
 import '../../services/sharing_server.dart';
 import '../../services/sharing_settings_manager.dart';
 import '../../services/union_library_aggregator.dart';
@@ -178,7 +179,14 @@ Future<void> setupServiceLocator() async {
         service.onRoomChanged = (room) async {
           final repo = getIt<SettingsRepository>();
           final settings = await repo.loadSettings();
-          await repo.saveSettings(settings.copyWith(ownRoom: room));
+          var rooms = List<Room>.of(settings.rooms);
+          final idx = rooms.indexWhere((r) => r.id == room.id);
+          if (idx >= 0) {
+            rooms[idx] = room;
+          } else {
+            rooms.add(room);
+          }
+          await repo.saveSettings(settings.copyWith(rooms: rooms));
         };
         return service;
       },

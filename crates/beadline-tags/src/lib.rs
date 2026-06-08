@@ -7,3 +7,5 @@ pub mod parser;
 pub mod evaluator;
 pub mod suggestion;
 pub mod database;
+pub mod tag_store;
+pub mod collection_store;

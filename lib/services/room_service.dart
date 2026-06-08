@@ -88,15 +88,18 @@ class RoomService {
   Room _createDefaultRoom() {
     return Room(
       id: _uuid.v4(),
-      name: 'My Room',
+      name: _defaultName,
     );
   }
 
+  String _defaultName = 'My Room';
+
   /// Load the user's own room from persisted settings.
-  /// If no room exists, a default is created.
-  Room loadOrCreateRoom({Room? persistedRoom}) {
-    if (persistedRoom != null) {
-      _myRoom = persistedRoom;
+  /// Falls back to creating a default room from [rooms] list or fresh.
+  Room loadOrCreateRoom({List<Room>? rooms, String defaultName = 'My Room'}) {
+    _defaultName = defaultName;
+    if (rooms != null && rooms.isNotEmpty) {
+      _myRoom = rooms.first;
     } else {
       _myRoom ??= _createDefaultRoom();
     }

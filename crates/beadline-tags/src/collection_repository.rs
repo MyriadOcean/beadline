@@ -72,10 +72,10 @@ pub async fn save_collection_metadata(
         .ok_or_else(|| TagError::NotFound(tag_id.to_owned()))?;
 
     let model = tag::ActiveModel {
-        id: Set(existing.id),
-        key: Set(existing.key),
-        name: Set(existing.name),
-        tag_type: Set(existing.tag_type),
+        id: Set(existing.id.clone()),
+        key: Set(existing.key.clone()),
+        name: Set(existing.name.clone()),
+        tag_type: Set(existing.tag_type.clone()),
         parent_id: Set(existing.parent_id),
         include_children: Set(existing.include_children),
         is_locked: Set(metadata.is_locked),
@@ -88,6 +88,14 @@ pub async fn save_collection_metadata(
         .exec(conn)
         .await
         .map_err(|e| TagError::Database(e.into()))?;
+
+    // Write-through to file store.
+    let ct = collection_type_to_str(metadata.collection_type(is_group));
+    if let Err(e) = crate::collection_store::write_collection(
+        tag_id, &existing.name, ct, is_group, metadata,
+    ) {
+        eprintln!("Failed to write collection file: {e}");
+    }
 
     Ok(())
 }
@@ -146,7 +154,7 @@ pub async fn create_collection(
     let model = tag::ActiveModel {
         id: Set(id.clone()),
         key: Set(Some("playlist".to_owned())),
-        name: Set(name),
+        name: Set(name.clone()),
         tag_type: Set(tag_type_to_str(&TagType::Automatic).to_owned()),
         parent_id: Set(parent_id),
         include_children: Set(true),
@@ -161,9 +169,28 @@ pub async fn create_collection(
         .await
         .map_err(|e| TagError::Database(e.into()))?;
 
+    // Write-through to file store.
+    if let Err(e) = crate::collection_store::write_collection(
+        &id,
+        &name,
+        &collection_type_to_str(collection_type),
+        is_group,
+        &metadata,
+    ) {
+        eprintln!("Failed to write collection file: {e}");
+    }
+
     get_collection(conn, &id)
         .await?
         .ok_or_else(|| TagError::NotFound(id))
+}
+
+fn collection_type_to_str(ct: CollectionType) -> &'static str {
+    match ct {
+        CollectionType::Playlist => "playlist",
+        CollectionType::Queue => "queue",
+        CollectionType::Group => "group",
+    }
 }
 
 /// Get a collection by tag ID.

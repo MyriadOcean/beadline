@@ -77,7 +77,6 @@ void main(List<String> args) async {
   await RustLib.init();
 
   // Initialize Rust tag system database
-  // Uses the same documents directory as the Dart database, separate file
   try {
     final directory = await getApplicationDocumentsDirectory();
     final rustDbPath = p.join(directory.path, 'beadline_tags.db');
@@ -99,7 +98,10 @@ void main(List<String> args) async {
     final settingsRepo = getIt<SettingsRepository>();
     final settings = await settingsRepo.loadSettings();
     final roomViewModel = getIt<RoomViewModel>();
-    await roomViewModel.initialize(persistedOwnRoom: settings.ownRoom);
+    await roomViewModel.initialize(
+      rooms: settings.rooms,
+      defaultName: t.room.myRoom,
+    );
   } catch (e) {
     try {
       getIt<RoomViewModel>().initialize();

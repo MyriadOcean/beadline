@@ -264,26 +264,24 @@ class SettingsRepository {
     await saveSettings(newSettings);
   }
 
-  /// Get the active queue ID from the user's room settings.
+  /// Get the active queue ID from the user's rooms.
   /// Returns 'default' if not set.
   Future<String> getActiveQueueId() async {
     final settings = await loadSettings();
-    return settings.ownRoom?.settings.activeQueueId ?? 'default';
+    return settings.rooms.firstOrNull?.settings.activeQueueId ?? 'default';
   }
 
-  /// Set the active queue ID in the user's room settings.
+  /// Set the active queue ID in the first room's settings.
   Future<void> setActiveQueueId(String queueId) async {
     final settings = await loadSettings();
-    final room = settings.ownRoom ?? Room(
-      id: 'default',
-      name: 'My Room',
-      settings: RoomSettings(),
+    List<Room> rooms = List.of(settings.rooms);
+    if (rooms.isEmpty) {
+      rooms = [Room(id: 'default', name: 'My Room', settings: const RoomSettings())];
+    }
+    rooms[0] = rooms[0].copyWith(
+      settings: rooms[0].settings.copyWith(activeQueueId: queueId),
     );
-    final updatedRoom = room.copyWith(
-      settings: room.settings.copyWith(activeQueueId: queueId),
-    );
-    final newSettings = settings.copyWith(ownRoom: updatedRoom);
-    await saveSettings(newSettings);
+    await saveSettings(settings.copyWith(rooms: rooms));
   }
 
   /// Dispose of resources
