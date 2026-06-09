@@ -1,0 +1,420 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../i18n/translations.g.dart';
+import '../models/display_mode.dart';
+import '../models/lyrics_mode.dart';
+import '../models/room/participant_permissions.dart';
+import '../models/room/playback_device_routing.dart';
+import 'room_view_model.dart';
+
+/// Room settings sub-page — editable by host, read-only for participants.
+class RoomSettingsView extends ConsumerWidget {
+  const RoomSettingsView({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final roomVM = ref.watch(roomViewModelProvider);
+    final roomNotifier = ref.read(roomViewModelProvider.notifier);
+        final isHost = roomNotifier.role.name == 'host';
+        final settings = roomNotifier.effectiveSettings;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(context.t.room.roomSettings),
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (!isHost)
+                Card(
+                  color: Theme.of(context).colorScheme.tertiaryContainer,
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.info_outline,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .onTertiaryContainer,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(context.t.room.playbackManaged),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              const SizedBox(height: 8),
+              _buildPlaybackSection(context, roomVM, roomNotifier, settings, isHost),
+              const SizedBox(height: 24),
+              if (isHost) _buildDeviceRoutingSection(context, roomVM, roomNotifier, settings),
+              if (isHost) const SizedBox(height: 24),
+              if (isHost)
+                _buildPermissionsSection(context, roomVM, roomNotifier, settings),
+            ],
+          ),
+        );
+    }
+
+  Widget _buildPlaybackSection(
+    BuildContext context,
+    RoomState roomVM,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+    bool isHost,
+  ) {
+    return _buildCard(
+      context,
+      title: context.t.room.playbackSection,
+      icon: Icons.play_circle,
+      children: [
+        ListTile(
+          leading: const Icon(Icons.lyrics),
+          title: Text(context.t.room.lyricsMode),
+          subtitle: Text(_lyricsModeLabel(settings.lyricsMode)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showLyricsModeDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        ListTile(
+          leading: const Icon(Icons.tv),
+          title: Text(context.t.room.displayMode),
+          subtitle: Text(_displayModeLabel(settings.displayMode)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showDisplayModeDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.mic),
+          title: Text(context.t.room.ktvMode),
+          subtitle: Text(context.t.room.ktvModeDesc),
+          value: settings.ktvMode as bool,
+          onChanged: isHost ? (value) => roomNotifier.setKtvMode(value) : null,
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.trending_up),
+          title: Text(context.t.room.lyricsProgress),
+          subtitle: Text(context.t.room.lyricsProgressDesc),
+          value: settings.enableLyricsProgress as bool,
+          onChanged: isHost
+              ? (value) => roomNotifier.setEnableLyricsProgress(value)
+              : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDeviceRoutingSection(
+    BuildContext context,
+    RoomState roomVM,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    final routing = settings.playbackDeviceRouting as PlaybackDeviceRouting;
+    final modeLabel = switch (routing.mode) {
+      PlaybackRoutingMode.hostOnly => context.t.room.routingHostOnly,
+      PlaybackRoutingMode.all => context.t.room.routingAll,
+      PlaybackRoutingMode.custom => context.t.room.routingCustom,
+    };
+
+    return _buildCard(
+      context,
+      title: context.t.room.deviceRouting,
+      icon: Icons.speaker_group,
+      children: [
+        ListTile(
+          leading: const Icon(Icons.router),
+          title: Text(context.t.room.playbackOn),
+          subtitle: Text(modeLabel),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _showRoutingModeDialog(context, roomNotifier, routing),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPermissionsSection(
+    BuildContext context,
+    RoomState roomVM,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    final perms = settings.defaultParticipantPermissions
+        as ParticipantPermissions;
+
+    return _buildCard(
+      context,
+      title: context.t.room.defaultPermissions,
+      icon: Icons.shield,
+      children: [
+        SwitchListTile(
+          secondary: const Icon(Icons.queue_music),
+          title: Text(context.t.room.permAddToQueue),
+          subtitle: Text(context.t.room.permAddToQueueDesc),
+          value: perms.canAddToQueue,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canAddToQueue: value,
+                ),
+              ),
+            );
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.library_music),
+          title: Text(context.t.room.permViewLibrary),
+          subtitle: Text(context.t.room.permViewLibraryDesc),
+          value: perms.canViewLibrary,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canViewLibrary: value,
+                ),
+              ),
+            );
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.playlist_play),
+          title: Text(context.t.room.permViewPlaylists),
+          subtitle: Text(context.t.room.permViewPlaylistsDesc),
+          value: perms.canViewPlaylists,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canViewPlaylists: value,
+                ),
+              ),
+            );
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.play_arrow),
+          title: Text(context.t.room.permControlPlayback),
+          subtitle: Text(context.t.room.permControlPlaybackDesc),
+          value: perms.canControlPlayback,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canControlPlayback: value,
+                ),
+              ),
+            );
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.skip_next),
+          title: Text(context.t.room.permSkip),
+          subtitle: Text(context.t.room.permSkipDesc),
+          value: perms.canSkip,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canSkip: value,
+                ),
+              ),
+            );
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.fast_forward),
+          title: Text(context.t.room.permSeek),
+          subtitle: Text(context.t.room.permSeekDesc),
+          value: perms.canSeek,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canSeek: value,
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCard(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required List<Widget> children,
+  }) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
+              children: [
+                Icon(icon, color: theme.colorScheme.primary, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...children,
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+
+  void _showLyricsModeDialog(
+    BuildContext context,
+    RoomNotifier roomVM,
+    dynamic settings,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.t.room.lyricsMode),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: LyricsMode.values.map((mode) {
+            final isSelected = settings.lyricsMode == mode;
+            return ListTile(
+              leading: Icon(_lyricsModeIcon(mode)),
+              title: Text(_lyricsModeLabel(mode)),
+              trailing: isSelected ? const Icon(Icons.check) : null,
+              selected: isSelected,
+              onTap: () {
+                roomVM.setLyricsMode(mode);
+                Navigator.of(ctx).pop();
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  void _showDisplayModeDialog(
+    BuildContext context,
+    RoomNotifier roomVM,
+    dynamic settings,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.t.room.displayMode),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: DisplayMode.values.map((mode) {
+            final isSelected = settings.displayMode == mode;
+            return ListTile(
+              leading: Icon(_displayModeIcon(mode)),
+              title: Text(_displayModeLabel(mode)),
+              trailing: isSelected ? const Icon(Icons.check) : null,
+              selected: isSelected,
+              onTap: () {
+                roomVM.setDisplayMode(mode);
+                Navigator.of(ctx).pop();
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  void _showRoutingModeDialog(
+    BuildContext context,
+    RoomNotifier roomVM,
+    PlaybackDeviceRouting routing,
+  ) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(context.t.room.deviceRouting),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: PlaybackRoutingMode.values.map((mode) {
+            final isSelected = routing.mode == mode;
+            final label = switch (mode) {
+              PlaybackRoutingMode.hostOnly => context.t.room.routingHostOnly,
+              PlaybackRoutingMode.all => context.t.room.routingAll,
+              PlaybackRoutingMode.custom => context.t.room.routingCustom,
+            };
+            return ListTile(
+              leading: Icon(_routingModeIcon(mode)),
+              title: Text(label),
+              trailing: isSelected ? const Icon(Icons.check) : null,
+              selected: isSelected,
+              onTap: () {
+                roomVM.setPlaybackDeviceRouting(
+                  routing.copyWith(mode: mode),
+                );
+                Navigator.of(ctx).pop();
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  String _lyricsModeLabel(LyricsMode mode) {
+    return switch (mode) {
+      LyricsMode.off => 'Off',
+      LyricsMode.screen => 'Screen',
+      LyricsMode.floating => 'Floating',
+      LyricsMode.rolling => 'Rolling',
+    };
+  }
+
+  IconData _lyricsModeIcon(LyricsMode mode) {
+    return switch (mode) {
+      LyricsMode.off => Icons.lyrics_outlined,
+      LyricsMode.screen => Icons.tv,
+      LyricsMode.floating => Icons.picture_in_picture,
+      LyricsMode.rolling => Icons.view_list,
+    };
+  }
+
+  String _displayModeLabel(DisplayMode mode) {
+    return switch (mode) {
+      DisplayMode.enabled => 'Enabled',
+      DisplayMode.imageOnly => 'Image Only',
+      DisplayMode.disabled => 'Disabled',
+      DisplayMode.hidden => 'Hidden',
+    };
+  }
+
+  IconData _displayModeIcon(DisplayMode mode) {
+    return switch (mode) {
+      DisplayMode.enabled => Icons.videocam,
+      DisplayMode.imageOnly => Icons.image,
+      DisplayMode.disabled => Icons.block,
+      DisplayMode.hidden => Icons.visibility_off,
+    };
+  }
+
+  IconData _routingModeIcon(PlaybackRoutingMode mode) {
+    return switch (mode) {
+      PlaybackRoutingMode.hostOnly => Icons.person,
+      PlaybackRoutingMode.all => Icons.groups,
+      PlaybackRoutingMode.custom => Icons.tune,
+    };
+  }
+}

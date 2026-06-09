@@ -1,4 +1,4 @@
-import 'package:beadline/services/room_service.dart' show RoomService;
+import 'package:beadline/sharing/room_service.dart' show RoomService;
 import 'package:flutter/foundation.dart';
 
 import 'participant_permissions.dart';

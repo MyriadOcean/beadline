@@ -1,0 +1,293 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../i18n/translations.g.dart';
+import 'room_service.dart';
+import 'room_view_model.dart';
+
+/// View for discovering and joining LAN rooms.
+class RoomJoinView extends ConsumerStatefulWidget {
+  const RoomJoinView({super.key});
+
+  @override
+  ConsumerState<RoomJoinView> createState() => _RoomJoinViewState();
+}
+
+class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
+  final _urlController = TextEditingController();
+  bool _isJoining = false;
+  String? _joinError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(roomViewModelProvider.notifier).startDiscovering();
+    });
+  }
+
+  @override
+  void dispose() {
+    _urlController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.t.room.joinRoom),
+      ),
+      body: Builder(
+        builder: (context) {
+          final roomVM = ref.watch(roomViewModelProvider);
+          final roomNotifier = ref.read(roomViewModelProvider.notifier);
+          if (roomNotifier.isGuest) {
+            return _buildConnectedState(context, roomNotifier);
+          }
+          return _buildDisconnectedState(context, roomNotifier);
+        },
+      ),
+    );
+  }
+
+  Widget _buildConnectedState(BuildContext context, RoomNotifier roomVM) {
+    return Center(
+      child: Card(
+        margin: const EdgeInsets.all(32),
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.link, size: 48, color: Colors.green),
+              const SizedBox(height: 16),
+              Text(
+                context.t.room.connectedTo.replaceAll(
+                  '{name}',
+                  roomVM.activeRoom.remoteHostName ?? 'unknown',
+                ),
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                context.t.room.connectedToDesc,
+                style: Theme.of(context).textTheme.bodyMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 24),
+               FilledButton.icon(
+                onPressed: () async {
+                  await ref.read(roomViewModelProvider.notifier).leaveRoom();
+                },
+                icon: const Icon(Icons.logout),
+                label: Text(context.t.room.leaveRoom),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDisconnectedState(BuildContext context, RoomNotifier roomVM) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // Manual connection
+        _buildCard(
+          context,
+          title: context.t.room.manualConnection,
+          icon: Icons.edit,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _urlController,
+                    decoration: InputDecoration(
+                      hintText: 'beadline://host:port',
+                      labelText: context.t.room.serverUrl,
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                    onSubmitted: (_) => _connectToUrl(context),
+                  ),
+                  const SizedBox(height: 12),
+                  if (_joinError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Text(
+                        _joinError!,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    ),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _isJoining
+                          ? null
+                          : () => _connectToUrl(context),
+                      icon: _isJoining
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.link),
+                      label: Text(_isJoining
+                          ? context.t.room.connecting
+                          : context.t.room.connect),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        // Nearby rooms
+        _buildCard(
+          context,
+          title: context.t.room.nearbyRooms,
+          icon: Icons.wifi_find,
+          children: [
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(context.t.room.lanDiscovery),
+                      const Spacer(),
+                      TextButton.icon(
+                        onPressed: () => ref.read(roomViewModelProvider.notifier).startDiscovering(),
+                        icon: const Icon(Icons.refresh, size: 16),
+                        label: Text(context.t.room.refresh),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ValueListenableBuilder<List<DiscoveredRoom>>(
+                    valueListenable: roomVM.nearbyRooms,
+                    builder: (context, rooms, _) {
+                      if (rooms.isEmpty) {
+                        return Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Center(
+                            child: Text(context.t.room.noNearbyRooms,
+                                textAlign: TextAlign.center),
+                          ),
+                        );
+                      }
+                      return Column(
+                        children: rooms.map((room) {
+                          return ListTile(
+                            leading: const Icon(Icons.computer),
+                            title: Text(room.name),
+                            subtitle: Text(room.serverUrl),
+                            trailing: const Icon(Icons.arrow_forward),
+                            onTap: () =>
+                                _connectToUrl(context, room.serverUrl),
+                          );
+                        }).toList(),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        // QR code hint
+        _buildCard(
+          context,
+          title: context.t.room.scanQr,
+          icon: Icons.qr_code_scanner,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.qr_code),
+              title: Text(context.t.room.scanQr),
+              subtitle: Text(context.t.room.scanQrDesc),
+              onTap: () {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('QR scanning is not yet implemented.'),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Future<void> _connectToUrl(
+    BuildContext context, [
+    String? url,
+  ]) async {
+    final targetUrl = url ?? _urlController.text.trim();
+    if (targetUrl.isEmpty) return;
+
+    setState(() {
+      _isJoining = true;
+      _joinError = null;
+    });
+
+    try {
+      await ref.read(roomViewModelProvider.notifier).joinRoom(targetUrl);
+    } catch (e) {
+      setState(() {
+        _joinError = 'Failed to connect: $e';
+      });
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isJoining = false;
+        });
+      }
+    }
+  }
+
+  Widget _buildCard(
+    BuildContext context, {
+    required String title,
+    required IconData icon,
+    required List<Widget> children,
+  }) {
+    final theme = Theme.of(context);
+    return Card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            child: Row(
+              children: [
+                Icon(icon, color: theme.colorScheme.primary, size: 20),
+                const SizedBox(width: 8),
+                Text(
+                  title,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          ...children,
+          const SizedBox(height: 8),
+        ],
+      ),
+    );
+  }
+}

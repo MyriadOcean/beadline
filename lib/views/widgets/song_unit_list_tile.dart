@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/song_unit.dart';
-import 'cached_thumbnail.dart';
-import 'collection/collection_drag_data.dart';
+import '../../widgets/cached_thumbnail.dart';
+import '../../widgets/collection/collection_drag_data.dart';
 import 'thumbnail_background_container.dart';
 
 /// Universal song unit tile used across the entire app.

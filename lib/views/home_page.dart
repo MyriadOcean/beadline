@@ -6,25 +6,25 @@ import 'package:flutter/services.dart' hide UndoManager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
+import '../library/library_view.dart';
+import '../library/library_view_model.dart';
 import '../models/display_mode.dart';
 import '../models/lyrics_extensions.dart';
 import '../models/lyrics_mode.dart';
 import '../models/source.dart';
-import '../services/desktop_window_manager.dart' as desktop;
-import '../viewmodels/library_view_model.dart';
-import '../viewmodels/player_view_model.dart';
-import '../viewmodels/room_view_model.dart';
-import '../viewmodels/settings_view_model.dart';
-import '../viewmodels/tag_view_model.dart';
-import 'display_screen.dart';
-import 'floating_lyrics_window.dart';
-import 'library_view.dart';
-import 'player_control_panel.dart';
-import 'playlists_management_page.dart';
-import 'settings_view.dart';
-import 'tag_management_view.dart';
-import 'widgets/error_display.dart';
-import 'widgets/queue_view.dart';
+import '../player/desktop_window_manager.dart' as desktop;
+import '../player/display_screen.dart';
+import '../player/floating_lyrics_window.dart';
+import '../player/player_control_panel.dart';
+import '../player/player_view_model.dart';
+import '../settings/settings_view.dart';
+import '../settings/settings_view_model.dart';
+import '../sharing/room_view_model.dart';
+import '../tags/playlists_management_page.dart';
+import '../tags/tag_management_view.dart';
+import '../tags/tag_view_model.dart';
+import '../widgets/error_display.dart';
+import '../widgets/queue_view.dart';
 
 /// Navigation destination for the side panel
 enum NavDestination { home, library, playlists, tags, settings }

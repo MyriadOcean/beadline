@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../models/metadata.dart';
-import '../../services/thumbnail_cache.dart';
+import '../../player/thumbnail_cache.dart';
 
 /// Container that optionally shows thumbnail as background with gradient overlay
 class ThumbnailBackgroundContainer extends StatefulWidget {
