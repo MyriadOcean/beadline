@@ -344,12 +344,10 @@ class HomePageState extends ConsumerState<HomePage> {
 
     // Only show floating lyrics when:
     // 1. Lyrics mode is floating
-    // 2. KTV mode is NOT enabled (floating disabled in KTV mode)
-    // 3. There are valid lyrics to display (not null and not empty)
+    // 2. There are valid lyrics to display (not null and not empty)
     final hasValidLyrics = lyrics != null && lyrics.isNotEmpty;
     final shouldShow =
         settingsNotifier.lyricsMode == LyricsMode.floating &&
-        !settingsNotifier.ktvMode &&
         hasValidLyrics;
 
     // Use in-app overlay for all platforms (desktop_multi_window breaks playback)
@@ -639,7 +637,6 @@ class HomePageState extends ConsumerState<HomePage> {
       lyrics: playerVM.currentLyrics,
       lyricsMode: settingsNotifier.lyricsMode,
       displayMode: settingsNotifier.displayMode,
-      ktvMode: settingsNotifier.ktvMode,
       enableProgress: settingsNotifier.enableLyricsProgress,
       isFullscreen: _isFullscreen,
       onToggleFullscreen: toggleFullscreen,

@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$RoomSettings {
 
- LyricsMode get lyricsMode; DisplayMode get displayMode; bool get ktvMode; bool get enableLyricsProgress; PlaybackDeviceRouting get playbackDeviceRouting; ParticipantPermissions get defaultParticipantPermissions; String? get activeQueueId;
+ LyricsMode get lyricsMode; DisplayMode get displayMode; bool get enableLyricsProgress; PlaybackDeviceRouting get playbackDeviceRouting; ParticipantPermissions get defaultParticipantPermissions; String? get activeQueueId;
 /// Create a copy of RoomSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $RoomSettingsCopyWith<RoomSettings> get copyWith => _$RoomSettingsCopyWithImpl<R
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RoomSettings&&(identical(other.lyricsMode, lyricsMode) || other.lyricsMode == lyricsMode)&&(identical(other.displayMode, displayMode) || other.displayMode == displayMode)&&(identical(other.ktvMode, ktvMode) || other.ktvMode == ktvMode)&&(identical(other.enableLyricsProgress, enableLyricsProgress) || other.enableLyricsProgress == enableLyricsProgress)&&(identical(other.playbackDeviceRouting, playbackDeviceRouting) || other.playbackDeviceRouting == playbackDeviceRouting)&&(identical(other.defaultParticipantPermissions, defaultParticipantPermissions) || other.defaultParticipantPermissions == defaultParticipantPermissions)&&(identical(other.activeQueueId, activeQueueId) || other.activeQueueId == activeQueueId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RoomSettings&&(identical(other.lyricsMode, lyricsMode) || other.lyricsMode == lyricsMode)&&(identical(other.displayMode, displayMode) || other.displayMode == displayMode)&&(identical(other.enableLyricsProgress, enableLyricsProgress) || other.enableLyricsProgress == enableLyricsProgress)&&(identical(other.playbackDeviceRouting, playbackDeviceRouting) || other.playbackDeviceRouting == playbackDeviceRouting)&&(identical(other.defaultParticipantPermissions, defaultParticipantPermissions) || other.defaultParticipantPermissions == defaultParticipantPermissions)&&(identical(other.activeQueueId, activeQueueId) || other.activeQueueId == activeQueueId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,lyricsMode,displayMode,ktvMode,enableLyricsProgress,playbackDeviceRouting,defaultParticipantPermissions,activeQueueId);
+int get hashCode => Object.hash(runtimeType,lyricsMode,displayMode,enableLyricsProgress,playbackDeviceRouting,defaultParticipantPermissions,activeQueueId);
 
 @override
 String toString() {
-  return 'RoomSettings(lyricsMode: $lyricsMode, displayMode: $displayMode, ktvMode: $ktvMode, enableLyricsProgress: $enableLyricsProgress, playbackDeviceRouting: $playbackDeviceRouting, defaultParticipantPermissions: $defaultParticipantPermissions, activeQueueId: $activeQueueId)';
+  return 'RoomSettings(lyricsMode: $lyricsMode, displayMode: $displayMode, enableLyricsProgress: $enableLyricsProgress, playbackDeviceRouting: $playbackDeviceRouting, defaultParticipantPermissions: $defaultParticipantPermissions, activeQueueId: $activeQueueId)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $RoomSettingsCopyWith<$Res>  {
   factory $RoomSettingsCopyWith(RoomSettings value, $Res Function(RoomSettings) _then) = _$RoomSettingsCopyWithImpl;
 @useResult
 $Res call({
- LyricsMode lyricsMode, DisplayMode displayMode, bool ktvMode, bool enableLyricsProgress, PlaybackDeviceRouting playbackDeviceRouting, ParticipantPermissions defaultParticipantPermissions, String? activeQueueId
+ LyricsMode lyricsMode, DisplayMode displayMode, bool enableLyricsProgress, PlaybackDeviceRouting playbackDeviceRouting, ParticipantPermissions defaultParticipantPermissions, String? activeQueueId
 });
 
 
@@ -65,12 +65,11 @@ class _$RoomSettingsCopyWithImpl<$Res>
 
 /// Create a copy of RoomSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? lyricsMode = null,Object? displayMode = null,Object? ktvMode = null,Object? enableLyricsProgress = null,Object? playbackDeviceRouting = null,Object? defaultParticipantPermissions = null,Object? activeQueueId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? lyricsMode = null,Object? displayMode = null,Object? enableLyricsProgress = null,Object? playbackDeviceRouting = null,Object? defaultParticipantPermissions = null,Object? activeQueueId = freezed,}) {
   return _then(_self.copyWith(
 lyricsMode: null == lyricsMode ? _self.lyricsMode : lyricsMode // ignore: cast_nullable_to_non_nullable
 as LyricsMode,displayMode: null == displayMode ? _self.displayMode : displayMode // ignore: cast_nullable_to_non_nullable
-as DisplayMode,ktvMode: null == ktvMode ? _self.ktvMode : ktvMode // ignore: cast_nullable_to_non_nullable
-as bool,enableLyricsProgress: null == enableLyricsProgress ? _self.enableLyricsProgress : enableLyricsProgress // ignore: cast_nullable_to_non_nullable
+as DisplayMode,enableLyricsProgress: null == enableLyricsProgress ? _self.enableLyricsProgress : enableLyricsProgress // ignore: cast_nullable_to_non_nullable
 as bool,playbackDeviceRouting: null == playbackDeviceRouting ? _self.playbackDeviceRouting : playbackDeviceRouting // ignore: cast_nullable_to_non_nullable
 as PlaybackDeviceRouting,defaultParticipantPermissions: null == defaultParticipantPermissions ? _self.defaultParticipantPermissions : defaultParticipantPermissions // ignore: cast_nullable_to_non_nullable
 as ParticipantPermissions,activeQueueId: freezed == activeQueueId ? _self.activeQueueId : activeQueueId // ignore: cast_nullable_to_non_nullable
@@ -177,10 +176,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( LyricsMode lyricsMode,  DisplayMode displayMode,  bool ktvMode,  bool enableLyricsProgress,  PlaybackDeviceRouting playbackDeviceRouting,  ParticipantPermissions defaultParticipantPermissions,  String? activeQueueId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( LyricsMode lyricsMode,  DisplayMode displayMode,  bool enableLyricsProgress,  PlaybackDeviceRouting playbackDeviceRouting,  ParticipantPermissions defaultParticipantPermissions,  String? activeQueueId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RoomSettings() when $default != null:
-return $default(_that.lyricsMode,_that.displayMode,_that.ktvMode,_that.enableLyricsProgress,_that.playbackDeviceRouting,_that.defaultParticipantPermissions,_that.activeQueueId);case _:
+return $default(_that.lyricsMode,_that.displayMode,_that.enableLyricsProgress,_that.playbackDeviceRouting,_that.defaultParticipantPermissions,_that.activeQueueId);case _:
   return orElse();
 
 }
@@ -198,10 +197,10 @@ return $default(_that.lyricsMode,_that.displayMode,_that.ktvMode,_that.enableLyr
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( LyricsMode lyricsMode,  DisplayMode displayMode,  bool ktvMode,  bool enableLyricsProgress,  PlaybackDeviceRouting playbackDeviceRouting,  ParticipantPermissions defaultParticipantPermissions,  String? activeQueueId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( LyricsMode lyricsMode,  DisplayMode displayMode,  bool enableLyricsProgress,  PlaybackDeviceRouting playbackDeviceRouting,  ParticipantPermissions defaultParticipantPermissions,  String? activeQueueId)  $default,) {final _that = this;
 switch (_that) {
 case _RoomSettings():
-return $default(_that.lyricsMode,_that.displayMode,_that.ktvMode,_that.enableLyricsProgress,_that.playbackDeviceRouting,_that.defaultParticipantPermissions,_that.activeQueueId);case _:
+return $default(_that.lyricsMode,_that.displayMode,_that.enableLyricsProgress,_that.playbackDeviceRouting,_that.defaultParticipantPermissions,_that.activeQueueId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -218,10 +217,10 @@ return $default(_that.lyricsMode,_that.displayMode,_that.ktvMode,_that.enableLyr
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( LyricsMode lyricsMode,  DisplayMode displayMode,  bool ktvMode,  bool enableLyricsProgress,  PlaybackDeviceRouting playbackDeviceRouting,  ParticipantPermissions defaultParticipantPermissions,  String? activeQueueId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( LyricsMode lyricsMode,  DisplayMode displayMode,  bool enableLyricsProgress,  PlaybackDeviceRouting playbackDeviceRouting,  ParticipantPermissions defaultParticipantPermissions,  String? activeQueueId)?  $default,) {final _that = this;
 switch (_that) {
 case _RoomSettings() when $default != null:
-return $default(_that.lyricsMode,_that.displayMode,_that.ktvMode,_that.enableLyricsProgress,_that.playbackDeviceRouting,_that.defaultParticipantPermissions,_that.activeQueueId);case _:
+return $default(_that.lyricsMode,_that.displayMode,_that.enableLyricsProgress,_that.playbackDeviceRouting,_that.defaultParticipantPermissions,_that.activeQueueId);case _:
   return null;
 
 }
@@ -233,12 +232,11 @@ return $default(_that.lyricsMode,_that.displayMode,_that.ktvMode,_that.enableLyr
 
 @JsonSerializable(explicitToJson: true)
 class _RoomSettings implements RoomSettings {
-  const _RoomSettings({this.lyricsMode = LyricsMode.off, this.displayMode = DisplayMode.enabled, this.ktvMode = false, this.enableLyricsProgress = false, this.playbackDeviceRouting = const PlaybackDeviceRouting(), this.defaultParticipantPermissions = const ParticipantPermissions(), this.activeQueueId});
+  const _RoomSettings({this.lyricsMode = LyricsMode.off, this.displayMode = DisplayMode.enabled, this.enableLyricsProgress = false, this.playbackDeviceRouting = const PlaybackDeviceRouting(), this.defaultParticipantPermissions = const ParticipantPermissions(), this.activeQueueId});
   factory _RoomSettings.fromJson(Map<String, dynamic> json) => _$RoomSettingsFromJson(json);
 
 @override@JsonKey() final  LyricsMode lyricsMode;
 @override@JsonKey() final  DisplayMode displayMode;
-@override@JsonKey() final  bool ktvMode;
 @override@JsonKey() final  bool enableLyricsProgress;
 @override@JsonKey() final  PlaybackDeviceRouting playbackDeviceRouting;
 @override@JsonKey() final  ParticipantPermissions defaultParticipantPermissions;
@@ -257,16 +255,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _RoomSettings&&(identical(other.lyricsMode, lyricsMode) || other.lyricsMode == lyricsMode)&&(identical(other.displayMode, displayMode) || other.displayMode == displayMode)&&(identical(other.ktvMode, ktvMode) || other.ktvMode == ktvMode)&&(identical(other.enableLyricsProgress, enableLyricsProgress) || other.enableLyricsProgress == enableLyricsProgress)&&(identical(other.playbackDeviceRouting, playbackDeviceRouting) || other.playbackDeviceRouting == playbackDeviceRouting)&&(identical(other.defaultParticipantPermissions, defaultParticipantPermissions) || other.defaultParticipantPermissions == defaultParticipantPermissions)&&(identical(other.activeQueueId, activeQueueId) || other.activeQueueId == activeQueueId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _RoomSettings&&(identical(other.lyricsMode, lyricsMode) || other.lyricsMode == lyricsMode)&&(identical(other.displayMode, displayMode) || other.displayMode == displayMode)&&(identical(other.enableLyricsProgress, enableLyricsProgress) || other.enableLyricsProgress == enableLyricsProgress)&&(identical(other.playbackDeviceRouting, playbackDeviceRouting) || other.playbackDeviceRouting == playbackDeviceRouting)&&(identical(other.defaultParticipantPermissions, defaultParticipantPermissions) || other.defaultParticipantPermissions == defaultParticipantPermissions)&&(identical(other.activeQueueId, activeQueueId) || other.activeQueueId == activeQueueId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,lyricsMode,displayMode,ktvMode,enableLyricsProgress,playbackDeviceRouting,defaultParticipantPermissions,activeQueueId);
+int get hashCode => Object.hash(runtimeType,lyricsMode,displayMode,enableLyricsProgress,playbackDeviceRouting,defaultParticipantPermissions,activeQueueId);
 
 @override
 String toString() {
-  return 'RoomSettings(lyricsMode: $lyricsMode, displayMode: $displayMode, ktvMode: $ktvMode, enableLyricsProgress: $enableLyricsProgress, playbackDeviceRouting: $playbackDeviceRouting, defaultParticipantPermissions: $defaultParticipantPermissions, activeQueueId: $activeQueueId)';
+  return 'RoomSettings(lyricsMode: $lyricsMode, displayMode: $displayMode, enableLyricsProgress: $enableLyricsProgress, playbackDeviceRouting: $playbackDeviceRouting, defaultParticipantPermissions: $defaultParticipantPermissions, activeQueueId: $activeQueueId)';
 }
 
 
@@ -277,7 +275,7 @@ abstract mixin class _$RoomSettingsCopyWith<$Res> implements $RoomSettingsCopyWi
   factory _$RoomSettingsCopyWith(_RoomSettings value, $Res Function(_RoomSettings) _then) = __$RoomSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- LyricsMode lyricsMode, DisplayMode displayMode, bool ktvMode, bool enableLyricsProgress, PlaybackDeviceRouting playbackDeviceRouting, ParticipantPermissions defaultParticipantPermissions, String? activeQueueId
+ LyricsMode lyricsMode, DisplayMode displayMode, bool enableLyricsProgress, PlaybackDeviceRouting playbackDeviceRouting, ParticipantPermissions defaultParticipantPermissions, String? activeQueueId
 });
 
 
@@ -294,12 +292,11 @@ class __$RoomSettingsCopyWithImpl<$Res>
 
 /// Create a copy of RoomSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? lyricsMode = null,Object? displayMode = null,Object? ktvMode = null,Object? enableLyricsProgress = null,Object? playbackDeviceRouting = null,Object? defaultParticipantPermissions = null,Object? activeQueueId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? lyricsMode = null,Object? displayMode = null,Object? enableLyricsProgress = null,Object? playbackDeviceRouting = null,Object? defaultParticipantPermissions = null,Object? activeQueueId = freezed,}) {
   return _then(_RoomSettings(
 lyricsMode: null == lyricsMode ? _self.lyricsMode : lyricsMode // ignore: cast_nullable_to_non_nullable
 as LyricsMode,displayMode: null == displayMode ? _self.displayMode : displayMode // ignore: cast_nullable_to_non_nullable
-as DisplayMode,ktvMode: null == ktvMode ? _self.ktvMode : ktvMode // ignore: cast_nullable_to_non_nullable
-as bool,enableLyricsProgress: null == enableLyricsProgress ? _self.enableLyricsProgress : enableLyricsProgress // ignore: cast_nullable_to_non_nullable
+as DisplayMode,enableLyricsProgress: null == enableLyricsProgress ? _self.enableLyricsProgress : enableLyricsProgress // ignore: cast_nullable_to_non_nullable
 as bool,playbackDeviceRouting: null == playbackDeviceRouting ? _self.playbackDeviceRouting : playbackDeviceRouting // ignore: cast_nullable_to_non_nullable
 as PlaybackDeviceRouting,defaultParticipantPermissions: null == defaultParticipantPermissions ? _self.defaultParticipantPermissions : defaultParticipantPermissions // ignore: cast_nullable_to_non_nullable
 as ParticipantPermissions,activeQueueId: freezed == activeQueueId ? _self.activeQueueId : activeQueueId // ignore: cast_nullable_to_non_nullable

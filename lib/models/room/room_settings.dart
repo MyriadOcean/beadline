@@ -16,7 +16,6 @@ abstract class RoomSettings with _$RoomSettings {
   const factory RoomSettings({
     @Default(LyricsMode.off) LyricsMode lyricsMode,
     @Default(DisplayMode.enabled) DisplayMode displayMode,
-    @Default(false) bool ktvMode,
     @Default(false) bool enableLyricsProgress,
     @Default(PlaybackDeviceRouting()) PlaybackDeviceRouting playbackDeviceRouting,
     @Default(ParticipantPermissions()) ParticipantPermissions defaultParticipantPermissions,
@@ -29,13 +28,11 @@ abstract class RoomSettings with _$RoomSettings {
   factory RoomSettings.fromAppSettings({
     required LyricsMode lyricsMode,
     required DisplayMode displayMode,
-    required bool ktvMode,
     required bool enableLyricsProgress,
   }) {
     return RoomSettings(
       lyricsMode: lyricsMode,
       displayMode: displayMode,
-      ktvMode: ktvMode,
       enableLyricsProgress: enableLyricsProgress,
     );
   }

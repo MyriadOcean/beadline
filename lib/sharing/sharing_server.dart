@@ -205,12 +205,6 @@ class SharingServer {
     broadcast(const SessionModeChange(mode: SessionMode.listenTogether));
   }
 
-  /// Start a KTV Screen session.
-  Future<void> startKtvSession() async {
-    _setSessionMode(SessionMode.ktv);
-    broadcast(const SessionModeChange(mode: SessionMode.ktv));
-  }
-
   /// End the current session mode (return to normal).
   Future<void> endSessionMode() async {
     _setSessionMode(SessionMode.normal);

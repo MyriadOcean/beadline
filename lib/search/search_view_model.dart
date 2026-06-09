@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../app/providers.dart';
 import '../data/search_history_storage.dart';
@@ -15,72 +16,26 @@ import '../src/rust/api/parser_api.dart' as rust_parser;
 import '../src/rust/api/suggestion_api.dart' as rust_suggestion;
 import 'search_repository.dart';
 
-class SearchState {
-  const SearchState({
-    this.queryText = '',
-    this.currentQuery,
-    this.chips = const [],
-    this.parseError,
-    this.suggestions = const [],
-    this.recentSearches = const [],
-    this.matchingIds = const [],
-    this.songUnitResults = const [],
-    this.isSearching = false,
-    this.error,
-    this.totalSongUnitCount = 0,
-    this.sourceResults = const [],
-    this.totalSourceCount = 0,
-    this.currentPage = 0,
-  });
+part 'search_view_model.freezed.dart';
 
-  final String queryText;
-  final rust_evaluator.QueryExpression? currentQuery;
-  final List<rust_parser.DartQueryChip> chips;
-  final String? parseError;
-  final List<DartSuggestion> suggestions;
-  final List<String> recentSearches;
-  final List<String> matchingIds;
-  final List<SongUnit> songUnitResults;
-  final bool isSearching;
-  final String? error;
-  final int totalSongUnitCount;
-  final List<OnlineSourceResult> sourceResults;
-  final int totalSourceCount;
-  final int currentPage;
-
-  SearchState copyWith({
-    String? queryText,
+@freezed
+abstract class SearchState with _$SearchState {
+  const factory SearchState({
+    @Default('') String queryText,
     rust_evaluator.QueryExpression? currentQuery,
-    List<rust_parser.DartQueryChip>? chips,
+    @Default([]) List<rust_parser.DartQueryChip> chips,
     String? parseError,
-    List<DartSuggestion>? suggestions,
-    List<String>? recentSearches,
-    List<String>? matchingIds,
-    List<SongUnit>? songUnitResults,
-    bool? isSearching,
+    @Default([]) List<DartSuggestion> suggestions,
+    @Default([]) List<String> recentSearches,
+    @Default([]) List<String> matchingIds,
+    @Default([]) List<SongUnit> songUnitResults,
+    @Default(false) bool isSearching,
     String? error,
-    int? totalSongUnitCount,
-    List<OnlineSourceResult>? sourceResults,
-    int? totalSourceCount,
-    int? currentPage,
-  }) {
-    return SearchState(
-      queryText: queryText ?? this.queryText,
-      currentQuery: currentQuery ?? this.currentQuery,
-      chips: chips ?? this.chips,
-      parseError: parseError ?? this.parseError,
-      suggestions: suggestions ?? this.suggestions,
-      recentSearches: recentSearches ?? this.recentSearches,
-      matchingIds: matchingIds ?? this.matchingIds,
-      songUnitResults: songUnitResults ?? this.songUnitResults,
-      isSearching: isSearching ?? this.isSearching,
-      error: error ?? this.error,
-      totalSongUnitCount: totalSongUnitCount ?? this.totalSongUnitCount,
-      sourceResults: sourceResults ?? this.sourceResults,
-      totalSourceCount: totalSourceCount ?? this.totalSourceCount,
-      currentPage: currentPage ?? this.currentPage,
-    );
-  }
+    @Default(0) int totalSongUnitCount,
+    @Default([]) List<OnlineSourceResult> sourceResults,
+    @Default(0) int totalSourceCount,
+    @Default(0) int currentPage,
+  }) = _SearchState;
 }
 
 class SearchNotifier extends Notifier<SearchState> {

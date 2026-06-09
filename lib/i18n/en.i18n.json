@@ -56,7 +56,6 @@
     "platformLabel": "Platform:",
     "percentage": "{percentage}%",
     "testConnection": "Test Connection",
-    "disabledInKtvMode": "Disabled in KTV mode",
     "failedToRename": "Failed to rename: {error}",
     "@failedToRename": {
       "placeholders": {
@@ -549,8 +548,6 @@
     "languageSelectorContinue": "Continue",
     "playback": "Playback",
     "lyricsMode": "Lyrics Mode",
-    "ktvMode": "KTV Mode",
-    "ktvModeHint": "Force screen lyrics, disable floating",
     "thumbnailBgLibrary": "Use Thumbnail Background in Library",
     "thumbnailBgLibraryHint": "Show thumbnails as backgrounds in library view",
     "thumbnailBgQueue": "Use Thumbnail Background in Queue",
@@ -1063,8 +1060,6 @@
     "playbackManaged": "Playback settings are managed by the room host.",
     "lyricsMode": "Lyrics Mode",
     "displayMode": "Display Mode",
-    "ktvMode": "KTV Mode",
-    "ktvModeDesc": "Optimize display and lyrics for karaoke",
     "lyricsProgress": "Lyrics Progress",
     "lyricsProgressDesc": "Simulate per-word fill progress on lyrics",
     "deviceRouting": "Device Playback Routing",

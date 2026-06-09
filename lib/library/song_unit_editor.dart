@@ -11,6 +11,7 @@ import '../models/source_origin.dart';
 import '../player/blrc_editor.dart';
 import '../src/rust/api/lyrics_api.dart';
 import '../views/widgets/video_removal_prompt.dart';
+import 'editor_source_management_mixin.dart';
 import 'song_unit_editor/metadata_section.dart';
 import 'song_unit_editor/source_list_section.dart';
 import 'song_unit_editor/source_with_validation.dart';
@@ -41,14 +42,9 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
   void initState() {
     super.initState();
 
-    ref.listen(songUnitEditorViewModelProvider(widget.songUnitId), (prev, next) {
-      _onViewModelChanged();
-    });
-
     if (widget.songUnitId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         await _vm.loadSongUnit(widget.songUnitId!);
-        _syncControllersFromVm();
       });
     }
   }
@@ -61,25 +57,8 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     super.dispose();
   }
 
-  /// React to ViewModel changes: show messages, pop on save, sync controllers.
-  void _onViewModelChanged() {
-    if (!mounted) return;
-
-    final msg = _vm.consumeMessage();
-    if (msg != null) {
-      final text = _translateMessage(msg);
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-    }
-
-    if (_vm.consumeShouldPop()) {
-      Navigator.pop(context);
-      return;
-    }
-
-    // Sync text controllers when VM metadata changes (e.g. after extraction)
-    _syncControllersFromVm();
-    setState(() {}); // Rebuild with new VM state
-  }
+  /// Rebuilds are driven by ref.watch below — no manual setState or ref.listen needed.
+  /// Side effects (messages, pop, controller sync) are handled in build() itself.
 
   String _translateMessage(EditorMessage msg) {
     final t = context.t.songEditor;
@@ -115,21 +94,36 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     _vm.setTime(_timeController.text);
   }
 
-  // ---------------------------------------------------------------------------
-  // Build
-  // ---------------------------------------------------------------------------
-
   @override
   Widget build(BuildContext context) {
+    // Watch state reactively — rebuilds automatically when Notifier changes state.
+    final state = ref.watch(songUnitEditorViewModelProvider(widget.songUnitId));
+
+    // Handle one-shot side effects in post-frame to avoid build-time state mutation.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final vm = _vm;
+      final msg = vm.consumeMessage();
+      if (msg != null) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(_translateMessage(msg))));
+      }
+      if (vm.consumeShouldPop()) {
+        Navigator.pop(context);
+        return;
+      }
+      _syncControllersFromVm();
+    });
+
+    final isEditing = state.isEditing;
+    final isLoading = state.isLoading;
+    final isNew = !isEditing;
+
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          _vm.isEditing
-              ? context.t.songEditor.titleEdit
-              : context.t.songEditor.titleNew,
-        ),
+        title: Text(isEditing ? context.t.songEditor.titleEdit : context.t.songEditor.titleNew),
         actions: [
-          if (_vm.isEditing) ...[
+          if (isEditing) ...[
             IconButton(
               icon: const Icon(Icons.refresh),
               onPressed: () => _vm.reloadMetadataFromSource(),
@@ -151,7 +145,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
           ),
         ],
       ),
-      body: _vm.isLoading
+      body: isLoading
           ? const Center(child: CircularProgressIndicator())
           : Form(
               key: _formKey,
@@ -170,7 +164,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
                     onEditOffset: _showOffsetDialog,
                     onConvertBlrc: _convertLrcToBlrc,
                     onEditBlrc: _editBlrc,
-                    getSourceName: SongUnitEditorNotifier.getSourceName,
+                    getSourceName: EditorSourceManagementMixin.getSourceName,
                     getLinkedVideoName: _vm.getLinkedVideoName,
                   ),
                   const SizedBox(height: 24),
@@ -364,7 +358,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              '${context.t.songEditor.originalName}: ${SongUnitEditorNotifier.getSourceName(item.source)}',
+              '${context.t.songEditor.originalName}: ${EditorSourceManagementMixin.getSourceName(item.source)}',
               style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 16),

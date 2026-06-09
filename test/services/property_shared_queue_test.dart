@@ -1,8 +1,9 @@
 import 'package:beadline/models/shared_queue_entry.dart';
 import 'package:beadline/models/sharing_protocol.dart';
 import 'package:beadline/services/shared_queue_manager.dart';
-import 'package:fast_check/fast_check.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../test_helpers/generator.dart';
 
 /// Property 10: Last-write-wins conflict resolution.
 ///
@@ -16,16 +17,16 @@ void main() {
     // ---- Generators ----
 
     Generator<String> arbEntryId() =>
-        Generator.string(minLength: 8, maxLength: 36, charType: CharType.alphanumeric);
+        Generator.string(minLength: 8, maxLength: 36);
 
     Generator<String> arbSongUnitId() =>
-        Generator.string(minLength: 8, maxLength: 36, charType: CharType.alphanumeric);
+        Generator.string(minLength: 8, maxLength: 36);
 
     Generator<String> arbUserId() =>
-        Generator.string(minLength: 3, maxLength: 20, charType: CharType.alphanumeric);
+        Generator.string(minLength: 3);
 
     Generator<String> arbDeviceName() =>
-        Generator.string(minLength: 3, maxLength: 20, charType: CharType.alphanumeric);
+        Generator.string(minLength: 3);
 
     // Generate an ISO 8601 timestamp with sequential ordering
     Generator<String> arbTimestamp(int ordinal) {
@@ -99,7 +100,7 @@ void main() {
         Generator.combine3(
           arbUserId(),
           arbSongUnitId(),
-          Generator.string(minLength: 3, maxLength: 20, charType: CharType.alphanumeric),
+          Generator.string(minLength: 3),
           (userId, songId, deviceName) => (userId: userId, songId: songId, deviceName: deviceName),
         ),
         (input) async {
@@ -148,12 +149,12 @@ void main() {
             timestamp: input.laterTs,
           );
 
-          // Apply remove (older) then add (newer) — entry should remain
+          // Apply remove (older) then add (newer) entry should remain
           manager.applyRemoteChange(removeChange);
           manager.applyRemoteChange(addChange);
           expect(manager.state.value.entries.length, 1);
 
-          // Fresh manager: apply add (newer) then remove (older) — entry should remain
+          // Fresh manager: apply add (newer) then remove (older) entry should remain
           final manager2 = SharedQueueManager(deviceName: 'test');
           await manager2.addToQueue('song-1', 'user-1');
           manager2.applyRemoteChange(addChange);

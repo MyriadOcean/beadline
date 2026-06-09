@@ -14,7 +14,6 @@ _RoomSettings _$RoomSettingsFromJson(Map<String, dynamic> json) =>
       displayMode:
           $enumDecodeNullable(_$DisplayModeEnumMap, json['displayMode']) ??
           DisplayMode.enabled,
-      ktvMode: json['ktvMode'] as bool? ?? false,
       enableLyricsProgress: json['enableLyricsProgress'] as bool? ?? false,
       playbackDeviceRouting: json['playbackDeviceRouting'] == null
           ? const PlaybackDeviceRouting()
@@ -34,7 +33,6 @@ Map<String, dynamic> _$RoomSettingsToJson(_RoomSettings instance) =>
     <String, dynamic>{
       'lyricsMode': instance.lyricsMode.toJson(),
       'displayMode': instance.displayMode.toJson(),
-      'ktvMode': instance.ktvMode,
       'enableLyricsProgress': instance.enableLyricsProgress,
       'playbackDeviceRouting': instance.playbackDeviceRouting.toJson(),
       'defaultParticipantPermissions': instance.defaultParticipantPermissions

@@ -100,17 +100,9 @@ class SharingNotifier extends Notifier<SharingState> {
   // ---- Sync mode ----
   SyncMode get currentSyncMode => _syncManager.mode;
   bool get isListenTogether => _syncManager.mode == SyncMode.listenTogether;
-  bool get isKtv => _syncManager.mode == SyncMode.ktv;
-
   Future<void> startListenTogether() async {
     _syncManager.setMode(SyncMode.listenTogether);
     await _server.startListenTogether();
-    state = state.bump();
-  }
-
-  Future<void> startKtvSession() async {
-    _syncManager.setMode(SyncMode.ktv);
-    await _server.startKtvSession();
     state = state.bump();
   }
 

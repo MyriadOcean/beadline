@@ -233,9 +233,6 @@ class Translations$common$en {
 	/// en: 'Test Connection'
 	String get testConnection => 'Test Connection';
 
-	/// en: 'Disabled in KTV mode'
-	String get disabledInKtvMode => 'Disabled in KTV mode';
-
 	/// en: 'Failed to rename: {error}'
 	String get failedToRename => 'Failed to rename: {error}';
 
@@ -1167,18 +1164,6 @@ class Translations$settings$en {
 	/// en: 'Lyrics Mode'
 	String get lyricsMode => 'Lyrics Mode';
 
-	/// en: 'KTV Mode'
-	String get ktvMode => 'KTV Mode';
-
-	/// en: 'Force screen lyrics, disable floating'
-	String get ktvModeHint => 'Force screen lyrics, disable floating';
-
-	/// en: 'Hide Display Panel'
-	String get hideDisplayPanel => 'Hide Display Panel';
-
-	/// en: 'Show only lyrics and controls (music-only mode)'
-	String get hideDisplayPanelHint => 'Show only lyrics and controls (music-only mode)';
-
 	/// en: 'Use Thumbnail Background in Library'
 	String get thumbnailBgLibrary => 'Use Thumbnail Background in Library';
 
@@ -2047,18 +2032,6 @@ class Translations$room$en {
 	/// en: 'Display Mode'
 	String get displayMode => 'Display Mode';
 
-	/// en: 'KTV Mode'
-	String get ktvMode => 'KTV Mode';
-
-	/// en: 'Optimize display and lyrics for karaoke'
-	String get ktvModeDesc => 'Optimize display and lyrics for karaoke';
-
-	/// en: 'Hide Display Panel'
-	String get hideDisplayPanel => 'Hide Display Panel';
-
-	/// en: 'Hide the video/image display area'
-	String get hideDisplayPanelDesc => 'Hide the video/image display area';
-
 	/// en: 'Lyrics Progress'
 	String get lyricsProgress => 'Lyrics Progress';
 
@@ -2446,7 +2419,6 @@ extension on Translations {
 			'common.platformLabel' => 'Platform:',
 			'common.percentage' => '{percentage}%',
 			'common.testConnection' => 'Test Connection',
-			'common.disabledInKtvMode' => 'Disabled in KTV mode',
 			'common.failedToRename' => 'Failed to rename: {error}',
 			'common.continueText' => 'Continue',
 			'common.artist' => 'artist',
@@ -2753,10 +2725,6 @@ extension on Translations {
 			'settings.languageSelectorContinue' => 'Continue',
 			'settings.playback' => 'Playback',
 			'settings.lyricsMode' => 'Lyrics Mode',
-			'settings.ktvMode' => 'KTV Mode',
-			'settings.ktvModeHint' => 'Force screen lyrics, disable floating',
-			'settings.hideDisplayPanel' => 'Hide Display Panel',
-			'settings.hideDisplayPanelHint' => 'Show only lyrics and controls (music-only mode)',
 			'settings.thumbnailBgLibrary' => 'Use Thumbnail Background in Library',
 			'settings.thumbnailBgLibraryHint' => 'Show thumbnails as backgrounds in library view',
 			'settings.thumbnailBgQueue' => 'Use Thumbnail Background in Queue',
@@ -2907,13 +2875,13 @@ extension on Translations {
 			'dialogs.addLocationToStoreMusic' => 'Add a location to store your music library',
 			'dialogs.noLocationsTitle' => 'No library locations',
 			'dialogs.noLocationsMessage' => 'Add a location to store your music library',
-			_ => null,
-		} ?? switch (path) {
 			'dialogs.addNestedGroup' => 'Add nested group',
 			'dialogs.removeGroup' => 'Remove Group',
 			'dialogs.removeGroupQuestion' => 'How would you like to remove "{groupName}"?',
 			'dialogs.ungroupKeepSongs' => 'Ungroup (keep songs)',
 			'dialogs.removeAll' => 'Remove all',
+			_ => null,
+		} ?? switch (path) {
 			'dialogs.renameGroup' => 'Rename Group',
 			'dialogs.createNestedGroup' => 'Create Nested Group',
 			'dialogs.createGroup' => 'Create Group',
@@ -3007,10 +2975,6 @@ extension on Translations {
 			'room.playbackManaged' => 'Playback settings are managed by the room host.',
 			'room.lyricsMode' => 'Lyrics Mode',
 			'room.displayMode' => 'Display Mode',
-			'room.ktvMode' => 'KTV Mode',
-			'room.ktvModeDesc' => 'Optimize display and lyrics for karaoke',
-			'room.hideDisplayPanel' => 'Hide Display Panel',
-			'room.hideDisplayPanelDesc' => 'Hide the video/image display area',
 			'room.lyricsProgress' => 'Lyrics Progress',
 			'room.lyricsProgressDesc' => 'Simulate per-word fill progress on lyrics',
 			'room.deviceRouting' => 'Device Playback Routing',

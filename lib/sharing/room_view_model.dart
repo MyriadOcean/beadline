@@ -143,7 +143,6 @@ class RoomNotifier extends Notifier<RoomState> {
 
   LyricsMode get lyricsMode => effectiveSettings.lyricsMode;
   DisplayMode get displayMode => effectiveSettings.displayMode;
-  bool get ktvMode => effectiveSettings.ktvMode;
   bool get enableLyricsProgress => effectiveSettings.enableLyricsProgress;
 
   Future<void> setLyricsMode(LyricsMode mode) async {
@@ -152,10 +151,6 @@ class RoomNotifier extends Notifier<RoomState> {
 
   Future<void> setDisplayMode(DisplayMode mode) async {
     await updateRoomSettings(effectiveSettings.copyWith(displayMode: mode));
-  }
-
-  Future<void> setKtvMode(bool value) async {
-    await updateRoomSettings(effectiveSettings.copyWith(ktvMode: value));
   }
 
   Future<void> setEnableLyricsProgress(bool value) async {

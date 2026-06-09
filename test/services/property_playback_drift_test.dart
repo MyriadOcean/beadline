@@ -1,6 +1,7 @@
 import 'package:beadline/services/playback_sync_manager.dart';
-import 'package:fast_check/fast_check.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../test_helpers/generator.dart';
 
 /// Property 14: Playback drift detection.
 ///
@@ -13,7 +14,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('PlaybackSyncManager', () {
     Generator<int> arbPositionMs() =>
-        Generator.integer(min: 0, max: 1000000); // 0 to ~16 minutes
+        Generator.integer(max: 1000000); // 0 to ~16 minutes
 
     test('Feature: library-sharing, Property 14: Playback drift detection', () {
       check(
@@ -44,12 +45,12 @@ void main() {
       final manager = PlaybackSyncManager();
       manager.setMode(SyncMode.listenTogether);
 
-      // Within 2 seconds → no re-sync needed
+      // Within 2 seconds no re-sync needed
       expect(manager.checkDrift(const Duration(seconds: 5), const Duration(seconds: 6)), false);
       expect(manager.checkDrift(const Duration(seconds: 5), const Duration(seconds: 7)), false);
       expect(manager.checkDrift(const Duration(seconds: 5), const Duration(seconds: 3)), false);
 
-      // Beyond 2 seconds → re-sync needed
+      // Beyond 2 seconds re-sync needed
       expect(manager.checkDrift(const Duration(seconds: 5), const Duration(seconds: 8)), true);
       expect(manager.checkDrift(const Duration(seconds: 5), const Duration(seconds: 2)), true);
     });

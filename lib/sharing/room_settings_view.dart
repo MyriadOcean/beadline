@@ -90,13 +90,6 @@ class RoomSettingsView extends ConsumerWidget {
               : null,
         ),
         SwitchListTile(
-          secondary: const Icon(Icons.mic),
-          title: Text(context.t.room.ktvMode),
-          subtitle: Text(context.t.room.ktvModeDesc),
-          value: settings.ktvMode as bool,
-          onChanged: isHost ? (value) => roomNotifier.setKtvMode(value) : null,
-        ),
-        SwitchListTile(
           secondary: const Icon(Icons.trending_up),
           title: Text(context.t.room.lyricsProgress),
           subtitle: Text(context.t.room.lyricsProgressDesc),

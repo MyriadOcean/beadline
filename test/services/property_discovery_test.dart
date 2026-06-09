@@ -1,6 +1,7 @@
 import 'package:beadline/services/sharing_discovery_service.dart';
-import 'package:fast_check/fast_check.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../test_helpers/generator.dart';
 
 /// Property 20: Nearby servers list reflects discovery events.
 ///
@@ -20,10 +21,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('SharingDiscoveryService', () {
     Generator<String> arbName() =>
-        Generator.string(minLength: 3, maxLength: 20, charType: CharType.alphanumeric);
+        Generator.string(minLength: 3);
 
     Generator<String> arbHost() =>
-        Generator.string(minLength: 5, maxLength: 15, charType: CharType.alphanumeric);
+        Generator.string(minLength: 5, maxLength: 15);
 
     Generator<int> arbPort() =>
         Generator.integer(min: 1024, max: 65535);

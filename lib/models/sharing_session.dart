@@ -10,9 +10,6 @@ enum SessionMode {
 
   /// Synchronized playback across all participants.
   listenTogether,
-
-  /// One device renders playback on a shared screen while others manage the queue.
-  ktv,
 }
 
 /// The connection state of a sharing session.

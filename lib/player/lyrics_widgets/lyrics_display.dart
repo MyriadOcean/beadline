@@ -14,20 +14,17 @@ class LyricsDisplay extends StatelessWidget {
     required this.lyrics,
     required this.position,
     required this.mode,
-    this.ktvMode = false,
     this.enableProgress = false,
   });
 
   final LyricsDocument? lyrics;
   final Duration position;
   final LyricsDisplayMode mode;
-  final bool ktvMode;
   final bool enableProgress;
 
   @override
   Widget build(BuildContext context) {
-    final effectiveMode = ktvMode ? LyricsDisplayMode.screen : mode;
-    switch (effectiveMode) {
+    switch (mode) {
       case LyricsDisplayMode.off:
         return const SizedBox.shrink();
       case LyricsDisplayMode.screen:

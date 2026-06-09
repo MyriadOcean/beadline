@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart' as mk;
 
@@ -18,38 +19,19 @@ import '../src/rust/api/lyrics_api.dart';
 import 'platform_media_player.dart';
 import 'player_engine.dart';
 
-class PlayerState {
-  const PlayerState({
-    this.currentState = const PlaybackState(),
-    this.error,
-    this.isLoading = false,
-    this.currentLyrics,
-    this.version = 0,
-  });
+part 'player_view_model.freezed.dart';
 
-  final PlaybackState currentState;
-  final String? error;
-  final bool isLoading;
-  final LyricsDocument? currentLyrics;
-  final int version;
-
-  PlayerState copyWith({
-    PlaybackState? currentState,
+@freezed
+abstract class PlayerState with _$PlayerState {
+  const factory PlayerState({
+    @Default(PlaybackState()) PlaybackState currentState,
     String? error,
-    bool? isLoading,
+    @Default(false) bool isLoading,
     LyricsDocument? currentLyrics,
-    bool clearError = false,
-    bool clearLyrics = false,
-    int? version,
-  }) {
-    return PlayerState(
-      currentState: currentState ?? this.currentState,
-      error: clearError ? null : (error ?? this.error),
-      isLoading: isLoading ?? this.isLoading,
-      currentLyrics: clearLyrics ? null : (currentLyrics ?? this.currentLyrics),
-      version: version ?? this.version + 1,
-    );
-  }
+    @Default(0) int version,
+  }) = _PlayerState;
+
+  const PlayerState._();
 
   SongUnit? get currentSongUnit => currentState.currentUnit;
   bool get isPlaying => currentState.isPlaying;
@@ -112,7 +94,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final hoverChanged = ps.activeHoverSource?.id != prevHover?.id;
     final unitChanged = ps.currentUnit?.id != prevUnit?.id;
 
-    state = state.copyWith(currentState: ps, isLoading: ps.status == PlaybackStatus.loading, error: ps.errorMessage, clearError: ps.errorMessage == null);
+    state = state.copyWith(currentState: ps, isLoading: ps.status == PlaybackStatus.loading, error: ps.errorMessage);
 
     if (hoverChanged || unitChanged) _loadLyrics(ps.activeHoverSource);
 
@@ -175,16 +157,16 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   // --- Lyrics ---
   Future<void> _loadLyrics(Source? source) async {
-    if (source == null) { state = state.copyWith(clearLyrics: true); return; }
+    if (source == null) { state = state.copyWith(currentLyrics: null); return; }
     try {
       final content = await _loadLyricsContent(source);
-      if (content == null) { state = state.copyWith(clearLyrics: true); return; }
+      if (content == null) { state = state.copyWith(currentLyrics: null); return; }
       final fmt = (source is HoverSource && source.format == LyricsFormat.blrc) ? 'blrc' : null;
       final doc = await parseLyrics(content: content, formatHint: fmt);
       state = state.copyWith(currentLyrics: doc);
     } catch (e) {
       debugPrint('Failed to load lyrics: $e');
-      state = state.copyWith(clearLyrics: true);
+      state = state.copyWith(currentLyrics: null);
     }
   }
 
@@ -207,21 +189,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   // --- Playback actions ---
   Future<void> playSongUnit(String id) async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(isLoading: true, error: null);
     final su = await _repo.getSongUnit(id);
     if (su == null) { state = state.copyWith(error: 'Song Unit not found', isLoading: false); return; }
     try { await _engine.play(su); } catch (e) { state = state.copyWith(error: e.toString(), isLoading: false); }
   }
 
   Future<void> play(SongUnit su) async {
-    state = state.copyWith(isLoading: true, clearError: true);
+    state = state.copyWith(isLoading: true, error: null);
     try { await _engine.play(su); } catch (e) { state = state.copyWith(error: e.toString(), isLoading: false); }
   }
 
-  Future<void> pause() async { try { await _engine.pause(); state = state.copyWith(clearError: true); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> resume() async { try { await _engine.resume(); state = state.copyWith(clearError: true); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> stop() async { try { await _engine.stop(); state = state.copyWith(clearError: true); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> seekTo(Duration p) async { try { await _engine.seekTo(p); state = state.copyWith(clearError: true); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> pause() async { try { await _engine.pause(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> resume() async { try { await _engine.resume(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> stop() async { try { await _engine.stop(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> seekTo(Duration p) async { try { await _engine.seekTo(p); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
 
   Future<void> togglePlayPause({SongUnit? songUnit}) async {
     if (isPlaying) { await pause(); }
@@ -233,24 +215,24 @@ class PlayerNotifier extends Notifier<PlayerState> {
     else if (songUnit != null) { await play(songUnit); }
   }
 
-  Future<void> switchToAccompaniment() async { try { await _engine.switchToAccompaniment(); state = state.copyWith(clearError: true); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> switchToOriginal() async { try { await _engine.switchToOriginal(); state = state.copyWith(clearError: true); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> switchToAccompaniment() async { try { await _engine.switchToAccompaniment(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> switchToOriginal() async { try { await _engine.switchToOriginal(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
   Future<void> toggleAudioMode() async => audioMode == AudioMode.original ? await switchToAccompaniment() : await switchToOriginal();
-  Future<void> switchDisplaySource(DisplaySource s) async { try { await _engine.switchDisplaySource(s); state = state.copyWith(clearError: true); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> switchDisplaySource(DisplaySource s) async { try { await _engine.switchDisplaySource(s); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
 
   List<Source> getDisplaySources() => _engine.getSourcesByPriority(SourceType.display);
   List<Source> getAudioSources() => _engine.getSourcesByPriority(SourceType.audio);
   List<Source> getAccompanimentSources() => _engine.getSourcesByPriority(SourceType.accompaniment);
   List<Source> getHoverSources() => _engine.getSourcesByPriority(SourceType.hover);
 
-  void clearError() => state = state.copyWith(clearError: true);
+  void clearError() => state = state.copyWith(error: null);
   void setDisplayMode(DisplayMode m) => _engine.setDisplayMode(m);
 
   Future<void> updateSourceSelection({String? audioSourceId, String? accompanimentSourceId, String? hoverSourceId, String? displaySourceId}) async {
     final su = state.currentState.currentUnit;
     if (su == null) return;
     try {
-      state = state.copyWith(clearError: true);
+      state = state.copyWith(error: null);
       final up = su.preferences.copyWith(
         preferredAudioSourceId: audioSourceId,
         preferredAccompanimentSourceId: accompanimentSourceId,
@@ -302,7 +284,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final modeStr = s['audioMode'] as String? ?? 'original';
       final su = await _repo.getSongUnit(songId);
       if (su == null) { await _storage.clearPlaybackState(); return null; }
-      state = state.copyWith(isLoading: true, clearError: true);
+      state = state.copyWith(isLoading: true, error: null);
       final seekPos = posMs > 0 ? Duration(milliseconds: posMs) : null;
       await _engine.loadOnly(su, seekPosition: seekPos);
       state = state.copyWith(isLoading: false);

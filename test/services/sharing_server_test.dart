@@ -159,7 +159,7 @@ void main() {
     });
 
     // -----------------------------------------------------------------------
-    // Connection approval �?Deny
+    // Connection approval Deny
     // -----------------------------------------------------------------------
     group('connection approval - deny', () {
       test('denies connection when no approval callback is set', () async {
@@ -196,7 +196,7 @@ void main() {
     });
 
     // -----------------------------------------------------------------------
-    // Connection approval �?Allow Once
+    // Connection approval Allow Once
     // -----------------------------------------------------------------------
     group('connection approval - allow once', () {
       test('approves connection and sends HandshakeAck', () async {
@@ -229,7 +229,7 @@ void main() {
     });
 
     // -----------------------------------------------------------------------
-    // Connection approval �?Always Allow
+    // Connection approval Always Allow
     // -----------------------------------------------------------------------
     group('connection approval - always allow', () {
       test('approves and persists device', () async {
@@ -257,7 +257,7 @@ void main() {
         );
 
         await server.start(port: 0);
-        // No approval callback �?should still approve.
+        // No approval callback should still approve.
 
         final client = await connectClient('TestDevice', 'dev-1');
         final response = await client.nextMessage();

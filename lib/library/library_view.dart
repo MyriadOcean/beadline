@@ -2,32 +2,26 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_item.dart';
 import '../models/library_location.dart';
-import '../models/sharing_session.dart' as sharing;
 import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
 import '../player/player_view_model.dart';
-import '../search/search_view_model.dart';
 import '../settings/settings_view_model.dart';
 import '../sharing/room_view_model.dart';
-import '../sharing/sharing_view_model.dart';
 import '../tags/tag_view_model.dart';
 import '../views/widgets/loading_indicator.dart';
-import '../views/widgets/suggestion_dropdown.dart';
-import '../widgets/error_display.dart';
 import '../widgets/library_action_dialogs.dart';
-import '../widgets/library_item_widgets.dart';
 import '../widgets/merge_song_units_dialog.dart';
+import 'library_content.dart';
+import 'library_search_bar.dart';
+import 'library_toolbar.dart';
 import 'library_view_model.dart';
 
-/// Library view widget for managing Song Units
-/// Requirements: 1.1, 1.2, 1.3, 1.4, 1.5
 class LibraryView extends ConsumerStatefulWidget {
   const LibraryView({super.key});
 
@@ -39,147 +33,36 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
   bool _isGridView = false;
   final Set<String> _selectedIds = {};
   bool _isSelectionMode = false;
-
-  /// Cached library locations for display
   Map<String, LibraryLocation> _libraryLocations = {};
-
-  /// Current library location filter (null = show all)
   String? _libraryLocationFilter;
-
-  /// Search controller
-  final TextEditingController _searchController = TextEditingController();
-  final FocusNode _searchFocusNode = FocusNode();
   String _searchQuery = '';
-  bool _showSuggestions = false;
-  bool _suppressFocusShow = false;
-
-  /// IDs of song units matching the current Rust-evaluated search query.
-  /// Null means no active search (show all). Empty set means search returned nothing.
   Set<String>? _matchingSearchIds;
+  final _searchBarKey = GlobalKey<LibrarySearchBarState>();
 
-  /// Handle ESC key to dismiss suggestions or unfocus.
-  /// Called from a parent Focus widget so it doesn't interfere with TextField input.
-  KeyEventResult _handleSearchKeyEvent(FocusNode node, KeyEvent event) {
-    if (event is KeyDownEvent &&
-        event.logicalKey == LogicalKeyboardKey.escape) {
-      if (_showSuggestions) {
-        setState(() => _showSuggestions = false);
-        ref.read(searchViewModelProvider.notifier).clearSuggestions();
-        return KeyEventResult.handled;
-      }
-      // If suggestions already hidden, unfocus the field
-      _searchFocusNode.unfocus();
-      return KeyEventResult.handled;
-    }
-    return KeyEventResult.ignored;
+  void _onSearchResult(String query, Set<String>? matchingIds) {
+    setState(() {
+      _searchQuery = query;
+      _matchingSearchIds = matchingIds;
+    });
   }
 
   @override
   void initState() {
     super.initState();
-
-    // Load library on init
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(libraryViewModelProvider.notifier).loadAndSync();
       _loadLibraryLocations();
     });
-
-    // Show/hide suggestions based on focus
-    _searchFocusNode.addListener(() {
-      if (_searchFocusNode.hasFocus) {
-        if (_suppressFocusShow) {
-          _suppressFocusShow = false;
-          return;
-        }
-        setState(() => _showSuggestions = true);
-        // Trigger suggestions (shows history + all tags when empty)
-        ref.read(searchViewModelProvider.notifier).requestSuggestions();
-      } else {
-        // Delay hiding so that suggestion tap handlers can fire first
-        Future.delayed(const Duration(milliseconds: 200), () {
-          if (mounted && !_searchFocusNode.hasFocus) {
-            setState(() => _showSuggestions = false);
-            ref.read(searchViewModelProvider.notifier).clearSuggestions();
-          }
-        });
-      }
-    });
-
-    // Listen to search changes - update suggestions and trigger rebuild for clear button
-    _searchController.addListener(() {
-      // Update suggestions via SearchNotifier
-      ref.read(searchViewModelProvider.notifier).updateQueryText(_searchController.text);
-      // Force rebuild so clear button visibility updates
-      setState(() {});
-    });
-  }
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    _searchFocusNode.dispose();
-    super.dispose();
-  }
-
-  /// Execute search: save to history and apply filter via ViewModel
-  Future<void> _executeSearch() async {
-    final searchVM = ref.read(searchViewModelProvider.notifier);
-    final libraryVM = ref.read(libraryViewModelProvider.notifier);
-    final text = _searchController.text;
-    if (text.isNotEmpty) {
-      searchVM.addToHistory(text);
-    }
-    searchVM.clearSuggestions();
-    _searchFocusNode.unfocus();
-
-    if (text.trim().isEmpty) {
-      setState(() {
-        _searchQuery = '';
-        _matchingSearchIds = null;
-        _showSuggestions = false;
-      });
-      return;
-    }
-
-    // Delegate to ViewModel (which calls Rust FFI)
-    final matchingIds = await libraryVM.searchSongUnits(text.trim());
-    if (mounted) {
-      setState(() {
-        _searchQuery = text.toLowerCase();
-        _matchingSearchIds = matchingIds; // null means fallback to text search
-        _showSuggestions = false;
-      });
-    }
-  }
-
-  /// Build clear button using ValueListenableBuilder so it reacts to text changes
-  Widget? _buildClearButton(SearchState searchVM) {
-    final searchNotifier = ref.read(searchViewModelProvider.notifier);
-    if (_searchController.text.isNotEmpty || _searchQuery.isNotEmpty) {
-      return IconButton(
-        icon: const Icon(Icons.clear),
-        onPressed: () {
-          _searchController.clear();
-          searchNotifier.clearSearch();
-          setState(() {
-            _searchQuery = '';
-            _matchingSearchIds = null;
-            _showSuggestions = false;
-          });
-        },
-      );
-    }
-    return null;
   }
 
   Future<void> _loadLibraryLocations() async {
-    final locations = await ref.read(libraryViewModelProvider.notifier).loadLibraryLocations();
-    setState(() {
-      _libraryLocations = locations;
-    });
+    final locations =
+        await ref.read(libraryViewModelProvider.notifier).loadLibraryLocations();
+    if (mounted) {
+      setState(() => _libraryLocations = locations);
+    }
   }
 
-  /// Get the library location name for a song unit
   String? _getLibraryLocationName(SongUnit songUnit) {
     if (songUnit.libraryLocationId == null) return null;
     return _libraryLocations[songUnit.libraryLocationId]?.name;
@@ -188,658 +71,93 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
   @override
   Widget build(BuildContext context) {
     final viewModel = ref.watch(libraryViewModelProvider);
-    final sharingVM = ref.watch(sharingViewModelProvider);
     return Scaffold(
-      appBar: _buildAppBar(context),
+      appBar: LibraryToolbar(
+        isSelectionMode: _isSelectionMode,
+        selectedIds: _selectedIds,
+        isGridView: _isGridView,
+        libraryLocations: _libraryLocations,
+        libraryLocationFilter: _libraryLocationFilter,
+        onClearSelection: _clearSelection,
+        onSelectAll: () => _selectAll(viewModel.libraryItems),
+        onAddToQueue: _addSelectedToQueue,
+        onAddToPlaylist: _addSelectedToPlaylist,
+        onAddTagsToSelected: _addTagsToSelected,
+        onPromoteToSongUnits: _convertSelectedToSongUnits,
+        onMergeSelected: _mergeSelected,
+        onExportSelected: _exportSelected,
+        onDeleteSelected: _deleteSelected,
+        onToggleGridView: () => setState(() => _isGridView = !_isGridView),
+        onImport: () => _importSongUnits(context),
+        onRefresh: () {
+          ref.read(libraryViewModelProvider.notifier).refresh();
+          _loadLibraryLocations();
+        },
+        onFilterChanged: (filter) =>
+            setState(() => _libraryLocationFilter = filter),
+      ),
       body: Stack(
         children: [
           LoadingOverlay(
             isLoading: viewModel.isLoading,
             message: context.t.library.loading,
-            child: _buildContent(context, viewModel),
-          ),
-          // Progress overlay for import/export
-          if (viewModel.isOperationInProgress)
-            _buildProgressOverlay(context, viewModel),
-        ],
-      ),
-      floatingActionButton: _buildFab(context),
-    );
-  }
-
-  Widget _buildProgressOverlay(
-    BuildContext context,
-    LibraryState viewModel,
-  ) {
-    final progress = viewModel.operationProgress;
-    return Container(
-      color: Colors.black54,
-      child: Center(
-        child: Card(
-          margin: const EdgeInsets.all(32),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CircularProgressIndicator(),
-                const SizedBox(height: 16),
-                if (progress != null) ...[
-                  Text(
-                    progress.message,
-                    style: Theme.of(context).textTheme.bodyMedium,
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  LinearProgressIndicator(value: progress.progress),
-                  const SizedBox(height: 8),
-                  Text(
-                    '${progress.current} / ${progress.total}',
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ] else
-                    Text(context.t.library.processing),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildContent(BuildContext context, LibraryState viewModel) {
-    final allItems = _mergeRemoteItems(context, viewModel.libraryItems);
-
-    if (viewModel.error != null && allItems.isEmpty) {
-      return _buildErrorState(context, viewModel);
-    }
-
-    if (allItems.isEmpty && !viewModel.isLoading) {
-      return _buildEmptyState(context);
-    }
-
-    return GestureDetector(
-      onTap: () {
-        // Dismiss suggestions when tapping outside the search bar
-        if (_showSuggestions) {
-          setState(() => _showSuggestions = false);
-          ref.read(searchViewModelProvider.notifier).clearSuggestions();
-        }
-        _searchFocusNode.unfocus();
-      },
-      behavior: HitTestBehavior.translucent,
-      child: Column(
-        children: [
-          // Search bar at the top
-          if (!_isSelectionMode) _buildSearchBar(context),
-          // Show error banner if there's an error but we have data
-          if (viewModel.error != null)
-            ErrorBanner(
-              message: viewModel.error!,
-              onDismiss: ref.read(libraryViewModelProvider.notifier).clearError,
-              onRetry: ref.read(libraryViewModelProvider.notifier).refresh,
-            ),
-          // Content
-          Expanded(
-            child: _isGridView
-                ? _buildGridView(context, viewModel, allItems)
-                : _buildListView(context, viewModel, allItems),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Build search bar with suggestion dropdown
-  Widget _buildSearchBar(BuildContext context) {
-    final theme = Theme.of(context);
-    final searchVM = ref.watch(searchViewModelProvider);
-    final suggestions = searchVM.suggestions;
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: Border(
-          bottom: BorderSide(color: theme.colorScheme.outlineVariant),
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Focus(
-                  onKeyEvent: _handleSearchKeyEvent,
-                  child: TextField(
-                    controller: _searchController,
-                    focusNode: _searchFocusNode,
-                    decoration: InputDecoration(
-                      hintText: context.t.library.searchHint,
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _buildClearButton(searchVM),
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      filled: true,
-                      fillColor: theme.colorScheme.surfaceContainerHighest,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
+            child: GestureDetector(
+              onTap: () =>
+                  _searchBarKey.currentState?.dismissSuggestions(),
+              behavior: HitTestBehavior.translucent,
+              child: Column(
+                children: [
+                  if (!_isSelectionMode)
+                    LibrarySearchBar(
+                      key: _searchBarKey,
+                      visible: !_isSelectionMode,
+                      onSearchResult: _onSearchResult,
                     ),
-                    onSubmitted: (_) => _executeSearch(),
+                  Expanded(
+                    child: LibraryContent(
+                      isGridView: _isGridView,
+                      isSelectionMode: _isSelectionMode,
+                      selectedIds: _selectedIds,
+                      searchQuery: _searchQuery,
+                      matchingSearchIds: _matchingSearchIds,
+                      libraryLocationFilter: _libraryLocationFilter,
+                      libraryLocations: _libraryLocations,
+                      getLibraryLocationName: _getLibraryLocationName,
+                      onItemTap: (songUnit) {
+                        if (_isSelectionMode) {
+                          _toggleSelection(songUnit.id);
+                        } else {
+                          _handleItemAction(
+                            context,
+                            songUnit,
+                            'add_to_queue',
+                          );
+                        }
+                      },
+                      onItemLongPress: (songUnit) {
+                        if (!_isSelectionMode) {
+                          setState(() {
+                            _isSelectionMode = true;
+                            _selectedIds.add(songUnit.id);
+                          });
+                        }
+                      },
+                      onMenuAction: (songUnit, action) =>
+                          _handleItemAction(context, songUnit, action),
+                      onImport: () => _importSongUnits(context),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              IconButton.filled(
-                icon: const Icon(Icons.search),
-                onPressed: _executeSearch,
-                tooltip: 'Search',
-              ),
-            ],
-          ),
-          if (_showSuggestions && suggestions.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: SuggestionDropdown(
-                suggestions: suggestions,
-                onSuggestionSelected: (suggestion) {
-                  final isKeySelection = suggestion.insertText.endsWith(':');
-                    final newText = ref.read(searchViewModelProvider.notifier).acceptSuggestion(suggestion);
-                  // Update the text field to match the new query text
-                  _searchController.text = newText;
-                  _searchController.selection = TextSelection.fromPosition(
-                    TextPosition(offset: newText.length),
-                  );
-                  if (isKeySelection) {
-                    // Key selected (e.g. "album:") - keep suggestions open,
-                    // cursor stays after colon for user to type value
-                    setState(() {
-                      _showSuggestions = true;
-                    });
-                  } else {
-                    // Value selected - close suggestions, keep focus for Enter
-                    _suppressFocusShow = true;
-                    setState(() {
-                      _showSuggestions = false;
-                    });
-                    _searchFocusNode.requestFocus();
-                  }
-                },
-                onDismiss: () {
-                  setState(() => _showSuggestions = false);
-                  ref.read(searchViewModelProvider.notifier).clearSuggestions();
-                },
+                ],
               ),
             ),
+          ),
+          if (viewModel.isOperationInProgress)
+            LibraryProgressOverlay(viewModel: viewModel),
         ],
       ),
-    );
-  }
-
-  AppBar _buildAppBar(BuildContext context) {
-    final viewModel = ref.watch(libraryViewModelProvider);
-
-    if (_isSelectionMode) {
-      // Check what types are selected
-      final selectedFull = viewModel.songUnits
-          .where((s) => _selectedIds.contains(s.id) && !s.isTemporary)
-          .toList();
-      final selectedTemporary = viewModel.songUnits
-          .where((s) => _selectedIds.contains(s.id) && s.isTemporary)
-          .toList();
-
-      final hasFull = selectedFull.isNotEmpty;
-      final hasTemporary = selectedTemporary.isNotEmpty;
-      final onlyFull = hasFull && !hasTemporary;
-      final onlyTemporary = hasTemporary && !hasFull;
-
-      return AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.close),
-          onPressed: _clearSelection,
-        ),
-        title: Text('${_selectedIds.length} ${context.t.common.selected}'),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.select_all),
-            onPressed: () => _selectAll(viewModel.libraryItems),
-            tooltip: context.t.library.actions.selectAll,
-          ),
-          IconButton(
-            icon: const Icon(Icons.queue),
-            onPressed: _selectedIds.isNotEmpty ? _addSelectedToQueue : null,
-            tooltip: context.t.library.actions.addToQueue,
-          ),
-          // Playlist - only for full Song Units
-          if (onlyFull)
-            IconButton(
-              icon: const Icon(Icons.playlist_add),
-              onPressed: _addSelectedToPlaylist,
-              tooltip: context.t.library.actions.addToPlaylist,
-            ),
-          // Tags - only for full Song Units
-          if (onlyFull)
-            IconButton(
-              icon: const Icon(Icons.label),
-              onPressed: _addTagsToSelected,
-              tooltip: context.t.library.actions.addTagsToSelected,
-            ),
-          // Promote - only for temporary Song Units alone
-          if (onlyTemporary)
-            IconButton(
-              icon: const Icon(Icons.upgrade),
-              onPressed: _convertSelectedToSongUnits,
-              tooltip: context.t.library.actions.promoteToSongUnits,
-            ),
-          // Merge - only for full Song Units (2+)
-          if (onlyFull && selectedFull.length >= 2)
-            IconButton(
-              icon: const Icon(Icons.merge),
-              onPressed: _mergeSelected,
-              tooltip: context.t.library.actions.mergeSelected,
-            ),
-          // Export - only for full Song Units
-          if (onlyFull)
-            IconButton(
-              icon: const Icon(Icons.file_download),
-              onPressed: _exportSelected,
-              tooltip: context.t.library.actions.exportSelected,
-            ),
-          IconButton(
-            icon: const Icon(Icons.delete),
-            onPressed: _selectedIds.isNotEmpty ? _deleteSelected : null,
-            tooltip: context.t.library.actions.deleteSelected,
-          ),
-        ],
-      );
-    }
-
-    return AppBar(
-      title: _libraryLocationFilter == null
-          ? Text(context.t.library.title)
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(context.t.library.title),
-                const SizedBox(width: 8),
-                _buildFilterChip(context),
-              ],
-            ),
-      actions: [
-        // Library location filter button
-        if (_libraryLocations.isNotEmpty)
-          IconButton(
-            icon: Icon(
-              _libraryLocationFilter != null
-                  ? Icons.filter_alt
-                  : Icons.filter_alt_outlined,
-            ),
-            onPressed: () => _showLibraryLocationFilterDialog(context),
-            tooltip: context.t.library.filterByLocation,
-          ),
-        IconButton(
-          icon: Icon(_isGridView ? Icons.list : Icons.grid_view),
-          onPressed: () => setState(() => _isGridView = !_isGridView),
-          tooltip: _isGridView ? context.t.library.listView : context.t.library.gridView,
-        ),
-        IconButton(
-          icon: const Icon(Icons.file_upload),
-          onPressed: () => _importSongUnits(context),
-          tooltip: context.t.common.import,
-        ),
-        PopupMenuButton<String>(
-          onSelected: (value) {
-            switch (value) {
-              case 'refresh':
-                ref.read(libraryViewModelProvider.notifier).refresh();
-                _loadLibraryLocations();
-                break;
-            }
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'refresh',
-              child: ListTile(
-                leading: const Icon(Icons.refresh),
-                title: Text(context.t.common.refresh),
-                dense: true,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  /// Build a chip showing the current filter
-  Widget _buildFilterChip(BuildContext context) {
-    final theme = Theme.of(context);
-    final locationName =
-        _libraryLocations[_libraryLocationFilter]?.name ?? 'Unknown';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.primaryContainer,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.folder,
-            size: 14,
-            color: theme.colorScheme.onPrimaryContainer,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            locationName,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: theme.colorScheme.onPrimaryContainer,
-            ),
-          ),
-          const SizedBox(width: 4),
-          InkWell(
-            onTap: () => setState(() => _libraryLocationFilter = null),
-            child: Icon(
-              Icons.close,
-              size: 14,
-              color: theme.colorScheme.onPrimaryContainer,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// Show dialog to select library location filter
-  /// Requirements: 7.3
-  void _showLibraryLocationFilterDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(context.t.library.filterByLocation),
-        content: SizedBox(
-          width: 300,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const Icon(Icons.folder_open),
-                title: Text(context.t.library.allLocations),
-                selected: _libraryLocationFilter == null,
-                trailing: _libraryLocationFilter == null
-                    ? const Icon(Icons.check)
-                    : null,
-                onTap: () {
-                  setState(() => _libraryLocationFilter = null);
-                  Navigator.of(dialogContext).pop();
-                },
-              ),
-              const Divider(),
-              ..._libraryLocations.values.map((location) {
-                final isSelected = _libraryLocationFilter == location.id;
-                return ListTile(
-                  leading: Icon(
-                    location.isAccessible ? Icons.folder : Icons.folder_off,
-                    color: location.isAccessible ? null : Colors.red,
-                  ),
-                  title: Text(location.name),
-                  subtitle: Text(
-                    location.rootPath,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                  selected: isSelected,
-                  trailing: isSelected ? const Icon(Icons.check) : null,
-                  onTap: () {
-                    setState(() => _libraryLocationFilter = location.id);
-                    Navigator.of(dialogContext).pop();
-                  },
-                );
-              }),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(context.t.common.cancel),
-          ),
-        ],
-      ),
-    );
-  }
-
-  List<LibraryItem> _mergeRemoteItems(BuildContext context, List<LibraryItem> localItems) {
-    try {
-      final sharingVM = ref.read(sharingViewModelProvider.notifier);
-      if (sharingVM.connectionState != sharing.ConnectionState.connected) return localItems;
-      final remoteItems = sharingVM.remoteCatalog.map((remote) {
-        final songUnit = SongUnit(
-          id: remote.id,
-          metadata: remote.metadata,
-          sources: remote.sources,
-          preferences: remote.preferences,
-          tagIds: remote.tagIds,
-          libraryLocationId: 'remote:${remote.originServerUrl}',
-        );
-        return LibraryItem(songUnit);
-      }).toList();
-      return [...localItems, ...remoteItems];
-    } catch (_) {
-      return localItems;
-    }
-  }
-
-  List<LibraryItem> _getFilteredLibraryItems(List<LibraryItem> items) {
-    var filtered = items;
-
-    // Filter by library location
-    if (_libraryLocationFilter != null) {
-      filtered = filtered.where((item) {
-        return item.songUnit.libraryLocationId == _libraryLocationFilter;
-      }).toList();
-    }
-
-    // Filter by search query
-    if (_searchQuery.isNotEmpty) {
-      filtered = filtered.where((item) {
-        final songUnit = item.songUnit;
-
-        // If Rust search returned matching IDs, use them for non-temporary items
-        if (!item.isTemporary && _matchingSearchIds != null) {
-          return _matchingSearchIds!.contains(songUnit.id);
-        }
-
-        // Fallback: simple text search on title/artist/album
-        final query = _searchQuery;
-        final title = songUnit.displayName.toLowerCase();
-        final artist = songUnit.metadata.artistDisplay.toLowerCase();
-        final album = songUnit.metadata.album.toLowerCase();
-        return title.contains(query) ||
-            artist.contains(query) ||
-            album.contains(query);
-      }).toList();
-    }
-
-    return filtered;
-  }
-
-  Widget _buildListView(BuildContext context, LibraryState viewModel, List<LibraryItem> allItems) {
-    final filteredItems = _getFilteredLibraryItems(allItems);
-    return ListView.builder(
-      padding: const EdgeInsets.only(bottom: 88),
-      itemCount: filteredItems.length,
-      // Performance optimizations for large lists
-      itemExtent: 80, // Increased height for 3 lines (title, artist, tags)
-      cacheExtent: 500, // Cache more items for smoother scrolling
-      addAutomaticKeepAlives: false, // Don't keep offscreen items alive
-      itemBuilder: (context, index) {
-        final item = filteredItems[index];
-        final songUnit = item.songUnit;
-        final isSelected = _selectedIds.contains(songUnit.id);
-        
-        return LibraryListItem(
-          songUnit: songUnit,
-          index: index,
-          isSelected: isSelected,
-          isSelectionMode: _isSelectionMode,
-          onTap: _isSelectionMode
-              ? () => _toggleSelection(songUnit.id)
-              : () => _handleItemAction(context, songUnit, 'add_to_queue'),
-          onLongPress: () {
-            if (!_isSelectionMode) {
-              setState(() {
-                _isSelectionMode = true;
-                _selectedIds.add(songUnit.id);
-              });
-            }
-          },
-          onMenuAction: (value) => _handleItemAction(context, songUnit, value),
-        );
-      },
-    );
-  }
-
-  Widget _buildGridView(BuildContext context, LibraryState viewModel, List<LibraryItem> allItems) {
-    final filteredItems = _getFilteredLibraryItems(allItems);
-    return GridView.builder(
-      padding: const EdgeInsets.fromLTRB(8, 8, 8, 88),
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 3,
-        childAspectRatio: 0.8,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
-      ),
-      itemCount: filteredItems.length,
-      // Performance optimizations for large grids
-      cacheExtent: 500, // Cache more items for smoother scrolling
-      addAutomaticKeepAlives: false, // Don't keep offscreen items alive
-      itemBuilder: (context, index) {
-        final item = filteredItems[index];
-        final songUnit = item.songUnit;
-        final isSelected = _selectedIds.contains(songUnit.id);
-        final libraryLocationName = _getLibraryLocationName(songUnit);
-        
-        return LibraryGridItem(
-          songUnit: songUnit,
-          isSelected: isSelected,
-          isSelectionMode: _isSelectionMode,
-          libraryLocationName: libraryLocationName,
-          onTap: _isSelectionMode
-              ? () => _toggleSelection(songUnit.id)
-              : () => _handleItemAction(context, songUnit, 'add_to_queue'),
-          onLongPress: () {
-            if (!_isSelectionMode) {
-              setState(() {
-                _isSelectionMode = true;
-                _selectedIds.add(songUnit.id);
-              });
-            }
-          },
-        );
-      },
-    );
-  }
-
-
-  Widget _buildEmptyState(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.library_music,
-            size: 64,
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            context.t.library.noItems,
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.t.common.import,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-            ),
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () => _importSongUnits(context),
-            icon: const Icon(Icons.file_upload),
-            label: Text(context.t.common.import),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildErrorState(BuildContext context, LibraryState viewModel) {
-    final theme = Theme.of(context);
-
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.error_outline, size: 64, color: theme.colorScheme.error),
-          const SizedBox(height: 16),
-          Text(context.t.library.errorLoadingLibrary, style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
-          Text(
-            viewModel.error ?? 'Unknown error',
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 24),
-          FilledButton.icon(
-            onPressed: () {
-              ref.read(libraryViewModelProvider.notifier)
-                ..clearError()
-                ..loadAndSync();
-            },
-            icon: const Icon(Icons.refresh),
-            label: Text(context.t.common.retry),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildFab(BuildContext context) {
-    if (_isSelectionMode) {
-      return const SizedBox.shrink();
-    }
-
-    final settingsViewModel = ref.watch(settingsViewModelProvider);
-    final isInPlaceMode =
-        settingsViewModel.configMode == ConfigurationMode.inPlace;
-    final hasLibraryLocations =
-        settingsViewModel.settings?.libraryLocations.isNotEmpty ?? false;
-
-    // Disable FAB in in-place mode without library locations
-    final isDisabled = isInPlaceMode && !hasLibraryLocations;
-
-    return FloatingActionButton(
-      onPressed: isDisabled ? null : () => _createSongUnit(context),
-      tooltip: isDisabled
-          ? 'Configure library locations in Settings to add Song Units'
-          : 'Add Song Unit',
-      backgroundColor: isDisabled ? Colors.grey : null,
-      child: const Icon(Icons.add),
+      floatingActionButton: _isSelectionMode
+          ? const SizedBox.shrink()
+          : _LibraryFab(onCreateSongUnit: () => _createSongUnit(context)),
     );
   }
 
@@ -881,17 +199,16 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
     final roomVM = ref.read(roomViewModelProvider.notifier);
 
-    // Block add-to-queue actions if permission is disabled
-    if ((action == 'add_to_queue' || action == 'play') && !roomVM.canAddToQueue) {
+    if ((action == 'add_to_queue' || action == 'play') &&
+        !roomVM.canAddToQueue) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.t.room.addDisabled)),
       );
       return;
     }
 
-      switch (action) {
+    switch (action) {
       case 'play':
-        // Remote items: add to queue and play
         if (songUnit.isRemote) {
           tagViewModel.requestSongWithUnit(songUnit).then((wasFirstSong) {
             if (wasFirstSong) {
@@ -904,8 +221,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
         playerViewModel.play(songUnit);
         break;
       case 'add_to_queue':
-        // Use requestSongWithUnit for both local and remote items
-        // (for remote, this ensures the unit is added even if not in local DB)
         if (songUnit.isRemote) {
           tagViewModel.requestSongWithUnit(songUnit).then((wasFirstSong) {
             if (wasFirstSong) {
@@ -922,14 +237,14 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              context.t.search.addedToQueue.replaceAll('{title}', songUnit.metadata.title),
+              context.t.search.addedToQueue
+                  .replaceAll('{title}', songUnit.metadata.title),
             ),
           ),
         );
         break;
       case 'edit':
         if (songUnit.isRemote) {
-          // Remote items cannot be edited, just play them
           playerViewModel.play(songUnit);
           break;
         }
@@ -1004,8 +319,10 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
             libraryViewModel.refresh();
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(
-                content: Text(context.t.library.deletedItems
-                    .replaceAll('{count}', selectedItems.length.toString())),
+                content: Text(context.t.library.deletedItems.replaceAll(
+                  '{count}',
+                  selectedItems.length.toString(),
+                )),
               ),
             );
           }
@@ -1019,7 +336,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
     final playerViewModel = ref.read(playerViewModelProvider.notifier);
 
-    // Get all selected song units (both full and temporary)
     final allSongUnits = libraryViewModel.songUnits
         .where((s) => _selectedIds.contains(s.id))
         .toList();
@@ -1036,7 +352,14 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(context.t.library.addedItemsToQueue.replaceAll('{count}', totalCount.toString()))),
+        SnackBar(
+          content: Text(
+            context.t.library.addedItemsToQueue.replaceAll(
+              '{count}',
+              totalCount.toString(),
+            ),
+          ),
+        ),
       );
     }
   }
@@ -1045,7 +368,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
     final settingsViewModel = ref.read(settingsViewModelProvider.notifier);
 
-    // Get selected temporary song units
     final selectedTemporary = libraryViewModel.songUnits
         .where((s) => _selectedIds.contains(s.id) && s.isTemporary)
         .toList();
@@ -1057,7 +379,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       return;
     }
 
-    // Show confirmation dialog
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -1083,7 +404,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     var successCount = 0;
     for (final tempUnit in selectedTemporary) {
       try {
-        // Promote: clear temporary flag
         final promoted = tempUnit.promote();
         await libraryViewModel.updateSongUnitWithConfig(
           songUnit: promoted,
@@ -1112,15 +432,16 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
   void _addSelectedToPlaylist() {
     final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-    // Find actual playlists: collections that are not groups and not queues
-    final playlistTags = tagViewModel.allTags
-        .where((t) => t.isPlaylist)
-        .toList();
+    final playlistTags =
+        tagViewModel.allTags.where((t) => t.isPlaylist).toList();
 
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(context.t.library.addSongsToPlaylistTitle.replaceAll('{count}', _selectedIds.length.toString())),
+        title: Text(
+          context.t.library.addSongsToPlaylistTitle
+              .replaceAll('{count}', _selectedIds.length.toString()),
+        ),
         content: SizedBox(
           width: 300,
           child: Column(
@@ -1182,17 +503,18 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final tagViewModel = ref.read(tagViewModelProvider.notifier);
     final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
 
-    // Only show pure user tags (not playlists, queues, or groups)
     final userTags = tagViewModel.getTagPanelTags();
 
-    // Track selected tags in the dialog
     final selectedTagIds = <String>{};
 
     showDialog(
       context: context,
       builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
-          title: Text(context.t.library.addSongsToPlaylistTitle.replaceAll('{count}', _selectedIds.length.toString())),
+          title: Text(
+            context.t.library.addSongsToPlaylistTitle
+                .replaceAll('{count}', _selectedIds.length.toString()),
+          ),
           content: SizedBox(
             width: 300,
             height: 400,
@@ -1210,7 +532,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                   Expanded(
                     child: ListView(
                       children: userTags.map((tag) {
-                        // Build display name with full path for child tags
                         var displayName = tag.name;
                         if (tag.parentId != null) {
                           final pathParts = <String>[tag.name];
@@ -1227,7 +548,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                           }
                           displayName = pathParts.join('/');
                         }
-                        
+
                         final isSelected = selectedTagIds.contains(tag.id);
                         return CheckboxListTile(
                           title: Text(displayName),
@@ -1259,22 +580,17 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
               onPressed: selectedTagIds.isEmpty
                   ? null
                   : () async {
-                      // Add selected tags to all selected song units
                       for (final songUnitId in _selectedIds) {
-                        final songUnit = await libraryViewModel.getSongUnit(
-                          songUnitId,
-                        );
+                        final songUnit =
+                            await libraryViewModel.getSongUnit(songUnitId);
                         if (songUnit != null) {
                           final updatedTagIds = {
                             ...songUnit.tagIds,
                             ...selectedTagIds,
                           }.toList();
-                          final updatedSongUnit = songUnit.copyWith(
-                            tagIds: updatedTagIds,
-                          );
-                          await libraryViewModel.updateSongUnit(
-                            updatedSongUnit,
-                          );
+                          final updatedSongUnit =
+                              songUnit.copyWith(tagIds: updatedTagIds);
+                          await libraryViewModel.updateSongUnit(updatedSongUnit);
                         }
                       }
 
@@ -1365,10 +681,8 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       builder: (dialogContext) => MergeSongUnitsDialog(
         songUnits: selectedSongs,
         onMerge: (mergedSongUnit, deleteOriginals) async {
-          // Add the merged song unit
           await libraryViewModel.addSongUnit(mergedSongUnit);
 
-          // Delete originals if requested
           if (deleteOriginals) {
             for (final song in selectedSongs) {
               await libraryViewModel.deleteSongUnit(song.id);
@@ -1395,14 +709,11 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final songUnit = await libraryViewModel.getSongUnit(id);
     if (songUnit == null) return;
 
-    // Generate filename: title_hash.zip
     final sanitizedTitle = _sanitizeFileName(songUnit.metadata.title);
-    final hash = songUnit.id.length >= 8
-        ? songUnit.id.substring(0, 8)
-        : songUnit.id;
+    final hash =
+        songUnit.id.length >= 8 ? songUnit.id.substring(0, 8) : songUnit.id;
     final defaultFileName = '${sanitizedTitle}_$hash.zip';
 
-    // Ask user for output location
     final outputPath = await FilePicker.platform.saveFile(
       dialogTitle: 'Export Song Unit',
       fileName: defaultFileName,
@@ -1417,16 +728,19 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       outputPath: outputPath,
     );
     if (file != null && context.mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.t.library.exportedTo.replaceAll('{path}', file.path))));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.t.library.exportedTo.replaceAll('{path}', file.path),
+          ),
+        ),
+      );
     }
   }
 
   Future<void> _exportSelected() async {
     final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
 
-    // Generate filename based on selection
     String defaultFileName;
     if (_selectedIds.length == 1) {
       final songUnit = await libraryViewModel.getSongUnit(_selectedIds.first);
@@ -1445,7 +759,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
           'batch_export_${_selectedIds.length}_songs_$timestamp.zip';
     }
 
-    // Ask user for output location
     final outputPath = await FilePicker.platform.saveFile(
       dialogTitle: 'Export Selected Song Units',
       fileName: defaultFileName,
@@ -1493,7 +806,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     if (filePath == null) return;
 
     final viewModel = ref.read(libraryViewModelProvider.notifier);
-    final importResult = await viewModel.importFromZip(File(filePath));
+    final importResult = await viewModel.importSongUnits(File(filePath));
 
     if (importResult != null && mounted) {
       _showImportResultDialog(context, importResult);
@@ -1511,7 +824,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     Navigator.pushNamed(context, '/song-unit-editor');
   }
 
-  /// Promote a temporary Song Unit to a full one with auto-discovery
   Future<void> _promoteSongUnit(
     BuildContext context,
     SongUnit tempSongUnit,
@@ -1519,7 +831,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
     final settingsViewModel = ref.read(settingsViewModelProvider.notifier);
 
-    final result = await libraryViewModel.promoteSongUnit(
+    final result = await libraryViewModel.promoteTemporary(
       tempSongUnit,
       configMode: settingsViewModel.configMode,
       libraryLocations: settingsViewModel.settings?.libraryLocations ?? [],
@@ -1536,7 +848,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       return;
     }
 
-    // Show discovery results
     final discovered = result.discovered;
     if (discovered != null && discovered.hasAnySources && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1549,7 +860,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       );
     }
 
-    // Navigate to song unit editor
     if (context.mounted) {
       await Navigator.pushNamed(
         context,
@@ -1562,12 +872,37 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(context.t.library.promoted.replaceAll(
-              '{displayName}', result.promoted.displayName,
-            )),
+            content: Text(context.t.library.promoted
+                .replaceAll('{displayName}', result.promoted.displayName)),
           ),
         );
       }
     }
+  }
+}
+
+class _LibraryFab extends ConsumerWidget {
+  const _LibraryFab({required this.onCreateSongUnit});
+
+  final VoidCallback onCreateSongUnit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final settingsViewModel = ref.watch(settingsViewModelProvider);
+    final isInPlaceMode =
+        settingsViewModel.configMode == ConfigurationMode.inPlace;
+    final hasLibraryLocations =
+        settingsViewModel.settings?.libraryLocations.isNotEmpty ?? false;
+
+    final isDisabled = isInPlaceMode && !hasLibraryLocations;
+
+    return FloatingActionButton(
+      onPressed: isDisabled ? null : onCreateSongUnit,
+      tooltip: isDisabled
+          ? 'Configure library locations in Settings to add Song Units'
+          : 'Add Song Unit',
+      backgroundColor: isDisabled ? Colors.grey : null,
+      child: const Icon(Icons.add),
+    );
   }
 }

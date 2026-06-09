@@ -129,7 +129,6 @@ class Translations$common$zh_Hans extends Translations$common$en {
 	@override String get platformLabel => '平台：';
 	@override String get percentage => '{percentage}%';
 	@override String get testConnection => '测试连接';
-	@override String get disabledInKtvMode => 'KTV 模式下禁用';
 	@override String get failedToRename => '重命名失败：{error}';
 	@override String get continueText => '继续';
 	@override String get artist => '艺术家';
@@ -503,10 +502,6 @@ class Translations$settings$zh_Hans extends Translations$settings$en {
 	@override String get languageSelectorContinue => '继续';
 	@override String get playback => '播放';
 	@override String get lyricsMode => '歌词模式';
-	@override String get ktvMode => 'KTV 模式';
-	@override String get ktvModeHint => '强制屏幕歌词，禁用悬浮窗';
-	@override String get hideDisplayPanel => '隐藏画面面板';
-	@override String get hideDisplayPanelHint => '仅显示歌词和控制栏（纯音乐模式）';
 	@override String get thumbnailBgLibrary => '曲库使用缩略图背景';
 	@override String get thumbnailBgLibraryHint => '在曲库视图中将缩略图用作背景';
 	@override String get thumbnailBgQueue => '队列使用缩略图背景';
@@ -912,11 +907,6 @@ class Translations$room$zh_Hans extends Translations$room$en {
 	@override String get playbackManaged => '播放设置由房间主机管理。';
 	@override String get lyricsMode => '歌词模式';
 	@override String get displayMode => '显示模式';
-	@override String get ktvMode => 'KTV模式';
-	@override String get ktvModeDesc => '为卡拉OK优化显示和歌词';
-	@override String get hideDisplayPanel => '隐藏显示面板';
-	@override String get hideDisplayPanelDesc => '隐藏视频/图像显示区域';
-	@override String get lyricsProgress => '歌词进度';
 	@override String get lyricsProgressDesc => '模拟每个字的填充进度';
 	@override String get deviceRouting => '设备播放路由';
 	@override String get playbackOn => '播放设备';
@@ -1134,7 +1124,6 @@ extension on TranslationsZhHans {
 			'common.platformLabel' => '平台：',
 			'common.percentage' => '{percentage}%',
 			'common.testConnection' => '测试连接',
-			'common.disabledInKtvMode' => 'KTV 模式下禁用',
 			'common.failedToRename' => '重命名失败：{error}',
 			'common.continueText' => '继续',
 			'common.artist' => '艺术家',
@@ -1441,10 +1430,6 @@ extension on TranslationsZhHans {
 			'settings.languageSelectorContinue' => '继续',
 			'settings.playback' => '播放',
 			'settings.lyricsMode' => '歌词模式',
-			'settings.ktvMode' => 'KTV 模式',
-			'settings.ktvModeHint' => '强制屏幕歌词，禁用悬浮窗',
-			'settings.hideDisplayPanel' => '隐藏画面面板',
-			'settings.hideDisplayPanelHint' => '仅显示歌词和控制栏（纯音乐模式）',
 			'settings.thumbnailBgLibrary' => '曲库使用缩略图背景',
 			'settings.thumbnailBgLibraryHint' => '在曲库视图中将缩略图用作背景',
 			'settings.thumbnailBgQueue' => '队列使用缩略图背景',
@@ -1595,13 +1580,13 @@ extension on TranslationsZhHans {
 			'dialogs.addLocationToStoreMusic' => '添加位置以存储音乐库',
 			'dialogs.noLocationsTitle' => '未配置曲库位置',
 			'dialogs.noLocationsMessage' => '添加位置以存储音乐库',
-			_ => null,
-		} ?? switch (path) {
 			'dialogs.addNestedGroup' => '添加嵌套分组',
 			'dialogs.removeGroup' => '移除分组',
 			'dialogs.removeGroupQuestion' => '如何移除 "{groupName}"？',
 			'dialogs.ungroupKeepSongs' => '取消分组（保留歌曲）',
 			'dialogs.removeAll' => '全部移除',
+			_ => null,
+		} ?? switch (path) {
 			'dialogs.renameGroup' => '重命名分组',
 			'dialogs.createNestedGroup' => '创建嵌套分组',
 			'dialogs.createGroup' => '创建分组',
@@ -1695,11 +1680,6 @@ extension on TranslationsZhHans {
 			'room.playbackManaged' => '播放设置由房间主机管理。',
 			'room.lyricsMode' => '歌词模式',
 			'room.displayMode' => '显示模式',
-			'room.ktvMode' => 'KTV模式',
-			'room.ktvModeDesc' => '为卡拉OK优化显示和歌词',
-			'room.hideDisplayPanel' => '隐藏显示面板',
-			'room.hideDisplayPanelDesc' => '隐藏视频/图像显示区域',
-			'room.lyricsProgress' => '歌词进度',
 			'room.lyricsProgressDesc' => '模拟每个字的填充进度',
 			'room.deviceRouting' => '设备播放路由',
 			'room.playbackOn' => '播放设备',

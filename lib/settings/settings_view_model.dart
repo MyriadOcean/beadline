@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../app/providers.dart';
 import '../library/configuration_migration_service.dart';
@@ -13,48 +14,22 @@ import '../sharing/online_source_provider.dart';
 import '../sharing/room_view_model.dart';
 import 'settings_repository.dart';
 
-class SettingsState {
-  const SettingsState({
-    this.settings,
-    this.isLoading = true,
-    this.isMigrating = false,
-    this.error,
-    this.migrationProgress = '',
-    this.migrationCurrent = 0,
-    this.migrationTotal = 0,
-    this.version = 0,
-  });
+part 'settings_view_model.freezed.dart';
 
-  final AppSettings? settings;
-  final bool isLoading;
-  final bool isMigrating;
-  final String? error;
-  final String migrationProgress;
-  final int migrationCurrent;
-  final int migrationTotal;
-  final int version;
-
-  SettingsState copyWith({
+@freezed
+abstract class SettingsState with _$SettingsState {
+  const factory SettingsState({
     AppSettings? settings,
-    bool? isLoading,
-    bool? isMigrating,
+    @Default(true) bool isLoading,
+    @Default(false) bool isMigrating,
     String? error,
-    String? migrationProgress,
-    int? migrationCurrent,
-    int? migrationTotal,
-    int? version,
-  }) {
-    return SettingsState(
-      settings: settings ?? this.settings,
-      isLoading: isLoading ?? this.isLoading,
-      isMigrating: isMigrating ?? this.isMigrating,
-      error: error ?? this.error,
-      migrationProgress: migrationProgress ?? this.migrationProgress,
-      migrationCurrent: migrationCurrent ?? this.migrationCurrent,
-      migrationTotal: migrationTotal ?? this.migrationTotal,
-      version: version ?? this.version + 1,
-    );
-  }
+    @Default('') String migrationProgress,
+    @Default(0) int migrationCurrent,
+    @Default(0) int migrationTotal,
+    @Default(0) int version,
+  }) = _SettingsState;
+
+  const SettingsState._();
 
   String get libraryPath => settings?.libraryPath ?? '';
   bool get metadataWriteBack => settings?.metadataWriteBack ?? false;
@@ -130,7 +105,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
   bool get autoDiscoverAudioFiles => state.settings?.autoDiscoverAudioFiles ?? false;
   LyricsMode get lyricsMode => _roomNotifier.lyricsMode;
   DisplayMode get displayMode => _roomNotifier.displayMode;
-  bool get ktvMode => _roomNotifier.ktvMode;
   bool get enableLyricsProgress => _roomNotifier.enableLyricsProgress;
   bool get useThumbnailBackgroundInLibrary => state.settings?.useThumbnailBackgroundInLibrary ?? false;
   bool get useThumbnailBackgroundInQueue => state.settings?.useThumbnailBackgroundInQueue ?? false;
@@ -195,10 +169,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
   Future<void> setLyricsMode(LyricsMode mode) async {
     try {
       state = state.copyWith();
-      if (_roomNotifier.ktvMode && (mode == LyricsMode.floating || mode == LyricsMode.rolling)) {
-        state = state.copyWith(error: 'Only screen lyrics mode is allowed in KTV mode');
-        return;
-      }
       await _roomNotifier.setLyricsMode(mode);
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -209,15 +179,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
     try {
       state = state.copyWith();
       await _roomNotifier.setDisplayMode(mode);
-    } catch (e) {
-      state = state.copyWith(error: e.toString());
-    }
-  }
-
-  Future<void> setKtvMode(bool enabled) async {
-    try {
-      state = state.copyWith();
-      await _roomNotifier.setKtvMode(enabled);
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }

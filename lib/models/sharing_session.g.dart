@@ -32,7 +32,6 @@ Map<String, dynamic> _$SharingSessionToJson(_SharingSession instance) =>
 const _$SessionModeEnumMap = {
   SessionMode.normal: 'normal',
   SessionMode.listenTogether: 'listenTogether',
-  SessionMode.ktv: 'ktv',
 };
 
 const _$ConnectionStateEnumMap = {

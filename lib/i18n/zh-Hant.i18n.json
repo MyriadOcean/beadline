@@ -56,7 +56,6 @@
     "platformLabel": "平台：",
     "percentage": "{percentage}%",
     "testConnection": "測試連接",
-    "disabledInKtvMode": "KTV 模式下禁用",
     "failedToRename": "重命名失敗：{error}",
     "@failedToRename": {
       "placeholders": {
@@ -524,8 +523,6 @@
     "languageSelectorContinue": "繼續",
     "playback": "播放",
     "lyricsMode": "歌詞模式",
-    "ktvMode": "KTV 模式",
-    "ktvModeHint": "強制螢幕歌詞，停用浮動視窗",
     "thumbnailBgLibrary": "音樂庫使用縮圖背景",
     "thumbnailBgLibraryHint": "在音樂庫檢視中將縮圖用作背景",
     "thumbnailBgQueue": "佇列使用縮圖背景",
@@ -1038,8 +1035,6 @@
     "playbackManaged": "播放設定由房間主機管理。",
     "lyricsMode": "歌詞模式",
     "displayMode": "顯示模式",
-    "ktvMode": "KTV模式",
-    "ktvModeDesc": "為卡拉OK最佳化顯示和歌詞",
     "lyricsProgressDesc": "模擬每個字的填充進度",
     "deviceRouting": "裝置播放路由",
     "playbackOn": "播放裝置",

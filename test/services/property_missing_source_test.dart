@@ -1,6 +1,7 @@
 import 'package:beadline/models/source_origin.dart';
-import 'package:fast_check/fast_check.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../test_helpers/generator.dart';
 
 /// Property 19: Consistent missing-source skip behavior.
 ///
@@ -12,10 +13,10 @@ void main() {
   group('Missing source handling', () {
     test('Feature: library-sharing, Property 19: Consistent missing-source handling', () {
       check(
-        Generator.string(minLength: 5, maxLength: 30, charType: CharType.alphanumeric),
+        Generator.string(minLength: 5, maxLength: 30),
         (originId) {
           // All origin types should indicate their unavailability
-          // consistently — via the same error handling path.
+          // consistently via the same error handling path.
           final localMissing = LocalFileOrigin('/nonexistent/$originId.mp3');
           final urlMissing = UrlOrigin('https://nonexistent.example/$originId.mp3');
           final remoteMissing = RemoteSourceOrigin(
@@ -30,7 +31,7 @@ void main() {
           expect(remoteMissing, isA<SourceOrigin>());
 
           // All three should be treated as non-local (require network or
-          // file system access — but the file doesn't exist).
+          // file system access but the file doesn't exist).
           final origins = <SourceOrigin>[localMissing, urlMissing, remoteMissing];
           for (final origin in origins) {
             expect(origin, isA<SourceOrigin>());
@@ -43,9 +44,9 @@ void main() {
     test('Feature: library-sharing, Property 19b: RemoteOrigin preserves source metadata', () {
       check(
         Generator.combine3(
-          Generator.string(minLength: 8, maxLength: 36, charType: CharType.alphanumeric),
-          Generator.string(minLength: 8, maxLength: 36, charType: CharType.alphanumeric),
-          Generator.string(minLength: 8, maxLength: 36, charType: CharType.alphanumeric),
+          Generator.string(minLength: 8, maxLength: 36),
+          Generator.string(minLength: 8, maxLength: 36),
+          Generator.string(minLength: 8, maxLength: 36),
           (proxy, server, remoteId) => (proxy: proxy, server: server, remoteId: remoteId),
         ),
         (input) {

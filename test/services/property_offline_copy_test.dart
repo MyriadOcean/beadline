@@ -4,8 +4,9 @@ import 'package:beadline/models/remote_song_unit.dart';
 import 'package:beadline/models/source.dart';
 import 'package:beadline/models/source_collection.dart';
 import 'package:beadline/models/source_origin.dart';
-import 'package:fast_check/fast_check.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../test_helpers/generator.dart';
 
 /// Property 15: Offline copy converts remote to local origins.
 ///
@@ -18,10 +19,10 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('Offline copy conversion', () {
     Generator<String> arbId() =>
-        Generator.string(minLength: 8, maxLength: 36, charType: CharType.alphanumeric);
+        Generator.string(minLength: 8, maxLength: 36);
 
     Generator<String> arbUrl() =>
-        Generator.string(minLength: 10, maxLength: 60, charType: CharType.alphanumeric);
+        Generator.string(minLength: 10, maxLength: 60);
 
     test('Feature: library-sharing, Property 15: Offline copy converts remote to local origins', () {
       check(

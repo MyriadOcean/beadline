@@ -1,6 +1,7 @@
 import 'package:beadline/models/sharing_permissions.dart';
-import 'package:fast_check/fast_check.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../test_helpers/generator.dart';
 
 /// Property 13: Permission verification for queue additions from union library.
 ///
@@ -12,7 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   group('Permission verification', () {
     Generator<String> arbId() =>
-        Generator.string(minLength: 8, maxLength: 36, charType: CharType.alphanumeric);
+        Generator.string(minLength: 8, maxLength: 36);
 
     Generator<bool> arbBool() => Generator.boolean();
 

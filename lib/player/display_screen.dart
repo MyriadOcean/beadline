@@ -27,7 +27,6 @@ class DisplayScreen extends StatefulWidget {
     this.lyrics,
     this.lyricsMode = LyricsMode.off,
     this.displayMode = DisplayMode.enabled,
-    this.ktvMode = false,
     this.enableProgress = false,
     this.isFullscreen = false,
     this.onToggleFullscreen,
@@ -38,7 +37,6 @@ class DisplayScreen extends StatefulWidget {
   final LyricsDocument? lyrics;
   final LyricsMode lyricsMode;
   final DisplayMode displayMode;
-  final bool ktvMode;
   final bool enableProgress;
   final bool isFullscreen;
   final VoidCallback? onToggleFullscreen;
@@ -342,12 +340,8 @@ class _DisplayScreenState extends State<DisplayScreen> {
   }
 
   Widget _buildLyricsOverlay(BuildContext context) {
-    final effectiveMode = widget.ktvMode
-        ? LyricsMode.screen
-        : widget.lyricsMode;
-
-    if (effectiveMode == LyricsMode.off ||
-        effectiveMode == LyricsMode.floating) {
+    if (widget.lyricsMode == LyricsMode.off ||
+        widget.lyricsMode == LyricsMode.floating) {
       return const SizedBox.shrink();
     }
 
@@ -367,7 +361,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
 
     final lyricsPosition = audioPosition - lyricsOffset;
 
-    if (effectiveMode == LyricsMode.rolling) {
+    if (widget.lyricsMode == LyricsMode.rolling) {
       return Positioned.fill(
         child: IgnorePointer(
           child: RollingLyricsWidget(lyrics: lyrics, position: lyricsPosition),

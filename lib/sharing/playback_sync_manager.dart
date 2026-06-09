@@ -1,11 +1,11 @@
 import '../models/sharing_protocol.dart';
 
 /// Sync mode for sharing sessions.
-enum SyncMode { none, listenTogether, ktv }
+enum SyncMode { none, listenTogether }
 
 /// Manages playback synchronization between the shared server and local client.
 ///
-/// In Listen Together and KTV modes, the server broadcasts playback state,
+/// In Listen Together mode, the server broadcasts playback state,
 /// and the client applies it to stay in sync. Drift beyond 2 seconds triggers
 /// automatic re-synchronization.
 class PlaybackSyncManager {

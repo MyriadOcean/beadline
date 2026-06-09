@@ -110,8 +110,7 @@ dev_dependencies:
   json_serializable: ^6.8.0
   slang_build_runner: ^4.4.0
   freezed: ^3.2.5
-  fake_async: any
-  fast_check: any
+  fake_async: 1.3.3
 flutter:
 
   # The following line ensures that the Material Icons font is

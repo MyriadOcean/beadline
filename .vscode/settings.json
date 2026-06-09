@@ -2,5 +2,10 @@
     "files.watcherExclude": {
         "**/target": true
     },
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.expand": false,
+    "explorer.fileNesting.patterns": {
+        "*.dart": "${capture}.g.dart, ${capture}.freezed.dart"
+    },
     // "cmake.sourceDirectory": "E:/Data/Programming/Code/Flutter/beadline/linux"
 }
