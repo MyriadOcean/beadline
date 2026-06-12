@@ -96,10 +96,11 @@ class RoomService {
 
   /// Load the user's own room from persisted settings.
   /// Falls back to creating a default room from [rooms] list or fresh.
+  /// Always resets sharing flags since the server is not running on app start.
   Room loadOrCreateRoom({List<Room>? rooms, String defaultName = 'My Room'}) {
     _defaultName = defaultName;
     if (rooms != null && rooms.isNotEmpty) {
-      _myRoom = rooms.first;
+      _myRoom = rooms.first.copyWith(isShared: false, port: null);
     } else {
       _myRoom ??= _createDefaultRoom();
     }

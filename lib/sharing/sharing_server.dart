@@ -39,6 +39,27 @@ typedef ConnectionApprovalCallback =
 /// by [SharingSettingsManager.filterCatalog] before being sent to clients.
 typedef CatalogProvider = Future<List<SongUnit>> Function();
 
+/// Callback signature for retrieving the current queue state.
+///
+/// Returns the queue entries as JSON maps suitable for [QueueSync].
+typedef QueueProvider = Future<List<Map<String, dynamic>>> Function();
+
+/// Callback signature for retrieving the current playback state.
+///
+/// Returns a map with keys: songUnitId, positionMs, isPlaying.
+typedef PlaybackStateProvider = Future<Map<String, dynamic>?> Function();
+
+/// Callback invoked when a queue change is received from a client.
+///
+/// The host uses this to update its local queue when a participant
+/// adds/removes/reorders queue entries.
+typedef QueueChangeCallback = void Function(QueueChange change);
+
+/// Callback signature for retrieving a thumbnail file by its source hash.
+///
+/// Returns the file bytes or `null` if not found.
+typedef ThumbnailProvider = Future<List<int>?> Function(String hash);
+
 /// Events emitted by the [SharingServer].
 sealed class SharingServerEvent {
   const SharingServerEvent();
@@ -112,6 +133,8 @@ class SharingServer {
     required this.settingsManager,
     this.onApprovalRequested,
     this.catalogProvider,
+    this.queueProvider,
+    this.playbackStateProvider,
   });
 
   // ---------------------------------------------------------------------------
@@ -130,6 +153,27 @@ class SharingServer {
   ///
   /// If `null`, catalog requests return an empty list.
   CatalogProvider? catalogProvider;
+
+  /// Callback to retrieve the current queue state.
+  ///
+  /// If `null`, queue sync is skipped.
+  QueueProvider? queueProvider;
+
+  /// Callback to retrieve the current playback state.
+  ///
+  /// If `null`, playback sync is skipped.
+  PlaybackStateProvider? playbackStateProvider;
+
+  /// Callback to retrieve thumbnail data by source hash.
+  ///
+  /// If `null`, thumbnail requests return 404.
+  ThumbnailProvider? thumbnailProvider;
+
+  /// Callback invoked when a queue change is received from a guest.
+  ///
+  /// If `null`, guest queue changes are only broadcast to other guests
+  /// but not applied to the host's local queue.
+  QueueChangeCallback? onQueueChange;
 
   // ---------------------------------------------------------------------------
   // Constants
@@ -245,12 +289,37 @@ class SharingServer {
       } catch (e) {
         _eventController.add(ServerErrorEvent('WebSocket upgrade failed: $e'));
       }
+    } else if (request.uri.path.startsWith('/thumbnail/')) {
+      await _handleThumbnailRequest(request);
     } else {
       request.response
         ..statusCode = HttpStatus.notFound
         ..write('Not found');
       await request.response.close();
     }
+  }
+
+  Future<void> _handleThumbnailRequest(HttpRequest request) async {
+    final hash = request.uri.pathSegments.last;
+    if (hash.isEmpty || thumbnailProvider == null) {
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+      return;
+    }
+    try {
+      final bytes = await thumbnailProvider!(hash);
+      if (bytes != null) {
+        request.response
+          ..statusCode = HttpStatus.ok
+          ..headers.contentType = ContentType('image', 'jpeg')
+          ..add(bytes);
+      } else {
+        request.response.statusCode = HttpStatus.notFound;
+      }
+    } catch (_) {
+      request.response.statusCode = HttpStatus.notFound;
+    }
+    await request.response.close();
   }
 
   // ---------------------------------------------------------------------------
@@ -457,6 +526,7 @@ class SharingServer {
         _broadcastExcept(sessionToken, message);
       case QueueChange():
         _broadcastExcept(sessionToken, message);
+        onQueueChange?.call(message);
       case PeerCatalogOffer():
         _broadcastExcept(sessionToken, message);
       default:
@@ -477,6 +547,47 @@ class SharingServer {
     }
 
     _sendMessage(conn.webSocket, CatalogResponse(songUnits: songUnitJsonList));
+
+    // Send current queue state to the newly connected client
+    if (queueProvider != null) {
+      try {
+        final queueEntries = await queueProvider!();
+        if (queueEntries.isNotEmpty) {
+          _sendMessage(
+            conn.webSocket,
+            QueueSync(
+              queueId: 'shared-queue',
+              entries: queueEntries,
+            ),
+          );
+        }
+      } catch (e) {
+        // Ignore queue sync errors
+      }
+    }
+
+    // Send current playback state to the newly connected client
+    if (playbackStateProvider != null) {
+      try {
+        final playbackState = await playbackStateProvider!();
+        if (playbackState != null) {
+          final songId = playbackState['songUnitId'] as String? ?? '';
+          _sendMessage(
+            conn.webSocket,
+            PlaybackSync(
+              songUnitId: songId,
+              positionMs: playbackState['positionMs'] as int? ?? 0,
+              durationMs: playbackState['durationMs'] as int? ?? 0,
+              isPlaying: playbackState['isPlaying'] as bool? ?? false,
+              queueIndex: playbackState['queueIndex'] as int? ?? -1,
+              timestamp: DateTime.now().toUtc().toIso8601String(),
+            ),
+          );
+        }
+      } catch (e) {
+        // Ignore playback sync errors
+      }
+    }
   }
 
   /// Broadcast a message to all connected clients except [excludeToken].

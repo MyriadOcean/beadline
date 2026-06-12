@@ -25,6 +25,7 @@ class CollectionListConfig {
     this.isSelected,
     this.onToggleSelect,
     this.extraGroupMenuItems,
+    this.onReorder,
   });
 
   final bool showIndex;
@@ -40,6 +41,7 @@ class CollectionListConfig {
   final bool Function(String playlistItemId)? isSelected;
   final void Function(String playlistItemId)? onToggleSelect;
   final List<PopupMenuEntry<String>>? extraGroupMenuItems;
+  final void Function(int oldIndex, int newIndex)? onReorder;
 }
 
 /// Shared collection list view used by both queue view and playlists page.
@@ -187,6 +189,18 @@ class _CollectionListViewState extends State<CollectionListView> {
   /// Handle a drop at root level.
   void _handleRootDrop(CollectionDragData data, int insertIdx,
       List<QueueDisplayItem> topLevel, TagNotifier tagVM) {
+    if (widget.config.onReorder != null) {
+      final oldIdx = topLevel.indexWhere((e) {
+        if (data.isSong) return e.isSong && e.songUnit?.id == data.songUnitId;
+        if (data.isGroup) return e.isGroup && e.groupId == data.groupId;
+        return false;
+      });
+      if (oldIdx >= 0 && oldIdx != insertIdx) {
+        widget.config.onReorder!(oldIdx, insertIdx > oldIdx ? insertIdx - 1 : insertIdx);
+      }
+      return;
+    }
+
     if (data.isSong && data.songUnitId != null) {
       if (data.sourceGroupId != null) {
         unawaited(tagVM.moveSongUnitOutOfGroup(

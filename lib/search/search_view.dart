@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../i18n/translations.g.dart';
 import '../models/online_provider_config.dart';
@@ -488,10 +489,9 @@ class _SearchViewState extends ConsumerState<SearchView>
           IconButton(
             icon: const Icon(Icons.edit),
             onPressed: () {
-              Navigator.pushNamed(
-                context,
+              context.push(
                 '/song-unit-editor',
-                arguments: songUnit.id,
+                extra: songUnit.id,
               );
             },
             tooltip: 'Edit',

@@ -46,11 +46,28 @@ class _CachedThumbnailState extends State<CachedThumbnail> {
   String? _cachedThumbnailPath;
   bool _isLoading = false;
   bool _hasError = false;
+  int _lastCacheVersion = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastCacheVersion = ThumbnailCache.instance.cacheVersion.value;
+    ThumbnailCache.instance.cacheVersion.addListener(_onCacheChanged);
     _loadThumbnail();
+  }
+
+  @override
+  void dispose() {
+    ThumbnailCache.instance.cacheVersion.removeListener(_onCacheChanged);
+    super.dispose();
+  }
+
+  void _onCacheChanged() {
+    if (!mounted) return;
+    // Only re-check if this thumbnail hasn't loaded yet and a new entry was added
+    if (_cachedThumbnailPath == null || _hasError) {
+      _loadThumbnail();
+    }
   }
 
   @override

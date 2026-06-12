@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../i18n/translations.g.dart';
 import 'room_service.dart';
@@ -40,58 +41,51 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
       ),
       body: Builder(
         builder: (context) {
-          final roomVM = ref.watch(roomViewModelProvider);
           final roomNotifier = ref.read(roomViewModelProvider.notifier);
           if (roomNotifier.isGuest) {
-            return _buildConnectedState(context, roomNotifier);
+            return _buildConnectedInfo(context, roomNotifier);
           }
-          return _buildDisconnectedState(context, roomNotifier);
+          return _buildDisconnectedState(context);
         },
       ),
     );
   }
 
-  Widget _buildConnectedState(BuildContext context, RoomNotifier roomVM) {
+  Widget _buildConnectedInfo(BuildContext context, RoomNotifier roomVM) {
+    final hostName = roomVM.activeRoom.remoteHostName ?? 'Room';
     return Center(
-      child: Card(
-        margin: const EdgeInsets.all(32),
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.link, size: 48, color: Colors.green),
-              const SizedBox(height: 16),
-              Text(
-                context.t.room.connectedTo.replaceAll(
-                  '{name}',
-                  roomVM.activeRoom.remoteHostName ?? 'unknown',
-                ),
-                style: Theme.of(context).textTheme.titleMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                context.t.room.connectedToDesc,
-                style: Theme.of(context).textTheme.bodyMedium,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-               FilledButton.icon(
-                onPressed: () async {
-                  await ref.read(roomViewModelProvider.notifier).leaveRoom();
-                },
-                icon: const Icon(Icons.logout),
-                label: Text(context.t.room.leaveRoom),
-              ),
-            ],
-          ),
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.link, size: 48, color: Colors.green),
+            const SizedBox(height: 16),
+            Text(
+              context.t.room.connectedTo.replaceAll('{name}', hostName),
+              style: Theme.of(context).textTheme.titleMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              context.t.room.connectedToDesc,
+              style: Theme.of(context).textTheme.bodyMedium,
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: () => context.pop(),
+              icon: const Icon(Icons.arrow_back),
+              label: Text(context.t.common.back),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildDisconnectedState(BuildContext context, RoomNotifier roomVM) {
+  Widget _buildDisconnectedState(BuildContext context) {
+    final roomVM = ref.read(roomViewModelProvider.notifier);
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -244,6 +238,9 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
 
     try {
       await ref.read(roomViewModelProvider.notifier).joinRoom(targetUrl);
+      if (mounted && context.canPop()) {
+        context.pop(true);
+      }
     } catch (e) {
       setState(() {
         _joinError = 'Failed to connect: $e';

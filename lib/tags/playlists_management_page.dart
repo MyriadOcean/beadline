@@ -62,16 +62,28 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
   // Body
 
   Widget _buildBody(BuildContext context) {
-    final roomVM = ref.watch(roomViewModelProvider);
     if (!ref.read(roomViewModelProvider.notifier).canViewPlaylists) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.lock, size: 48, color: Colors.grey),
-            const SizedBox(height: 16),
-            Text(context.t.room.playlistsRestricted),
-          ],
+      return Container(
+        color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.lock,
+                size: 48,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(height: 16),
+              Text(
+                context.t.room.playlistsRestricted,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
         ),
       );
     }

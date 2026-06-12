@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../i18n/translations.g.dart';
 import 'settings_section_card.dart';
@@ -19,7 +20,7 @@ class SettingsSectionOnline extends ConsumerWidget {
           title: Text(context.t.onlineProviders.addProvider),
           subtitle: Text(context.t.onlineProviders.noProvidersHint),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.pushNamed(context, '/online-providers'),
+          onTap: () => context.push('/online-providers'),
         ),
       ],
     );

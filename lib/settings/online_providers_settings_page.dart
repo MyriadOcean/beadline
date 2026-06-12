@@ -127,6 +127,7 @@ class _OnlineProvidersSettingsPageState
           ? _buildEmptyState()
           : _buildProviderList(),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: _addOrEditProvider,
         tooltip: context.t.onlineProviders.addProvider,
         child: const Icon(Icons.add),

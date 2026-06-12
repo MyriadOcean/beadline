@@ -211,6 +211,117 @@ class TagNotifier extends Notifier<TagState>
   bool get hasSelection => state.selectionModeActive;
   int get selectionCount => state.selectedItemIds.length;
 
+  // Remote playback state (guest mode)
+  String? _remoteCurrentSongId;
+  int _remotePositionMs = 0;
+  bool _remoteIsPlaying = false;
+
+  String? get remoteCurrentSongId => _remoteCurrentSongId;
+  int get remotePositionMs => _remotePositionMs;
+  bool get remoteIsPlaying => _remoteIsPlaying;
+
+  /// Resolve a song unit from the remote catalog (for guest display).
+  SongUnit? getRemoteSongUnit(String songUnitId) {
+    if (sharingClient == null) return null;
+    final remoteCatalog = sharingClient!.remoteCatalog.value;
+    for (final remote in remoteCatalog) {
+      if (remote.id == songUnitId) {
+        return SongUnit(
+          id: remote.id,
+          metadata: remote.metadata,
+          sources: remote.sources,
+          preferences: remote.preferences,
+          tagIds: remote.tagIds,
+          libraryLocationId: 'remote:${remote.originServerUrl}',
+        );
+      }
+    }
+    return null;
+  }
+
+  /// Set the remote playback state (called when receiving PlaybackSync from host).
+  void setRemotePlaybackState({
+    required String songUnitId,
+    required int positionMs,
+    required bool isPlaying,
+  }) {
+    _remoteCurrentSongId = songUnitId.isNotEmpty ? songUnitId : null;
+    _remotePositionMs = positionMs;
+    _remoteIsPlaying = isPlaying;
+  }
+
+  /// Populate the in-memory queue from shared queue data (guest mode).
+  /// Does not persist to database.
+  void setGuestQueue({
+    required List<SongUnit> queueSongs,
+    required List<QueueDisplayItem> displayItems,
+    int? currentIndex,
+  }) {
+    state = state.copyWith(
+      currentQueueSongs: queueSongs,
+      queueDisplayItems: displayItems,
+      cachedCurrentIndex: currentIndex ?? state.cachedCurrentIndex,
+    );
+  }
+
+  /// Update only the current playing index (guest mode).
+  void updateGuestIndex(int index) {
+    if (index < 0) return;
+    final songs = state.currentQueueSongs;
+    final items = <QueueDisplayItem>[];
+    for (var i = 0; i < songs.length; i++) {
+      items.add(QueueDisplayItem.song(
+        songUnit: songs[i],
+        flatIndex: i,
+        playlistItemId: i < state.queueDisplayItems.length
+            ? state.queueDisplayItems[i].playlistItemId
+            : null,
+      ));
+    }
+    state = state.copyWith(
+      cachedCurrentIndex: index,
+      queueDisplayItems: items,
+    );
+  }
+
+  /// Reorder the queue to match the given song unit IDs (host receives from guest).
+  void reorderQueueByIds(List<String> orderedIds) {
+    try {
+      final queue = List<SongUnit>.from(state.currentQueueSongs);
+      final currentSongId = currentSongUnit?.id;
+      final indexMap = <String, int>{};
+      for (var i = 0; i < queue.length; i++) {
+        indexMap[queue[i].id] = i;
+      }
+      final reordered = <SongUnit>[];
+      for (final id in orderedIds) {
+        final idx = indexMap[id];
+        if (idx != null) reordered.add(queue[idx]);
+      }
+      if (reordered.isEmpty) return;
+
+      // Recompute current playing index based on song ID
+      var newIndex = -1;
+      if (currentSongId != null) {
+        newIndex = reordered.indexWhere((s) => s.id == currentSongId);
+      }
+
+      final items = <QueueDisplayItem>[];
+      for (var i = 0; i < reordered.length; i++) {
+        items.add(QueueDisplayItem.song(
+          songUnit: reordered[i],
+          flatIndex: i,
+        ));
+      }
+
+      state = state.copyWith(
+        currentQueueSongs: reordered,
+        queueDisplayItems: items,
+        cachedCurrentIndex: newIndex,
+      );
+    } catch (_) {}
+  }
+
   // ---------------------------------------------------------------------------
   // Event Handlers
   // ---------------------------------------------------------------------------

@@ -3,11 +3,14 @@ import 'dart:io';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../i18n/translations.g.dart';
+import '../app/providers.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_item.dart';
 import '../models/library_location.dart';
+import '../models/sharing_protocol.dart';
 import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
 import '../player/player_view_model.dart';
@@ -71,6 +74,37 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
   @override
   Widget build(BuildContext context) {
     final viewModel = ref.watch(libraryViewModelProvider);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    final isGuest = roomVM.isGuest;
+
+    if (isGuest && !roomVM.canViewLibrary) {
+      return Scaffold(
+        appBar: AppBar(title: Text(context.t.nav.library)),
+        body: Container(
+          color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
+          child: Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.lock,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Library access is restricted by the room host.',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: LibraryToolbar(
         isSelectionMode: _isSelectionMode,
@@ -189,6 +223,23 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     });
   }
 
+  void _sendToSharedQueue(SongUnit songUnit) {
+    try {
+      final client = ref.read(sharingClientProvider);
+      client.send(QueueChange(
+        queueId: 'shared-queue',
+        action: QueueChangeAction.add,
+        entries: [
+          {
+            'id': 'q-${songUnit.id}-${DateTime.now().millisecondsSinceEpoch}',
+            'songUnitId': songUnit.id,
+          }
+        ],
+        timestamp: DateTime.now().toUtc().toIso8601String(),
+      ));
+    } catch (_) {}
+  }
+
   void _handleItemAction(
     BuildContext context,
     SongUnit songUnit,
@@ -203,6 +254,20 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
         !roomVM.canAddToQueue) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(context.t.room.addDisabled)),
+      );
+      return;
+    }
+
+    // Participant: send to shared queue instead of playing locally
+    if (roomVM.isGuest) {
+      _sendToSharedQueue(songUnit);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.t.search.addedToQueue
+                .replaceAll('{title}', songUnit.metadata.title),
+          ),
+        ),
       );
       return;
     }
@@ -248,11 +313,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
           playerViewModel.play(songUnit);
           break;
         }
-        Navigator.pushNamed(
-          context,
-          '/song-unit-editor',
-          arguments: songUnit.id,
-        );
+        context.push('/song-unit-editor', extra: songUnit.id);
         break;
       case 'add_to_playlist':
         _showAddToPlaylistDialog(context, songUnit);
@@ -335,6 +396,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final tagViewModel = ref.read(tagViewModelProvider.notifier);
     final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
     final playerViewModel = ref.read(playerViewModelProvider.notifier);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
 
     final allSongUnits = libraryViewModel.songUnits
         .where((s) => _selectedIds.contains(s.id))
@@ -344,6 +406,25 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     _clearSelection();
 
     if (allSongUnits.isEmpty) return;
+
+    if (roomVM.isGuest) {
+      for (final song in allSongUnits) {
+        _sendToSharedQueue(song);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              context.t.library.addedItemsToQueue.replaceAll(
+                '{count}',
+                totalCount.toString(),
+              ),
+            ),
+          ),
+        );
+      }
+      return;
+    }
 
     final wasFirst = await tagViewModel.requestSongsBatch(allSongUnits);
     if (wasFirst) {
@@ -821,7 +902,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
   }
 
   void _createSongUnit(BuildContext context) {
-    Navigator.pushNamed(context, '/song-unit-editor');
+    context.push('/song-unit-editor');
   }
 
   Future<void> _promoteSongUnit(
@@ -861,10 +942,9 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     }
 
     if (context.mounted) {
-      await Navigator.pushNamed(
-        context,
+      await context.push(
         '/song-unit-editor',
-        arguments: result.promoted.id,
+        extra: result.promoted.id,
       );
 
       await libraryViewModel.refresh();
@@ -897,6 +977,7 @@ class _LibraryFab extends ConsumerWidget {
     final isDisabled = isInPlaceMode && !hasLibraryLocations;
 
     return FloatingActionButton(
+      heroTag: null,
       onPressed: isDisabled ? null : onCreateSongUnit,
       tooltip: isDisabled
           ? 'Configure library locations in Settings to add Song Units'

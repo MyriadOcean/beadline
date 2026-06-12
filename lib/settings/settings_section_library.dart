@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../app/providers.dart';
 import '../i18n/translations.g.dart';
@@ -47,7 +48,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
           title: Text(context.t.settings.libraryLocations),
           subtitle: Text(context.t.settings.libraryLocationsHint),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.pushNamed(context, '/library-locations'),
+          onTap: () => context.push('/library-locations'),
         ),
         SwitchListTile(
           secondary: const Icon(Icons.sync),
@@ -99,7 +100,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
           title: Text(context.t.settings.audioEntriesDebug),
           subtitle: Text(context.t.settings.audioEntriesDebugHint),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () => Navigator.pushNamed(context, '/audio-entries-debug'),
+          onTap: () => context.push('/audio-entries-debug'),
         ),
         ListTile(
           leading: const Icon(Icons.refresh),

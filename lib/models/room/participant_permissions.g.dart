@@ -15,6 +15,10 @@ _ParticipantPermissions _$ParticipantPermissionsFromJson(
   canControlPlayback: json['canControlPlayback'] as bool? ?? true,
   canSkip: json['canSkip'] as bool? ?? true,
   canSeek: json['canSeek'] as bool? ?? true,
+  canRemoveFromQueue: json['canRemoveFromQueue'] as bool? ?? true,
+  canRearrangeQueue: json['canRearrangeQueue'] as bool? ?? true,
+  canShuffleQueue: json['canShuffleQueue'] as bool? ?? true,
+  canUseRemoveAfterPlay: json['canUseRemoveAfterPlay'] as bool? ?? true,
 );
 
 Map<String, dynamic> _$ParticipantPermissionsToJson(
@@ -26,4 +30,8 @@ Map<String, dynamic> _$ParticipantPermissionsToJson(
   'canControlPlayback': instance.canControlPlayback,
   'canSkip': instance.canSkip,
   'canSeek': instance.canSeek,
+  'canRemoveFromQueue': instance.canRemoveFromQueue,
+  'canRearrangeQueue': instance.canRearrangeQueue,
+  'canShuffleQueue': instance.canShuffleQueue,
+  'canUseRemoveAfterPlay': instance.canUseRemoveAfterPlay,
 };

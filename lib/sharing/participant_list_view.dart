@@ -145,6 +145,34 @@ class _ParticipantTile extends StatelessWidget {
                 participant.permissions.copyWith(canSeek: v),
               ),
             ),
+            _buildPermissionTile(
+              context, 'Remove from Queue', Icons.remove_circle_outline,
+              participant.permissions.canRemoveFromQueue,
+              (v) => _updatePermissions(
+                participant.permissions.copyWith(canRemoveFromQueue: v),
+              ),
+            ),
+            _buildPermissionTile(
+              context, 'Rearrange Queue', Icons.drag_indicator,
+              participant.permissions.canRearrangeQueue,
+              (v) => _updatePermissions(
+                participant.permissions.copyWith(canRearrangeQueue: v),
+              ),
+            ),
+            _buildPermissionTile(
+              context, 'Shuffle Queue', Icons.shuffle,
+              participant.permissions.canShuffleQueue,
+              (v) => _updatePermissions(
+                participant.permissions.copyWith(canShuffleQueue: v),
+              ),
+            ),
+            _buildPermissionTile(
+              context, 'Remove After Play', Icons.playlist_remove,
+              participant.permissions.canUseRemoveAfterPlay,
+              (v) => _updatePermissions(
+                participant.permissions.copyWith(canUseRemoveAfterPlay: v),
+              ),
+            ),
             const SizedBox(height: 8),
           ],
           if (isHostParticipant)

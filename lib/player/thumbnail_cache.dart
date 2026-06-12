@@ -34,6 +34,10 @@ class ThumbnailCache {
   Timer? _purgeDebounceTimer;
   Future<Set<String>> Function()? _referencedHashesProvider;
 
+  /// Version counter incremented when new entries are added.
+  /// Widgets can watch this to know when to re-check the cache.
+  final ValueNotifier<int> cacheVersion = ValueNotifier<int>(0);
+
   /// Initialize the cache directory (idempotent).
   Future<void> initialize() async {
     if (_cacheDir != null) return;
@@ -62,6 +66,7 @@ class ThumbnailCache {
     final file = File(path.join(_cacheDirPath, '$hash.jpg'));
     if (!file.existsSync()) {
       await file.writeAsBytes(bytes);
+      cacheVersion.value++;
     }
     return hash;
   }

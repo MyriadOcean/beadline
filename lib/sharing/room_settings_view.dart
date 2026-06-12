@@ -235,6 +235,66 @@ class RoomSettingsView extends ConsumerWidget {
             );
           },
         ),
+        SwitchListTile(
+          secondary: const Icon(Icons.remove_circle_outline),
+          title: const Text('Remove from Queue'),
+          subtitle: const Text('Allow participants to remove items from the queue'),
+          value: perms.canRemoveFromQueue,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canRemoveFromQueue: value,
+                ),
+              ),
+            );
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.drag_indicator),
+          title: const Text('Rearrange Queue'),
+          subtitle: const Text('Allow participants to reorder queue items'),
+          value: perms.canRearrangeQueue,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canRearrangeQueue: value,
+                ),
+              ),
+            );
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.shuffle),
+          title: const Text('Shuffle Queue'),
+          subtitle: const Text('Allow participants to shuffle the queue'),
+          value: perms.canShuffleQueue,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canShuffleQueue: value,
+                ),
+              ),
+            );
+          },
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.playlist_remove),
+          title: const Text('Remove After Play'),
+          subtitle: const Text('Allow participants to toggle remove-after-play'),
+          value: perms.canUseRemoveAfterPlay,
+          onChanged: (value) {
+            roomNotifier.updateRoomSettings(
+              roomNotifier.effectiveSettings.copyWith(
+                defaultParticipantPermissions: perms.copyWith(
+                  canUseRemoveAfterPlay: value,
+                ),
+              ),
+            );
+          },
+        ),
       ],
     );
   }

@@ -84,6 +84,35 @@ class SharedQueueManager {
   // Queue operations
   // ---------------------------------------------------------------------------
 
+  /// Safely create a [SharedQueueEntry] from potentially incomplete JSON.
+  SharedQueueEntry _entryFromJson(Map<String, dynamic> json, {int fallbackOrder = 0}) {
+    return SharedQueueEntry(
+      id: json['id'] as String? ?? '',
+      songUnitId: json['songUnitId'] as String? ?? '',
+      addedByUserId: json['addedByUserId'] as String? ?? 'host',
+      addedByDeviceName: json['addedByDeviceName'] as String? ?? 'Host',
+      addedAt: json['addedAt'] != null
+          ? (DateTime.tryParse(json['addedAt'] as String) ?? DateTime.now())
+          : DateTime.now(),
+      order: json['order'] as int? ?? fallbackOrder,
+      originServerUrl: json['originServerUrl'] as String?,
+    );
+  }
+
+  /// Clear all entries from the shared queue.
+  void clear() {
+    _state.value = const SharedQueueState();
+  }
+
+  /// Add a single entry from JSON (used for QueueSync).
+  void addEntryFromJson(Map<String, dynamic> json) {
+    final current = _state.value;
+    final entry = _entryFromJson(json, fallbackOrder: current.entries.length);
+    _state.value = current.copyWith(
+      entries: [...current.entries, entry],
+    );
+  }
+
   /// Add a Song Unit to the shared queue with attribution.
   ///
   /// Creates a [SharedQueueEntry] with a generated UUID, the given
@@ -178,7 +207,7 @@ class SharedQueueManager {
     final newEntries = <SharedQueueEntry>[];
 
     for (final entryJson in change.entries) {
-      newEntries.add(SharedQueueEntry.fromJson(entryJson));
+      newEntries.add(_entryFromJson(entryJson, fallbackOrder: current.entries.length + newEntries.length));
     }
 
     _state.value = SharedQueueState(

@@ -53,6 +53,7 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: null,
         onPressed: () => _showCreateTagDialog(context),
         tooltip: context.t.tags.createTag,
         child: const Icon(Icons.add),

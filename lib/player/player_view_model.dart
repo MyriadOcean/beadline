@@ -292,6 +292,25 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return songId;
     } catch (e) { return null; }
   }
+
+  /// Update the player state from remote room playback data (guest mode).
+  /// Does not interact with the audio engine.
+  void setRemotePlaybackState({
+    SongUnit? songUnit,
+    required Duration position,
+    required Duration duration,
+    required bool isPlaying,
+  }) {
+    state = state.copyWith(
+      currentState: PlaybackState(
+        currentUnit: songUnit,
+        position: position,
+        duration: duration,
+        isPlaying: isPlaying,
+        status: isPlaying ? PlaybackStatus.playing : PlaybackStatus.paused,
+      ),
+    );
+  }
 }
 
 final playerViewModelProvider =

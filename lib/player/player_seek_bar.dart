@@ -19,14 +19,6 @@ class PlayerSeekBar extends ConsumerStatefulWidget {
 class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
   double? _dragValue;
 
-  double _progress(PlayerNotifier vm) {
-    final d = vm.duration;
-    final p = vm.position;
-    return d.inMilliseconds > 0
-        ? (p.inMilliseconds / d.inMilliseconds).clamp(0.0, 1.0)
-        : 0.0;
-  }
-
   String _fmt(Duration d) {
     final m = d.inMinutes;
     final s = d.inSeconds % 60;
@@ -46,7 +38,10 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
     final roomNotifier = ref.read(roomViewModelProvider.notifier);
     final position = state.currentState.position;
     final duration = state.currentState.duration;
-    final displayValue = _dragValue ?? _progress(vm);
+    final displayValue = _dragValue ??
+        (duration.inMilliseconds > 0
+            ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
+            : 0.0);
     final canSeek = roomNotifier.canSeek;
     final trackHeight = widget.isCompact ? 3.0 : 4.0;
     final thumbRadius = widget.isCompact ? 5.0 : 6.0;

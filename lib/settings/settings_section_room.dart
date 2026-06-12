@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../i18n/translations.g.dart';
 import '../sharing/room_view_model.dart';
@@ -95,7 +96,7 @@ class SettingsSectionRoom extends ConsumerWidget {
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: () {
-            Navigator.pushNamed(context, '/room-settings');
+            context.push('/room-settings');
           },
         ),
         if (isHosting) ...[
@@ -110,7 +111,7 @@ class SettingsSectionRoom extends ConsumerWidget {
             ),
             trailing: const Icon(Icons.chevron_right),
             onTap: () {
-              Navigator.pushNamed(context, '/room-participants');
+              context.push('/room-participants');
             },
           ),
         ],
@@ -123,20 +124,32 @@ class SettingsSectionRoom extends ConsumerWidget {
                 : context.t.room.connectLan,
           ),
           trailing: const Icon(Icons.chevron_right),
-          onTap: () {
+          onTap: () async {
             if (isGuest) {
               roomVM.leaveRoom();
             } else {
-              Navigator.pushNamed(context, '/room-join');
+              final joined =
+                  await context.push<bool>('/room-join');
+              if (joined == true && context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      context.t.room.connectedTo.replaceAll(
+                        '{name}',
+                        roomVM.activeRoom.remoteHostName ?? 'Room',
+                      ),
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                  ),
+                );
+              }
             }
           },
         ),
-        if (isHosting && roomVM.myRoom.port != null)
+        if (isHosting && roomVM.beadlineUrl != null)
           ListTile(
             leading: const Icon(Icons.link),
-            title: SelectableText(
-              'beadline://${Uri.base.host}:${roomVM.myRoom.port}',
-            ),
+            title: SelectableText(roomVM.beadlineUrl!),
             subtitle: Text(context.t.room.shareUrl),
           ),
       ],

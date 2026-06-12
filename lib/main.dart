@@ -5,12 +5,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'app/providers.dart';
-import 'app/routes.dart';
+import 'app/router.dart';
 import 'app/theme.dart';
 import 'core/keyboard_shortcuts.dart';
 import 'data/settings_storage.dart';
@@ -167,6 +168,8 @@ class BeadlineApp extends ConsumerStatefulWidget {
 }
 
 class _BeadlineAppState extends ConsumerState<BeadlineApp> with WidgetsBindingObserver {
+  final _setupKey = UniqueKey();
+
   @override void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
   @override void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
 
@@ -196,18 +199,24 @@ class _BeadlineAppState extends ConsumerState<BeadlineApp> with WidgetsBindingOb
       supportedLocales: AppLocaleUtils.supportedLocales,
       theme: AppTheme.light, darkTheme: AppTheme.dark,
       themeMode: AppTheme.getThemeMode(ss.settings?.themeMode ?? 'system'),
-      home: const _AppInitializer(),
+      home: _SetupOrApp(key: _setupKey),
     );
   }
 }
 
-class _AppInitializer extends ConsumerStatefulWidget {
-  const _AppInitializer();
-  @override ConsumerState<_AppInitializer> createState() => _AppInitializerState();
+class _SetupOrApp extends ConsumerStatefulWidget {
+  const _SetupOrApp({super.key});
+  @override ConsumerState<_SetupOrApp> createState() => _SetupOrAppState();
 }
 
-class _AppInitializerState extends ConsumerState<_AppInitializer> {
+class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
   bool _showingSetup = false, _langSelected = false, _libReady = false;
+  GoRouter? _router;
+
+  GoRouter get _effectiveRouter {
+    _router ??= createAppRouter(ref.container);
+    return _router!;
+  }
 
   @override void initState() {
     super.initState();
@@ -327,12 +336,25 @@ class _AppInitializerState extends ConsumerState<_AppInitializer> {
       );
     }
     if (!_libReady) return const Scaffold();
-    return const _AppShortcuts(child: Navigator(onGenerateRoute: AppRouter.generateRoute, initialRoute: AppRoutes.home));
+    final router = _effectiveRouter;
+    final themeMode = AppTheme.getThemeMode(ss.settings?.themeMode ?? 'system');
+    return _AppShortcuts(
+      router: router,
+      child: MaterialApp.router(
+        title: 'Beadline', debugShowCheckedModeBanner: false,
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: AppLocaleUtils.supportedLocales,
+        theme: AppTheme.light, darkTheme: AppTheme.dark,
+        themeMode: themeMode,
+        routerConfig: router,
+      ),
+    );
   }
 }
 
 class _AppShortcuts extends ConsumerWidget {
-  const _AppShortcuts({required this.child});
+  const _AppShortcuts({required this.router, required this.child});
+  final GoRouter router;
   final Widget child;
   @override Widget build(BuildContext c, WidgetRef ref) {
     return KeyboardShortcutsWrapper(
@@ -347,7 +369,7 @@ class _AppShortcuts extends ConsumerWidget {
         final pn = ref.read(playerViewModelProvider.notifier);
         if (tn.hasPrevious) { await tn.previous(); final su = tn.currentSongUnit; if (su != null) await pn.play(su); }
       },
-      onSearch: () => Navigator.of(c).pushNamed(AppRoutes.search),
+      onSearch: () => router.push('/search'),
       child: child,
     );
   }

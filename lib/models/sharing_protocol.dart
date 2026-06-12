@@ -506,7 +506,9 @@ class PlaybackSync extends SharingMessage {
   const PlaybackSync({
     required this.songUnitId,
     required this.positionMs,
+    required this.durationMs,
     required this.isPlaying,
+    required this.queueIndex,
     required this.timestamp,
   });
 
@@ -514,7 +516,9 @@ class PlaybackSync extends SharingMessage {
     return PlaybackSync(
       songUnitId: json['songUnitId'] as String,
       positionMs: json['positionMs'] as int,
+      durationMs: json['durationMs'] as int? ?? 0,
       isPlaying: json['isPlaying'] as bool,
+      queueIndex: json['queueIndex'] as int? ?? -1,
       timestamp: json['timestamp'] as String,
     );
   }
@@ -527,8 +531,14 @@ class PlaybackSync extends SharingMessage {
   /// Current playback position in milliseconds.
   final int positionMs;
 
+  /// Total duration of the current song in milliseconds.
+  final int durationMs;
+
   /// Whether playback is active.
   final bool isPlaying;
+
+  /// The index of the current song in the host's queue.
+  final int queueIndex;
 
   /// Server timestamp for this sync state (ISO 8601).
   final String timestamp;
@@ -541,7 +551,9 @@ class PlaybackSync extends SharingMessage {
         'type': messageType,
         'songUnitId': songUnitId,
         'positionMs': positionMs,
+        'durationMs': durationMs,
         'isPlaying': isPlaying,
+        'queueIndex': queueIndex,
         'timestamp': timestamp,
       };
 
@@ -552,7 +564,9 @@ class PlaybackSync extends SharingMessage {
           runtimeType == other.runtimeType &&
           songUnitId == other.songUnitId &&
           positionMs == other.positionMs &&
+          durationMs == other.durationMs &&
           isPlaying == other.isPlaying &&
+          queueIndex == other.queueIndex &&
           timestamp == other.timestamp;
 
   @override

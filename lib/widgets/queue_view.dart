@@ -16,12 +16,19 @@ class QueueView extends StatefulWidget {
     required this.tagViewModel,
     required this.playerViewModel,
     required this.settingsViewModel,
+    this.isGuest = false,
+    this.onGuestRemove,
+    this.onGuestReorder,
     super.key,
   });
 
   final TagNotifier tagViewModel;
   final PlayerNotifier playerViewModel;
   final SettingsState settingsViewModel;
+
+  final bool isGuest;
+  final void Function(String songUnitId, String? groupId)? onGuestRemove;
+  final void Function(int oldIndex, int newIndex)? onGuestReorder;
 
   @override
   State<QueueView> createState() => QueueViewState();
@@ -86,24 +93,40 @@ class QueueViewState extends State<QueueView> {
                       showIndex: true,
                       showThumbnailBackground: useThumbnailBg,
                       currentPlayingIndex: tagVM.currentIndex,
-                      onSongTap: (song, flatIndex) async {
-                        await tagVM.jumpTo(flatIndex);
-                        await playerVM.play(song);
-                      },
-                      onSongRemove: (songUnitId, groupId) async {
-                        // Find the flat index for this song
-                        final flatIdx = displayItems
-                            .where((d) => d.isSong && d.songUnit?.id == songUnitId)
-                            .firstOrNull
-                            ?.flatIndex ?? -1;
-                        if (flatIdx < 0) return;
-                        final wasPlaying = await tagVM.removeFromQueue(flatIdx);
-                        if (wasPlaying) {
-                          await playerVM.stop();
-                          final next = tagVM.currentSongUnit;
-                          if (next != null) await playerVM.play(next);
-                        }
-                      },
+                      showRemoveButton: true,
+                      draggableSongs: true,
+                      onSongTap: widget.isGuest
+                          ? null
+                          : (song, flatIndex) async {
+                              await tagVM.jumpTo(flatIndex);
+                              await playerVM.play(song);
+                            },
+                      onSongRemove: widget.isGuest
+                          ? widget.onGuestRemove
+                          : (songUnitId, groupId) async {
+                              final matches = displayItems
+                                  .where((d) =>
+                                      d.isSong && d.songUnit?.id == songUnitId)
+                                  .toList();
+                              final match = matches.length <= 1
+                                  ? matches.firstOrNull
+                                  : matches.firstWhere(
+                                      (d) => d.groupId == groupId,
+                                      orElse: () => matches.first,
+                                    );
+                              final flatIdx = match?.flatIndex ?? -1;
+                              if (flatIdx < 0) return;
+                              final wasPlaying =
+                                  await tagVM.removeFromQueue(flatIdx);
+                              if (wasPlaying) {
+                                await playerVM.stop();
+                                final next = tagVM.currentSongUnit;
+                                if (next != null) await playerVM.play(next);
+                              }
+                            },
+                      onReorder: widget.isGuest
+                          ? widget.onGuestReorder
+                          : null,
                     ),
                   ),
           ),
