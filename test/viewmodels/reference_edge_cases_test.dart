@@ -8,10 +8,12 @@
 /// **Validates: Requirements 11.1, 11.5, 11.7, 15.3**
 library;
 
-import 'package:beadline/models/playlist_metadata.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:beadline/models/playlist_metadata.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
 
 // Reuse mock infrastructure from shuffle_locks_property_test.dart
 import 'shuffle_locks_property_test.dart';
@@ -36,7 +38,7 @@ class ReferenceTestContext {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -50,7 +52,7 @@ class ReferenceTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   void dispose() {
     viewModel.dispose();
@@ -79,7 +81,7 @@ void main() {
 
     group('Adding references to different collection types', () {
       test(
-        'playlist can reference another playlist (collection → collection)',
+        'playlist can reference another playlist (collection →collection)',
         () async {
           // Wait for async init
           await Future.delayed(const Duration(milliseconds: 20));
@@ -104,7 +106,7 @@ void main() {
           expect(updatedA!.playlistMetadata!.items.length, equals(1));
           expect(
             updatedA.playlistMetadata!.items[0].type,
-            equals(PlaylistItemType.collectionReference),
+            equals(TagItemType.collectionReference),
           );
           expect(
             updatedA.playlistMetadata!.items[0].targetId,
@@ -140,7 +142,7 @@ void main() {
         expect(updated!.playlistMetadata!.items.length, equals(1));
         expect(
           updated.playlistMetadata!.items[0].type,
-          equals(PlaylistItemType.collectionReference),
+          equals(TagItemType.collectionReference),
         );
         expect(updated.playlistMetadata!.items[0].targetId, equals(group.id));
       });
@@ -162,7 +164,7 @@ void main() {
         final queue = await ctx.tagRepo.getTag('default');
         expect(queue, isNotNull);
         final refItems = queue!.playlistMetadata!.items
-            .where((i) => i.type == PlaylistItemType.collectionReference)
+            .where((i) => i.type == TagItemType.collectionReference)
             .toList();
         expect(refItems.length, equals(1));
         expect(refItems[0].targetId, equals(playlist.id));
@@ -174,7 +176,7 @@ void main() {
     // ========================================================================
 
     group('Circular reference prevention', () {
-      test('A references B, then B tries to reference A → prevented', () async {
+      test('A references B, then B tries to reference A →prevented', () async {
         await Future.delayed(const Duration(milliseconds: 20));
 
         final collA = await ctx.viewModel.createCollection('Collection A');
@@ -183,7 +185,7 @@ void main() {
         // A references B
         await ctx.viewModel.addCollectionReference(collA.id, collB.id);
 
-        // B tries to reference A → should be prevented
+        // B tries to reference A →should be prevented
         await ctx.viewModel.addCollectionReference(collB.id, collA.id);
 
         // Verify B was NOT modified (still has no items)
@@ -200,7 +202,7 @@ void main() {
       });
 
       test(
-        'self-reference prevention: A tries to reference itself → prevented',
+        'self-reference prevention: A tries to reference itself →prevented',
         () async {
           await Future.delayed(const Duration(milliseconds: 20));
 
@@ -224,7 +226,7 @@ void main() {
       );
 
       test(
-        'indirect circular: A→B→C, C tries to reference A → prevented',
+        'indirect circular: A→B→C, C tries to reference A →prevented',
         () async {
           await Future.delayed(const Duration(milliseconds: 20));
 
@@ -232,11 +234,11 @@ void main() {
           final collB = await ctx.viewModel.createCollection('B');
           final collC = await ctx.viewModel.createCollection('C');
 
-          // Build chain: A → B → C
+          // Build chain: A →B →C
           await ctx.viewModel.addCollectionReference(collA.id, collB.id);
           await ctx.viewModel.addCollectionReference(collB.id, collC.id);
 
-          // C tries to reference A → should be prevented
+          // C tries to reference A →should be prevented
           await ctx.viewModel.addCollectionReference(collC.id, collA.id);
 
           // Verify C only has 0 items (the B→C ref is on B, not C)
@@ -309,7 +311,7 @@ void main() {
           // target existence, only circularity)
           final updated = await ctx.tagRepo.getTag(playlist.id);
           final refItems = updated!.playlistMetadata!.items
-              .where((i) => i.type == PlaylistItemType.collectionReference)
+              .where((i) => i.type == TagItemType.collectionReference)
               .toList();
           expect(refItems.length, equals(1));
           expect(refItems[0].targetId, equals('non_existent_id'));
@@ -341,7 +343,7 @@ void main() {
         // The reference item should be added
         final updated = await ctx.tagRepo.getTag(playlist.id);
         final refItems = updated!.playlistMetadata!.items
-            .where((i) => i.type == PlaylistItemType.collectionReference)
+            .where((i) => i.type == TagItemType.collectionReference)
             .toList();
         expect(refItems.length, equals(1));
         expect(refItems[0].targetId, equals(plainTag.id));

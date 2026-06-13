@@ -2,7 +2,7 @@ import 'package:beadline/models/playback_preferences.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/services/player_engine.dart';
+import 'package:beadline/player/player_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../models/test_generators.dart';
@@ -369,7 +369,7 @@ void main() {
     });
 
     // Feature: song-unit-core, Property 10: Playback position preservation during source switching
-    // *For any* source switch operation (original ↔ accompaniment, video ↔ image) during playback,
+    // *For any* source switch operation (original →accompaniment, video →image) during playback,
     // the playback position SHALL be maintained within a tolerance of 100ms
     // **Validates: Requirements 3.5, 3.6**
     group('Property 10: Playback position preservation during source switching', () {

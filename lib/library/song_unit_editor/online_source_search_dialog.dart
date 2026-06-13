@@ -62,7 +62,7 @@ class _OnlineSourceSearchDialogState extends State<OnlineSourceSearchDialog> {
 
       if (mounted) {
         setState(() {
-          _results = widget.searchViewModel.state.sourceResults;
+          _results = widget.searchViewModel.currentState.sourceResults;
           _isSearching = false;
         });
       }

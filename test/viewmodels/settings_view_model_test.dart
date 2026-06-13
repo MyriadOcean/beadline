@@ -3,9 +3,10 @@ import 'dart:math';
 
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/configuration_mode.dart';
+import 'package:beadline/models/lyrics_mode.dart';
 import 'package:beadline/models/online_provider_config.dart';
-import 'package:beadline/repositories/settings_repository.dart';
-import 'package:beadline/viewmodels/settings_view_model.dart';
+import 'package:beadline/settings/settings_repository.dart';
+import 'package:beadline/settings/settings_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// In-memory settings storage for testing
@@ -261,15 +262,15 @@ class SettingsTestGenerators {
 }
 
 void main() {
-  group('SettingsViewModel Property Tests', () {
+  group('SettingsNotifier Property Tests', () {
     late InMemorySettingsStorage storage;
     late MockSettingsRepository settingsRepository;
-    late SettingsViewModel viewModel;
+    late SettingsNotifier viewModel;
 
     setUp(() async {
       storage = InMemorySettingsStorage();
       settingsRepository = MockSettingsRepository(storage);
-      viewModel = SettingsViewModel(settingsRepository: settingsRepository);
+      viewModel = SettingsNotifier(settingsRepository: settingsRepository);
       await viewModel.loadSettings();
     });
 

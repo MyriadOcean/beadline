@@ -4,7 +4,7 @@ import 'package:beadline/data/settings_storage.dart';
 import 'package:beadline/models/allowed_device.dart';
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/sharing_permissions.dart';
-import 'package:beadline/services/sharing_settings_manager.dart';
+import 'package:beadline/sharing/sharing_settings_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stub [SettingsStorage] that uses a temporary directory for persistence.

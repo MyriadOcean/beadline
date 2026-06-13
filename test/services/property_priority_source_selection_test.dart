@@ -71,7 +71,7 @@ class _PrioritySelectionGenerators {
   }
 
   /// Generate a list of distinct priority values of the given [count].
-  /// Returns shuffled priorities in range 0–99.
+  /// Returns shuffled priorities in range 0—9.
   static List<int> distinctPriorities(int count) {
     assert(count <= 100);
     final all = List.generate(100, (i) => i);
@@ -179,7 +179,7 @@ class _PrioritySelectionGenerators {
   /// Generate a [SourceCollection] with mixed sources across all types,
   /// each type having sources with mixed origins and distinct priorities.
   static SourceCollection randomMixedCollection() {
-    final displayCount = 2 + _random.nextInt(4); // 2–5
+    final displayCount = 2 + _random.nextInt(4); // 2—
     final audioCount = 2 + _random.nextInt(4);
     final accompanimentCount = 2 + _random.nextInt(4);
     final hoverCount = 2 + _random.nextInt(4);
@@ -311,7 +311,7 @@ void main() {
       );
 
       test(
-        'Property 9: Selection is origin-agnostic — a RemoteSourceOrigin '
+        'Property 9: Selection is origin-agnostic —a RemoteSourceOrigin '
         'source with the lowest priority is selected over local sources',
         () {
           const iterations = 100;
@@ -423,7 +423,7 @@ void main() {
       );
 
       test(
-        'Property 9: Selection is origin-agnostic — a LocalFileOrigin '
+        'Property 9: Selection is origin-agnostic —a LocalFileOrigin '
         'source with the lowest priority is selected over remote sources',
         () {
           const iterations = 100;

@@ -6,8 +6,8 @@ import 'package:flutter/services.dart' hide UndoManager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../i18n/translations.g.dart';
 import '../app/providers.dart';
+import '../i18n/translations.g.dart';
 import '../library/library_view.dart';
 import '../library/library_view_model.dart';
 import '../models/display_mode.dart';
@@ -18,6 +18,8 @@ import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../player/desktop_window_manager.dart' as desktop;
 import '../player/display_screen.dart';
+import '../room/remote_room.dart';
+import '../room/room_provider.dart';
 import '../player/floating_lyrics_window.dart';
 import '../player/player_control_panel.dart';
 import '../player/player_view_model.dart';
@@ -125,6 +127,13 @@ class HomePageState extends ConsumerState<HomePage> {
     try {
       final playerVM = ref.read(playerViewModelProvider.notifier);
       final tagVM = ref.read(tagViewModelProvider.notifier);
+      final roomVM = ref.read(roomViewModelProvider.notifier);
+
+      // Guests receive playback state from the host — never restore local state
+      if (roomVM.isGuest) {
+        debugPrint('HomePage: Skipping restore for guest');
+        return;
+      }
 
       // Restore playback mode first
       await tagVM.restorePlaybackMode();
@@ -161,8 +170,11 @@ class HomePageState extends ConsumerState<HomePage> {
   void _setupAutoAdvance() {
     final playerVM = ref.read(playerViewModelProvider.notifier);
     final tagVM = ref.read(tagViewModelProvider.notifier);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
 
     playerVM.onPlaybackCompleted = () {
+      // Guests never auto-advance locally — the host controls playback
+      if (roomVM.isGuest) return;
       _handlePlaybackCompleted(playerVM, tagVM);
     };
   }
@@ -670,6 +682,11 @@ class HomePageState extends ConsumerState<HomePage> {
       lyricsMode: settingsNotifier.lyricsMode,
       displayMode: settingsNotifier.displayMode,
       enableProgress: settingsNotifier.enableLyricsProgress,
+      countdownDotSize: settingsNotifier.countdownDotSize,
+      countdownThreshold: settingsNotifier.countdownThreshold,
+      countdownDisplaySeconds: settingsNotifier.countdownDisplaySeconds,
+      nextLyricPreviewThreshold: settingsNotifier.nextLyricPreviewThreshold,
+      lyricFadeDelay: settingsNotifier.lyricFadeDelay,
       isFullscreen: _isFullscreen,
       onToggleFullscreen: toggleFullscreen,
     );
@@ -687,21 +704,7 @@ class HomePageState extends ConsumerState<HomePage> {
   }
 
   Widget _buildPlaylistSection(BuildContext context) {
-    final playerVM = ref.read(playerViewModelProvider.notifier);
-    final tagVM = ref.read(tagViewModelProvider.notifier);
-    final settingsVM = ref.watch(settingsViewModelProvider);
-    final roomVM = ref.read(roomViewModelProvider.notifier);
-    final isGuest = roomVM.isGuest;
-
-    return QueueView(
-      key: _queueViewKey,
-      tagViewModel: tagVM,
-      playerViewModel: playerVM,
-      settingsViewModel: settingsVM,
-      isGuest: isGuest,
-      onGuestRemove: isGuest ? _handleGuestRemove : null,
-      onGuestReorder: isGuest ? _handleGuestReorder : null,
-    );
+    return QueueView(key: _queueViewKey);
   }
 
   void _handleGuestRemove(String songUnitId, String? groupId) {
@@ -787,7 +790,7 @@ class HomePageState extends ConsumerState<HomePage> {
   }
 
   Widget _buildBottomControlPanel(BuildContext context) {
-    final isGuest = ref.read(roomViewModelProvider.notifier).isGuest;
+    final isGuest = ref.watch(roomProvider) is RemoteRoom;
     final panel = Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,

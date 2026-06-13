@@ -128,6 +128,10 @@ class PlayerEngine {
   /// The target logical position during audio source transition
   Duration? _transitionTargetPosition;
 
+  /// Separate throttle for notification updates (independent of position updates).
+  DateTime _lastNotificationUpdate = DateTime(2000);
+  static const _notificationThrottle = Duration(milliseconds: 1000);
+
   /// Stream of playback state updates
   Stream<PlaybackState> get stateStream => _stateController.stream;
 
@@ -143,7 +147,7 @@ class PlayerEngine {
   /// Determine if the active audio source is the video's linked audio.
   /// If so, unmute video player and suppress the separate audio player.
   /// Otherwise, mute video player and play audio normally.
-  void _updateVideoMuteState() {
+  Future<void> _updateVideoMuteState() async {
     final activeAudio = _currentState.activeAudioSource;
     final activeDisplay = _currentState.activeDisplaySource;
 
@@ -153,13 +157,19 @@ class PlayerEngine {
         activeAudio.linkedVideoSourceId != null &&
         activeAudio.linkedVideoSourceId == activeDisplay.id) {
       // Video's own audio is selected — unmute video, suppress audio player
-      _videoPlayer.setVolume(1);
-      _audioPlayer.setVolume(0);
+      await _videoPlayer.setVolume(1);
+      await _audioPlayer.setVolume(0);
       _isVideoAudioActive = true;
+    } else if (activeAudio == null &&
+        activeDisplay is DisplaySource &&
+        activeDisplay.displayType == DisplayType.video) {
+      // No separate audio source — video handles its own audio
+      await _videoPlayer.setVolume(1);
+      _isVideoAudioActive = false;
     } else {
       // Different audio source — mute video, play audio normally
-      _videoPlayer.setVolume(0);
-      _audioPlayer.setVolume(1);
+      await _videoPlayer.setVolume(0);
+      await _audioPlayer.setVolume(1);
       _isVideoAudioActive = false;
     }
   }
@@ -170,6 +180,11 @@ class PlayerEngine {
   }
 
   void _onAudioStateChanged(MediaPlayerState state) {
+    // When the video player handles audio (linked track), the video player's
+    // state stream drives position/status/duration. Skip audio updates to
+    // prevent the stopped audio player from overwriting the video's playing state.
+    if (_isVideoAudioActive && state.status != PlaybackStatus.error) return;
+
     // Audio source is authoritative for position
     // Only update duration if the audio player has a valid duration
     // (not the default fallback), otherwise keep the resolved duration
@@ -212,23 +227,56 @@ class PlayerEngine {
   }
 
   void _onVideoStateChanged(MediaPlayerState state) {
-    // Video state tracking for display purposes.
-    // Sync-seeking of video to audio is handled explicitly in
-    // seekTo(), play(), and _reloadDisplaySource() — not here,
-    // because continuous seeking on every state change causes lag.
+    // When video is the sole audio source (linked audio track), the video
+    // player's state is authoritative for position, playing status, duration,
+    // completion, and errors — because the audio player is muted and idle.
+    if (_isVideoAudioActive) {
+      final now = DateTime.now();
+
+      final newDuration =
+          (state.duration != Duration.zero &&
+              state.duration != const Duration(minutes: 3))
+          ? state.duration
+          : _currentState.duration;
+
+      // Throttle notification updates to avoid per-frame platform calls.
+      final shouldNotify =
+          now.difference(_lastNotificationUpdate) >= _notificationThrottle;
+      if (shouldNotify) _lastNotificationUpdate = now;
+
+      _updateState(
+        _currentState.copyWith(
+          position: state.position,
+          duration: newDuration,
+          isPlaying: state.status == PlaybackStatus.playing,
+          status: state.status,
+          errorMessage: state.errorMessage,
+        ),
+        skipNotificationUpdate: !shouldNotify,
+      );
+      return;
+    }
+
+    // When audio and video are separate, the audio player is authoritative.
+    // Video state is only used for display rendering — continuous seeking
+    // on every state change would cause lag, so sync-seeking is handled
+    // explicitly in seekTo(), play(), and _reloadDisplaySource().
   }
 
   void _updateState(
     PlaybackState newState, {
-    bool forceNotificationUpdate = false,
+    bool skipNotificationUpdate = false,
   }) {
     _currentState = newState;
-    _stateController.add(newState);
+    if (!_stateController.isClosed) {
+      _stateController.add(newState);
+    }
 
-    // Always update notification on state changes (removed throttling for background updates)
-    // The notification service itself can handle throttling if needed
-    _updateNotification().catchError((error) {
-      // Silently catch notification errors to not affect playback
+    // Skip notification on high-frequency position updates from video
+    // to avoid per-frame platform calls. Other callers always notify.
+    if (skipNotificationUpdate) return;
+
+    _updateNotification().catchError((Object error) {
       debugPrint('PlayerEngine: Notification update error: $error');
     });
   }
@@ -408,7 +456,7 @@ class PlayerEngine {
     // Determine mute state BEFORE starting playback to avoid any audio burst.
     // When the active audio is the video's linked track, we let the video
     // handle audio and suppress the separate audio player entirely.
-    _updateVideoMuteState();
+    await _updateVideoMuteState();
 
     // Play audio source — but only if it's not the video's linked track
     // (in that case the video player handles audio)
@@ -477,7 +525,7 @@ class PlayerEngine {
 
     final duration = _resolveDuration(unit.sources, audioSource);
 
-    _updateVideoMuteState();
+    await _updateVideoMuteState();
 
     // Calculate seek positions for each player
     Duration? audioSeek;
@@ -667,7 +715,7 @@ class PlayerEngine {
     await _videoPlayer.pause();
     _updateState(
       _currentState.copyWith(isPlaying: false, status: PlaybackStatus.paused),
-      forceNotificationUpdate: true,
+      skipNotificationUpdate: false,
     );
   }
 
@@ -677,7 +725,7 @@ class PlayerEngine {
     await _videoPlayer.resume();
     _updateState(
       _currentState.copyWith(isPlaying: true, status: PlaybackStatus.playing),
-      forceNotificationUpdate: true,
+      skipNotificationUpdate: false,
     );
   }
 
@@ -691,16 +739,22 @@ class PlayerEngine {
         position: Duration.zero,
         status: PlaybackStatus.stopped,
       ),
-      forceNotificationUpdate: true,
+      skipNotificationUpdate: false,
     );
   }
 
   /// Seek to a specific position (logical timeline position)
   /// Applies offset for video/display sources and audio sources
   Future<void> seekTo(Duration position) async {
+    // Clamp position to valid range
+    final duration = _currentState.duration;
+    final clampedPosition = position < Duration.zero
+        ? Duration.zero
+        : (position > duration ? duration : position);
+
     // Convert logical position to audio file position
     // File position = logical position - offset
-    final audioFilePosition = position - _currentAudioOffset;
+    final audioFilePosition = clampedPosition - _currentAudioOffset;
     if (audioFilePosition >= Duration.zero) {
       await _audioPlayer.seekTo(audioFilePosition);
     } else {
@@ -713,7 +767,7 @@ class PlayerEngine {
       final videoOffset = displaySource.offset;
       // Video position = audio position - offset
       // e.g., if offset = -7000ms and audio is at 5000ms, video should be at 5000 - (-7000) = 12000ms
-      final videoPosition = position - videoOffset;
+      final videoPosition = clampedPosition - videoOffset;
       if (videoPosition >= Duration.zero) {
         await _videoPlayer.seekTo(videoPosition);
       } else {
@@ -725,8 +779,8 @@ class PlayerEngine {
     }
 
     _updateState(
-      _currentState.copyWith(position: position),
-      forceNotificationUpdate: true,
+      _currentState.copyWith(position: clampedPosition),
+      skipNotificationUpdate: false,
     );
   }
 
@@ -772,7 +826,7 @@ class PlayerEngine {
         audioMode: AudioMode.accompaniment,
         position: currentLogicalPosition, // Preserve position during transition
       ),
-      forceNotificationUpdate: true,
+      skipNotificationUpdate: false,
     );
 
     // Set the current audio offset for position conversion
@@ -790,7 +844,7 @@ class PlayerEngine {
     }
 
     // Update video mute state (accompaniment is never linked to video)
-    _updateVideoMuteState();
+    await _updateVideoMuteState();
 
     // Resume if was playing
     if (wasPlaying) {
@@ -842,7 +896,7 @@ class PlayerEngine {
         audioMode: AudioMode.original,
         position: currentLogicalPosition, // Preserve position during transition
       ),
-      forceNotificationUpdate: true,
+      skipNotificationUpdate: false,
     );
 
     // Set audio offset from the selected source
@@ -858,7 +912,7 @@ class PlayerEngine {
     }
 
     // Update video mute state based on new active audio source
-    _updateVideoMuteState();
+    await _updateVideoMuteState();
 
     if (_isVideoAudioActive) {
       // The selected original audio is the video's linked track:
@@ -897,7 +951,7 @@ class PlayerEngine {
         audioMode: AudioMode.accompaniment,
         position: currentLogicalPosition, // Preserve position during transition
       ),
-      forceNotificationUpdate: true,
+      skipNotificationUpdate: false,
     );
 
     // Pause instead of stop for smoother transition
@@ -953,11 +1007,11 @@ class PlayerEngine {
         audioMode: AudioMode.original,
         position: currentLogicalPosition, // Preserve position during transition
       ),
-      forceNotificationUpdate: true,
+      skipNotificationUpdate: false,
     );
 
     // Update video mute state based on new active audio source
-    _updateVideoMuteState();
+    await _updateVideoMuteState();
 
     if (_isVideoAudioActive) {
       // Switching TO the video's linked audio track:
@@ -1054,11 +1108,11 @@ class PlayerEngine {
         activeDisplaySource: source,
         position: audioPosition,
       ),
-      forceNotificationUpdate: true,
+      skipNotificationUpdate: false,
     );
 
     // Update video mute state based on new display source
-    _updateVideoMuteState();
+    await _updateVideoMuteState();
   }
 
   /// Select display source based on priority and user preference

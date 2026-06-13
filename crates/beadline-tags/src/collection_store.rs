@@ -25,10 +25,15 @@ pub fn set_collections_dir(dir: PathBuf) -> Result<(), PathBuf> {
 }
 
 fn collections_dir() -> &'static Path {
+    // When no directory is configured (e.g. during tests), use the system temp
+    // directory to avoid leaking files into the source tree.
     COLLECTIONS_DIR
         .get()
         .map(|p| p.as_path())
-        .unwrap_or(Path::new("."))
+        .unwrap_or_else(|| {
+            static FALLBACK: OnceLock<PathBuf> = OnceLock::new();
+            FALLBACK.get_or_init(|| std::env::temp_dir().join("beadline_collections"))
+        })
 }
 
 // ---------------------------------------------------------------------------
@@ -109,6 +114,16 @@ impl CollectionFile {
 // Public API
 // ---------------------------------------------------------------------------
 
+/// A scanned collection entry with all fields needed by the caller.
+#[derive(Debug, Clone)]
+pub struct CollectionScanEntry {
+    pub id: String,
+    pub name: String,
+    pub collection_type: String,
+    pub is_group: bool,
+    pub metadata: CollectionMetadata,
+}
+
 fn collection_path(id: &str) -> PathBuf {
     collections_dir().join(format!("{id}.json"))
 }
@@ -138,18 +153,21 @@ pub fn write_collection(
 }
 
 /// Read a collection from its JSON file.
-pub fn read_collection(id: &str) -> io::Result<Option<(String, String, bool, CollectionMetadata)>> {
+pub fn read_collection(id: &str) -> io::Result<Option<CollectionScanEntry>> {
     let path = collection_path(id);
     if !path.exists() {
         return Ok(None);
     }
     let json = fs::read_to_string(&path)?;
     let cf: CollectionFile = serde_json::from_str(&json)?;
-    let name = cf.name.clone();
-    let ct = cf.collection_type.clone();
-    let is_group = cf.is_group;
     let metadata = cf.to_metadata();
-    Ok(Some((name, ct, is_group, metadata)))
+    Ok(Some(CollectionScanEntry {
+        id: cf.id,
+        name: cf.name,
+        collection_type: cf.collection_type,
+        is_group: cf.is_group,
+        metadata,
+    }))
 }
 
 /// Delete a collection's JSON file.
@@ -162,9 +180,7 @@ pub fn delete_collection_file(id: &str) -> io::Result<()> {
 }
 
 /// Scan the collections directory and return all parsed collections.
-pub fn scan_all_collections() -> io::Result<
-    Vec<(String, String, String, bool, CollectionMetadata)>,
-> {
+pub fn scan_all_collections() -> io::Result<Vec<CollectionScanEntry>> {
     ensure_dir()?;
     let mut result = Vec::new();
     for entry in fs::read_dir(collections_dir())? {
@@ -173,12 +189,14 @@ pub fn scan_all_collections() -> io::Result<
         if path.extension().map_or(false, |e| e == "json") {
             if let Ok(json) = fs::read_to_string(&path) {
                 if let Ok(cf) = serde_json::from_str::<CollectionFile>(&json) {
-                    let id = cf.id.clone();
-                    let name = cf.name.clone();
-                    let ct = cf.collection_type.clone();
-                    let is_group = cf.is_group;
                     let metadata = cf.to_metadata();
-                    result.push((id, name, ct, is_group, metadata));
+                    result.push(CollectionScanEntry {
+                        id: cf.id,
+                        name: cf.name,
+                        collection_type: cf.collection_type,
+                        is_group: cf.is_group,
+                        metadata,
+                    });
                 }
             }
         }

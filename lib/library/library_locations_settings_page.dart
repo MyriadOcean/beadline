@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
@@ -118,7 +119,7 @@ class _LibraryLocationsSettingsPageState
     } on LibraryLocationException catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(e.message),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -178,9 +179,9 @@ class _LibraryLocationsSettingsPageState
       final beadlineUrl = BeadlineUrl.parse(result['url']!);
       await widget.libraryLocationManager.addRemoteLocation(beadlineUrl, name);
       await _loadLocations();
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Added: $name')));
+      if (mounted) safeSnackBar(context, SnackBar(content: Text('Added: $name')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed: $e')));
+      if (mounted) safeSnackBar(context, SnackBar(content: Text('Failed: $e')));
     }
   }
 
@@ -205,7 +206,7 @@ class _LibraryLocationsSettingsPageState
       });
 
       if (mounted && imported.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(
               context.t.libraryLocations.discoveredImported.replaceAll('{count}', imported.length.toString()),
@@ -273,7 +274,7 @@ class _LibraryLocationsSettingsPageState
       await _loadLocations();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(
               success
@@ -288,7 +289,7 @@ class _LibraryLocationsSettingsPageState
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text('${context.t.libraryLocations.migrationError}: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -404,7 +405,7 @@ class _LibraryLocationsSettingsPageState
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text('${context.t.libraryLocations.failedToRemove}: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -423,14 +424,14 @@ class _LibraryLocationsSettingsPageState
       await widget.libraryLocationManager.setDefaultLocation(location.id);
       await _loadLocations();
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(content: Text('"${location.name}" ${context.t.libraryLocations.isNowDefault}')),
         );
       }
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text('${context.t.libraryLocations.failedToSetDefault}: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -478,7 +479,7 @@ class _LibraryLocationsSettingsPageState
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text('Failed to rename: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,

@@ -378,27 +378,27 @@ pub async fn sync_collections_from_files(conn: &DatabaseConnection) -> Result<()
     let collections = crate::collection_store::scan_all_collections()
         .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
 
-    for (id, name, _coll_type, is_group, metadata) in collections {
-        let existing = tag::Entity::find_by_id(&id)
+    for entry in collections {
+        let existing = tag::Entity::find_by_id(&entry.id)
             .one(conn)
             .await
             .map_err(|e| DbError::QueryFailed(e.to_string()))?;
 
         if existing.is_none() {
-            let json = serde_json::to_string(&metadata)
+            let json = serde_json::to_string(&entry.metadata)
                 .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
 
             let model = tag::ActiveModel {
-                id: Set(id),
+                id: Set(entry.id),
                 key: Set(Some("playlist".to_owned())),
-                name: Set(name),
+                name: Set(entry.name),
                 tag_type: Set(tag_type_to_str(&crate::model::tag::TagType::Automatic).to_owned()),
                 parent_id: Set(None),
                 include_children: Set(true),
-                is_locked: Set(metadata.is_locked),
-                display_order: Set(metadata.display_order),
+                is_locked: Set(entry.metadata.is_locked),
+                display_order: Set(entry.metadata.display_order),
                 playlist_metadata_json: Set(Some(json)),
-                is_group: Set(is_group),
+                is_group: Set(entry.is_group),
                 collection_id: Set(None),
             };
             tag::Entity::insert(model)

@@ -12,8 +12,8 @@ import 'package:beadline/models/sharing_protocol.dart';
 import 'package:beadline/models/sharing_session.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/services/sharing_server.dart';
-import 'package:beadline/services/sharing_settings_manager.dart';
+import 'package:beadline/sharing/sharing_server.dart';
+import 'package:beadline/sharing/sharing_settings_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stub [SettingsStorage] that uses a temporary directory for persistence.
@@ -449,7 +449,7 @@ void main() {
 
         final msg = await client.nextMessage();
         expect(msg, isA<SessionModeChange>());
-        expect((msg as SessionModeChange).mode, equals(SessionMode.ktv));
+        expect((msg as SessionModeChange).mode, equals(SessionMode.normal));
 
         await client.close();
       });

@@ -16,17 +16,19 @@ import 'package:beadline/data/playback_state_storage.dart';
 import 'package:beadline/models/library_location.dart';
 import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
-import 'package:beadline/models/playlist_metadata.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/repositories/library_repository.dart';
-import 'package:beadline/repositories/settings_repository.dart';
-import 'package:beadline/repositories/tag_repository.dart';
-import 'package:beadline/services/entry_point_file_service.dart';
-import 'package:beadline/services/path_resolver.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/library/library_repository.dart';
+import 'package:beadline/settings/settings_repository.dart';
+import 'package:beadline/tags/tag_repository.dart';
+import 'package:beadline/library/entry_point_file_service.dart';
+import 'package:beadline/library/path_resolver.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:beadline/models/playlist_metadata.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:uuid/uuid.dart';
 
 // ============================================================================
@@ -362,7 +364,7 @@ class MockTagRepository implements TagRepository {
   @override
   Future<void> addItemToCollection(
     String collectionId,
-    PlaylistItem item,
+    TagItem item,
   ) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
@@ -379,7 +381,7 @@ class MockTagRepository implements TagRepository {
 
   @override
   @Deprecated('Use addItemToCollection instead')
-  Future<void> addItemToPlaylist(String playlistId, PlaylistItem item) async =>
+  Future<void> addItemToPlaylist(String playlistId, TagItem item) async =>
       addItemToCollection(playlistId, item);
 
   @override
@@ -414,7 +416,7 @@ class MockTagRepository implements TagRepository {
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
     final itemMap = {for (final item in metadata.items) item.id: item};
-    final reordered = <PlaylistItem>[];
+    final reordered = <TagItem>[];
     for (var i = 0; i < itemIds.length; i++) {
       final item = itemMap[itemIds[i]];
       if (item != null) reordered.add(item.copyWith(order: i));
@@ -431,7 +433,7 @@ class MockTagRepository implements TagRepository {
 
   @override
   @Deprecated('Use reorderCollectionItems instead')
-  Future<void> reorderPlaylistItems(
+  Future<void> reorderTagItems(
     String playlistId,
     List<String> itemIds,
   ) async => reorderCollectionItems(playlistId, itemIds);
@@ -466,7 +468,7 @@ class MockTagRepository implements TagRepository {
       setCollectionLock(playlistId, isLocked);
 
   @override
-  Future<void> addToCollection(String collectionId, PlaylistItem item) async =>
+  Future<void> addToCollection(String collectionId, TagItem item) async =>
       addItemToCollection(collectionId, item);
 
   @override
@@ -482,7 +484,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
-    final items = List<PlaylistItem>.from(metadata.items);
+    final items = List<TagItem>.from(metadata.items);
     final item = items.removeAt(oldIndex);
     items.insert(newIndex, item);
     for (var i = 0; i < items.length; i++) {
@@ -553,7 +555,7 @@ class MockTagRepository implements TagRepository {
   }
 
   @override
-  Future<List<PlaylistItem>> getCollectionItems(String collectionId) async {
+  Future<List<TagItem>> getCollectionItems(String collectionId) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) return [];
     return tag.playlistMetadata?.items ?? [];
@@ -561,7 +563,7 @@ class MockTagRepository implements TagRepository {
 
   @override
   @Deprecated('Use getCollectionItems instead')
-  Future<List<PlaylistItem>> getPlaylistItems(String playlistId) async =>
+  Future<List<TagItem>> getTagItems(String playlistId) async =>
       getCollectionItems(playlistId);
 
   @override
@@ -605,7 +607,7 @@ class MockTagRepository implements TagRepository {
     if (metadata == null) return [];
     final result = <String>[];
     for (final item in metadata.items) {
-      if (item.type == PlaylistItemType.songUnit) {
+      if (item.type == TagItemType.songUnit) {
         result.add(item.targetId);
       } else {
         result.addAll(
@@ -643,7 +645,7 @@ class MockTagRepository implements TagRepository {
     final metadata = tag.playlistMetadata;
     if (metadata == null) return false;
     for (final item in metadata.items) {
-      if (item.type == PlaylistItemType.collectionReference) {
+      if (item.type == TagItemType.collectionReference) {
         if (item.targetId == searchForId) return true;
         if (await _checkCircular(item.targetId, searchForId, visited)) {
           return true;
@@ -752,7 +754,7 @@ void main() {
   late MockTagRepository tagRepo;
   late MockSettingsRepository settingsRepo;
   late MockPlaybackStateStorage playbackStorage;
-  late TagViewModel viewModel;
+  late TagNotifier viewModel;
 
   setUp(() async {
     songUnitStorage = InMemorySongUnitStorage();
@@ -771,7 +773,7 @@ void main() {
     );
     tagStorage.add(defaultQueue);
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -793,7 +795,7 @@ void main() {
   // ==========================================================================
   // Workflow 1: Create playlist, add songs, add to queue
   // ==========================================================================
-  group('Workflow: Create playlist → add songs → add to queue', () {
+  group('Workflow: Create playlist →add songs →add to queue', () {
     test('Full playlist-to-queue workflow preserves songs and order', () async {
       // Step 1: Create songs in the library
       final songs = <SongUnit>[];
@@ -813,9 +815,9 @@ void main() {
       for (var i = 0; i < songs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: songs[i].id,
             order: i,
           ),
@@ -823,10 +825,10 @@ void main() {
       }
 
       // Verify playlist has all songs
-      final playlistItems = await tagRepo.getCollectionItems(playlist.id);
-      expect(playlistItems.length, equals(5));
+      final TagItems = await tagRepo.getCollectionItems(playlist.id);
+      expect(TagItems.length, equals(5));
       for (var i = 0; i < songs.length; i++) {
-        expect(playlistItems[i].targetId, equals(songs[i].id));
+        expect(TagItems[i].targetId, equals(songs[i].id));
       }
 
       // Step 4: Add playlist to queue
@@ -852,7 +854,7 @@ void main() {
       expect(
         queueItems.any(
           (item) =>
-              item.type == PlaylistItemType.collectionReference &&
+              item.type == TagItemType.collectionReference &&
               item.targetId == group.id,
         ),
         isTrue,
@@ -882,18 +884,18 @@ void main() {
         for (var i = 0; i < songsA.length; i++) {
           await tagRepo.addItemToCollection(
             playlistA.id,
-            PlaylistItem(
+            TagItem(
               id: _uuid.v4(),
-              type: PlaylistItemType.songUnit,
+              type: TagItemType.songUnit,
               targetId: songsA[i].id,
               order: i,
             ),
           );
           await tagRepo.addItemToCollection(
             playlistB.id,
-            PlaylistItem(
+            TagItem(
               id: _uuid.v4(),
-              type: PlaylistItemType.songUnit,
+              type: TagItemType.songUnit,
               targetId: songsB[i].id,
               order: i,
             ),
@@ -925,7 +927,7 @@ void main() {
   // ==========================================================================
   // Workflow 2: Create groups within playlist, lock them
   // ==========================================================================
-  group('Workflow: Create groups within playlist → lock them', () {
+  group('Workflow: Create groups within playlist →lock them', () {
     test('Groups within playlist maintain structure and lock state', () async {
       // Create songs
       final songs = <SongUnit>[];
@@ -992,7 +994,7 @@ void main() {
   // ==========================================================================
   // Workflow 3: Add locked playlist to queue, verify lock inheritance
   // ==========================================================================
-  group('Workflow: Locked playlist → queue → verify lock inheritance', () {
+  group('Workflow: Locked playlist →queue →verify lock inheritance', () {
     test(
       'Locked playlist creates locked group in queue with all songs',
       () async {
@@ -1009,9 +1011,9 @@ void main() {
         for (var i = 0; i < songs.length; i++) {
           await tagRepo.addItemToCollection(
             playlist.id,
-            PlaylistItem(
+            TagItem(
               id: _uuid.v4(),
-              type: PlaylistItemType.songUnit,
+              type: TagItemType.songUnit,
               targetId: songs[i].id,
               order: i,
             ),
@@ -1062,9 +1064,9 @@ void main() {
         final playlist = await tagRepo.createCollection('Unlocked PL');
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: song.id,
             order: 0,
           ),
@@ -1089,7 +1091,7 @@ void main() {
   // ==========================================================================
   // Workflow 4: Shuffle queue, verify locked groups stay together
   // ==========================================================================
-  group('Workflow: Shuffle queue → locked groups stay contiguous', () {
+  group('Workflow: Shuffle queue →locked groups stay contiguous', () {
     test('Shuffle keeps locked group songs contiguous and in order', () async {
       // Create songs for a locked group
       final lockedSongs = <SongUnit>[];
@@ -1112,9 +1114,9 @@ void main() {
       for (var i = 0; i < lockedSongs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: lockedSongs[i].id,
             order: i,
           ),
@@ -1150,9 +1152,9 @@ void main() {
         // Resolve all song IDs in queue order (including from group references)
         final resolvedIds = <String>[];
         for (final item in queueItems) {
-          if (item.type == PlaylistItemType.songUnit) {
+          if (item.type == TagItemType.songUnit) {
             resolvedIds.add(item.targetId);
-          } else if (item.type == PlaylistItemType.collectionReference) {
+          } else if (item.type == TagItemType.collectionReference) {
             // Resolve the group's songs
             final refTag = await tagRepo.getTag(item.targetId);
             if (refTag != null && refTag.isCollection) {
@@ -1207,9 +1209,9 @@ void main() {
       final playlist = await tagRepo.createCollection('Lock Test');
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: song1.id,
           order: 0,
         ),
@@ -1238,7 +1240,7 @@ void main() {
   // ==========================================================================
   // Workflow 5: Switch queues, verify state preservation
   // ==========================================================================
-  group('Workflow: Switch queues → verify state preservation', () {
+  group('Workflow: Switch queues →verify state preservation', () {
     test(
       'Creating and switching between multiple queues preserves state',
       () async {
@@ -1274,9 +1276,9 @@ void main() {
         for (var i = 0; i < songsQ2.length; i++) {
           await tagRepo.addItemToCollection(
             queue2.id,
-            PlaylistItem(
+            TagItem(
               id: _uuid.v4(),
-              type: PlaylistItemType.songUnit,
+              type: TagItemType.songUnit,
               targetId: songsQ2[i].id,
               order: i,
             ),
@@ -1337,7 +1339,7 @@ void main() {
   // ==========================================================================
   group('Workflow: Complex end-to-end scenario', () {
     test(
-      'Full workflow: playlists with groups → queue → lock → shuffle → verify',
+      'Full workflow: playlists with groups →queue →lock →shuffle →verify',
       () async {
         // Step 1: Create a library of songs
         final allSongs = <SongUnit>[];
@@ -1407,9 +1409,9 @@ void main() {
           final items = await tagRepo.getCollectionItems(collectionId);
           var total = 0;
           for (final item in items) {
-            if (item.type == PlaylistItemType.songUnit) {
+            if (item.type == TagItemType.songUnit) {
               total++;
-            } else if (item.type == PlaylistItemType.collectionReference) {
+            } else if (item.type == TagItemType.collectionReference) {
               total += await countAllSongs(item.targetId);
             }
           }

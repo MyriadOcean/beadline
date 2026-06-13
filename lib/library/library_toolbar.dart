@@ -224,9 +224,7 @@ class LibraryToolbar extends ConsumerWidget implements PreferredSizeWidget {
   }
 
   void _showLibraryLocationFilterDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(context.t.library.filterByLocation),
         content: SizedBox(
           width: 300,

@@ -63,7 +63,8 @@ class SharingDiscoveryService {
   bool _isAdvertising = false;
   bool _isDiscovering = false;
 
-  RawDatagramSocket? _advertiseSocket;
+  /// One socket per real network interface (for reliable per-subnet broadcast).
+  final List<RawDatagramSocket> _advertiseSockets = [];
   RawDatagramSocket? _discoverySocket;
   Timer? _advertiseTimer;
   Timer? _cleanupTimer;
@@ -77,11 +78,32 @@ class SharingDiscoveryService {
   /// Whether discovery is active.
   bool get isDiscovering => _isDiscovering;
 
+  /// Returns true if the interface name looks like a virtual/hypervisor adapter.
+  static bool _isVirtualInterface(String name) {
+    final n = name.toLowerCase();
+    return n.contains('vmware') ||
+        n.contains('vmnet') ||
+        n.contains('hyperv') ||
+        n.contains('vethernet') ||
+        n.contains('docker') ||
+        n.contains('wsl') ||
+        n.contains('virtual') ||
+        n.contains('vpn') ||
+        n.contains('tunnel') ||
+        n.contains('hamachi') ||
+        n.contains('loopback');
+  }
+
   // ---------------------------------------------------------------------------
   // Advertising
   // ---------------------------------------------------------------------------
 
   /// Start advertising this device as a sharing server via UDP broadcast.
+  ///
+  /// Binds one socket per real network interface so that the broadcast goes
+  /// out on every subnet.  Windows often routes `255.255.255.255` through
+  /// only the "primary" interface (e.g. Hyper-V), so per-interface sends
+  /// are required for reliable LAN discovery.
   Future<void> advertise({
     required int port,
     required String deviceName,
@@ -91,11 +113,32 @@ class SharingDiscoveryService {
     _advertiseDeviceName = deviceName;
 
     try {
-      _advertiseSocket = await RawDatagramSocket.bind(
-        InternetAddress.anyIPv4,
-        0,
+      // Enumerate real network interfaces and bind one socket per interface.
+      final interfaces = await NetworkInterface.list(
+        type: InternetAddressType.IPv4,
       );
-      _advertiseSocket!.broadcastEnabled = true;
+      for (final iface in interfaces) {
+        if (_isVirtualInterface(iface.name)) continue;
+        for (final addr in iface.addresses) {
+          if (addr.isLoopback) continue;
+          try {
+            final sock = await RawDatagramSocket.bind(addr.address, 0);
+            sock.broadcastEnabled = true;
+            _advertiseSockets.add(sock);
+          } catch (_) {}
+        }
+      }
+
+      // Fallback: if no per-interface socket could be bound, use anyIPv4.
+      if (_advertiseSockets.isEmpty) {
+        final sock = await RawDatagramSocket.bind(
+          InternetAddress.anyIPv4,
+          0,
+        );
+        sock.broadcastEnabled = true;
+        _advertiseSockets.add(sock);
+      }
+
       _isAdvertising = true;
       // Send immediate advertisement, then periodically.
       _sendAdvertisement();
@@ -104,29 +147,43 @@ class SharingDiscoveryService {
       });
     } catch (e) {
       debugPrint('SharingDiscovery: Failed to start advertising: $e');
-      _advertiseSocket?.close();
-      _advertiseSocket = null;
+      for (final s in _advertiseSockets) {
+        s.close();
+      }
+      _advertiseSockets.clear();
     }
   }
 
+  List<int> _buildMessage() => utf8.encode(jsonEncode({
+        'type': 'beadline_advertise',
+        'deviceName': _advertiseDeviceName,
+        'port': _advertisePort,
+      }));
+
   void _sendAdvertisement() {
-    if (_advertiseSocket == null || !_isAdvertising) return;
+    if (_advertiseSockets.isEmpty || !_isAdvertising) return;
 
-    final message = utf8.encode(jsonEncode({
-      'type': 'beadline_advertise',
-      'deviceName': _advertiseDeviceName,
-      'port': _advertisePort,
-    }));
+    final message = _buildMessage();
 
-    // Send to limited broadcast — works on most LANs.
-    try {
-      _advertiseSocket!.send(
-        message,
-        InternetAddress('255.255.255.255'),
-        _discoveryPort,
-      );
-    } catch (e) {
-      debugPrint('SharingDiscovery: Broadcast send failed: $e');
+    for (final sock in _advertiseSockets) {
+      // Limited broadcast (255.255.255.255)
+      try {
+        sock.send(message, InternetAddress('255.255.255.255'), _discoveryPort);
+      } catch (_) {}
+
+      // Subnet directed broadcast (e.g. 192.168.31.255)
+      // More reliable on Windows where limited broadcast may be filtered.
+      try {
+        final boundAddr = sock.address.address;
+        final parts = boundAddr.split('.');
+        if (parts.length == 4) {
+          parts[3] = '255';
+          final broadcastIp = parts.join('.');
+          if (broadcastIp != boundAddr) {
+            sock.send(message, InternetAddress(broadcastIp), _discoveryPort);
+          }
+        }
+      } catch (_) {}
     }
   }
 
@@ -135,8 +192,10 @@ class SharingDiscoveryService {
     _isAdvertising = false;
     _advertiseTimer?.cancel();
     _advertiseTimer = null;
-    _advertiseSocket?.close();
-    _advertiseSocket = null;
+    for (final s in _advertiseSockets) {
+      s.close();
+    }
+    _advertiseSockets.clear();
   }
 
   // ---------------------------------------------------------------------------
@@ -151,7 +210,6 @@ class SharingDiscoveryService {
       _discoverySocket = await RawDatagramSocket.bind(
         InternetAddress.anyIPv4,
         _discoveryPort,
-        reuseAddress: true,
       );
       _discoverySocket!.broadcastEnabled = true;
       _isDiscovering = true;

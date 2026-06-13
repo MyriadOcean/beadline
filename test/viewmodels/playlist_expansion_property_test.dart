@@ -12,7 +12,8 @@ import 'dart:math';
 
 import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -41,7 +42,7 @@ class PlaylistExpansionTestContext {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -55,7 +56,7 @@ class PlaylistExpansionTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   static const Uuid _uuid = Uuid();
   static final Random _random = Random();
@@ -82,9 +83,9 @@ class PlaylistExpansionTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songs[i].id,
           order: i,
         ),
@@ -113,9 +114,9 @@ class PlaylistExpansionTestContext {
     if (tag == null || tag.playlistMetadata == null) return [];
     final result = <String>[];
     for (final item in tag.playlistMetadata!.items) {
-      if (item.type == PlaylistItemType.songUnit) {
+      if (item.type == TagItemType.songUnit) {
         result.add(item.targetId);
-      } else if (item.type == PlaylistItemType.collectionReference) {
+      } else if (item.type == TagItemType.collectionReference) {
         result.addAll(await getSongUnitIds(item.targetId));
       }
     }
@@ -333,9 +334,9 @@ void main() {
               for (var j = 0; j < directSongs.length; j++) {
                 await ctx.tagRepo.addItemToCollection(
                   collection.id,
-                  PlaylistItem(
+                  TagItem(
                     id: const Uuid().v4(),
-                    type: PlaylistItemType.songUnit,
+                    type: TagItemType.songUnit,
                     targetId: directSongs[j].id,
                     order: j,
                   ),
@@ -344,9 +345,9 @@ void main() {
               // Add reference to sub-collection
               await ctx.tagRepo.addItemToCollection(
                 collection.id,
-                PlaylistItem(
+                TagItem(
                   id: const Uuid().v4(),
-                  type: PlaylistItemType.collectionReference,
+                  type: TagItemType.collectionReference,
                   targetId: subCollection.id,
                   order: directSongs.length,
                 ),

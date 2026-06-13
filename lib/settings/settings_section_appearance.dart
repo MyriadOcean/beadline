@@ -101,9 +101,7 @@ class SettingsSectionAppearance extends ConsumerWidget {
     final notifier = ref.read(settingsViewModelProvider.notifier);
     final controller = TextEditingController(text: state.username);
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
         title: Text(context.t.settings.username),
         content: TextField(
           controller: controller,
@@ -134,9 +132,7 @@ class SettingsSectionAppearance extends ConsumerWidget {
   void _showThemeModeDialog(BuildContext context, WidgetRef ref) {
     final state = ref.watch(settingsViewModelProvider);
     final notifier = ref.read(settingsViewModelProvider.notifier);
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
         title: Text(context.t.settings.theme),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -181,9 +177,7 @@ class SettingsSectionAppearance extends ConsumerWidget {
       Colors.orange, Colors.amber, Colors.green, Colors.teal, Colors.cyan,
     ];
 
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
         title: Text(context.t.settings.accentColor),
         content: Wrap(
           spacing: 8,
@@ -244,9 +238,7 @@ class SettingsSectionAppearance extends ConsumerWidget {
   void _showLanguageDialog(BuildContext context, WidgetRef ref) {
     final state = ref.watch(settingsViewModelProvider);
     final notifier = ref.read(settingsViewModelProvider.notifier);
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
+    showDialog<bool?>(context: context, builder: (dialogContext) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final current = state.languageCode;
           final languages = [

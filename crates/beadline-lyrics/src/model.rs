@@ -2,6 +2,7 @@
 
 // ---- Top-level document ----
 
+#[derive(Debug)]
 pub struct LyricsDocument {
     pub metadata: LyricsMetadata,
     pub lines: Vec<LyricLine>,
@@ -10,6 +11,7 @@ pub struct LyricsDocument {
 
 // ---- Lyric line ----
 
+#[derive(Debug)]
 pub struct LyricLine {
     /// Channel IDs for this line. Empty = default channel.
     pub channels: Vec<String>,
@@ -19,6 +21,7 @@ pub struct LyricLine {
     pub words: Vec<LyricWord>,
 }
 
+#[derive(Debug)]
 pub struct LyricWord {
     pub text: String,
     pub rel_start: Duration,
@@ -29,6 +32,7 @@ pub struct LyricWord {
 
 // ---- Break event ----
 
+#[derive(Debug)]
 pub struct BreakEvent {
     pub start: Duration,
     pub end: Duration,
@@ -44,6 +48,7 @@ pub enum BreakType {
 
 // ---- Metadata ----
 
+#[derive(Debug)]
 pub struct LyricsMetadata {
     pub title: Option<String>,
     pub artist: Option<String>,
@@ -55,6 +60,7 @@ pub struct LyricsMetadata {
     pub channels: Vec<ChannelConfig>,
 }
 
+#[derive(Debug)]
 pub struct ChannelConfig {
     pub id: String,
     pub name: Option<String>,

@@ -19,6 +19,7 @@ import 'i18n/translations.g.dart';
 import 'library/file_system_watcher.dart';
 import 'library/library_location_setup_dialog.dart';
 import 'library/library_view_model.dart';
+import 'models/app_settings.dart';
 import 'player/desktop_window_manager.dart' as desktop;
 import 'player/player_view_model.dart';
 import 'player/thumbnail_cache.dart';
@@ -274,7 +275,7 @@ class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
     }
   }
 
-  Future<void> _runBgSync(dynamic ln, dynamic settings) async {
+  Future<void> _runBgSync(LibraryNotifier ln, AppSettings settings) async {
     try { await ln.loadAndSync(); if (settings.autoDiscoverAudioFiles) { await _runDiscovery(); await ln.cleanupTemporaryEntries(); } } catch (_) {}
   }
 

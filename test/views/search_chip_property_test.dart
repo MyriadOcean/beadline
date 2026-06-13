@@ -14,7 +14,7 @@ void main() {
   // Property 21: Adjacent chips have different colors
   // **Validates: Requirements 10.2**
   //
-  // For any list of chips with length ≥ 2, no two adjacent chips SHALL have
+  // For any list of chips with length ≥2, no two adjacent chips SHALL have
   // the same background color index from the cycling palette.
   // ---------------------------------------------------------------------------
   group('Property 21: Adjacent chips have different colors', () {
@@ -108,7 +108,7 @@ void main() {
   // Property 22: Chip deletion reduces condition count
   // **Validates: Requirements 10.4**
   //
-  // For any query with N ≥ 2 top-level conditions, removing one chip and
+  // For any query with N ≥2 top-level conditions, removing one chip and
   // re-serializing SHALL produce a query with N-1 top-level conditions.
   //
   // Since the actual chip deletion depends on FRB/Rust for parsing, we test
@@ -170,7 +170,7 @@ void main() {
       for (final query in andQueries) {
         final originalCount = countTopLevelConditions(query);
         expect(originalCount, greaterThanOrEqualTo(2),
-            reason: 'Query "$query" must have ≥ 2 conditions');
+            reason: 'Query "$query" must have ≥2 conditions');
 
         final chips = parseSimpleChips(query);
         expect(chips.length, equals(originalCount),
@@ -200,7 +200,7 @@ void main() {
       for (final query in orQueries) {
         final originalCount = countTopLevelConditions(query);
         expect(originalCount, greaterThanOrEqualTo(2),
-            reason: 'Query "$query" must have ≥ 2 conditions');
+            reason: 'Query "$query" must have ≥2 conditions');
 
         final chips = parseSimpleChips(query);
 
@@ -234,7 +234,7 @@ void main() {
           final newQuery = simulateDeleteChip(query, chip.start, chip.end);
           final newCount = countTopLevelConditions(newQuery);
           expect(newCount, equals(originalCount - 1),
-              reason: 'Deleting chip "${chip.text}" from "$query" → '
+              reason: 'Deleting chip "${chip.text}" from "$query" →'
                   '"$newQuery": expected ${originalCount - 1}, got $newCount');
         }
       }
@@ -265,7 +265,7 @@ void main() {
         final newCount = countTopLevelConditions(newQuery);
 
         expect(newCount, equals(originalCount - 1),
-            reason: 'Trial $trial: deleting "${chip.text}" from "$query" → '
+            reason: 'Trial $trial: deleting "${chip.text}" from "$query" →'
                 '"$newQuery": expected ${originalCount - 1}, got $newCount');
       }
     });
@@ -293,7 +293,7 @@ void main() {
         final newCount = countTopLevelConditions(newQuery);
 
         expect(newCount, equals(originalCount - 1),
-            reason: 'Trial $trial: deleting "${chip.text}" from "$query" → '
+            reason: 'Trial $trial: deleting "${chip.text}" from "$query" →'
                 '"$newQuery": expected ${originalCount - 1}, got $newCount');
       }
     });

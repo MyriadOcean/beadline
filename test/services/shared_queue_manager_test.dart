@@ -1,6 +1,6 @@
 import 'package:beadline/models/shared_queue_entry.dart';
 import 'package:beadline/models/sharing_protocol.dart';
-import 'package:beadline/services/shared_queue_manager.dart';
+import 'package:beadline/sharing/shared_queue_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -212,7 +212,7 @@ void main() {
     });
 
     // -----------------------------------------------------------------------
-    // applyRemoteChange — add
+    // applyRemoteChange —add
     // -----------------------------------------------------------------------
     group('applyRemoteChange - add', () {
       test('adds entries from remote change', () {
@@ -268,7 +268,7 @@ void main() {
     });
 
     // -----------------------------------------------------------------------
-    // applyRemoteChange — remove
+    // applyRemoteChange —remove
     // -----------------------------------------------------------------------
     group('applyRemoteChange - remove', () {
       test('removes entries by ID from remote change', () async {
@@ -312,7 +312,7 @@ void main() {
     });
 
     // -----------------------------------------------------------------------
-    // applyRemoteChange — reorder
+    // applyRemoteChange —reorder
     // -----------------------------------------------------------------------
     group('applyRemoteChange - reorder', () {
       test('reorders entries based on remote change', () async {

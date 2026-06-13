@@ -9,7 +9,7 @@ import 'dart:math';
 
 import 'package:beadline/data/settings_storage.dart';
 import 'package:beadline/models/app_settings.dart';
-import 'package:beadline/services/sharing_settings_manager.dart';
+import 'package:beadline/sharing/sharing_settings_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stub [SettingsStorage] that uses a temporary directory for persistence.
@@ -36,7 +36,7 @@ class _DeviceGenerators {
   static const _idChars =
       'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
 
-  /// Generate a random device ID string of length 1–20.
+  /// Generate a random device ID string of length 1—0.
   static String randomDeviceId() {
     final length = 1 + _random.nextInt(20);
     return String.fromCharCodes(
@@ -47,7 +47,7 @@ class _DeviceGenerators {
     );
   }
 
-  /// Generate a random device name string of length 1–15.
+  /// Generate a random device name string of length 1—5.
   static String randomDeviceName() {
     final length = 1 + _random.nextInt(15);
     return String.fromCharCodes(
@@ -198,7 +198,7 @@ void main() {
         for (var i = 0; i < iterations; i++) {
           final (manager, _) = await createManager();
 
-          // Generate 2–6 unique device IDs
+          // Generate 2— unique device IDs
           final deviceCount = 2 + Random().nextInt(5);
           final deviceIds =
               _DeviceGenerators.randomUniqueDeviceIds(deviceCount);
@@ -206,7 +206,7 @@ void main() {
           // Track which devices should be in the allowed list
           final expectedAllowed = <String>{};
 
-          // Perform 5–15 random add/revoke operations
+          // Perform 5—5 random add/revoke operations
           final opCount = 5 + Random().nextInt(11);
           for (var op = 0; op < opCount; op++) {
             final targetId = deviceIds[Random().nextInt(deviceIds.length)];
@@ -234,7 +234,7 @@ void main() {
               isAllowed,
               equals(shouldBeAllowed),
               reason:
-                  'Iteration $i: device "$deviceId" — '
+                  'Iteration $i: device "$deviceId" —'
                   'expected allowed=$shouldBeAllowed but got allowed=$isAllowed '
                   'after random add/revoke sequence',
             );

@@ -1,7 +1,8 @@
 
-part 'lyrics_mode.g.dart';
+import 'package:json_annotation/json_annotation.dart';
 
 /// Lyrics display mode
+@JsonEnum()
 enum LyricsMode {
   /// No lyrics displayed
   off,
@@ -26,5 +27,3 @@ enum LyricsMode {
     );
   }
 }
-
-const lyricsModeEnumMap = _$LyricsModeEnumMap;

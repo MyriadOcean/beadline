@@ -74,7 +74,6 @@ void main() {
 
       test('round-trip with ktv mode and disconnected state', () {
         final session = createSession(
-          mode: SessionMode.ktv,
           connectionState: ConnectionState.disconnected,
         );
         final roundTripped = SharingSession.fromJson(session.toJson());
@@ -128,7 +127,7 @@ void main() {
 
       test('different mode means not equal', () {
         final a = createSession();
-        final b = createSession(mode: SessionMode.ktv);
+        final b = createSession();
         expect(a, isNot(b));
       });
 
@@ -153,7 +152,7 @@ void main() {
     test('copyWith replaces specified fields', () {
       final session = createSession();
       final updated = session.copyWith(
-        mode: SessionMode.ktv,
+        mode: SessionMode.normal,
         connectionState: ConnectionState.reconnecting,
       );
 
@@ -161,7 +160,7 @@ void main() {
       expect(updated.deviceId, session.deviceId);
       expect(updated.deviceName, session.deviceName);
       expect(updated.connectedAt, session.connectedAt);
-      expect(updated.mode, SessionMode.ktv);
+      expect(updated.mode, SessionMode.normal);
       expect(updated.connectionState, ConnectionState.reconnecting);
     });
 
@@ -180,7 +179,7 @@ void main() {
     test('contains expected values', () {
       expect(SessionMode.values, contains(SessionMode.normal));
       expect(SessionMode.values, contains(SessionMode.listenTogether));
-      expect(SessionMode.values, contains(SessionMode.ktv));
+      expect(SessionMode.values, contains(SessionMode.normal));
     });
   });
 

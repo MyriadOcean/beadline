@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:beadline/data/playback_state_storage.dart';
+import 'package:beadline/library/entry_point_file_service.dart';
+import 'package:beadline/library/library_repository.dart';
+import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/models/library_location.dart';
 import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
@@ -9,12 +12,9 @@ import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/repositories/library_repository.dart';
-import 'package:beadline/repositories/settings_repository.dart';
-import 'package:beadline/repositories/tag_repository.dart';
-import 'package:beadline/services/entry_point_file_service.dart';
-import 'package:beadline/services/path_resolver.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/settings/settings_repository.dart';
+import 'package:beadline/tags/tag_repository.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -554,14 +554,14 @@ class MockPlaybackStorage implements PlaybackStateStorage {
 }
 
 void main() {
-  group('TagViewModel Property Tests', () {
+  group('TagNotifier Property Tests', () {
     late InMemorySongUnitStorage songUnitStorage;
     late InMemoryTagStorage tagStorage;
     late MockLibraryRepository libraryRepository;
     late MockTagRepository tagRepository;
     late MockSettingsRepo settingsRepository;
     late MockPlaybackStorage playbackStorage;
-    late TagViewModel viewModel;
+    late TagNotifier viewModel;
 
     setUp(() async {
       songUnitStorage = InMemorySongUnitStorage();
@@ -580,7 +580,7 @@ void main() {
       );
       tagStorage.add(defaultQueue);
 
-      viewModel = TagViewModel(
+      viewModel = TagNotifier(
         tagRepository: tagRepository,
         libraryRepository: libraryRepository,
         settingsRepository: settingsRepository,

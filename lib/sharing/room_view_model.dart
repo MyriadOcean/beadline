@@ -166,6 +166,43 @@ class RoomNotifier extends Notifier<RoomState> {
         }
       } catch (_) {}
     };
+    server.onPlaybackAction = (PlaybackAction action) {
+      try {
+        final playerVM = ref.read(playerViewModelProvider.notifier);
+        final tagVM = ref.read(tagViewModelProvider.notifier);
+        switch (action) {
+          case PlaybackAction(action: PlaybackActionType.play):
+            // If a specific songUnitId was requested, jump to it first
+            if (action.songUnitId != null && action.songUnitId!.isNotEmpty) {
+              final idx = tagVM.queueSongUnits.indexWhere(
+                (s) => s.id == action.songUnitId,
+              );
+              if (idx >= 0) {
+                tagVM.jumpTo(idx);
+                final song = tagVM.currentSongUnit;
+                if (song != null) playerVM.play(song);
+              }
+            } else {
+              final song = tagVM.currentSongUnit;
+              if (song != null) playerVM.play(song);
+            }
+          case PlaybackAction(action: PlaybackActionType.pause):
+            playerVM.pause();
+          case PlaybackAction(action: PlaybackActionType.seek):
+            if (action.positionMs != null) {
+              playerVM.seekTo(Duration(milliseconds: action.positionMs!));
+            }
+          case PlaybackAction(action: PlaybackActionType.next):
+            tagVM.next();
+            final next = tagVM.currentSongUnit;
+            if (next != null) playerVM.play(next);
+          case PlaybackAction(action: PlaybackActionType.previous):
+            tagVM.previous();
+            final prev = tagVM.currentSongUnit;
+            if (prev != null) playerVM.play(prev);
+        }
+      } catch (_) {}
+    };
     server.thumbnailProvider = (String hash) async {
       try {
         final path = await ThumbnailCache.instance.getThumbnail(hash);
@@ -196,13 +233,13 @@ class RoomNotifier extends Notifier<RoomState> {
 
   void _handleRemoteMessage(SharingMessage message) {
     switch (message) {
-      case QueueSync sync:
+      case final QueueSync sync:
         _handleQueueSync(sync);
-      case QueueChange change:
+      case final QueueChange change:
         _handleQueueChange(change);
-      case PlaybackSync sync:
+      case final PlaybackSync sync:
         _handlePlaybackSync(sync);
-      case RoomSettingsBroadcast broadcast:
+      case final RoomSettingsBroadcast broadcast:
         _handleRoomSettingsBroadcast(broadcast);
       default:
         break;
@@ -268,7 +305,6 @@ class RoomNotifier extends Notifier<RoomState> {
             sources: remoteSong.sources,
             preferences: remoteSong.preferences,
             tagIds: remoteSong.tagIds,
-            libraryLocationId: null,
           );
           songs.add(song);
           items.add(QueueDisplayItem.song(
@@ -517,6 +553,204 @@ class RoomNotifier extends Notifier<RoomState> {
       effectiveSettings.copyWith(enableLyricsProgress: value),
     );
     _broadcastRoomSettings();
+  }
+
+  Future<void> setCountdownDotSize(double value) async {
+    await updateRoomSettings(
+      effectiveSettings.copyWith(countdownDotSize: value),
+    );
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setCountdownThreshold(int value) async {
+    await updateRoomSettings(
+      effectiveSettings.copyWith(countdownThreshold: value),
+    );
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setCountdownDisplaySeconds(int value) async {
+    await updateRoomSettings(
+      effectiveSettings.copyWith(countdownDisplaySeconds: value),
+    );
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setNextLyricPreviewThreshold(int value) async {
+    await updateRoomSettings(
+      effectiveSettings.copyWith(nextLyricPreviewThreshold: value),
+    );
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setLyricFadeDelay(int value) async {
+    await updateRoomSettings(
+      effectiveSettings.copyWith(lyricFadeDelay: value),
+    );
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setSkipIntro(bool value) async {
+    await updateRoomSettings(effectiveSettings.copyWith(skipIntro: value));
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setSkipBridge(bool value) async {
+    await updateRoomSettings(effectiveSettings.copyWith(skipBridge: value));
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setSkipOutro(bool value) async {
+    await updateRoomSettings(effectiveSettings.copyWith(skipOutro: value));
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setBreakKeepBeginning(int value) async {
+    await updateRoomSettings(effectiveSettings.copyWith(breakKeepBeginning: value));
+    _broadcastRoomSettings();
+  }
+
+  Future<void> setBreakKeepEnd(int value) async {
+    await updateRoomSettings(effectiveSettings.copyWith(breakKeepEnd: value));
+    _broadcastRoomSettings();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Remote queue operations (for RemoteRoom)
+  // ---------------------------------------------------------------------------
+
+  Future<void> addToRemoteQueue(String songUnitId) async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      await client.send(QueueChange(
+        queueId: tagVM.activeQueueId,
+        action: QueueChangeAction.add,
+        entries: [{'songUnitId': songUnitId}],
+        timestamp: DateTime.now().toIso8601String(),
+      ));
+    } catch (_) {}
+  }
+
+  Future<void> removeFromRemoteQueue(int flatIndex) async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      final songs = tagVM.queueSongUnits;
+      if (flatIndex < 0 || flatIndex >= songs.length) return;
+      final songId = songs[flatIndex].id;
+      await client.send(QueueChange(
+        queueId: tagVM.activeQueueId,
+        action: QueueChangeAction.remove,
+        entries: [{'songUnitId': songId}],
+        timestamp: DateTime.now().toIso8601String(),
+      ));
+    } catch (_) {}
+  }
+
+  Future<void> reorderRemoteQueue(List<String> orderedIds) async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      await client.send(QueueChange(
+        queueId: tagVM.activeQueueId,
+        action: QueueChangeAction.reorder,
+        entries: orderedIds.map((id) => {'songUnitId': id}).toList(),
+        timestamp: DateTime.now().toIso8601String(),
+      ));
+    } catch (_) {}
+  }
+
+  Future<void> switchRemoteQueue(String queueId) async {
+    if (!isGuest) return;
+    // Guest queue switching is not yet supported — sends request to host
+  }
+
+  Future<void> jumpToRemote(int index) async {
+    if (!isGuest) return;
+    // No-op: the host resolves the index from songUnitId in playRemote.
+    // This is only called from onSongTap before playRemote, so the host
+    // will handle the actual index change when it receives the play action.
+  }
+
+  // ---------------------------------------------------------------------------
+  // Remote playback operations (for RemoteRoom)
+  // ---------------------------------------------------------------------------
+
+  Future<void> playRemote(SongUnit songUnit) async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      await client.send(PlaybackAction(
+        action: PlaybackActionType.play,
+        songUnitId: songUnit.id,
+      ));
+    } catch (_) {}
+  }
+
+  Future<void> stopRemote() async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      await client.send(PlaybackAction(
+        action: PlaybackActionType.pause,
+      ));
+    } catch (_) {}
+  }
+
+  Future<void> togglePlayPauseRemote() async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      final action = state.remoteIsPlaying
+          ? PlaybackActionType.pause
+          : PlaybackActionType.play;
+      await client.send(PlaybackAction(action: action));
+    } catch (_) {}
+  }
+
+  Future<void> seekRemote(Duration position) async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      await client.send(PlaybackAction(
+        action: PlaybackActionType.seek,
+        positionMs: position.inMilliseconds,
+      ));
+    } catch (_) {}
+  }
+
+  Future<void> skipNextRemote() async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      await client.send(PlaybackAction(action: PlaybackActionType.next));
+    } catch (_) {}
+  }
+
+  Future<void> skipPreviousRemote() async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      await client.send(PlaybackAction(action: PlaybackActionType.previous));
+    } catch (_) {}
+  }
+
+  // ---------------------------------------------------------------------------
+  // Guest queue helpers
+  // ---------------------------------------------------------------------------
+
+  List<SongUnit> get guestQueueSongs {
+    final tagVM = ref.read(tagViewModelProvider.notifier);
+    return tagVM.queueSongUnits;
+  }
+
+  int get guestQueueIndex {
+    final tagVM = ref.read(tagViewModelProvider.notifier);
+    return tagVM.currentIndex;
   }
 
   void _broadcastRoomSettings() {

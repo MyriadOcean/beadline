@@ -57,7 +57,7 @@ class ThumbnailCache {
     return _cacheDir!;
   }
 
-  /// Cache [bytes] and return the 64-char hex SHA-256 content hash.
+  /// Cache [bytes] and return the absolute file path of the cached entry.
   ///
   /// If a file with the same hash already exists, it is not overwritten.
   Future<String> cacheFromBytes(List<int> bytes) async {
@@ -68,7 +68,16 @@ class ThumbnailCache {
       await file.writeAsBytes(bytes);
       cacheVersion.value++;
     }
-    return hash;
+    return file.path;
+  }
+
+  /// Extract the content hash from a cached thumbnail [filePath].
+  static String? hashFromPath(String filePath) {
+    final fileName = filePath.split('/').last.split('\\').last;
+    final hash = fileName.endsWith('.jpg')
+        ? fileName.substring(0, fileName.length - 4)
+        : fileName;
+    return hash.length == 64 ? hash : null;
   }
 
   /// Return the absolute path of the cached thumbnail for [contentHash],

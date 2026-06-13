@@ -13,6 +13,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:beadline/data/playback_state_storage.dart';
+import 'package:beadline/library/entry_point_file_service.dart';
+import 'package:beadline/library/library_repository.dart';
+import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/models/library_location.dart';
 import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
@@ -20,12 +23,10 @@ import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/repositories/library_repository.dart';
-import 'package:beadline/repositories/settings_repository.dart';
-import 'package:beadline/repositories/tag_repository.dart';
-import 'package:beadline/services/entry_point_file_service.dart';
-import 'package:beadline/services/path_resolver.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/settings/settings_repository.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_repository.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -362,7 +363,7 @@ class MockTagRepository implements TagRepository {
   @override
   Future<void> addItemToCollection(
     String collectionId,
-    PlaylistItem item,
+    TagItem item,
   ) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
@@ -378,7 +379,7 @@ class MockTagRepository implements TagRepository {
   }
 
   @override
-  Future<void> addItemToPlaylist(String playlistId, PlaylistItem item) async =>
+  Future<void> addItemToPlaylist(String playlistId, TagItem item) async =>
       addItemToCollection(playlistId, item);
   @override
   Future<void> removeItemFromCollection(
@@ -438,7 +439,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
-    final items = List<PlaylistItem>.from(metadata.items);
+    final items = List<TagItem>.from(metadata.items);
     final item = items.removeAt(oldIndex);
     items.insert(newIndex, item);
     for (var i = 0; i < items.length; i++) {
@@ -509,14 +510,14 @@ class MockTagRepository implements TagRepository {
   }
 
   @override
-  Future<List<PlaylistItem>> getCollectionItems(String collectionId) async {
+  Future<List<TagItem>> getCollectionItems(String collectionId) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) return [];
     return tag.playlistMetadata?.items ?? [];
   }
 
   @override
-  Future<List<PlaylistItem>> getPlaylistItems(String playlistId) async =>
+  Future<List<TagItem>> getTagItems(String playlistId) async =>
       getCollectionItems(playlistId);
   @override
   Future<List<Tag>> getCollections({
@@ -548,7 +549,7 @@ class MockTagRepository implements TagRepository {
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
     final itemMap = {for (final item in metadata.items) item.id: item};
-    final reordered = <PlaylistItem>[];
+    final reordered = <TagItem>[];
     for (var i = 0; i < itemIds.length; i++) {
       final item = itemMap[itemIds[i]];
       if (item != null) reordered.add(item.copyWith(order: i));
@@ -564,12 +565,12 @@ class MockTagRepository implements TagRepository {
   }
 
   @override
-  Future<void> reorderPlaylistItems(
+  Future<void> reorderTagItems(
     String playlistId,
     List<String> itemIds,
   ) async => reorderCollectionItems(playlistId, itemIds);
   @override
-  Future<void> addToCollection(String collectionId, PlaylistItem item) async =>
+  Future<void> addToCollection(String collectionId, TagItem item) async =>
       addItemToCollection(collectionId, item);
   @override
   Future<void> removeFromCollection(String collectionId, String itemId) async =>
@@ -590,7 +591,7 @@ class MockTagRepository implements TagRepository {
     if (metadata == null) return [];
     final result = <String>[];
     for (final item in metadata.items) {
-      if (item.type == PlaylistItemType.songUnit) {
+      if (item.type == TagItemType.songUnit) {
         result.add(item.targetId);
       } else {
         result.addAll(
@@ -628,7 +629,7 @@ class MockTagRepository implements TagRepository {
     final metadata = tag.playlistMetadata;
     if (metadata == null) return false;
     for (final item in metadata.items) {
-      if (item.type == PlaylistItemType.collectionReference) {
+      if (item.type == TagItemType.collectionReference) {
         if (item.targetId == searchForId) return true;
         if (await _checkCircular(item.targetId, searchForId, visited)) {
           return true;
@@ -727,7 +728,7 @@ class ShuffleTestContext {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -741,7 +742,7 @@ class ShuffleTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   static const Uuid _uuid = Uuid();
 
@@ -755,9 +756,9 @@ class ShuffleTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songs[i].id,
           order: i,
         ),
@@ -779,9 +780,9 @@ class ShuffleTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songs[i].id,
           order: i,
         ),
@@ -820,13 +821,13 @@ class ShuffleTestContext {
     final items = queueTag.playlistMetadata!.items;
     final result = <String>[];
     for (final item in items) {
-      if (item.type == PlaylistItemType.songUnit) {
+      if (item.type == TagItemType.songUnit) {
         result.add(item.targetId);
-      } else if (item.type == PlaylistItemType.collectionReference) {
+      } else if (item.type == TagItemType.collectionReference) {
         final refTag = await tagRepo.getTag(item.targetId);
         if (refTag != null && refTag.isCollection) {
           for (final refItem in refTag.playlistMetadata!.items) {
-            if (refItem.type == PlaylistItemType.songUnit) {
+            if (refItem.type == TagItemType.songUnit) {
               result.add(refItem.targetId);
             }
           }

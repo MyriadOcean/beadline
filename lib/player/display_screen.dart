@@ -28,6 +28,11 @@ class DisplayScreen extends StatefulWidget {
     this.lyricsMode = LyricsMode.off,
     this.displayMode = DisplayMode.enabled,
     this.enableProgress = false,
+    this.countdownDotSize = 20,
+    this.countdownThreshold = 5,
+    this.countdownDisplaySeconds = 3,
+    this.nextLyricPreviewThreshold = 10,
+    this.lyricFadeDelay = 3,
     this.isFullscreen = false,
     this.onToggleFullscreen,
   });
@@ -38,6 +43,11 @@ class DisplayScreen extends StatefulWidget {
   final LyricsMode lyricsMode;
   final DisplayMode displayMode;
   final bool enableProgress;
+  final double countdownDotSize;
+  final int countdownThreshold;
+  final int countdownDisplaySeconds;
+  final int nextLyricPreviewThreshold;
+  final int lyricFadeDelay;
   final bool isFullscreen;
   final VoidCallback? onToggleFullscreen;
 
@@ -98,7 +108,6 @@ class _DisplayScreenState extends State<DisplayScreen> {
   @override
   Widget build(BuildContext context) {
     final activeSource = widget.viewModel.activeDisplaySource;
-    final songUnit = widget.viewModel.currentSongUnit;
 
     return Card(
       margin: widget.isFullscreen ? EdgeInsets.zero : const EdgeInsets.all(8),
@@ -112,13 +121,6 @@ class _DisplayScreenState extends State<DisplayScreen> {
             fit: StackFit.expand,
             children: [
               _buildDisplayContent(context, activeSource),
-
-              if (songUnit != null && !widget.isFullscreen)
-                Positioned(
-                  top: 8,
-                  right: 8,
-                  child: _buildSourceSelector(context),
-                ),
 
               _buildLyricsOverlay(context),
             ],
@@ -222,7 +224,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
         width: MediaQuery.of(context).size.width,
         height: MediaQuery.of(context).size.width * 9.0 / 16.0,
         // Use [Video] widget to display video output.
-        child: Video(controller: _videoController!, controls: NoVideoControls),
+        child: Video(controller: _videoController!, controls: (state) => const SizedBox.shrink()),
       ),
     );
   }
@@ -300,45 +302,6 @@ class _DisplayScreenState extends State<DisplayScreen> {
     );
   }
 
-  Widget _buildSourceSelector(BuildContext context) {
-    final displaySources = widget.notifier.getDisplaySources();
-
-    if (displaySources.length <= 1) {
-      return const SizedBox.shrink();
-    }
-
-    return PopupMenuButton<Source>(
-      icon: const Icon(Icons.switch_video, color: Colors.white70),
-      onSelected: (source) {
-        if (source is DisplaySource) {
-          widget.notifier.switchDisplaySource(source);
-        }
-      },
-      itemBuilder: (context) {
-        return displaySources.map((source) {
-          final isActive =
-              source.id == widget.viewModel.activeDisplaySource?.id;
-
-          return PopupMenuItem(
-            value: source,
-            child: ListTile(
-              leading: Icon(
-                source is DisplaySource &&
-                        source.displayType == DisplayType.video
-                    ? Icons.videocam
-                    : Icons.image,
-                color: isActive ? Theme.of(context).colorScheme.primary : null,
-              ),
-              title: Text(_getSourceName(source)),
-              trailing: isActive ? const Icon(Icons.check) : null,
-              dense: true,
-            ),
-          );
-        }).toList();
-      },
-    );
-  }
-
   Widget _buildLyricsOverlay(BuildContext context) {
     if (widget.lyricsMode == LyricsMode.off ||
         widget.lyricsMode == LyricsMode.floating) {
@@ -378,6 +341,11 @@ class _DisplayScreenState extends State<DisplayScreen> {
           lyrics: lyrics,
           position: lyricsPosition,
           enableProgress: widget.enableProgress,
+          countdownDotSize: widget.countdownDotSize,
+          countdownThreshold: widget.countdownThreshold,
+          countdownDisplaySeconds: widget.countdownDisplaySeconds,
+          nextLyricPreviewThreshold: widget.nextLyricPreviewThreshold,
+          lyricFadeDelay: widget.lyricFadeDelay,
         ),
       ),
     );

@@ -17,7 +17,7 @@ class _SharingPermissionsGenerators {
   static const _idChars =
       'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
 
-  /// Generate a random ID string of length 1–20.
+  /// Generate a random ID string of length 1—0.
   static String _randomId() {
     final length = 1 + _random.nextInt(20);
     return String.fromCharCodes(
@@ -28,7 +28,7 @@ class _SharingPermissionsGenerators {
     );
   }
 
-  /// Generate a random permission map with 0–10 entries mapping random IDs to
+  /// Generate a random permission map with 0—0 entries mapping random IDs to
   /// random boolean values.
   static Map<String, bool> randomPermissionMap() {
     final count = _random.nextInt(11);
@@ -64,7 +64,7 @@ void main() {
     // semantically equivalent SharingPermissions object.
     // ========================================================================
     test(
-      'Property 5: SharingPermissions serialization round-trip — '
+      'Property 5: SharingPermissions serialization round-trip —'
       'fromJson(toJson()) produces semantically equivalent object',
       () {
         const iterations = 100;

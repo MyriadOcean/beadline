@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../i18n/translations.g.dart';
 import '../app/providers.dart';
+import '../i18n/translations.g.dart';
 import '../models/library_item.dart';
 import '../models/library_location.dart';
-import '../models/sharing_session.dart' as sharing;
 import '../models/song_unit.dart';
 import '../sharing/room_view_model.dart';
 import '../sharing/sharing_view_model.dart';
@@ -22,7 +21,6 @@ List<LibraryItem> mergeRemoteItems(
     // In guest mode, show host's catalog merged with local items
     if (!roomVM.isGuest) return localItems;
 
-    final sharingVM = ref.read(sharingViewModelProvider.notifier);
     final sharingClient = ref.read(sharingClientProvider);
     final catalog = sharingClient.remoteCatalog.value;
     if (catalog.isEmpty) return localItems;

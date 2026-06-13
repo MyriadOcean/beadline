@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -137,10 +138,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => _RescanProgressDialog(),
+      showDialog<bool?>(context: context, barrierDismissible: false, builder: (dialogContext) => _RescanProgressDialog(),
       );
 
       final libraryRepo = ref.read(libraryRepositoryProvider);
@@ -169,7 +167,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
             .then((_) {
               debugPrint('AudioDiscovery: Background refresh completed');
               if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                safeSnackBar(context, 
                   SnackBar(
                     content: Text(context.t.settings.audioRescanSuccess),
                     duration: const Duration(seconds: 2),
@@ -177,7 +175,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
                 );
               }
             })
-            .catchError((e) {
+            .catchError((Object e) {
               debugPrint('AudioDiscovery: Background refresh error: $e');
             });
       } else {
@@ -186,7 +184,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(context.t.settings.errorRescanning.replaceAll('{error}', e.toString())),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -197,9 +195,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
   }
 
   void _showConfigModeDialog(BuildContext context, WidgetRef ref) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) {
+    showDialog<bool?>(context: context, builder: (dialogContext) {
         final vm = ref.watch(settingsViewModelProvider);
         return AlertDialog(
           title: Text(context.t.settings.configMode),
@@ -282,7 +278,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
           await notifier.changeConfigurationModeWithMigration(newMode);
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(
               success

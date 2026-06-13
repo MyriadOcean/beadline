@@ -1,4 +1,4 @@
-import 'package:beadline/services/sharing_discovery_service.dart';
+import 'package:beadline/sharing/sharing_discovery_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../test_helpers/generator.dart';

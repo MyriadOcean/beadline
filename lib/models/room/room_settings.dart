@@ -20,6 +20,27 @@ abstract class RoomSettings with _$RoomSettings {
     @Default(PlaybackDeviceRouting()) PlaybackDeviceRouting playbackDeviceRouting,
     @Default(ParticipantPermissions()) ParticipantPermissions defaultParticipantPermissions,
     String? activeQueueId,
+    /// Diameter (px) of the countdown dot indicator.
+    @Default(20) double countdownDotSize,
+    /// Gap in seconds required to trigger the countdown indicator.
+    @Default(5) int countdownThreshold,
+    /// How many seconds of countdown dots to show before the next line.
+    @Default(3) int countdownDisplaySeconds,
+    /// Gap in seconds to show the next lyric line preview.
+    /// When gap <= threshold, show next line as preview on the opposite side.
+    @Default(10) int nextLyricPreviewThreshold,
+    /// Seconds to keep a completed lyric line visible before it disappears.
+    @Default(3) int lyricFadeDelay,
+    /// Skip intro breaks (first break event) during playback.
+    @Default(false) bool skipIntro,
+    /// Skip bridge breaks during playback.
+    @Default(false) bool skipBridge,
+    /// Skip outro breaks (last break event) during playback.
+    @Default(false) bool skipOutro,
+    /// Seconds of break to play before jumping (keeps the beginning of the break).
+    @Default(1) int breakKeepBeginning,
+    /// Seconds before break end to jump to (keeps the end of the break).
+    @Default(5) int breakKeepEnd,
   }) = _RoomSettings;
 
   factory RoomSettings.fromJson(Map<String, dynamic> json) =>

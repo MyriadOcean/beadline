@@ -4,9 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../i18n/translations.g.dart';
 import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
-import '../settings/settings_view_model.dart';
 import '../tags/tag_view_model.dart';
-import '../views/widgets/thumbnail_background_container.dart';
 import 'cached_thumbnail.dart';
 
 /// Thumbnail widget for library items
@@ -342,19 +340,9 @@ class LibraryListItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final settingsVM = ref.watch(settingsViewModelProvider);
-    final useThumbnailBackground =
-        settingsVM.useThumbnailBackgroundInLibrary;
     final tagViewModel = ref.watch(tagViewModelProvider);
 
-    return ThumbnailBackgroundContainer(
-      metadata: songUnit.metadata,
-      useThumbnailBackground: useThumbnailBackground,
-      fallbackSourceIds: [
-        ...songUnit.sources.audioSources.map((s) => s.id),
-        ...songUnit.sources.accompanimentSources.map((s) => s.id),
-      ],
-      child: Row(
+    return Row(
         children: [
           // Index number on the left
           SizedBox(
@@ -514,8 +502,7 @@ class LibraryListItem extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-    );
+      );
   }
 
   String _formatDuration(Duration duration) {
@@ -525,11 +512,24 @@ class LibraryListItem extends ConsumerWidget {
   }
 
   Duration _getAudioDuration(SongUnit songUnit) {
-    if (songUnit.sources.audioSources.isNotEmpty) {
-      return songUnit.sources.audioSources.first.duration ?? Duration.zero;
+    // Check audio sources first
+    for (final s in songUnit.sources.audioSources) {
+      final d = s.duration;
+      if (d != null && d > Duration.zero) return d;
     }
-    if (songUnit.sources.accompanimentSources.isNotEmpty) {
-      return songUnit.sources.accompanimentSources.first.duration ?? Duration.zero;
+    // Then accompaniment sources
+    for (final s in songUnit.sources.accompanimentSources) {
+      final d = s.duration;
+      if (d != null && d > Duration.zero) return d;
+    }
+    // Fall back to display sources (video)
+    for (final s in songUnit.sources.displaySources) {
+      final d = s.duration;
+      if (d != null && d > Duration.zero) return d;
+    }
+    // Final fallback: metadata duration
+    if (songUnit.metadata.duration > Duration.zero) {
+      return songUnit.metadata.duration;
     }
     return Duration.zero;
   }
@@ -557,9 +557,6 @@ class LibraryGridItem extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final settingsVM = ref.watch(settingsViewModelProvider);
-    final useThumbnailBackground =
-        settingsVM.useThumbnailBackgroundInLibrary;
     final tagViewModel = ref.watch(tagViewModelProvider);
 
     return Card(
@@ -573,24 +570,16 @@ class LibraryGridItem extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(
-                  child: useThumbnailBackground
-                      ? CachedThumbnail(
-                          metadata: songUnit.metadata,
-                          placeholderColor:
-                              theme.colorScheme.onPrimaryContainer,
-                          placeholderBackgroundColor:
-                              theme.colorScheme.primaryContainer,
-                        )
-                      : Container(
-                          color: theme.colorScheme.primaryContainer,
-                          child: Center(
-                            child: Icon(
-                              Icons.music_note,
-                              size: 48,
-                              color: theme.colorScheme.onPrimaryContainer,
-                            ),
-                          ),
-                        ),
+                  child: Container(
+                    color: theme.colorScheme.primaryContainer,
+                    child: Center(
+                      child: Icon(
+                        Icons.music_note,
+                        size: 48,
+                        color: theme.colorScheme.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(8),

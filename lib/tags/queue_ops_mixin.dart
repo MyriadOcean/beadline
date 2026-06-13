@@ -372,29 +372,36 @@ mixin QueueOpsMixin on Notifier<TagState> {
         .where((d) => d.isSong && d.flatIndex == index)
         .firstOrNull;
 
-    if (displayItem != null && displayItem.playlistItemId != null) {
-      if (displayItem.groupId != null) {
-        await tagRepository.removeItemFromCollection(
-          displayItem.groupId!,
-          displayItem.playlistItemId!,
-        );
+    // Best-effort removal from the Rust collection. The item may already be
+    // gone (e.g. guest-initiated remote removal, stale metadata). Catch and
+    // continue so the queue state is still updated.
+    try {
+      if (displayItem != null && displayItem.playlistItemId != null) {
+        if (displayItem.groupId != null) {
+          await tagRepository.removeItemFromCollection(
+            displayItem.groupId!,
+            displayItem.playlistItemId!,
+          );
+        } else {
+          await tagRepository.removeItemFromCollection(
+            state.activeQueueId,
+            displayItem.playlistItemId!,
+          );
+        }
       } else {
+        final su = state.currentQueueSongs[index];
+        final topLevelItem = metadata.items.firstWhere(
+          (i) =>
+              i.itemType == TagItemType.songUnit && i.targetId == su.id,
+          orElse: () => throw StateError('Song not found in queue metadata'),
+        );
         await tagRepository.removeItemFromCollection(
           state.activeQueueId,
-          displayItem.playlistItemId!,
+          topLevelItem.id,
         );
       }
-    } else {
-      final su = state.currentQueueSongs[index];
-      final topLevelItem = metadata.items.firstWhere(
-        (i) =>
-            i.itemType == TagItemType.songUnit && i.targetId == su.id,
-        orElse: () => throw StateError('Song not found in queue metadata'),
-      );
-      await tagRepository.removeItemFromCollection(
-        state.activeQueueId,
-        topLevelItem.id,
-      );
+    } catch (e) {
+      debugPrint('removeFromQueue: collection removal failed (item may already be gone): $e');
     }
 
     var newIndex = metadata.currentIndex;

@@ -50,6 +50,18 @@ abstract class Tag with _$Tag {
     }
   }
 
+  /// Whether this tag is a collection (has playlist metadata)
+  bool get isCollection => playlistMetadata != null;
+
+  /// Whether this tag is locked (collection is locked)
+  bool get isLocked => playlistMetadata?.isLocked ?? false;
+
+  /// Whether this tag is the active queue (currently playing)
+  bool get isActiveQueue => playlistMetadata?.isPlaying ?? false;
+
+  /// Whether this tag is a playlist (not a queue or group)
+  bool get isPlaylist => !isGroup && (playlistMetadata != null);
+
   /// Get all descendant tag IDs (requires tag repository for full traversal)
   /// This is a placeholder - actual implementation needs access to all tags
   List<String> getDescendantIds(Map<String, Tag> allTags) {

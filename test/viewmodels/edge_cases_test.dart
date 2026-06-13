@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:beadline/data/playback_state_storage.dart';
+import 'package:beadline/library/entry_point_file_service.dart';
+import 'package:beadline/library/library_repository.dart';
+import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/models/library_location.dart';
 import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
@@ -9,12 +12,10 @@ import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/repositories/library_repository.dart';
-import 'package:beadline/repositories/settings_repository.dart';
-import 'package:beadline/repositories/tag_repository.dart';
-import 'package:beadline/services/entry_point_file_service.dart';
-import 'package:beadline/services/path_resolver.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/settings/settings_repository.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_repository.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -351,7 +352,7 @@ class MockTagRepository implements TagRepository {
   @override
   Future<void> addItemToCollection(
     String collectionId,
-    PlaylistItem item,
+    TagItem item,
   ) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
@@ -368,7 +369,7 @@ class MockTagRepository implements TagRepository {
 
   @override
   @Deprecated('Use addItemToCollection instead')
-  Future<void> addItemToPlaylist(String playlistId, PlaylistItem item) async =>
+  Future<void> addItemToPlaylist(String playlistId, TagItem item) async =>
       addItemToCollection(playlistId, item);
 
   @override
@@ -403,7 +404,7 @@ class MockTagRepository implements TagRepository {
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
     final itemMap = {for (final item in metadata.items) item.id: item};
-    final reordered = <PlaylistItem>[];
+    final reordered = <TagItem>[];
     for (var i = 0; i < itemIds.length; i++) {
       final item = itemMap[itemIds[i]];
       if (item != null) reordered.add(item.copyWith(order: i));
@@ -420,7 +421,7 @@ class MockTagRepository implements TagRepository {
 
   @override
   @Deprecated('Use reorderCollectionItems instead')
-  Future<void> reorderPlaylistItems(
+  Future<void> reorderTagItems(
     String playlistId,
     List<String> itemIds,
   ) async => reorderCollectionItems(playlistId, itemIds);
@@ -455,7 +456,7 @@ class MockTagRepository implements TagRepository {
       setCollectionLock(playlistId, isLocked);
 
   @override
-  Future<void> addToCollection(String collectionId, PlaylistItem item) async =>
+  Future<void> addToCollection(String collectionId, TagItem item) async =>
       addItemToCollection(collectionId, item);
 
   @override
@@ -471,7 +472,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
-    final items = List<PlaylistItem>.from(metadata.items);
+    final items = List<TagItem>.from(metadata.items);
     final item = items.removeAt(oldIndex);
     items.insert(newIndex, item);
     for (var i = 0; i < items.length; i++) {
@@ -542,7 +543,7 @@ class MockTagRepository implements TagRepository {
   }
 
   @override
-  Future<List<PlaylistItem>> getCollectionItems(String collectionId) async {
+  Future<List<TagItem>> getCollectionItems(String collectionId) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) return [];
     return tag.playlistMetadata?.items ?? [];
@@ -550,7 +551,7 @@ class MockTagRepository implements TagRepository {
 
   @override
   @Deprecated('Use getCollectionItems instead')
-  Future<List<PlaylistItem>> getPlaylistItems(String playlistId) async =>
+  Future<List<TagItem>> getTagItems(String playlistId) async =>
       getCollectionItems(playlistId);
 
   @override
@@ -594,7 +595,7 @@ class MockTagRepository implements TagRepository {
     if (metadata == null) return [];
     final result = <String>[];
     for (final item in metadata.items) {
-      if (item.type == PlaylistItemType.songUnit) {
+      if (item.type == TagItemType.songUnit) {
         result.add(item.targetId);
       } else {
         result.addAll(
@@ -632,7 +633,7 @@ class MockTagRepository implements TagRepository {
     final metadata = tag.playlistMetadata;
     if (metadata == null) return false;
     for (final item in metadata.items) {
-      if (item.type == PlaylistItemType.collectionReference) {
+      if (item.type == TagItemType.collectionReference) {
         if (item.targetId == searchForId) return true;
         if (await _checkCircular(item.targetId, searchForId, visited)) {
           return true;
@@ -741,7 +742,7 @@ void main() {
   late MockTagRepository tagRepo;
   late MockSettingsRepository settingsRepo;
   late MockPlaybackStateStorage playbackStorage;
-  late TagViewModel viewModel;
+  late TagNotifier viewModel;
 
   setUp(() async {
     songUnitStorage = InMemorySongUnitStorage();
@@ -760,7 +761,7 @@ void main() {
     );
     tagStorage.add(defaultQueue);
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -801,9 +802,9 @@ void main() {
       final collection = await tagRepo.createCollection('Single Item');
       await tagRepo.addItemToCollection(
         collection.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: song.id,
           order: 0,
         ),
@@ -830,9 +831,9 @@ void main() {
       final collection = await tagRepo.createCollection('Single Dedup');
       await tagRepo.addItemToCollection(
         collection.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: song.id,
           order: 0,
         ),
@@ -887,9 +888,9 @@ void main() {
       // Add an existing song unit
       await tagRepo.addItemToCollection(
         collection.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: 'existing_song',
           order: 0,
         ),
@@ -897,9 +898,9 @@ void main() {
       // Add a reference to a song unit that doesn't exist
       await tagRepo.addItemToCollection(
         collection.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: 'deleted_song_id',
           order: 1,
         ),
@@ -907,9 +908,9 @@ void main() {
       // Add another existing song unit
       await tagRepo.addItemToCollection(
         collection.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: 'existing_song',
           order: 2,
         ),
@@ -929,18 +930,18 @@ void main() {
 
       await tagRepo.addItemToCollection(
         'default',
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: 'nonexistent_1',
           order: 0,
         ),
       );
       await tagRepo.addItemToCollection(
         'default',
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: 'nonexistent_2',
           order: 1,
         ),
@@ -963,27 +964,27 @@ void main() {
         final playlist = await tagRepo.createCollection('Mixed Playlist');
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: 'real_song_1',
             order: 0,
           ),
         );
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: 'ghost_song',
             order: 1,
           ),
         );
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: 'real_song_2',
             order: 2,
           ),
@@ -1010,9 +1011,9 @@ void main() {
         final collection = await tagRepo.createCollection('Has Missing Ref');
         await tagRepo.addItemToCollection(
           collection.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: 'song_a',
             order: 0,
           ),
@@ -1020,9 +1021,9 @@ void main() {
         // Reference to a collection that doesn't exist
         await tagRepo.addItemToCollection(
           collection.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.collectionReference,
+            type: TagItemType.collectionReference,
             targetId: 'nonexistent_collection',
             order: 1,
           ),
@@ -1058,9 +1059,9 @@ void main() {
         // Add the song to the deepest collection (level 11)
         await tagRepo.addItemToCollection(
           collectionIds[11],
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: 'deep_song',
             order: 0,
           ),
@@ -1070,9 +1071,9 @@ void main() {
         for (var i = 0; i < 11; i++) {
           await tagRepo.addItemToCollection(
             collectionIds[i],
-            PlaylistItem(
+            TagItem(
               id: _uuid.v4(),
-              type: PlaylistItemType.collectionReference,
+              type: TagItemType.collectionReference,
               targetId: collectionIds[i + 1],
               order: 0,
             ),
@@ -1104,9 +1105,9 @@ void main() {
       // Add the song to level 9
       await tagRepo.addItemToCollection(
         collectionIds[9],
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: 'reachable',
           order: 0,
         ),
@@ -1116,9 +1117,9 @@ void main() {
       for (var i = 0; i < 9; i++) {
         await tagRepo.addItemToCollection(
           collectionIds[i],
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.collectionReference,
+            type: TagItemType.collectionReference,
             targetId: collectionIds[i + 1],
             order: 0,
           ),
@@ -1148,9 +1149,9 @@ void main() {
         final root = await tagRepo.createCollection('Root');
         await tagRepo.addItemToCollection(
           root.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: 'shallow',
             order: 0,
           ),
@@ -1165,9 +1166,9 @@ void main() {
 
         await tagRepo.addItemToCollection(
           deepIds[11],
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: 'deep',
             order: 0,
           ),
@@ -1176,9 +1177,9 @@ void main() {
         for (var i = 0; i < 11; i++) {
           await tagRepo.addItemToCollection(
             deepIds[i],
-            PlaylistItem(
+            TagItem(
               id: _uuid.v4(),
-              type: PlaylistItemType.collectionReference,
+              type: TagItemType.collectionReference,
               targetId: deepIds[i + 1],
               order: 0,
             ),
@@ -1188,9 +1189,9 @@ void main() {
         // Add deep chain reference to root
         await tagRepo.addItemToCollection(
           root.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.collectionReference,
+            type: TagItemType.collectionReference,
             targetId: deepIds[0],
             order: 1,
           ),
@@ -1226,9 +1227,9 @@ void main() {
       // A references B
       await tagRepo.addItemToCollection(
         collA.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.collectionReference,
+          type: TagItemType.collectionReference,
           targetId: collB.id,
           order: 0,
         ),
@@ -1252,9 +1253,9 @@ void main() {
         // A -> B
         await tagRepo.addItemToCollection(
           collA.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.collectionReference,
+            type: TagItemType.collectionReference,
             targetId: collB.id,
             order: 0,
           ),
@@ -1263,9 +1264,9 @@ void main() {
         // B -> C
         await tagRepo.addItemToCollection(
           collB.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.collectionReference,
+            type: TagItemType.collectionReference,
             targetId: collC.id,
             order: 0,
           ),
@@ -1288,9 +1289,9 @@ void main() {
       // A -> B
       await tagRepo.addItemToCollection(
         collA.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.collectionReference,
+          type: TagItemType.collectionReference,
           targetId: collB.id,
           order: 0,
         ),
@@ -1324,7 +1325,7 @@ void main() {
         final bItems = await tagRepo.getCollectionItems(collB.id);
         final hasRefToA = bItems.any(
           (item) =>
-              item.type == PlaylistItemType.collectionReference &&
+              item.type == TagItemType.collectionReference &&
               item.targetId == collA.id,
         );
         expect(
@@ -1342,18 +1343,18 @@ void main() {
       // Manually create circular reference (bypassing the check)
       await tagRepo.addItemToCollection(
         collA.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.collectionReference,
+          type: TagItemType.collectionReference,
           targetId: collB.id,
           order: 0,
         ),
       );
       await tagRepo.addItemToCollection(
         collB.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.collectionReference,
+          type: TagItemType.collectionReference,
           targetId: collA.id,
           order: 0,
         ),

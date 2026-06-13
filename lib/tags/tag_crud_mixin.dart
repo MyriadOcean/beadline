@@ -318,21 +318,21 @@ mixin TagCrudMixin on Notifier<TagState> {
 
   void syncDeleteTagFromRust(String tagId) {
     if (!_rustAvailable) return;
-    rust_tag.deleteTag(id: tagId).catchError((e) {
+    rust_tag.deleteTag(id: tagId).catchError((Object e) {
       debugPrint('Rust sync: deleteTag failed for "$tagId": $e');
     });
   }
 
   void syncAddAliasToRust(String tagId, String alias) {
     if (!_rustAvailable) return;
-    rust_tag.addAlias(tagId: tagId, alias: alias).catchError((e) {
+    rust_tag.addAlias(tagId: tagId, alias: alias).catchError((Object e) {
       debugPrint('Rust sync: addAlias failed for "$tagId" / "$alias": $e');
     });
   }
 
   void syncRemoveAliasFromRust(String alias) {
     if (!_rustAvailable) return;
-    rust_tag.removeAlias(alias: alias).catchError((e) {
+    rust_tag.removeAlias(alias: alias).catchError((Object e) {
       debugPrint('Rust sync: removeAlias failed for "$alias": $e');
     });
   }

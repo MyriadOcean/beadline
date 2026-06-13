@@ -12,7 +12,8 @@ import 'dart:math';
 
 import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -41,7 +42,7 @@ class DragDropTestContext {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -55,7 +56,7 @@ class DragDropTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   static const Uuid _uuid = Uuid();
   static final Random _random = Random();
@@ -87,9 +88,9 @@ class DragDropTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         group.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songs[i].id as String,
           order: i,
         ),
@@ -100,9 +101,9 @@ class DragDropTestContext {
     final parentItems = parentTag?.playlistMetadata?.items ?? [];
     await tagRepo.addItemToCollection(
       parentId,
-      PlaylistItem(
+      TagItem(
         id: _uuid.v4(),
-        type: PlaylistItemType.collectionReference,
+        type: TagItemType.collectionReference,
         targetId: group.id,
         order: parentItems.length,
       ),
@@ -111,7 +112,7 @@ class DragDropTestContext {
   }
 
   /// Add a song unit directly to a collection at the top level.
-  /// Returns the PlaylistItem ID.
+  /// Returns the TagItem ID.
   Future<String> addSongToCollection(
     String collectionId,
     dynamic song, {
@@ -122,9 +123,9 @@ class DragDropTestContext {
     final itemId = _uuid.v4();
     await tagRepo.addItemToCollection(
       collectionId,
-      PlaylistItem(
+      TagItem(
         id: itemId,
-        type: PlaylistItemType.songUnit,
+        type: TagItemType.songUnit,
         targetId: song.id as String,
         order: order ?? items.length,
       ),
@@ -133,15 +134,15 @@ class DragDropTestContext {
   }
 
   /// Get all items from a collection.
-  Future<List<PlaylistItem>> getItems(String collectionId) async {
+  Future<List<TagItem>> getItems(String collectionId) async {
     final tag = await tagRepo.getTag(collectionId);
     return tag?.playlistMetadata?.items ?? [];
   }
 
   /// Get song unit items only from a collection.
-  Future<List<PlaylistItem>> getSongUnitItems(String collectionId) async {
+  Future<List<TagItem>> getSongUnitItems(String collectionId) async {
     final items = await getItems(collectionId);
-    return items.where((i) => i.type == PlaylistItemType.songUnit).toList();
+    return items.where((i) => i.type == TagItemType.songUnit).toList();
   }
 
   /// Get song unit target IDs from a collection.
@@ -476,12 +477,12 @@ void main() {
           final moveGroupIdx = DragDropTestContext._random.nextInt(groupCount);
           final groupToMove = groups[moveGroupIdx];
 
-          // Find the PlaylistItem ID for this group's collection reference
+          // Find the TagItem ID for this group's collection reference
           // in the parent collection
           final parentItems = await ctx.getItems(collection.id);
           final groupRefItem = parentItems.firstWhere(
             (item) =>
-                item.type == PlaylistItemType.collectionReference &&
+                item.type == TagItemType.collectionReference &&
                 item.targetId == groupToMove.id,
           );
 
@@ -518,7 +519,7 @@ void main() {
           final parentItemsAfter = await ctx.getItems(collection.id);
           final movedGroupStillPresent = parentItemsAfter.any(
             (item) =>
-                item.type == PlaylistItemType.collectionReference &&
+                item.type == TagItemType.collectionReference &&
                 item.targetId == groupToMove.id,
           );
           expect(

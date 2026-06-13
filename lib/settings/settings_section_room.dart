@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -131,7 +132,7 @@ class SettingsSectionRoom extends ConsumerWidget {
               final joined =
                   await context.push<bool>('/room-join');
               if (joined == true && context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
+                safeSnackBar(context, 
                   SnackBar(
                     content: Text(
                       context.t.room.connectedTo.replaceAll(
@@ -175,21 +176,9 @@ class SettingsSectionRoom extends ConsumerWidget {
             title: Text(context.t.room.playbackManaged),
           )
         else ...[
-          SwitchListTile(
-            secondary: const Icon(Icons.image),
-            title: const Text('Thumbnail Background — Library'),
-            subtitle: const Text('Show album art as background in library'),
-            value: viewModel.useThumbnailBackgroundInLibrary,
-            onChanged: (value) =>
-                ref.read(settingsViewModelProvider.notifier).setUseThumbnailBackgroundInLibrary(value),
-          ),
-          SwitchListTile(
-            secondary: const Icon(Icons.queue_music),
-            title: const Text('Thumbnail Background — Queue'),
-            subtitle: const Text('Show album art as background in queue'),
-            value: viewModel.useThumbnailBackgroundInQueue,
-            onChanged: (value) =>
-                ref.read(settingsViewModelProvider.notifier).setUseThumbnailBackgroundInQueue(value),
+          const ListTile(
+            leading: Icon(Icons.info_outline),
+            title: Text('No playback settings available'),
           ),
         ],
       ],

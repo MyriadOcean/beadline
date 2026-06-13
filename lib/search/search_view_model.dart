@@ -46,6 +46,9 @@ class SearchNotifier extends Notifier<SearchState> {
   Timer? _suggestionDebounce;
   static const _suggestionDebounceMs = 100;
   static const _maxSuggestions = 10;
+
+  /// Public accessor for current state (for external widgets that hold a reference).
+  SearchState get currentState => state;
   static const _maxHistoryItems = 20;
   static const _pageSize = 50;
   static const _builtInMetadataKeys = {'name', 'artist', 'album'};

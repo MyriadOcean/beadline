@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import '../i18n/translations.g.dart';
 
 /// Reusable error display widget
@@ -99,7 +100,7 @@ class ErrorSnackBar {
     VoidCallback? onRetry,
     Duration duration = const Duration(seconds: 4),
   }) {
-    ScaffoldMessenger.of(context).showSnackBar(
+    safeSnackBar(context, 
       SnackBar(
         content: Text(message),
         duration: duration,
@@ -117,7 +118,7 @@ class ErrorSnackBar {
     Duration duration = const Duration(seconds: 2),
   }) {
     final theme = Theme.of(context);
-    ScaffoldMessenger.of(context).showSnackBar(
+    safeSnackBar(context, 
       SnackBar(
         content: Row(
           children: [

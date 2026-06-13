@@ -64,7 +64,6 @@ final onlineSourceProviderRegistryProvider =
 final searchRepositoryProvider = Provider<SearchRepository>((ref) {
   return SearchRepository(
     ref.watch(libraryRepositoryProvider),
-    ref.watch(tagRepositoryProvider),
     ref.watch(fileSystemServiceProvider),
     onlineProviders: ref.watch(onlineSourceProviderRegistryProvider),
   );

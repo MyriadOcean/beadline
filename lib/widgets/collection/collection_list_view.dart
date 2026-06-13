@@ -14,7 +14,6 @@ import 'collection_group_card.dart';
 class CollectionListConfig {
   const CollectionListConfig({
     this.showIndex = false,
-    this.showThumbnailBackground = false,
     this.showRemoveButton = true,
     this.showCheckbox = false,
     this.draggableSongs = true,
@@ -29,7 +28,6 @@ class CollectionListConfig {
   });
 
   final bool showIndex;
-  final bool showThumbnailBackground;
   final bool showRemoveButton;
   final bool showCheckbox;
   final bool draggableSongs;
@@ -280,7 +278,6 @@ class _CollectionListViewState extends State<CollectionListView> {
       isSelected: isSelected,
       showCheckbox: config.showCheckbox,
       showRemoveButton: config.showRemoveButton,
-      showThumbnailBackground: config.showThumbnailBackground,
       draggable: config.draggableSongs,
       dragData: CollectionDragData.song(
         songUnitId: song.id,
@@ -387,9 +384,7 @@ class _CollectionListViewState extends State<CollectionListView> {
 
   void _showCreateGroupDialog(BuildContext context, String parentId, int? insertIndex) {
     final ctrl = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (dc) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dc) => AlertDialog(
         title: Text(context.t.playlists.createGroupTitle),
         content: TextField(
           controller: ctrl,
@@ -428,9 +423,7 @@ class _CollectionListViewState extends State<CollectionListView> {
 
   void _showRenameDialog(BuildContext context, Tag groupTag) {
     final ctrl = TextEditingController(text: groupTag.name);
-    showDialog(
-      context: context,
-      builder: (dc) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dc) => AlertDialog(
         title: Text(context.t.common.rename),
         content: TextField(
           controller: ctrl,
@@ -467,9 +460,7 @@ class _CollectionListViewState extends State<CollectionListView> {
 
   void _showRemoveGroupDialog(
       BuildContext context, Tag groupTag, QueueDisplayItem groupItem) {
-    showDialog(
-      context: context,
-      builder: (dc) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dc) => AlertDialog(
         title: Text(context.t.common.remove),
         content: Text(context.t.dialogs.home.removeGroupQuestion
             .replaceAll('{groupName}', groupTag.name)),

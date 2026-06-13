@@ -180,7 +180,7 @@ void main() {
     // fields preserved.
     // ========================================================================
     test(
-      'Property 18: Protocol message round-trip — fromJson(toJson()) produces equivalent message',
+      'Property 18: Protocol message round-trip —fromJson(toJson()) produces equivalent message',
       () {
         const iterations = 100;
 
@@ -193,7 +193,7 @@ void main() {
           // Deserialize back
           final deserialized = SharingMessage.fromJson(json);
 
-          // fromJson returns nullable — must not be null for valid messages
+          // fromJson returns nullable —must not be null for valid messages
           expect(
             deserialized,
             isNotNull,
@@ -212,7 +212,7 @@ void main() {
                 'deserialized type: "${deserialized.type}")',
           );
 
-          // Full equality check — all data fields preserved
+          // Full equality check —all data fields preserved
           expect(
             deserialized,
             equals(original),

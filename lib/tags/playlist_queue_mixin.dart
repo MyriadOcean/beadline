@@ -204,6 +204,7 @@ mixin PlaylistQueueMixin on Notifier<PlaylistState> {
   Future<void> switchQueue(
     String queueId, {
     required PlayerNotifier playerVM,
+    String? roomId,
   }) async {
     try {
       if (queueId == state.activeQueueId) return;
@@ -224,7 +225,7 @@ mixin PlaylistQueueMixin on Notifier<PlaylistState> {
         );
       }
       state = state.copyWith(activeQueueId: queueId);
-      await settingsRepository.setActiveQueueId(queueId);
+      await settingsRepository.setActiveQueueId(queueId, roomId: roomId);
       await loadCurrentQueueSongs();
       await updateCachedValues();
       final targetMetadata = targetQueue.metadata;

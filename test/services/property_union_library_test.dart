@@ -2,7 +2,7 @@ import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
 import 'package:beadline/models/remote_song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/services/union_library_aggregator.dart';
+import 'package:beadline/sharing/union_library_aggregator.dart';
 import '../test_helpers/generator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -85,7 +85,7 @@ void main() {
           expect(union.length, allIds.length,
               reason: 'union should have no duplicates');
 
-          // Remove peerA â€?their Song Units should be removed
+          // Remove peerA â€”their Song Units should be removed
           aggregator.removePeer(input.peerA);
           final afterRemove = aggregator.unionLibrary;
           expect(afterRemove.length, catalogB.length,

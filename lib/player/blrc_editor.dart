@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 
 import '../src/rust/api/lyrics_api.dart';
 
@@ -137,9 +138,9 @@ class _BlrcEditorState extends State<BlrcEditor> {
     try {
       await File(widget.filePath).writeAsString(_controller.text);
       setState(() => _hasChanges = false);
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Saved.')));
+      if (mounted) safeSnackBar(context, const SnackBar(content: Text('Saved.')));
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Save failed: $e')));
+      if (mounted) safeSnackBar(context, SnackBar(content: Text('Save failed: $e')));
     }
   }
 

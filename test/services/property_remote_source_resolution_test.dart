@@ -16,10 +16,10 @@ import 'package:uuid/uuid.dart';
 /// This mirrors the resolution logic used throughout the codebase (e.g. in
 /// `SongUnitEditorViewModel._extractDuration`, `PlayerViewModel`, and
 /// `DisplayScreen`) where each origin type is mapped to a media path:
-/// - [LocalFileOrigin] → `path`
-/// - [UrlOrigin] → `url`
-/// - [RemoteSourceOrigin] → `proxyUrl`
-/// - [ApiOrigin] → `null` (not directly resolvable)
+/// - [LocalFileOrigin] →`path`
+/// - [UrlOrigin] →`url`
+/// - [RemoteSourceOrigin] →`proxyUrl`
+/// - [ApiOrigin] →`null` (not directly resolvable)
 String? resolvePlaybackUrl(SourceOrigin origin) {
   switch (origin) {
     case LocalFileOrigin(:final path):
@@ -55,7 +55,7 @@ class _RemoteSourceGenerators {
   /// Generate a random HTTP proxy URL.
   static String randomProxyUrl() {
     final host = _randomString(minLength: 3, maxLength: 12);
-    final port = 1024 + _random.nextInt(64511); // 1024–65534
+    final port = 1024 + _random.nextInt(64511); // 1024—5534
     final token = _uuid.v4();
     return 'http://$host:$port/source/$token';
   }

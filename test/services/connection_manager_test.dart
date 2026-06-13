@@ -1,6 +1,6 @@
 // ignore_for_file: depend_on_referenced_packages
 import 'package:beadline/models/sharing_session.dart' show ConnectionState;
-import 'package:beadline/services/connection_manager.dart';
+import 'package:beadline/sharing/connection_manager.dart';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -172,7 +172,7 @@ void main() {
             }
             ..startHeartbeat();
 
-          // Advance 25 seconds — should fire at 10s and 20s
+          // Advance 25 seconds —should fire at 10s and 20s
           async.elapse(const Duration(seconds: 25));
 
           expect(heartbeatCount, equals(2));
@@ -210,11 +210,11 @@ void main() {
             ..onSendHeartbeat = () async {}
             ..startHeartbeat();
 
-          // Advance 29 seconds — not stale yet
+          // Advance 29 seconds —not stale yet
           async.elapse(const Duration(seconds: 29));
           expect(staleDetected, isFalse);
 
-          // Advance 1 more second — now stale (30s total)
+          // Advance 1 more second —now stale (30s total)
           async.elapse(const Duration(seconds: 1));
           expect(staleDetected, isTrue);
         });
@@ -234,7 +234,7 @@ void main() {
           async.elapse(const Duration(seconds: 20));
           expect(staleDetected, isFalse);
 
-          // Receive a heartbeat ack — resets the 30s timer
+          // Receive a heartbeat ack —resets the 30s timer
           manager.onHeartbeatReceived();
 
           // Advance another 20 seconds (40s total, but only 20s since last ack)
@@ -284,7 +284,7 @@ void main() {
 
           async.elapse(const Duration(seconds: 25));
 
-          // Restart heartbeat — should reset the stale timer
+          // Restart heartbeat —should reset the stale timer
           manager.startHeartbeat();
           async.elapse(const Duration(seconds: 25));
 
@@ -313,7 +313,7 @@ void main() {
           async.elapse(const Duration(seconds: 60));
 
           // If timers were not cancelled, onStaleConnection would have fired.
-          // No assertions needed beyond no exceptions being thrown — the
+          // No assertions needed beyond no exceptions being thrown —the
           // callbacks are no-ops, so we just verify the code path completes.
           expect(manager.reconnectAttempts, equals(0));
         });

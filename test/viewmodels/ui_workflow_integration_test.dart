@@ -11,7 +11,8 @@ library;
 
 import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -26,7 +27,7 @@ void main() {
   late MockTagRepository tagRepo;
   late MockSettingsRepository settingsRepo;
   late MockPlaybackStateStorage playbackStorage;
-  late TagViewModel viewModel;
+  late TagNotifier viewModel;
 
   setUp(() async {
     songUnitStorage = InMemorySongUnitStorage();
@@ -46,7 +47,7 @@ void main() {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -111,7 +112,7 @@ void main() {
       expect(
         queueItems.any(
           (item) =>
-              item.type == PlaylistItemType.collectionReference &&
+              item.type == TagItemType.collectionReference &&
               item.targetId == group.id,
         ),
         isTrue,
@@ -143,17 +144,17 @@ void main() {
       var queueTag = await tagRepo.getTag('default');
       var items = queueTag!.playlistMetadata!.items;
       expect(items.length, equals(2));
-      expect(items[0].type, equals(PlaylistItemType.songUnit));
-      expect(items[1].type, equals(PlaylistItemType.collectionReference));
+      expect(items[0].type, equals(TagItemType.songUnit));
+      expect(items[1].type, equals(TagItemType.collectionReference));
 
       // Reorder: move group reference to position 0
       await viewModel.reorderCollection('default', 1, 0);
 
       queueTag = await tagRepo.getTag('default');
       items = queueTag!.playlistMetadata!.items;
-      expect(items[0].type, equals(PlaylistItemType.collectionReference));
+      expect(items[0].type, equals(TagItemType.collectionReference));
       expect(items[0].targetId, equals(group.id));
-      expect(items[1].type, equals(PlaylistItemType.songUnit));
+      expect(items[1].type, equals(TagItemType.songUnit));
     });
 
     test('Lock and unlock a group in the queue', () async {
@@ -280,18 +281,18 @@ void main() {
         await viewModel.addCollectionReference(playlist.id, chorus.id);
 
         // Verify playlist structure
-        final playlistItems = await tagRepo.getCollectionItems(playlist.id);
-        expect(playlistItems.length, equals(2));
+        final TagItems = await tagRepo.getCollectionItems(playlist.id);
+        expect(TagItems.length, equals(2));
         expect(
-          playlistItems[0].type,
-          equals(PlaylistItemType.collectionReference),
+          TagItems[0].type,
+          equals(TagItemType.collectionReference),
         );
-        expect(playlistItems[0].targetId, equals(verse.id));
+        expect(TagItems[0].targetId, equals(verse.id));
         expect(
-          playlistItems[1].type,
-          equals(PlaylistItemType.collectionReference),
+          TagItems[1].type,
+          equals(TagItemType.collectionReference),
         );
-        expect(playlistItems[1].targetId, equals(chorus.id));
+        expect(TagItems[1].targetId, equals(chorus.id));
 
         // Verify each group has correct songs
         final verseItems = await tagRepo.getCollectionItems(verse.id);
@@ -420,9 +421,9 @@ void main() {
       for (var i = 0; i < songs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: songs[i].id,
             order: i,
           ),
@@ -457,9 +458,9 @@ void main() {
       final playlist = await tagRepo.createCollection('Unlocked PL');
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: song.id,
           order: 0,
         ),
@@ -485,9 +486,9 @@ void main() {
         final playlist = await tagRepo.createCollection('Indep PL');
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: song.id,
             order: 0,
           ),
@@ -518,9 +519,9 @@ void main() {
       final playlist = await tagRepo.createCollection('Override PL');
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: song.id,
           order: 0,
         ),
@@ -550,9 +551,9 @@ void main() {
       final lockedPL = await tagRepo.createCollection('Locked');
       await tagRepo.addItemToCollection(
         lockedPL.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songA.id,
           order: 0,
         ),
@@ -562,9 +563,9 @@ void main() {
       final unlockedPL = await tagRepo.createCollection('Unlocked');
       await tagRepo.addItemToCollection(
         unlockedPL.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songB.id,
           order: 0,
         ),
@@ -605,9 +606,9 @@ void main() {
       for (var i = 0; i < lockedSongs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: lockedSongs[i].id,
             order: i,
           ),
@@ -635,13 +636,13 @@ void main() {
 
         final resolvedIds = <String>[];
         for (final item in queueItems) {
-          if (item.type == PlaylistItemType.songUnit) {
+          if (item.type == TagItemType.songUnit) {
             resolvedIds.add(item.targetId);
-          } else if (item.type == PlaylistItemType.collectionReference) {
+          } else if (item.type == TagItemType.collectionReference) {
             final refTag = await tagRepo.getTag(item.targetId);
             if (refTag != null && refTag.isCollection) {
               for (final refItem in refTag.playlistMetadata!.items) {
-                if (refItem.type == PlaylistItemType.songUnit) {
+                if (refItem.type == TagItemType.songUnit) {
                   resolvedIds.add(refItem.targetId);
                 }
               }
@@ -694,9 +695,9 @@ void main() {
       final playlist = await tagRepo.createCollection('Lock State PL');
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: song1.id,
           order: 0,
         ),
@@ -744,18 +745,18 @@ void main() {
       for (var i = 0; i < 3; i++) {
         await tagRepo.addItemToCollection(
           plA.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: lockedA[i].id,
             order: i,
           ),
         );
         await tagRepo.addItemToCollection(
           plB.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: lockedB[i].id,
             order: i,
           ),
@@ -783,13 +784,13 @@ void main() {
 
         final resolvedIds = <String>[];
         for (final item in queueItems) {
-          if (item.type == PlaylistItemType.songUnit) {
+          if (item.type == TagItemType.songUnit) {
             resolvedIds.add(item.targetId);
-          } else if (item.type == PlaylistItemType.collectionReference) {
+          } else if (item.type == TagItemType.collectionReference) {
             final refTag = await tagRepo.getTag(item.targetId);
             if (refTag != null && refTag.isCollection) {
               for (final refItem in refTag.playlistMetadata!.items) {
-                if (refItem.type == PlaylistItemType.songUnit) {
+                if (refItem.type == TagItemType.songUnit) {
                   resolvedIds.add(refItem.targetId);
                 }
               }
@@ -850,9 +851,9 @@ void main() {
       for (var i = 0; i < songs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: _uuid.v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: songs[i].id,
             order: i,
           ),

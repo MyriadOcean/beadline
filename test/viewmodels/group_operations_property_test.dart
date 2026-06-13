@@ -15,7 +15,8 @@ import 'dart:math';
 
 import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -44,7 +45,7 @@ class GroupTestContext {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -58,7 +59,7 @@ class GroupTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   static const Uuid _uuid = Uuid();
   static final Random _random = Random();
@@ -85,9 +86,9 @@ class GroupTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songs[i].id,
           order: i,
         ),
@@ -100,7 +101,7 @@ class GroupTestContext {
   }
 
   /// Get the items of a collection by ID.
-  Future<List<PlaylistItem>> getItems(String collectionId) async {
+  Future<List<TagItem>> getItems(String collectionId) async {
     final tag = await tagRepo.getTag(collectionId);
     return tag?.playlistMetadata?.items ?? [];
   }
@@ -109,7 +110,7 @@ class GroupTestContext {
   Future<List<String>> getSongUnitIds(String collectionId) async {
     final items = await getItems(collectionId);
     return items
-        .where((i) => i.type == PlaylistItemType.songUnit)
+        .where((i) => i.type == TagItemType.songUnit)
         .map((i) => i.targetId)
         .toList();
   }

@@ -30,6 +30,18 @@ fn str_to_tag_type(s: &str) -> TagType {
     }
 }
 
+/// Batch-convert DB models to domain Tags (loads aliases + metadata for each).
+async fn models_to_tags(
+    conn: &DatabaseConnection,
+    models: Vec<tag::Model>,
+) -> Result<Vec<Tag>, TagError> {
+    let mut tags = Vec::with_capacity(models.len());
+    for model in models {
+        tags.push(model_to_tag(conn, model).await?);
+    }
+    Ok(tags)
+}
+
 /// Load aliases for a tag using SeaORM query builder.
 async fn load_aliases(conn: &DatabaseConnection, tag_id: &str) -> Result<Vec<String>, TagError> {
     let alias_models = tag_alias::Entity::find()
@@ -148,7 +160,7 @@ pub async fn create_tag(
 
     // Write-through to file store.
     if let Err(e) = crate::tag_store::write_tag(&tag) {
-        eprintln!("Failed to write tag file: {e}");
+        log::warn!("Failed to write tag file: {e}");
     }
 
     Ok(tag)
@@ -279,10 +291,10 @@ pub async fn delete_tag(conn: &DatabaseConnection, id: &str) -> Result<(), TagEr
 
     // Delete from file stores.
     if let Err(e) = crate::tag_store::delete_tag_file(id) {
-        eprintln!("Failed to delete tag file: {e}");
+        log::warn!("Failed to delete tag file: {e}");
     }
     if let Err(e) = crate::collection_store::delete_collection_file(id) {
-        eprintln!("Failed to delete collection file: {e}");
+        log::warn!("Failed to delete collection file: {e}");
     }
 
     Ok(())
@@ -325,7 +337,7 @@ pub async fn update_tag(conn: &DatabaseConnection, tag: &Tag) -> Result<Tag, Tag
 
     // Write-through to file store.
     if let Err(e) = crate::tag_store::write_tag(&updated) {
-        eprintln!("Failed to write tag file: {e}");
+        log::warn!("Failed to write tag file: {e}");
     }
 
     Ok(updated)
@@ -352,12 +364,7 @@ pub async fn get_all_tags(conn: &DatabaseConnection) -> Result<Vec<Tag>, TagErro
         .all(conn)
         .await
         .map_err(|e| TagError::Database(e.into()))?;
-
-    let mut tags = Vec::with_capacity(models.len());
-    for model in models {
-        tags.push(model_to_tag(conn, model).await?);
-    }
-    Ok(tags)
+    models_to_tags(conn, models).await
 }
 
 /// Get all tags of a specific type (e.g., "builtin", "user", "automatic").
@@ -369,12 +376,7 @@ pub async fn get_tags_by_type(conn: &DatabaseConnection, tag_type: &str) -> Resu
         .all(conn)
         .await
         .map_err(|e| TagError::Database(e.into()))?;
-
-    let mut tags = Vec::with_capacity(models.len());
-    for model in models {
-        tags.push(model_to_tag(conn, model).await?);
-    }
-    Ok(tags)
+    models_to_tags(conn, models).await
 }
 
 // ---------------------------------------------------------------------------
@@ -393,12 +395,7 @@ pub async fn get_children(
         .all(conn)
         .await
         .map_err(|e| TagError::Database(e.into()))?;
-
-    let mut tags = Vec::with_capacity(models.len());
-    for model in models {
-        tags.push(model_to_tag(conn, model).await?);
-    }
-    Ok(tags)
+    models_to_tags(conn, models).await
 }
 
 /// Get all descendants of a tag (recursive).

@@ -747,9 +747,10 @@ class DiscoveryService {
             .timeout(const Duration(seconds: 5), onTimeout: () => null);
 
         if (artworkBytes != null && artworkBytes.isNotEmpty) {
-          final hash = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+          final cachedPath = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+          final hash = ThumbnailCache.hashFromPath(cachedPath);
           debugPrint(
-            'DiscoveryService: Cached thumbnail for ${songUnit.metadata.title} (hash: ${hash.substring(0, 8)}...)',
+            'DiscoveryService: Cached thumbnail for ${songUnit.metadata.title} (hash: ${hash?.substring(0, 8)}...)',
           );
           return songUnit.copyWith(
             metadata: songUnit.metadata.copyWith(thumbnailSourceId: hash),

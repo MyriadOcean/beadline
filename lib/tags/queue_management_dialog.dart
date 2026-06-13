@@ -5,6 +5,7 @@ import '../i18n/translations.g.dart';
 import '../library/library_view_model.dart';
 import '../models/tag_extensions.dart';
 import '../player/player_view_model.dart';
+import '../room/room_provider.dart';
 import '../views/widgets/bulk_action_toolbar.dart';
 import '../views/widgets/group_picker_dialog.dart';
 import 'queue_actions_bar.dart';
@@ -186,12 +187,10 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
                   onSelected: (value) async {
                     final tagNotifier =
                         ref.read(tagViewModelProvider.notifier);
-                    final playerNotifier =
-                        ref.read(playerViewModelProvider.notifier);
+                    final room = ref.read(roomProvider);
                     switch (value) {
                       case 'switch':
-                        await tagNotifier.switchQueue(queue.id,
-                            playerVM: playerNotifier);
+                        await room.switchQueue(queue.id);
                         if (context.mounted) {
                           Navigator.of(context).pop();
                         }
@@ -201,7 +200,7 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
                         break;
                       case 'duplicate':
                         await tagNotifier.duplicateQueue(queue.id);
-                        _loadQueues();
+                        await _loadQueues();
                         break;
                       case 'delete':
                         _showDeleteDialog(context, queue);
@@ -222,12 +221,8 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
             onTap: isActive
                 ? null
                 : () async {
-                    final tagNotifier =
-                        ref.read(tagViewModelProvider.notifier);
-                    final playerNotifier =
-                        ref.read(playerViewModelProvider.notifier);
-                    await tagNotifier.switchQueue(queue.id,
-                        playerVM: playerNotifier);
+                    final room = ref.read(roomProvider);
+                    await room.switchQueue(queue.id);
                     if (context.mounted) {
                       Navigator.of(context).pop();
                     }
@@ -254,9 +249,7 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     final nameController = TextEditingController();
     final tagVM = ref.read(tagViewModelProvider.notifier);
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(context.t.queue.createQueue),
         content: TextField(
           controller: nameController,
@@ -286,7 +279,7 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     if (name.isNotEmpty) {
       await tagVM.createCollection(name, isQueue: true);
       if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-      _loadQueues();
+      await _loadQueues();
     }
   }
 
@@ -294,9 +287,7 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     final nameController = TextEditingController(text: queue.name);
     final tagVM = ref.read(tagViewModelProvider.notifier);
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(context.t.queue.renameQueue),
         content: TextField(
           controller: nameController,
@@ -326,16 +317,14 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     if (name.isNotEmpty && name != queue.name) {
       await tagVM.renameTag(queue.id, name);
       if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-      _loadQueues();
+      await _loadQueues();
     }
   }
 
   void _showDeleteDialog(BuildContext context, Tag queue) {
     final tagVM = ref.read(tagViewModelProvider.notifier);
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(context.t.queue.deleteQueue),
         content: Text(
           '${context.t.queue.deleteQueueConfirm} "${queue.name}"?\n\n'
@@ -352,7 +341,7 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
               if (dialogContext.mounted) {
                 Navigator.of(dialogContext).pop();
               }
-              _loadQueues();
+              await _loadQueues();
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
             child: Text(context.t.common.delete),

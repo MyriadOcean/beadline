@@ -22,10 +22,6 @@ _AppSettings _$AppSettingsFromJson(Map<String, dynamic> json) => _AppSettings(
           .toList() ??
       const [],
   isConfigured: json['isConfigured'] as bool? ?? false,
-  useThumbnailBackgroundInQueue:
-      json['useThumbnailBackgroundInQueue'] as bool? ?? false,
-  useThumbnailBackgroundInLibrary:
-      json['useThumbnailBackgroundInLibrary'] as bool? ?? false,
   onlineProviders:
       (json['onlineProviders'] as List<dynamic>?)
           ?.map((e) => OnlineProviderConfig.fromJson(e as Map<String, dynamic>))
@@ -53,8 +49,6 @@ Map<String, dynamic> _$AppSettingsToJson(
   'configMode': instance.configMode.toJson(),
   'libraryLocations': instance.libraryLocations.map((e) => e.toJson()).toList(),
   'isConfigured': instance.isConfigured,
-  'useThumbnailBackgroundInQueue': instance.useThumbnailBackgroundInQueue,
-  'useThumbnailBackgroundInLibrary': instance.useThumbnailBackgroundInLibrary,
   'onlineProviders': instance.onlineProviders.map((e) => e.toJson()).toList(),
   'autoDiscoverAudioFiles': instance.autoDiscoverAudioFiles,
   'nameAutoSearch': instance.nameAutoSearch,

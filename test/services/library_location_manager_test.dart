@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:beadline/data/settings_storage.dart';
+import 'package:beadline/library/library_location_manager.dart';
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/library_location.dart';
-import 'package:beadline/services/library_location_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 

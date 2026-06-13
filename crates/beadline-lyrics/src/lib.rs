@@ -1,13 +1,13 @@
-﻿pub mod error;
+pub mod error;
 pub mod model;
-pub mod traits;
 pub mod parser;
 pub mod serialize;
+pub mod traits;
 pub mod util;
 
 use error::LyricError;
 use model::LyricsDocument;
-use parser::{lrc::LrcParser, blrc::BlrcParser};
+use parser::{blrc::BlrcParser, lrc::LrcParser};
 use traits::LyricParser;
 
 /// Detect the format of lyrics content.
@@ -15,6 +15,10 @@ use traits::LyricParser;
 pub fn detect_format(content: &str) -> Option<String> {
     let trimmed = content.trim();
     if trimmed.starts_with("###") {
+        return Some("blrc".to_string());
+    }
+    // Check for headerless BLRC: lines with [channel | start] or [start | dur] syntax
+    if BlrcParser.can_parse(trimmed) {
         return Some("blrc".to_string());
     }
     let lrc_parser = LrcParser;
@@ -26,9 +30,8 @@ pub fn detect_format(content: &str) -> Option<String> {
 
 /// Parse lyrics content, auto-detecting the format.
 pub fn parse_lyrics(content: &str) -> Result<LyricsDocument, LyricError> {
-    let format = detect_format(content).ok_or_else(|| {
-        LyricError::Other("unable to detect lyrics format".to_string())
-    })?;
+    let format = detect_format(content)
+        .ok_or_else(|| LyricError::Other("unable to detect lyrics format".to_string()))?;
     match format.as_str() {
         "lrc" => LrcParser.parse(content),
         "blrc" => BlrcParser.parse(content),

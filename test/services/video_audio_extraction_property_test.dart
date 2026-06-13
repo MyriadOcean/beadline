@@ -11,7 +11,7 @@ library;
 import 'package:beadline/models/source.dart';
 import 'package:beadline/models/source_collection.dart';
 import 'package:beadline/models/source_origin.dart';
-import 'package:beadline/services/video_audio_extraction_service.dart';
+import 'package:beadline/library/video_audio_extraction_service.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -281,7 +281,7 @@ void main() {
     //
     // For any video DisplaySource, calling createLinkedAudioSourceIfNeeded
     // twice on the same SourceCollection SHALL result in exactly one linked
-    // AudioSource for that video — the second call SHALL not create a
+    // AudioSource for that video —the second call SHALL not create a
     // duplicate.
     // ========================================================================
     test(
@@ -315,7 +315,7 @@ void main() {
             audioSources: preExistingAudio,
           );
 
-          // 3. First call — should create a new linked AudioSource
+          // 3. First call —should create a new linked AudioSource
           final firstResult =
               await idempotentService.createLinkedAudioSourceIfNeeded(
             videoSource,
@@ -340,7 +340,7 @@ void main() {
             audioSources: [...collection.audioSources, firstResult],
           );
 
-          // 5. Second call — should return the existing one, not create new
+          // 5. Second call —should return the existing one, not create new
           final secondResult =
               await idempotentService.createLinkedAudioSourceIfNeeded(
             videoSource,

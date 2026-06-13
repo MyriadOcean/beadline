@@ -22,8 +22,6 @@ abstract class AppSettings with _$AppSettings {
     @Default(ConfigurationMode.centralized) ConfigurationMode configMode,
     @Default([]) List<LibraryLocation> libraryLocations,
     @Default(false) bool isConfigured,
-    @Default(false) bool useThumbnailBackgroundInQueue,
-    @Default(false) bool useThumbnailBackgroundInLibrary,
     @Default([]) List<OnlineProviderConfig> onlineProviders,
     @Default(false) bool autoDiscoverAudioFiles,
     @Default(true) bool nameAutoSearch,

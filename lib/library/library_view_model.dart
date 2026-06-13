@@ -127,7 +127,7 @@ class LibraryNotifier extends Notifier<LibraryState>
     if (fileSystemWatcher != null) {
       fileWatcherSubscription = fileSystemWatcher!.events.listen(
         onFileChange,
-        onError: (error) => debugPrint('File watcher error: $error'),
+        onError: (Object error) => debugPrint('File watcher error: $error'),
       );
     }
 

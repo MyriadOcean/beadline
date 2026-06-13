@@ -10,7 +10,7 @@ import 'dart:math';
 import 'package:beadline/data/settings_storage.dart';
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/beadline_url.dart';
-import 'package:beadline/services/library_location_manager.dart';
+import 'package:beadline/library/library_location_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stub [SettingsStorage] that uses a temporary directory for persistence.
@@ -45,7 +45,7 @@ class _RemoteLocationGenerators {
   static const _pathChars =
       'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
 
-  /// Generate a random valid hostname (1–15 chars, alphanumeric with dots).
+  /// Generate a random valid hostname (1—5 chars, alphanumeric with dots).
   static String randomHost() {
     final segmentCount = 1 + _random.nextInt(3);
     final segments = <String>[];
@@ -63,7 +63,7 @@ class _RemoteLocationGenerators {
     return segments.join('.');
   }
 
-  /// Generate a random valid port (1–65535).
+  /// Generate a random valid port (1—5535).
   static int randomPort() => 1 + _random.nextInt(65535);
 
   /// Generate a random optional path segment.
@@ -94,7 +94,7 @@ class _RemoteLocationGenerators {
     );
   }
 
-  /// Generate a random name string of length 1–20.
+  /// Generate a random name string of length 1—0.
   static String randomName() {
     final length = 1 + _random.nextInt(20);
     return String.fromCharCodes(
@@ -235,7 +235,7 @@ void main() {
         for (var i = 0; i < iterations; i++) {
           final (manager, _) = await createManager();
 
-          // Add 2–5 remote locations with unique URLs
+          // Add 2— remote locations with unique URLs
           final count = 2 + Random().nextInt(4);
           final addedLocations = <({String name, BeadlineUrl url})>[];
           final usedUrls = <String>{};

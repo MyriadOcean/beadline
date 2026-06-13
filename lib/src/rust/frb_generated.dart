@@ -142,13 +142,13 @@ abstract class RustLibApi extends BaseApi {
     required BigInt maxDepth,
   });
 
-  Future<BigInt> crateApiSongUnitApiDeleteAllTemporarySongUnits();
+  Future<void> crateApiSongUnitApiDeleteAllTemporarySongUnits();
 
   Future<void> crateApiSongUnitApiDeleteSongUnit({required String id});
 
   Future<void> crateApiTagApiDeleteTag({required String id});
 
-  Future<BigInt> crateApiSongUnitApiDeleteTemporarySongUnitByPath({
+  Future<void> crateApiSongUnitApiDeleteTemporarySongUnitByPath({
     required String filePath,
   });
 
@@ -745,7 +745,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       );
 
   @override
-  Future<BigInt> crateApiSongUnitApiDeleteAllTemporarySongUnits() {
+  Future<void> crateApiSongUnitApiDeleteAllTemporarySongUnits() {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
@@ -758,7 +758,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_u_64,
+          decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiSongUnitApiDeleteAllTemporarySongUnitsConstMeta,
@@ -831,7 +831,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: 'delete_tag', argNames: ['id']);
 
   @override
-  Future<BigInt> crateApiSongUnitApiDeleteTemporarySongUnitByPath({
+  Future<void> crateApiSongUnitApiDeleteTemporarySongUnitByPath({
     required String filePath,
   }) {
     return handler.executeNormal(
@@ -847,7 +847,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_u_64,
+          decodeSuccessData: sse_decode_unit,
           decodeErrorData: sse_decode_String,
         ),
         constMeta: kCrateApiSongUnitApiDeleteTemporarySongUnitByPathConstMeta,

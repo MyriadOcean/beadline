@@ -6,7 +6,7 @@ library;
 
 import 'dart:math';
 
-import 'package:beadline/services/connection_manager.dart';
+import 'package:beadline/sharing/connection_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Generator helpers for exponential backoff property tests.

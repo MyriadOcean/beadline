@@ -98,6 +98,90 @@ class RoomSettingsView extends ConsumerWidget {
               ? (value) => roomNotifier.setEnableLyricsProgress(value)
               : null,
         ),
+        ListTile(
+          leading: const Icon(Icons.circle),
+          title: Text(context.t.room.countdownDotSize),
+          subtitle: Text('${settings.countdownDotSize.round()} px'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showCountdownDotSizeDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        ListTile(
+          leading: const Icon(Icons.timer),
+          title: Text(context.t.room.countdownThreshold),
+          subtitle: Text('${settings.countdownThreshold} s'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showCountdownThresholdDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        ListTile(
+          leading: const Icon(Icons.hourglass_bottom),
+          title: Text(context.t.room.countdownDisplaySeconds),
+          subtitle: Text('${settings.countdownDisplaySeconds} s'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showCountdownDisplaySecondsDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        ListTile(
+          leading: const Icon(Icons.skip_next),
+          title: Text(context.t.room.nextLyricPreviewThreshold),
+          subtitle: Text('${settings.nextLyricPreviewThreshold} s'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showNextLyricPreviewThresholdDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        ListTile(
+          leading: const Icon(Icons.timelapse),
+          title: Text(context.t.room.lyricFadeDelay),
+          subtitle: Text('${settings.lyricFadeDelay} s'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showLyricFadeDelayDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.skip_next),
+          title: Text(context.t.room.skipIntro),
+          subtitle: Text(context.t.room.skipIntroDesc),
+          value: settings.skipIntro as bool,
+          onChanged: isHost ? (v) => roomNotifier.setSkipIntro(v) : null,
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.fast_forward),
+          title: Text(context.t.room.skipBridge),
+          subtitle: Text(context.t.room.skipBridgeDesc),
+          value: settings.skipBridge as bool,
+          onChanged: isHost ? (v) => roomNotifier.setSkipBridge(v) : null,
+        ),
+        SwitchListTile(
+          secondary: const Icon(Icons.skip_previous),
+          title: Text(context.t.room.skipOutro),
+          subtitle: Text(context.t.room.skipOutroDesc),
+          value: settings.skipOutro as bool,
+          onChanged: isHost ? (v) => roomNotifier.setSkipOutro(v) : null,
+        ),
+        ListTile(
+          leading: const Icon(Icons.timer),
+          title: Text(context.t.room.breakKeepBeginning),
+          subtitle: Text('${settings.breakKeepBeginning} s'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showBreakKeepBeginningDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        ListTile(
+          leading: const Icon(Icons.timer_off),
+          title: Text(context.t.room.breakKeepEnd),
+          subtitle: Text('${settings.breakKeepEnd} s'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showBreakKeepEndDialog(context, roomNotifier, settings)
+              : null,
+        ),
       ],
     );
   }
@@ -338,9 +422,7 @@ class RoomSettingsView extends ConsumerWidget {
     RoomNotifier roomVM,
     dynamic settings,
   ) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
         title: Text(context.t.room.lyricsMode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -367,9 +449,7 @@ class RoomSettingsView extends ConsumerWidget {
     RoomNotifier roomVM,
     dynamic settings,
   ) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
         title: Text(context.t.room.displayMode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -396,9 +476,7 @@ class RoomSettingsView extends ConsumerWidget {
     RoomNotifier roomVM,
     PlaybackDeviceRouting routing,
   ) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
         title: Text(context.t.room.deviceRouting),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -469,5 +547,299 @@ class RoomSettingsView extends ConsumerWidget {
       PlaybackRoutingMode.all => Icons.groups,
       PlaybackRoutingMode.custom => Icons.tune,
     };
+  }
+
+  void _showCountdownDotSizeDialog(
+    BuildContext context,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    double currentSize = settings.countdownDotSize.toDouble();
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(context.t.room.countdownDotSize),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('${currentSize.round()} px'),
+              Slider(
+                value: currentSize,
+                min: 8,
+                max: 48,
+                divisions: 10,
+                onChanged: (v) => setDialogState(() => currentSize = v),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(context.t.common.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                roomNotifier.setCountdownDotSize(currentSize);
+                Navigator.of(ctx).pop();
+              },
+              child: Text(context.t.common.ok),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showCountdownThresholdDialog(
+    BuildContext context,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    int current = settings.countdownThreshold;
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(context.t.room.countdownThreshold),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$current s'),
+              Slider(
+                value: current.toDouble(),
+                min: 3,
+                max: 30,
+                divisions: 27,
+                onChanged: (v) => setDialogState(() => current = v.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(context.t.common.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                roomNotifier.setCountdownThreshold(current);
+                Navigator.of(ctx).pop();
+              },
+              child: Text(context.t.common.ok),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showCountdownDisplaySecondsDialog(
+    BuildContext context,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    int current = settings.countdownDisplaySeconds;
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(context.t.room.countdownDisplaySeconds),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$current s'),
+              Slider(
+                value: current.toDouble(),
+                min: 1,
+                max: 15,
+                divisions: 14,
+                onChanged: (v) => setDialogState(() => current = v.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(context.t.common.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                roomNotifier.setCountdownDisplaySeconds(current);
+                Navigator.of(ctx).pop();
+              },
+              child: Text(context.t.common.ok),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showNextLyricPreviewThresholdDialog(
+    BuildContext context,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    int current = settings.nextLyricPreviewThreshold;
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(context.t.room.nextLyricPreviewThreshold),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$current s'),
+              Slider(
+                value: current.toDouble(),
+                min: 3,
+                max: 30,
+                divisions: 27,
+                onChanged: (v) => setDialogState(() => current = v.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(context.t.common.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                roomNotifier.setNextLyricPreviewThreshold(current);
+                Navigator.of(ctx).pop();
+              },
+              child: Text(context.t.common.ok),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showBreakKeepBeginningDialog(
+    BuildContext context,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    int current = settings.breakKeepBeginning;
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(context.t.room.breakKeepBeginning),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$current s'),
+              Slider(
+                value: current.toDouble(),
+                min: 0,
+                max: 10,
+                divisions: 10,
+                onChanged: (v) => setDialogState(() => current = v.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(context.t.common.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                roomNotifier.setBreakKeepBeginning(current);
+                Navigator.of(ctx).pop();
+              },
+              child: Text(context.t.common.ok),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showBreakKeepEndDialog(
+    BuildContext context,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    int current = settings.breakKeepEnd;
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(context.t.room.breakKeepEnd),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$current s'),
+              Slider(
+                value: current.toDouble(),
+                min: 0,
+                max: 10,
+                divisions: 10,
+                onChanged: (v) => setDialogState(() => current = v.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(context.t.common.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                roomNotifier.setBreakKeepEnd(current);
+                Navigator.of(ctx).pop();
+              },
+              child: Text(context.t.common.ok),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showLyricFadeDelayDialog(
+    BuildContext context,
+    RoomNotifier roomNotifier,
+    dynamic settings,
+  ) {
+    int current = settings.lyricFadeDelay;
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: Text(context.t.room.lyricFadeDelay),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('$current s'),
+              Slider(
+                value: current.toDouble(),
+                min: 1,
+                max: 10,
+                divisions: 9,
+                onChanged: (v) => setDialogState(() => current = v.round()),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: Text(context.t.common.cancel),
+            ),
+            FilledButton(
+              onPressed: () {
+                roomNotifier.setLyricFadeDelay(current);
+                Navigator.of(ctx).pop();
+              },
+              child: Text(context.t.common.ok),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

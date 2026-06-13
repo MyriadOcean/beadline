@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:beadline/services/source_proxy_server.dart';
+import 'package:beadline/sharing/source_proxy_server.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

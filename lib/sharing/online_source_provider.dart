@@ -111,14 +111,14 @@ class BilibiliSourceProvider extends OnlineSourceProvider {
           return results
               .map(
                 (item) => OnlineSourceResult(
-                  id: item['id'] ?? '',
-                  title: item['title'] ?? '',
+                  id: (item['id'] as String?) ?? '',
+                  title: (item['title'] as String?) ?? '',
                   platform: displayName,
-                  url: item['url'] ?? '',
-                  artist: item['author'],
-                  duration: item['duration'],
-                  thumbnailUrl: item['thumbnail'],
-                  description: item['description'],
+                  url: (item['url'] as String?) ?? '',
+                  artist: item['author'] as String?,
+                  duration: item['duration'] as int?,
+                  thumbnailUrl: item['thumbnail'] as String?,
+                  description: item['description'] as String?,
                 ),
               )
               .toList();
@@ -197,16 +197,16 @@ class NetEaseSourceProvider extends OnlineSourceProvider {
             return items
                 .map(
                   (item) => OnlineSourceResult(
-                    id: item['id'].toString(),
-                    title: item['name'] ?? '',
+                    id: (item['id'] as dynamic).toString(),
+                    title: (item['name'] as String?) ?? '',
                     platform: displayName,
                     url: 'https://music.163.com/#/song?id=${item['id']}',
-                    artist: _extractArtists(item['artists'] ?? item['ar']),
-                    album: item['album']?['name'] ?? item['al']?['name'],
-                    duration: (item['duration'] ?? item['dt'])?.toInt() ?? 0,
+                    artist: _extractArtists((item['artists'] ?? item['ar']) as dynamic),
+                    album: (item['album'] as Map<String, dynamic>?)?['name'] ?? (item['al'] as Map<String, dynamic>?)?['name'],
+                    duration: ((item['duration'] ?? item['dt']) as num?)?.toInt() ?? 0,
                     thumbnailUrl:
-                        item['album']?['picUrl'] ??
-                        item['al']?['picUrl'] ??
+                        (item['album'] as Map<String, dynamic>?)?['picUrl'] ??
+                        (item['al'] as Map<String, dynamic>?)?['picUrl'] ??
                         item['cover'],
                   ),
                 )

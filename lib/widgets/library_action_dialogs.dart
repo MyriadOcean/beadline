@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
@@ -62,13 +63,7 @@ class AddToPlaylistDialog extends ConsumerWidget {
                             songUnit.id,
                           );
                           if (context.mounted) {
-                            Navigator.of(context).pop();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(context.t.playlists.addedToPlaylist
-                                    .replaceAll('{name}', playlistName)),
-                              ),
-                            );
+                            Navigator.of(context).pop(playlistName);
                           }
                         },
                 );
@@ -143,13 +138,7 @@ class _CreatePlaylistDialogState extends ConsumerState<CreatePlaylistDialog> {
               await tagViewModel.createPlaylist(name);
               await tagViewModel.addToPlaylist(name, widget.songUnit.id);
               if (context.mounted) {
-                Navigator.of(context).pop();
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(context.t.playlists.createdPlaylistAndAdded
-                        .replaceAll('{name}', name)),
-                  ),
-                );
+                Navigator.of(context).pop(name);
               }
             }
           },
@@ -158,6 +147,20 @@ class _CreatePlaylistDialogState extends ConsumerState<CreatePlaylistDialog> {
       ],
     );
   }
+}
+
+/// Result returned by [DeleteSongUnitDialog] after user confirms deletion.
+class DeleteSongUnitResult {
+  const DeleteSongUnitResult({
+    required this.success,
+    required this.title,
+    this.deletedConfigFile = false,
+    this.error,
+  });
+  final bool success;
+  final String title;
+  final bool deletedConfigFile;
+  final String? error;
 }
 
 /// Dialog for deleting a song unit with optional config file deletion
@@ -213,10 +216,7 @@ class _DeleteSongUnitDialogState extends ConsumerState<DeleteSongUnitDialog> {
         ),
         TextButton(
           onPressed: () async {
-            Navigator.of(context).pop();
-
             if (_deleteConfigFile) {
-              // Delete with config file - no undo support for this
               final settingsViewModel = ref.read(settingsViewModelProvider.notifier);
               final success = await viewModel.deleteSongUnitWithConfig(
                 id: widget.songUnit.id,
@@ -224,29 +224,21 @@ class _DeleteSongUnitDialogState extends ConsumerState<DeleteSongUnitDialog> {
                 currentMode: settingsViewModel.configMode,
                 libraryLocations: settingsViewModel.settings?.libraryLocations ?? [],
               );
-
               if (context.mounted) {
-                if (success) {
-                  ErrorSnackBar.showSuccess(
-                    context,
-                    'Deleted "${widget.songUnit.metadata.title}" and its configuration file.',
-                  );
-                } else {
-                  ErrorSnackBar.show(
-                    context,
-                    'Failed to delete: ${viewModel.error ?? "Unknown error"}',
-                  );
-                }
+                Navigator.of(context).pop(DeleteSongUnitResult(
+                  success: success,
+                  title: widget.songUnit.metadata.title,
+                  deletedConfigFile: true,
+                  error: viewModel.error,
+                ));
               }
             } else {
-              // Delete without config file
               await viewModel.deleteSongUnit(widget.songUnit.id);
-
               if (context.mounted) {
-                ErrorSnackBar.showSuccess(
-                  context,
-                  'Deleted "${widget.songUnit.metadata.title}".',
-                );
+                Navigator.of(context).pop(DeleteSongUnitResult(
+                  success: true,
+                  title: widget.songUnit.metadata.title,
+                ));
               }
             }
           },
@@ -286,12 +278,12 @@ class BulkDeleteDialog extends StatelessWidget {
           if (fullCount > 0)
             Padding(
               padding: const EdgeInsets.only(top: 8),
-              child: Text('• $fullCount ${context.t.common.songs}'),
+              child: Text('\u2022 $fullCount ${context.t.common.songs}'),
             ),
           if (tempCount > 0)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text('• $tempCount ${context.t.library.audioOnly}'),
+              child: Text('\u2022 $tempCount ${context.t.library.audioOnly}'),
             ),
         ],
       ),

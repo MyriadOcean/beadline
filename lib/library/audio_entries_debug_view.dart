@@ -67,9 +67,7 @@ class _AudioEntriesDebugViewState extends ConsumerState<AudioEntriesDebugView> {
                     onPressed: () async {
                       if (context.mounted) {
                         unawaited(
-                          showDialog(
-                            context: context,
-                            builder: (context) => AlertDialog(
+                          showDialog<bool?>(context: context, builder: (context) => AlertDialog(
                               title: Text(context.t.debug.temporarySongUnits),
                               content: SizedBox(
                                 width: double.maxFinite,

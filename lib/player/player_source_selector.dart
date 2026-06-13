@@ -8,6 +8,7 @@ import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
 import '../settings/settings_view_model.dart';
+import '../sharing/room_view_model.dart';
 import '../tags/tag_view_model.dart';
 import 'playback_mode.dart';
 import 'player_view_model.dart';
@@ -48,9 +49,7 @@ class SourceSelectionButton extends ConsumerWidget {
   }
 
   void _showDialog(BuildContext context, PlayerNotifier vm, SongUnit songUnit) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => SourceSelectionDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => SourceSelectionDialog(
         songUnit: songUnit,
         playerNotifier: vm,
       ),
@@ -480,8 +479,11 @@ class LyricsModeButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Watch room state to reactively rebuild when version bumps (which
+    // happens on any room setting change, including lyrics mode).
+    ref.watch(roomViewModelProvider);
+    final currentMode = ref.read(roomViewModelProvider.notifier).lyricsMode;
     final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
-    final currentMode = settingsNotifier.lyricsMode;
 
     return PopupMenuButton<LyricsMode>(
       icon: Icon(

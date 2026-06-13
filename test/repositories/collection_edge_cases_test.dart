@@ -1,5 +1,5 @@
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/repositories/tag_repository.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -42,19 +42,19 @@ class TestContext {
     return collection.id;
   }
 
-  PlaylistItem songUnitItem(String targetId, {int order = 0}) {
-    return PlaylistItem(
+  TagItem songUnitItem(String targetId, {int order = 0}) {
+    return TagItem(
       id: _uuid.v4(),
-      type: PlaylistItemType.songUnit,
+      type: TagItemType.songUnit,
       targetId: targetId,
       order: order,
     );
   }
 
-  PlaylistItem collectionRefItem(String targetId, {int order = 0}) {
-    return PlaylistItem(
+  TagItem collectionRefItem(String targetId, {int order = 0}) {
+    return TagItem(
       id: _uuid.v4(),
-      type: PlaylistItemType.collectionReference,
+      type: TagItemType.collectionReference,
       targetId: targetId,
       order: order,
     );
@@ -596,7 +596,7 @@ void main() {
         final items = await ctx.repository.getCollectionItems(coll);
         expect(items.length, equals(1));
         expect(items[0].targetId, equals(su.id));
-        expect(items[0].type, equals(PlaylistItemType.songUnit));
+        expect(items[0].type, equals(TagItemType.songUnit));
       },
     );
 

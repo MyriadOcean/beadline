@@ -25,23 +25,23 @@ GoRouter createAppRouter(ProviderContainer container) {
     routes: [
       GoRoute(
         path: '/',
-        builder: (_, __) => const HomePage(),
+        builder: (_, _) => const HomePage(),
       ),
       GoRoute(
         path: '/library',
-        builder: (_, __) => const LibraryView(),
+        builder: (_, _) => const LibraryView(),
       ),
       GoRoute(
         path: '/search',
-        builder: (_, __) => const SearchView(),
+        builder: (_, _) => const SearchView(),
       ),
       GoRoute(
         path: '/tags',
-        builder: (_, __) => const TagManagementView(),
+        builder: (_, _) => const TagManagementView(),
       ),
       GoRoute(
         path: '/settings',
-        builder: (_, __) => const SettingsView(),
+        builder: (_, _) => const SettingsView(),
       ),
       GoRoute(
         path: '/song-unit-editor',
@@ -51,7 +51,7 @@ GoRouter createAppRouter(ProviderContainer container) {
       ),
       GoRoute(
         path: '/library-locations',
-        builder: (_, __) {
+        builder: (_, _) {
           final settingsRepo = container.read(settingsRepositoryProvider);
           return FutureBuilder(
             future: settingsRepo.loadSettings(),
@@ -98,23 +98,23 @@ GoRouter createAppRouter(ProviderContainer container) {
       ),
       GoRoute(
         path: '/online-providers',
-        builder: (_, __) => const OnlineProvidersSettingsPage(),
+        builder: (_, _) => const OnlineProvidersSettingsPage(),
       ),
       GoRoute(
         path: '/audio-entries-debug',
-        builder: (_, __) => const AudioEntriesDebugView(),
+        builder: (_, _) => const AudioEntriesDebugView(),
       ),
       GoRoute(
         path: '/room-settings',
-        builder: (_, __) => const RoomSettingsView(),
+        builder: (_, _) => const RoomSettingsView(),
       ),
       GoRoute(
         path: '/room-join',
-        builder: (_, __) => const RoomJoinView(),
+        builder: (_, _) => const RoomJoinView(),
       ),
       GoRoute(
         path: '/room-participants',
-        builder: (_, __) => const ParticipantListView(),
+        builder: (_, _) => const ParticipantListView(),
       ),
     ],
   );

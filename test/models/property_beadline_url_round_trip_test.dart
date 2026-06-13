@@ -21,7 +21,7 @@ class _BeadlineUrlGenerators {
       'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
 
   /// Generate a random valid host string (alphanumeric segments separated by
-  /// dots). Each segment is 1–10 characters, with 1–4 segments total.
+  /// dots). Each segment is 1—0 characters, with 1— segments total.
   static String randomHost() {
     final segmentCount = 1 + _random.nextInt(4);
     final segments = <String>[];
@@ -38,10 +38,10 @@ class _BeadlineUrlGenerators {
     return segments.join('.');
   }
 
-  /// Generate a random valid port in the range 1–65535.
+  /// Generate a random valid port in the range 1—5535.
   static int randomPort() => 1 + _random.nextInt(65535);
 
-  /// Generate a random path segment (1–15 characters, alphanumeric + hyphen +
+  /// Generate a random path segment (1—5 characters, alphanumeric + hyphen +
   /// underscore).
   static String _randomPathSegment() {
     final length = 1 + _random.nextInt(15);
@@ -54,7 +54,7 @@ class _BeadlineUrlGenerators {
   }
 
   /// Generate an optional path string. Returns `null` ~33% of the time,
-  /// otherwise returns a path like `/seg1/seg2` with 1–3 segments.
+  /// otherwise returns a path like `/seg1/seg2` with 1— segments.
   static String? randomOptionalPath() {
     // ~33% chance of no path
     if (_random.nextInt(3) == 0) return null;
@@ -74,12 +74,12 @@ void main() {
     // Feature: library-sharing, Property 1: BeadlineUrl round-trip
     // **Validates: Requirements 1.3, 10.1, 10.3**
     //
-    // For any valid host string, port number (1–65535), and optional path
+    // For any valid host string, port number (1—5535), and optional path
     // string, formatting a BeadlineUrl into a string and then parsing it back
     // should produce a BeadlineUrl with the same host, port, and path.
     // ========================================================================
     test(
-      'Property 1: BeadlineUrl round-trip — parse(toUrlString()) produces equivalent object',
+      'Property 1: BeadlineUrl round-trip —parse(toUrlString()) produces equivalent object',
       () {
         const iterations = 100;
 

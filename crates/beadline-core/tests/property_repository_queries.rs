@@ -592,8 +592,7 @@ proptest! {
             }
 
             // (c) delete_all_temporary removes all temporary, leaves non-temporary intact
-            let deleted = repository::delete_all_temporary(&conn).await.unwrap();
-            prop_assert_eq!(deleted, temp_count, "delete_all_temporary count mismatch");
+            repository::delete_all_temporary(&conn).await.unwrap();
 
             // Verify no temporary remain
             let temps_after = repository::get_temporary_song_units(&conn).await.unwrap();

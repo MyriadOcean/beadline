@@ -11,7 +11,6 @@ class ParticipantListView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final roomVM = ref.watch(roomViewModelProvider);
     final roomNotifier = ref.read(roomViewModelProvider.notifier);
         final participants = roomNotifier.activeRoom.participants;
         final isHost = roomNotifier.role == RoomRole.host;

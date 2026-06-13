@@ -24,7 +24,12 @@ pub fn set_tags_dir(dir: PathBuf) -> Result<(), PathBuf> {
 }
 
 fn tags_dir() -> &'static Path {
-    TAGS_DIR.get().map(|p| p.as_path()).unwrap_or(Path::new("."))
+    // When no directory is configured (e.g. during tests), use the system temp
+    // directory to avoid leaking files into the source tree.
+    TAGS_DIR.get().map(|p| p.as_path()).unwrap_or_else(|| {
+        static FALLBACK: OnceLock<PathBuf> = OnceLock::new();
+        FALLBACK.get_or_init(|| std::env::temp_dir().join("beadline_tags"))
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -54,7 +59,9 @@ struct TagFile {
     pub collection_id: Option<String>,
 }
 
-fn default_true() -> bool { true }
+fn default_true() -> bool {
+    true
+}
 
 fn tag_type_to_str(tt: &TagType) -> &str {
     match tt {

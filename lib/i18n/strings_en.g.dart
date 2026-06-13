@@ -40,40 +40,41 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	Translations $copyWith({TranslationMetadata<AppLocale, Translations>? meta}) => Translations(meta: meta ?? this.$meta);
 
 	// Translations
-	late final TranslationsCommonEn common = TranslationsCommonEn._(_root);
-	late final TranslationsNavEn nav = TranslationsNavEn._(_root);
-	late final TranslationsAppEn app = TranslationsAppEn._(_root);
-	late final TranslationsLibraryEn library = TranslationsLibraryEn._(_root);
-	late final TranslationsPlayerEn player = TranslationsPlayerEn._(_root);
-	late final TranslationsQueueEn queue = TranslationsQueueEn._(_root);
-	late final TranslationsSearchEn search = TranslationsSearchEn._(_root);
-	late final TranslationsTagsEn tags = TranslationsTagsEn._(_root);
-	late final TranslationsPlaylistsEn playlists = TranslationsPlaylistsEn._(_root);
-	late final TranslationsSongEditorEn songEditor = TranslationsSongEditorEn._(_root);
-	late final TranslationsSettingsEn settings = TranslationsSettingsEn._(_root);
-	late final TranslationsLibraryLocationsEn libraryLocations = TranslationsLibraryLocationsEn._(_root);
-	late final TranslationsLocationSetupEn locationSetup = TranslationsLocationSetupEn._(_root);
-	late final TranslationsConfigModeEn configMode = TranslationsConfigModeEn._(_root);
-	late final TranslationsOnlineProvidersEn onlineProviders = TranslationsOnlineProvidersEn._(_root);
-	late final TranslationsDisplayEn display = TranslationsDisplayEn._(_root);
-	late final TranslationsLyricsEn lyrics = TranslationsLyricsEn._(_root);
-	late final TranslationsFloatingLyricsEn floatingLyrics = TranslationsFloatingLyricsEn._(_root);
-	late final TranslationsSongPickerEn songPicker = TranslationsSongPickerEn._(_root);
-	late final TranslationsVideoRemovalEn videoRemoval = TranslationsVideoRemovalEn._(_root);
-	late final TranslationsDebugEn debug = TranslationsDebugEn._(_root);
-	late final TranslationsDialogsEn dialogs = TranslationsDialogsEn._(_root);
-	late final TranslationsConfigModeChangeEn configModeChange = TranslationsConfigModeChangeEn._(_root);
-	late final TranslationsAppRoutesEn app_routes = TranslationsAppRoutesEn._(_root);
-	late final TranslationsLoadingIndicatorEn loading_indicator = TranslationsLoadingIndicatorEn._(_root);
-	late final TranslationsVideoRemovalPromptEn video_removal_prompt = TranslationsVideoRemovalPromptEn._(_root);
-	late final TranslationsLibraryLocationSetupDialogEn library_location_setup_dialog = TranslationsLibraryLocationSetupDialogEn._(_root);
-	late final TranslationsHomePageEn home_page = TranslationsHomePageEn._(_root);
-	late final TranslationsSongUnitEditorEn song_unit_editor = TranslationsSongUnitEditorEn._(_root);
+	late final Translations$common$en common = Translations$common$en._(_root);
+	late final Translations$nav$en nav = Translations$nav$en._(_root);
+	late final Translations$app$en app = Translations$app$en._(_root);
+	late final Translations$library$en library = Translations$library$en._(_root);
+	late final Translations$player$en player = Translations$player$en._(_root);
+	late final Translations$queue$en queue = Translations$queue$en._(_root);
+	late final Translations$search$en search = Translations$search$en._(_root);
+	late final Translations$tags$en tags = Translations$tags$en._(_root);
+	late final Translations$playlists$en playlists = Translations$playlists$en._(_root);
+	late final Translations$songEditor$en songEditor = Translations$songEditor$en._(_root);
+	late final Translations$settings$en settings = Translations$settings$en._(_root);
+	late final Translations$libraryLocations$en libraryLocations = Translations$libraryLocations$en._(_root);
+	late final Translations$locationSetup$en locationSetup = Translations$locationSetup$en._(_root);
+	late final Translations$configMode$en configMode = Translations$configMode$en._(_root);
+	late final Translations$onlineProviders$en onlineProviders = Translations$onlineProviders$en._(_root);
+	late final Translations$display$en display = Translations$display$en._(_root);
+	late final Translations$lyrics$en lyrics = Translations$lyrics$en._(_root);
+	late final Translations$floatingLyrics$en floatingLyrics = Translations$floatingLyrics$en._(_root);
+	late final Translations$songPicker$en songPicker = Translations$songPicker$en._(_root);
+	late final Translations$videoRemoval$en videoRemoval = Translations$videoRemoval$en._(_root);
+	late final Translations$debug$en debug = Translations$debug$en._(_root);
+	late final Translations$dialogs$en dialogs = Translations$dialogs$en._(_root);
+	late final Translations$configModeChange$en configModeChange = Translations$configModeChange$en._(_root);
+	late final Translations$app_routes$en app_routes = Translations$app_routes$en._(_root);
+	late final Translations$loading_indicator$en loading_indicator = Translations$loading_indicator$en._(_root);
+	late final Translations$video_removal_prompt$en video_removal_prompt = Translations$video_removal_prompt$en._(_root);
+	late final Translations$library_location_setup_dialog$en library_location_setup_dialog = Translations$library_location_setup_dialog$en._(_root);
+	late final Translations$home_page$en home_page = Translations$home_page$en._(_root);
+	late final Translations$song_unit_editor$en song_unit_editor = Translations$song_unit_editor$en._(_root);
+	late final Translations$room$en room = Translations$room$en._(_root);
 }
 
 // Path: common
-class TranslationsCommonEn {
-	TranslationsCommonEn._(this._root);
+class Translations$common$en {
+	Translations$common$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -232,9 +233,6 @@ class TranslationsCommonEn {
 	/// en: 'Test Connection'
 	String get testConnection => 'Test Connection';
 
-	/// en: 'Disabled in KTV mode'
-	String get disabledInKtvMode => 'Disabled in KTV mode';
-
 	/// en: 'Failed to rename: {error}'
 	String get failedToRename => 'Failed to rename: {error}';
 
@@ -264,8 +262,8 @@ class TranslationsCommonEn {
 }
 
 // Path: nav
-class TranslationsNavEn {
-	TranslationsNavEn._(this._root);
+class Translations$nav$en {
+	Translations$nav$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -288,8 +286,8 @@ class TranslationsNavEn {
 }
 
 // Path: app
-class TranslationsAppEn {
-	TranslationsAppEn._(this._root);
+class Translations$app$en {
+	Translations$app$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -300,8 +298,8 @@ class TranslationsAppEn {
 }
 
 // Path: library
-class TranslationsLibraryEn {
-	TranslationsLibraryEn._(this._root);
+class Translations$library$en {
+	Translations$library$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -346,7 +344,7 @@ class TranslationsLibraryEn {
 	/// en: 'No song'
 	String get noSong => 'No song';
 
-	late final TranslationsLibraryActionsEn actions = TranslationsLibraryActionsEn._(_root);
+	late final Translations$library$actions$en actions = Translations$library$actions$en._(_root);
 
 	/// en: 'Processing...'
 	String get processing => 'Processing...';
@@ -425,8 +423,8 @@ class TranslationsLibraryEn {
 }
 
 // Path: player
-class TranslationsPlayerEn {
-	TranslationsPlayerEn._(this._root);
+class Translations$player$en {
+	Translations$player$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -468,15 +466,15 @@ class TranslationsPlayerEn {
 	/// en: 'Next'
 	String get next => 'Next';
 
-	late final TranslationsPlayerDisplayModeEn displayMode = TranslationsPlayerDisplayModeEn._(_root);
-	late final TranslationsPlayerAudioModeEn audioMode = TranslationsPlayerAudioModeEn._(_root);
-	late final TranslationsPlayerPlaybackModeEn playbackMode = TranslationsPlayerPlaybackModeEn._(_root);
-	late final TranslationsPlayerLyricsModeEn lyricsMode = TranslationsPlayerLyricsModeEn._(_root);
+	late final Translations$player$displayMode$en displayMode = Translations$player$displayMode$en._(_root);
+	late final Translations$player$audioMode$en audioMode = Translations$player$audioMode$en._(_root);
+	late final Translations$player$playbackMode$en playbackMode = Translations$player$playbackMode$en._(_root);
+	late final Translations$player$lyricsMode$en lyricsMode = Translations$player$lyricsMode$en._(_root);
 }
 
 // Path: queue
-class TranslationsQueueEn {
-	TranslationsQueueEn._(this._root);
+class Translations$queue$en {
+	Translations$queue$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -568,8 +566,8 @@ class TranslationsQueueEn {
 }
 
 // Path: search
-class TranslationsSearchEn {
-	TranslationsSearchEn._(this._root);
+class Translations$search$en {
+	Translations$search$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -661,8 +659,8 @@ class TranslationsSearchEn {
 }
 
 // Path: tags
-class TranslationsTagsEn {
-	TranslationsTagsEn._(this._root);
+class Translations$tags$en {
+	Translations$tags$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -754,8 +752,8 @@ class TranslationsTagsEn {
 }
 
 // Path: playlists
-class TranslationsPlaylistsEn {
-	TranslationsPlaylistsEn._(this._root);
+class Translations$playlists$en {
+	Translations$playlists$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -883,8 +881,8 @@ class TranslationsPlaylistsEn {
 }
 
 // Path: songEditor
-class TranslationsSongEditorEn {
-	TranslationsSongEditorEn._(this._root);
+class Translations$songEditor$en {
+	Translations$songEditor$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1105,8 +1103,8 @@ class TranslationsSongEditorEn {
 }
 
 // Path: settings
-class TranslationsSettingsEn {
-	TranslationsSettingsEn._(this._root);
+class Translations$settings$en {
+	Translations$settings$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1165,18 +1163,6 @@ class TranslationsSettingsEn {
 
 	/// en: 'Lyrics Mode'
 	String get lyricsMode => 'Lyrics Mode';
-
-	/// en: 'KTV Mode'
-	String get ktvMode => 'KTV Mode';
-
-	/// en: 'Force screen lyrics, disable floating'
-	String get ktvModeHint => 'Force screen lyrics, disable floating';
-
-	/// en: 'Hide Display Panel'
-	String get hideDisplayPanel => 'Hide Display Panel';
-
-	/// en: 'Show only lyrics and controls (music-only mode)'
-	String get hideDisplayPanelHint => 'Show only lyrics and controls (music-only mode)';
 
 	/// en: 'Use Thumbnail Background in Library'
 	String get thumbnailBgLibrary => 'Use Thumbnail Background in Library';
@@ -1336,11 +1322,23 @@ class TranslationsSettingsEn {
 
 	/// en: 'Online Source Providers'
 	String get onlineProviders => 'Online Source Providers';
+
+	/// en: 'Open Configuration Directory'
+	String get openConfigDir => 'Open Configuration Directory';
+
+	/// en: 'View settings and cache files'
+	String get openConfigDirDesc => 'View settings and cache files';
+
+	/// en: 'Open Thumbnail Cache'
+	String get openThumbnailCache => 'Open Thumbnail Cache';
+
+	/// en: 'View cached album artwork'
+	String get openThumbnailCacheDesc => 'View cached album artwork';
 }
 
 // Path: libraryLocations
-class TranslationsLibraryLocationsEn {
-	TranslationsLibraryLocationsEn._(this._root);
+class Translations$libraryLocations$en {
+	Translations$libraryLocations$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1432,8 +1430,8 @@ class TranslationsLibraryLocationsEn {
 }
 
 // Path: locationSetup
-class TranslationsLocationSetupEn {
-	TranslationsLocationSetupEn._(this._root);
+class Translations$locationSetup$en {
+	Translations$locationSetup$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1459,8 +1457,8 @@ class TranslationsLocationSetupEn {
 }
 
 // Path: configMode
-class TranslationsConfigModeEn {
-	TranslationsConfigModeEn._(this._root);
+class Translations$configMode$en {
+	Translations$configMode$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1501,8 +1499,8 @@ class TranslationsConfigModeEn {
 }
 
 // Path: onlineProviders
-class TranslationsOnlineProvidersEn {
-	TranslationsOnlineProvidersEn._(this._root);
+class Translations$onlineProviders$en {
+	Translations$onlineProviders$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1558,8 +1556,8 @@ class TranslationsOnlineProvidersEn {
 }
 
 // Path: display
-class TranslationsDisplayEn {
-	TranslationsDisplayEn._(this._root);
+class Translations$display$en {
+	Translations$display$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1576,8 +1574,8 @@ class TranslationsDisplayEn {
 }
 
 // Path: lyrics
-class TranslationsLyricsEn {
-	TranslationsLyricsEn._(this._root);
+class Translations$lyrics$en {
+	Translations$lyrics$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1588,8 +1586,8 @@ class TranslationsLyricsEn {
 }
 
 // Path: floatingLyrics
-class TranslationsFloatingLyricsEn {
-	TranslationsFloatingLyricsEn._(this._root);
+class Translations$floatingLyrics$en {
+	Translations$floatingLyrics$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1600,8 +1598,8 @@ class TranslationsFloatingLyricsEn {
 }
 
 // Path: songPicker
-class TranslationsSongPickerEn {
-	TranslationsSongPickerEn._(this._root);
+class Translations$songPicker$en {
+	Translations$songPicker$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1627,8 +1625,8 @@ class TranslationsSongPickerEn {
 }
 
 // Path: videoRemoval
-class TranslationsVideoRemovalEn {
-	TranslationsVideoRemovalEn._(this._root);
+class Translations$videoRemoval$en {
+	Translations$videoRemoval$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1651,8 +1649,8 @@ class TranslationsVideoRemovalEn {
 }
 
 // Path: debug
-class TranslationsDebugEn {
-	TranslationsDebugEn._(this._root);
+class Translations$debug$en {
+	Translations$debug$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1678,8 +1676,8 @@ class TranslationsDebugEn {
 }
 
 // Path: dialogs
-class TranslationsDialogsEn {
-	TranslationsDialogsEn._(this._root);
+class Translations$dialogs$en {
+	Translations$dialogs$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1841,14 +1839,14 @@ class TranslationsDialogsEn {
 	/// en: 'Migration error: {error}'
 	String get migrationError => 'Migration error: {error}';
 
-	late final TranslationsDialogsHomeEn home = TranslationsDialogsHomeEn._(_root);
-	late final TranslationsDialogsProgressDialogsEn progressDialogs = TranslationsDialogsProgressDialogsEn._(_root);
-	late final TranslationsDialogsLibraryLocationsErrorEn libraryLocationsError = TranslationsDialogsLibraryLocationsErrorEn._(_root);
+	late final Translations$dialogs$home$en home = Translations$dialogs$home$en._(_root);
+	late final Translations$dialogs$progressDialogs$en progressDialogs = Translations$dialogs$progressDialogs$en._(_root);
+	late final Translations$dialogs$libraryLocationsError$en libraryLocationsError = Translations$dialogs$libraryLocationsError$en._(_root);
 }
 
 // Path: configModeChange
-class TranslationsConfigModeChangeEn {
-	TranslationsConfigModeChangeEn._(this._root);
+class Translations$configModeChange$en {
+	Translations$configModeChange$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1871,8 +1869,8 @@ class TranslationsConfigModeChangeEn {
 }
 
 // Path: app_routes
-class TranslationsAppRoutesEn {
-	TranslationsAppRoutesEn._(this._root);
+class Translations$app_routes$en {
+	Translations$app_routes$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1883,8 +1881,8 @@ class TranslationsAppRoutesEn {
 }
 
 // Path: loading_indicator
-class TranslationsLoadingIndicatorEn {
-	TranslationsLoadingIndicatorEn._(this._root);
+class Translations$loading_indicator$en {
+	Translations$loading_indicator$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1895,8 +1893,8 @@ class TranslationsLoadingIndicatorEn {
 }
 
 // Path: video_removal_prompt
-class TranslationsVideoRemovalPromptEn {
-	TranslationsVideoRemovalPromptEn._(this._root);
+class Translations$video_removal_prompt$en {
+	Translations$video_removal_prompt$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1916,8 +1914,8 @@ class TranslationsVideoRemovalPromptEn {
 }
 
 // Path: library_location_setup_dialog
-class TranslationsLibraryLocationSetupDialogEn {
-	TranslationsLibraryLocationSetupDialogEn._(this._root);
+class Translations$library_location_setup_dialog$en {
+	Translations$library_location_setup_dialog$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1928,8 +1926,8 @@ class TranslationsLibraryLocationSetupDialogEn {
 }
 
 // Path: home_page
-class TranslationsHomePageEn {
-	TranslationsHomePageEn._(this._root);
+class Translations$home_page$en {
+	Translations$home_page$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1940,8 +1938,8 @@ class TranslationsHomePageEn {
 }
 
 // Path: song_unit_editor
-class TranslationsSongUnitEditorEn {
-	TranslationsSongUnitEditorEn._(this._root);
+class Translations$song_unit_editor$en {
+	Translations$song_unit_editor$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1954,9 +1952,240 @@ class TranslationsSongUnitEditorEn {
 	String get aliasHint => 'title';
 }
 
+// Path: room
+class Translations$room$en {
+	Translations$room$en._(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Room'
+	String get title => 'Room';
+
+	/// en: 'Room Settings'
+	String get roomSettings => 'Room Settings';
+
+	/// en: 'Shared Room'
+	String get sharedRoom => 'Shared Room';
+
+	/// en: 'My Room'
+	String get myRoom => 'My Room';
+
+	/// en: 'Local (private)'
+	String get localPrivate => 'Local (private)';
+
+	/// en: 'Sharing on LAN'
+	String get sharingOnLan => 'Sharing on LAN';
+
+	/// en: 'Connected as Participant'
+	String get connectedAsParticipant => 'Connected as Participant';
+
+	/// en: 'Share This Room'
+	String get shareThisRoom => 'Share This Room';
+
+	/// en: 'Room is shared on LAN'
+	String get roomIsSharedOnLan => 'Room is shared on LAN';
+
+	/// en: 'Allow others to join'
+	String get allowOthersToJoin => 'Allow others to join';
+
+	/// en: 'View host room settings'
+	String get viewHostSettings => 'View host room settings';
+
+	/// en: 'Configure playback, permissions, and more'
+	String get settingsSubtitle => 'Configure playback, permissions, and more';
+
+	/// en: 'Participants'
+	String get participants => 'Participants';
+
+	/// en: '{count} connected'
+	String get participantsCount => '{count} connected';
+
+	/// en: 'Join a Room'
+	String get joinRoom => 'Join a Room';
+
+	/// en: 'Currently connected — leave to join another'
+	String get currentlyConnectedLeave => 'Currently connected — leave to join another';
+
+	/// en: 'Connect to another room on LAN'
+	String get connectLan => 'Connect to another room on LAN';
+
+	/// en: 'Share this URL with others'
+	String get shareUrl => 'Share this URL with others';
+
+	/// en: 'Host'
+	String get roleHost => 'Host';
+
+	/// en: 'Guest'
+	String get roleGuest => 'Guest';
+
+	/// en: 'Playback'
+	String get playbackSection => 'Playback';
+
+	/// en: 'Playback settings are managed by the room host.'
+	String get playbackManaged => 'Playback settings are managed by the room host.';
+
+	/// en: 'Lyrics Mode'
+	String get lyricsMode => 'Lyrics Mode';
+
+	/// en: 'Display Mode'
+	String get displayMode => 'Display Mode';
+
+	/// en: 'Lyrics Progress'
+	String get lyricsProgress => 'Lyrics Progress';
+
+	/// en: 'Simulate per-word fill progress on lyrics'
+	String get lyricsProgressDesc => 'Simulate per-word fill progress on lyrics';
+
+	/// en: 'Countdown Dot Size'
+	String get countdownDotSize => 'Countdown Dot Size';
+
+	/// en: 'Diameter of the countdown indicator dots (px)'
+	String get countdownDotSizeDesc => 'Diameter of the countdown indicator dots (px)';
+
+	/// en: 'Dot Trigger Threshold'
+	String get countdownThreshold => 'Dot Trigger Threshold';
+
+	/// en: 'Minimum gap (seconds) between lyrics to show countdown dots'
+	String get countdownThresholdDesc => 'Minimum gap (seconds) between lyrics to show countdown dots';
+
+	/// en: 'Countdown Display Duration'
+	String get countdownDisplaySeconds => 'Countdown Display Duration';
+
+	/// en: 'How many seconds of countdown to show before next line'
+	String get countdownDisplaySecondsDesc => 'How many seconds of countdown to show before next line';
+
+	/// en: 'Next Lyric Preview Threshold'
+	String get nextLyricPreviewThreshold => 'Next Lyric Preview Threshold';
+
+	/// en: 'Show next lyric preview when gap exceeds this value (seconds)'
+	String get nextLyricPreviewThresholdDesc => 'Show next lyric preview when gap exceeds this value (seconds)';
+
+	/// en: 'Lyric Fade Delay'
+	String get lyricFadeDelay => 'Lyric Fade Delay';
+
+	/// en: 'Seconds to keep a completed lyric line visible before it disappears'
+	String get lyricFadeDelayDesc => 'Seconds to keep a completed lyric line visible before it disappears';
+
+	/// en: 'Device Playback Routing'
+	String get deviceRouting => 'Device Playback Routing';
+
+	/// en: 'Playback On'
+	String get playbackOn => 'Playback On';
+
+	/// en: 'Host Only'
+	String get routingHostOnly => 'Host Only';
+
+	/// en: 'All Participants'
+	String get routingAll => 'All Participants';
+
+	/// en: 'Custom Devices'
+	String get routingCustom => 'Custom Devices';
+
+	/// en: 'Default Participant Permissions'
+	String get defaultPermissions => 'Default Participant Permissions';
+
+	/// en: 'Add to Queue'
+	String get permAddToQueue => 'Add to Queue';
+
+	/// en: 'Allow participants to add songs to the queue'
+	String get permAddToQueueDesc => 'Allow participants to add songs to the queue';
+
+	/// en: 'View Library'
+	String get permViewLibrary => 'View Library';
+
+	/// en: 'Allow participants to browse your library'
+	String get permViewLibraryDesc => 'Allow participants to browse your library';
+
+	/// en: 'View Playlists'
+	String get permViewPlaylists => 'View Playlists';
+
+	/// en: 'Allow participants to browse your playlists'
+	String get permViewPlaylistsDesc => 'Allow participants to browse your playlists';
+
+	/// en: 'Control Playback'
+	String get permControlPlayback => 'Control Playback';
+
+	/// en: 'Allow play/pause control'
+	String get permControlPlaybackDesc => 'Allow play/pause control';
+
+	/// en: 'Skip Tracks'
+	String get permSkip => 'Skip Tracks';
+
+	/// en: 'Allow skipping to next/previous'
+	String get permSkipDesc => 'Allow skipping to next/previous';
+
+	/// en: 'Seek'
+	String get permSeek => 'Seek';
+
+	/// en: 'Allow seeking within tracks'
+	String get permSeekDesc => 'Allow seeking within tracks';
+
+	/// en: 'Manual Connection'
+	String get manualConnection => 'Manual Connection';
+
+	/// en: 'Server URL'
+	String get serverUrl => 'Server URL';
+
+	/// en: 'Connect'
+	String get connect => 'Connect';
+
+	/// en: 'Connecting...'
+	String get connecting => 'Connecting...';
+
+	/// en: 'Nearby Rooms'
+	String get nearbyRooms => 'Nearby Rooms';
+
+	/// en: 'LAN Discovery'
+	String get lanDiscovery => 'LAN Discovery';
+
+	/// en: 'Refresh'
+	String get refresh => 'Refresh';
+
+	/// en: 'No nearby rooms found. Make sure other devices are sharing their room.'
+	String get noNearbyRooms => 'No nearby rooms found.\nMake sure other devices are sharing their room.';
+
+	/// en: 'Scan QR Code'
+	String get scanQr => 'Scan QR Code';
+
+	/// en: 'Ask the host to show their room QR code'
+	String get scanQrDesc => 'Ask the host to show their room QR code';
+
+	/// en: 'Leave Room'
+	String get leaveRoom => 'Leave Room';
+
+	/// en: 'Connected to {name}'
+	String get connectedTo => 'Connected to {name}';
+
+	/// en: 'You are currently a participant in this room.'
+	String get connectedToDesc => 'You are currently a participant in this room.';
+
+	/// en: 'Permissions'
+	String get permissions => 'Permissions';
+
+	/// en: 'The host has full permissions.'
+	String get hostFullPerm => 'The host has full permissions.';
+
+	/// en: 'Skipping disabled by host'
+	String get skipDisabled => 'Skipping disabled by host';
+
+	/// en: 'Playback control disabled by host'
+	String get playbackDisabled => 'Playback control disabled by host';
+
+	/// en: 'Adding songs is disabled by the room host.'
+	String get addDisabled => 'Adding songs is disabled by the room host.';
+
+	/// en: 'Playlists access is restricted by the room host.'
+	String get playlistsRestricted => 'Playlists access is restricted by the room host.';
+
+	/// en: 'Open Location'
+	String get openLocation => 'Open Location';
+}
+
 // Path: library.actions
-class TranslationsLibraryActionsEn {
-	TranslationsLibraryActionsEn._(this._root);
+class Translations$library$actions$en {
+	Translations$library$actions$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -1994,8 +2223,8 @@ class TranslationsLibraryActionsEn {
 }
 
 // Path: player.displayMode
-class TranslationsPlayerDisplayModeEn {
-	TranslationsPlayerDisplayModeEn._(this._root);
+class Translations$player$displayMode$en {
+	Translations$player$displayMode$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2018,8 +2247,8 @@ class TranslationsPlayerDisplayModeEn {
 }
 
 // Path: player.audioMode
-class TranslationsPlayerAudioModeEn {
-	TranslationsPlayerAudioModeEn._(this._root);
+class Translations$player$audioMode$en {
+	Translations$player$audioMode$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2036,8 +2265,8 @@ class TranslationsPlayerAudioModeEn {
 }
 
 // Path: player.playbackMode
-class TranslationsPlayerPlaybackModeEn {
-	TranslationsPlayerPlaybackModeEn._(this._root);
+class Translations$player$playbackMode$en {
+	Translations$player$playbackMode$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2060,8 +2289,8 @@ class TranslationsPlayerPlaybackModeEn {
 }
 
 // Path: player.lyricsMode
-class TranslationsPlayerLyricsModeEn {
-	TranslationsPlayerLyricsModeEn._(this._root);
+class Translations$player$lyricsMode$en {
+	Translations$player$lyricsMode$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2084,8 +2313,8 @@ class TranslationsPlayerLyricsModeEn {
 }
 
 // Path: dialogs.home
-class TranslationsDialogsHomeEn {
-	TranslationsDialogsHomeEn._(this._root);
+class Translations$dialogs$home$en {
+	Translations$dialogs$home$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2129,8 +2358,8 @@ class TranslationsDialogsHomeEn {
 }
 
 // Path: dialogs.progressDialogs
-class TranslationsDialogsProgressDialogsEn {
-	TranslationsDialogsProgressDialogsEn._(this._root);
+class Translations$dialogs$progressDialogs$en {
+	Translations$dialogs$progressDialogs$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2144,8 +2373,8 @@ class TranslationsDialogsProgressDialogsEn {
 }
 
 // Path: dialogs.libraryLocationsError
-class TranslationsDialogsLibraryLocationsErrorEn {
-	TranslationsDialogsLibraryLocationsErrorEn._(this._root);
+class Translations$dialogs$libraryLocationsError$en {
+	Translations$dialogs$libraryLocationsError$en._(this._root);
 
 	final Translations _root; // ignore: unused_field
 
@@ -2220,7 +2449,6 @@ extension on Translations {
 			'common.platformLabel' => 'Platform:',
 			'common.percentage' => '{percentage}%',
 			'common.testConnection' => 'Test Connection',
-			'common.disabledInKtvMode' => 'Disabled in KTV mode',
 			'common.failedToRename' => 'Failed to rename: {error}',
 			'common.continueText' => 'Continue',
 			'common.artist' => 'artist',
@@ -2527,10 +2755,6 @@ extension on Translations {
 			'settings.languageSelectorContinue' => 'Continue',
 			'settings.playback' => 'Playback',
 			'settings.lyricsMode' => 'Lyrics Mode',
-			'settings.ktvMode' => 'KTV Mode',
-			'settings.ktvModeHint' => 'Force screen lyrics, disable floating',
-			'settings.hideDisplayPanel' => 'Hide Display Panel',
-			'settings.hideDisplayPanelHint' => 'Show only lyrics and controls (music-only mode)',
 			'settings.thumbnailBgLibrary' => 'Use Thumbnail Background in Library',
 			'settings.thumbnailBgLibraryHint' => 'Show thumbnails as backgrounds in library view',
 			'settings.thumbnailBgQueue' => 'Use Thumbnail Background in Queue',
@@ -2584,6 +2808,10 @@ extension on Translations {
 			'settings.connectionSuccess' => 'Connection successful!',
 			'settings.connectionFailed' => 'Connection failed',
 			'settings.onlineProviders' => 'Online Source Providers',
+			'settings.openConfigDir' => 'Open Configuration Directory',
+			'settings.openConfigDirDesc' => 'View settings and cache files',
+			'settings.openThumbnailCache' => 'Open Thumbnail Cache',
+			'settings.openThumbnailCacheDesc' => 'View cached album artwork',
 			'libraryLocations.title' => 'Library Locations',
 			'libraryLocations.selectLocation' => 'Select Library Location',
 			'libraryLocations.nameLocation' => 'Name this location',
@@ -2681,9 +2909,9 @@ extension on Translations {
 			'dialogs.removeGroup' => 'Remove Group',
 			'dialogs.removeGroupQuestion' => 'How would you like to remove "{groupName}"?',
 			'dialogs.ungroupKeepSongs' => 'Ungroup (keep songs)',
+			'dialogs.removeAll' => 'Remove all',
 			_ => null,
 		} ?? switch (path) {
-			'dialogs.removeAll' => 'Remove all',
 			'dialogs.renameGroup' => 'Rename Group',
 			'dialogs.createNestedGroup' => 'Create Nested Group',
 			'dialogs.createGroup' => 'Create Group',
@@ -2753,6 +2981,80 @@ extension on Translations {
 			'home_page.renameGroup' => 'Rename Group',
 			'song_unit_editor.addedToSources' => 'Added {title} to sources',
 			'song_unit_editor.aliasHint' => 'title',
+			'room.title' => 'Room',
+			'room.roomSettings' => 'Room Settings',
+			'room.sharedRoom' => 'Shared Room',
+			'room.myRoom' => 'My Room',
+			'room.localPrivate' => 'Local (private)',
+			'room.sharingOnLan' => 'Sharing on LAN',
+			'room.connectedAsParticipant' => 'Connected as Participant',
+			'room.shareThisRoom' => 'Share This Room',
+			'room.roomIsSharedOnLan' => 'Room is shared on LAN',
+			'room.allowOthersToJoin' => 'Allow others to join',
+			'room.viewHostSettings' => 'View host room settings',
+			'room.settingsSubtitle' => 'Configure playback, permissions, and more',
+			'room.participants' => 'Participants',
+			'room.participantsCount' => '{count} connected',
+			'room.joinRoom' => 'Join a Room',
+			'room.currentlyConnectedLeave' => 'Currently connected — leave to join another',
+			'room.connectLan' => 'Connect to another room on LAN',
+			'room.shareUrl' => 'Share this URL with others',
+			'room.roleHost' => 'Host',
+			'room.roleGuest' => 'Guest',
+			'room.playbackSection' => 'Playback',
+			'room.playbackManaged' => 'Playback settings are managed by the room host.',
+			'room.lyricsMode' => 'Lyrics Mode',
+			'room.displayMode' => 'Display Mode',
+			'room.lyricsProgress' => 'Lyrics Progress',
+			'room.lyricsProgressDesc' => 'Simulate per-word fill progress on lyrics',
+			'room.countdownDotSize' => 'Countdown Dot Size',
+			'room.countdownDotSizeDesc' => 'Diameter of the countdown indicator dots (px)',
+			'room.countdownThreshold' => 'Dot Trigger Threshold',
+			'room.countdownThresholdDesc' => 'Minimum gap (seconds) between lyrics to show countdown dots',
+			'room.countdownDisplaySeconds' => 'Countdown Display Duration',
+			'room.countdownDisplaySecondsDesc' => 'How many seconds of countdown to show before next line',
+			'room.nextLyricPreviewThreshold' => 'Next Lyric Preview Threshold',
+			'room.nextLyricPreviewThresholdDesc' => 'Show next lyric preview when gap exceeds this value (seconds)',
+			'room.lyricFadeDelay' => 'Lyric Fade Delay',
+			'room.lyricFadeDelayDesc' => 'Seconds to keep a completed lyric line visible before it disappears',
+			'room.deviceRouting' => 'Device Playback Routing',
+			'room.playbackOn' => 'Playback On',
+			'room.routingHostOnly' => 'Host Only',
+			'room.routingAll' => 'All Participants',
+			'room.routingCustom' => 'Custom Devices',
+			'room.defaultPermissions' => 'Default Participant Permissions',
+			'room.permAddToQueue' => 'Add to Queue',
+			'room.permAddToQueueDesc' => 'Allow participants to add songs to the queue',
+			'room.permViewLibrary' => 'View Library',
+			'room.permViewLibraryDesc' => 'Allow participants to browse your library',
+			'room.permViewPlaylists' => 'View Playlists',
+			'room.permViewPlaylistsDesc' => 'Allow participants to browse your playlists',
+			'room.permControlPlayback' => 'Control Playback',
+			'room.permControlPlaybackDesc' => 'Allow play/pause control',
+			'room.permSkip' => 'Skip Tracks',
+			'room.permSkipDesc' => 'Allow skipping to next/previous',
+			'room.permSeek' => 'Seek',
+			'room.permSeekDesc' => 'Allow seeking within tracks',
+			'room.manualConnection' => 'Manual Connection',
+			'room.serverUrl' => 'Server URL',
+			'room.connect' => 'Connect',
+			'room.connecting' => 'Connecting...',
+			'room.nearbyRooms' => 'Nearby Rooms',
+			'room.lanDiscovery' => 'LAN Discovery',
+			'room.refresh' => 'Refresh',
+			'room.noNearbyRooms' => 'No nearby rooms found.\nMake sure other devices are sharing their room.',
+			'room.scanQr' => 'Scan QR Code',
+			'room.scanQrDesc' => 'Ask the host to show their room QR code',
+			'room.leaveRoom' => 'Leave Room',
+			'room.connectedTo' => 'Connected to {name}',
+			'room.connectedToDesc' => 'You are currently a participant in this room.',
+			'room.permissions' => 'Permissions',
+			'room.hostFullPerm' => 'The host has full permissions.',
+			'room.skipDisabled' => 'Skipping disabled by host',
+			'room.playbackDisabled' => 'Playback control disabled by host',
+			'room.addDisabled' => 'Adding songs is disabled by the room host.',
+			'room.playlistsRestricted' => 'Playlists access is restricted by the room host.',
+			'room.openLocation' => 'Open Location',
 			_ => null,
 		};
 	}

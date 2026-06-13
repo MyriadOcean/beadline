@@ -16,7 +16,7 @@ import 'package:beadline/models/playback_preferences.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -80,12 +80,12 @@ class TagAssociationTestContext {
     settingsRepo = MockSettingsRepository();
     playbackStorage = MockPlaybackStateStorage();
 
-    // Create default queue so TagViewModel initializes properly
+    // Create default queue so TagNotifier initializes properly
     tagStorage.add(
       const Tag(id: 'default', name: 'Default Queue', type: TagType.user),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -99,7 +99,7 @@ class TagAssociationTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   void dispose() {
     viewModel.dispose();

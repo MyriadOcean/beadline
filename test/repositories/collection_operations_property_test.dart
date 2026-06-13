@@ -1,7 +1,7 @@
 import 'dart:math';
 
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/repositories/tag_repository.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -25,11 +25,11 @@ class CollectionTestGenerators {
   /// Generate a unique song unit ID
   static String songUnitId() => _uuid.v4();
 
-  /// Generate a PlaylistItem for a song unit
-  static PlaylistItem songUnitItem(String targetId, {int order = 0}) {
-    return PlaylistItem(
+  /// Generate a TagItem for a song unit
+  static TagItem songUnitItem(String targetId, {int order = 0}) {
+    return TagItem(
       id: _uuid.v4(),
-      type: PlaylistItemType.songUnit,
+      type: TagItemType.songUnit,
       targetId: targetId,
       order: order,
     );

@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
 import '../app/providers.dart';
-import '../library/configuration_migration_service.dart';
 import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
 import '../models/display_mode.dart';
@@ -34,8 +33,7 @@ abstract class SettingsState with _$SettingsState {
   String get libraryPath => settings?.libraryPath ?? '';
   bool get metadataWriteBack => settings?.metadataWriteBack ?? false;
   bool get autoDiscoverAudioFiles => settings?.autoDiscoverAudioFiles ?? false;
-  bool get useThumbnailBackgroundInLibrary => settings?.useThumbnailBackgroundInLibrary ?? false;
-  bool get useThumbnailBackgroundInQueue => settings?.useThumbnailBackgroundInQueue ?? false;
+
   String get themeMode => settings?.themeMode ?? 'system';
   String? get languageCode => settings?.languageCode;
   String get username => settings?.username ?? 'User';
@@ -47,11 +45,9 @@ abstract class SettingsState with _$SettingsState {
 class SettingsNotifier extends Notifier<SettingsState> {
 
   SettingsNotifier()
-      : _migrationService = null,
-        _onlineProviderRegistry = null;
+      : _onlineProviderRegistry = null;
   late final SettingsRepository _repo;
   late final RoomNotifier _roomNotifier;
-  final ConfigurationMigrationService? _migrationService;
   final OnlineSourceProviderRegistry? _onlineProviderRegistry;
   StreamSubscription<SettingsEvent>? _eventSub;
 
@@ -106,8 +102,12 @@ class SettingsNotifier extends Notifier<SettingsState> {
   LyricsMode get lyricsMode => _roomNotifier.lyricsMode;
   DisplayMode get displayMode => _roomNotifier.displayMode;
   bool get enableLyricsProgress => _roomNotifier.enableLyricsProgress;
-  bool get useThumbnailBackgroundInLibrary => state.settings?.useThumbnailBackgroundInLibrary ?? false;
-  bool get useThumbnailBackgroundInQueue => state.settings?.useThumbnailBackgroundInQueue ?? false;
+  double get countdownDotSize => _roomNotifier.effectiveSettings.countdownDotSize;
+  int get countdownThreshold => _roomNotifier.effectiveSettings.countdownThreshold;
+  int get countdownDisplaySeconds => _roomNotifier.effectiveSettings.countdownDisplaySeconds;
+  int get nextLyricPreviewThreshold => _roomNotifier.effectiveSettings.nextLyricPreviewThreshold;
+  int get lyricFadeDelay => _roomNotifier.effectiveSettings.lyricFadeDelay;
+
   String get themeMode => state.settings?.themeMode ?? 'system';
   String? get languageCode => state.settings?.languageCode;
   String get username => state.settings?.username ?? 'User';
@@ -193,25 +193,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
   }
 
-  Future<void> setUseThumbnailBackgroundInLibrary(bool enabled) async {
-    try {
-      state = state.copyWith();
-      final c = await _repo.loadSettings();
-      await _repo.saveSettings(c.copyWith(useThumbnailBackgroundInLibrary: enabled));
-    } catch (e) {
-      state = state.copyWith(error: e.toString());
-    }
-  }
 
-  Future<void> setUseThumbnailBackgroundInQueue(bool enabled) async {
-    try {
-      state = state.copyWith();
-      final c = await _repo.loadSettings();
-      await _repo.saveSettings(c.copyWith(useThumbnailBackgroundInQueue: enabled));
-    } catch (e) {
-      state = state.copyWith(error: e.toString());
-    }
-  }
 
   Future<void> setThemeMode(String mode) async {
     try {

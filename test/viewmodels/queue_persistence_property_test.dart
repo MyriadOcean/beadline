@@ -11,6 +11,7 @@ import 'dart:math';
 
 import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/tag.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -43,14 +44,14 @@ class PersistenceTestGenerators {
   /// Generate a random display order.
   static int randomDisplayOrder() => _random.nextInt(100);
 
-  /// Generate a list of PlaylistItems (song unit references) with random order.
-  static List<PlaylistItem> randomSongUnitItems(List<String> songUnitIds) {
-    final items = <PlaylistItem>[];
+  /// Generate a list of TagItems (song unit references) with random order.
+  static List<TagItem> randomSongUnitItems(List<String> songUnitIds) {
+    final items = <TagItem>[];
     for (var i = 0; i < songUnitIds.length; i++) {
       items.add(
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songUnitIds[i],
           order: i,
         ),
@@ -267,9 +268,9 @@ void main() {
             for (var s = 0; s < songs.length; s++) {
               await ctx.tagRepo.addItemToCollection(
                 collection.id,
-                PlaylistItem(
+                TagItem(
                   id: const Uuid().v4(),
-                  type: PlaylistItemType.songUnit,
+                  type: TagItemType.songUnit,
                   targetId: songs[s].id,
                   order: s,
                 ),

@@ -11,7 +11,8 @@ import 'dart:math';
 
 import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -40,7 +41,7 @@ class BulkMoveTestContext {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -54,7 +55,7 @@ class BulkMoveTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   static const Uuid _uuid = Uuid();
   static final Random _random = Random();
@@ -84,9 +85,9 @@ class BulkMoveTestContext {
     final parentItems = parentTag?.playlistMetadata?.items ?? [];
     await tagRepo.addItemToCollection(
       parentId,
-      PlaylistItem(
+      TagItem(
         id: _uuid.v4(),
-        type: PlaylistItemType.collectionReference,
+        type: TagItemType.collectionReference,
         targetId: group.id,
         order: parentItems.length,
       ),
@@ -104,9 +105,9 @@ class BulkMoveTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         group.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songs[i].id as String,
           order: i,
         ),
@@ -116,7 +117,7 @@ class BulkMoveTestContext {
   }
 
   /// Add a song unit directly to a collection at the top level.
-  /// Returns the PlaylistItem ID.
+  /// Returns the TagItem ID.
   Future<String> addSongToCollection(
     String collectionId,
     dynamic song, {
@@ -127,9 +128,9 @@ class BulkMoveTestContext {
     final itemId = _uuid.v4();
     await tagRepo.addItemToCollection(
       collectionId,
-      PlaylistItem(
+      TagItem(
         id: itemId,
-        type: PlaylistItemType.songUnit,
+        type: TagItemType.songUnit,
         targetId: song.id as String,
         order: order ?? items.length,
       ),
@@ -138,15 +139,15 @@ class BulkMoveTestContext {
   }
 
   /// Get all items from a collection.
-  Future<List<PlaylistItem>> getItems(String collectionId) async {
+  Future<List<TagItem>> getItems(String collectionId) async {
     final tag = await tagRepo.getTag(collectionId);
     return tag?.playlistMetadata?.items ?? [];
   }
 
   /// Get song unit items only from a collection.
-  Future<List<PlaylistItem>> getSongUnitItems(String collectionId) async {
+  Future<List<TagItem>> getSongUnitItems(String collectionId) async {
     final items = await getItems(collectionId);
-    return items.where((i) => i.type == PlaylistItemType.songUnit).toList();
+    return items.where((i) => i.type == TagItemType.songUnit).toList();
   }
 
   /// Get song unit target IDs from a collection (in order).

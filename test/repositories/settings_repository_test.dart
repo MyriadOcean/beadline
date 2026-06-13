@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:beadline/models/app_settings.dart';
+import 'package:beadline/models/lyrics_mode.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// In-memory storage for testing settings persistence

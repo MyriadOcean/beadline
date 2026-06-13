@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
-import '../sharing/room_view_model.dart';
-import '../tags/tag_view_model.dart';
+import '../room/room_provider.dart';
 import 'player_view_model.dart';
 
 class PlayerControls extends ConsumerWidget {
@@ -17,13 +16,11 @@ class PlayerControls extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(playerViewModelProvider);
-    final vm = ref.read(playerViewModelProvider.notifier);
     final isPlaying = state.currentState.isPlaying;
     final isLoading = state.isLoading;
-    final tagViewModel = ref.read(tagViewModelProvider.notifier);
-    final roomNotifier = ref.read(roomViewModelProvider.notifier);
-    final canControl = roomNotifier.canControlPlayback;
-    final canSkip = roomNotifier.canSkip;
+    final room = ref.watch(roomProvider);
+    final canControl = room.canControlPlayback;
+    final canSkip = room.canSkip;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
@@ -31,14 +28,8 @@ class PlayerControls extends ConsumerWidget {
         IconButton(
           icon: const Icon(Icons.skip_previous),
           iconSize: isHorizontal ? 28 : 32,
-          onPressed: (canSkip && tagViewModel.hasPrevious)
-              ? () async {
-                  await tagViewModel.previous();
-                  final songUnit = tagViewModel.currentSongUnit;
-                  if (songUnit != null) {
-                    await vm.play(songUnit);
-                  }
-                }
+          onPressed: canSkip
+              ? () => room.skipPrevious()
               : null,
           tooltip:
               canSkip ? context.t.common.back : context.t.room.skipDisabled,
@@ -55,9 +46,7 @@ class PlayerControls extends ConsumerWidget {
           iconSize: isHorizontal ? 36 : 48,
           onPressed: isLoading || !canControl
               ? null
-              : () => vm.togglePlayPause(
-                    songUnit: tagViewModel.currentSongUnit,
-                  ),
+              : () => room.togglePlayPause(),
           tooltip: canControl
               ? (isPlaying ? context.t.player.pause : context.t.player.play)
               : context.t.room.playbackDisabled,
@@ -66,14 +55,8 @@ class PlayerControls extends ConsumerWidget {
         IconButton(
           icon: const Icon(Icons.skip_next),
           iconSize: isHorizontal ? 28 : 32,
-          onPressed: (canSkip && tagViewModel.hasNext)
-              ? () async {
-                  await tagViewModel.next();
-                  final songUnit = tagViewModel.currentSongUnit;
-                  if (songUnit != null) {
-                    await vm.play(songUnit);
-                  }
-                }
+          onPressed: canSkip
+              ? () => room.skipNext()
               : null,
           tooltip:
               canSkip ? context.t.player.next : context.t.room.skipDisabled,

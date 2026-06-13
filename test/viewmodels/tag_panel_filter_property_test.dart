@@ -10,7 +10,7 @@ import 'dart:math';
 
 import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -85,7 +85,7 @@ class TagPanelFilterTestContext {
     settingsRepo = MockSettingsRepository();
     playbackStorage = MockPlaybackStateStorage();
 
-    // Create default queue (required by TagViewModel)
+    // Create default queue (required by TagNotifier)
     tagStorage.add(
       Tag(
         id: 'default',
@@ -95,7 +95,7 @@ class TagPanelFilterTestContext {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -109,7 +109,7 @@ class TagPanelFilterTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   /// Load a set of tags into the storage and refresh the ViewModel.
   Future<void> loadTags(List<Tag> tags) async {

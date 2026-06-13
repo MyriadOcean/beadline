@@ -30,7 +30,7 @@ impl ThumbnailCache {
         let digest = Sha256::digest(bytes);
         let mut hash = String::with_capacity(64);
         for byte in digest.iter() {
-            write!(hash, "{:02x}", byte).unwrap();
+            write!(hash, "{:02x}", byte).expect("write to String never fails");
         }
         let path = self.cache_dir.join(format!("{}.jpg", hash));
 
@@ -68,7 +68,7 @@ impl ThumbnailCache {
             let entry = match entry {
                 Ok(e) => e,
                 Err(e) => {
-                    eprintln!("thumbnail_cache: error reading dir entry: {}", e);
+                    log::warn!("thumbnail_cache: error reading dir entry: {}", e);
                     continue;
                 }
             };
@@ -86,7 +86,7 @@ impl ThumbnailCache {
 
             if !referenced_hashes.contains(&stem) {
                 if let Err(e) = fs::remove_file(&path) {
-                    eprintln!("thumbnail_cache: failed to delete {:?}: {}", path, e);
+                    log::warn!("thumbnail_cache: failed to delete {:?}: {}", path, e);
                 } else {
                     deleted += 1;
                 }

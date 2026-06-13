@@ -9,7 +9,7 @@ library;
 
 import 'dart:math';
 
-import 'package:beadline/models/playlist_metadata.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Reuse mock infrastructure from shuffle_locks_property_test.dart
@@ -40,9 +40,9 @@ void main() {
         for (var j = 0; j < songs.length; j++) {
           await ctx.tagRepo.addItemToCollection(
             playlist.id,
-            PlaylistItem(
+            TagItem(
               id: ShuffleTestGenerators.id(),
-              type: PlaylistItemType.songUnit,
+              type: TagItemType.songUnit,
               targetId: songs[j].id,
               order: j,
             ),
@@ -115,9 +115,9 @@ void main() {
         for (var j = 0; j < songs.length; j++) {
           await ctx.tagRepo.addItemToCollection(
             playlist.id,
-            PlaylistItem(
+            TagItem(
               id: ShuffleTestGenerators.id(),
-              type: PlaylistItemType.songUnit,
+              type: TagItemType.songUnit,
               targetId: songs[j].id,
               order: j,
             ),

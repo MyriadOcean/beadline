@@ -1,4 +1,4 @@
-import 'package:beadline/services/path_resolver.dart';
+import 'package:beadline/library/path_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 

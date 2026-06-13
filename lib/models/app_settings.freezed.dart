@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$AppSettings {
 
- String get libraryPath; bool get metadataWriteBack; String get themeMode; String? get languageCode; String get username; int? get primaryColorSeed; ConfigurationMode get configMode; List<LibraryLocation> get libraryLocations; bool get isConfigured; bool get useThumbnailBackgroundInQueue; bool get useThumbnailBackgroundInLibrary; List<OnlineProviderConfig> get onlineProviders; bool get autoDiscoverAudioFiles; bool get nameAutoSearch; List<Room> get rooms; String? get activeRoomId;
+ String get libraryPath; bool get metadataWriteBack; String get themeMode; String? get languageCode; String get username; int? get primaryColorSeed; ConfigurationMode get configMode; List<LibraryLocation> get libraryLocations; bool get isConfigured; List<OnlineProviderConfig> get onlineProviders; bool get autoDiscoverAudioFiles; bool get nameAutoSearch; List<Room> get rooms; String? get activeRoomId;
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +28,16 @@ $AppSettingsCopyWith<AppSettings> get copyWith => _$AppSettingsCopyWithImpl<AppS
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.libraryPath, libraryPath) || other.libraryPath == libraryPath)&&(identical(other.metadataWriteBack, metadataWriteBack) || other.metadataWriteBack == metadataWriteBack)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.languageCode, languageCode) || other.languageCode == languageCode)&&(identical(other.username, username) || other.username == username)&&(identical(other.primaryColorSeed, primaryColorSeed) || other.primaryColorSeed == primaryColorSeed)&&(identical(other.configMode, configMode) || other.configMode == configMode)&&const DeepCollectionEquality().equals(other.libraryLocations, libraryLocations)&&(identical(other.isConfigured, isConfigured) || other.isConfigured == isConfigured)&&(identical(other.useThumbnailBackgroundInQueue, useThumbnailBackgroundInQueue) || other.useThumbnailBackgroundInQueue == useThumbnailBackgroundInQueue)&&(identical(other.useThumbnailBackgroundInLibrary, useThumbnailBackgroundInLibrary) || other.useThumbnailBackgroundInLibrary == useThumbnailBackgroundInLibrary)&&const DeepCollectionEquality().equals(other.onlineProviders, onlineProviders)&&(identical(other.autoDiscoverAudioFiles, autoDiscoverAudioFiles) || other.autoDiscoverAudioFiles == autoDiscoverAudioFiles)&&(identical(other.nameAutoSearch, nameAutoSearch) || other.nameAutoSearch == nameAutoSearch)&&const DeepCollectionEquality().equals(other.rooms, rooms)&&(identical(other.activeRoomId, activeRoomId) || other.activeRoomId == activeRoomId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.libraryPath, libraryPath) || other.libraryPath == libraryPath)&&(identical(other.metadataWriteBack, metadataWriteBack) || other.metadataWriteBack == metadataWriteBack)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.languageCode, languageCode) || other.languageCode == languageCode)&&(identical(other.username, username) || other.username == username)&&(identical(other.primaryColorSeed, primaryColorSeed) || other.primaryColorSeed == primaryColorSeed)&&(identical(other.configMode, configMode) || other.configMode == configMode)&&const DeepCollectionEquality().equals(other.libraryLocations, libraryLocations)&&(identical(other.isConfigured, isConfigured) || other.isConfigured == isConfigured)&&const DeepCollectionEquality().equals(other.onlineProviders, onlineProviders)&&(identical(other.autoDiscoverAudioFiles, autoDiscoverAudioFiles) || other.autoDiscoverAudioFiles == autoDiscoverAudioFiles)&&(identical(other.nameAutoSearch, nameAutoSearch) || other.nameAutoSearch == nameAutoSearch)&&const DeepCollectionEquality().equals(other.rooms, rooms)&&(identical(other.activeRoomId, activeRoomId) || other.activeRoomId == activeRoomId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,libraryPath,metadataWriteBack,themeMode,languageCode,username,primaryColorSeed,configMode,const DeepCollectionEquality().hash(libraryLocations),isConfigured,useThumbnailBackgroundInQueue,useThumbnailBackgroundInLibrary,const DeepCollectionEquality().hash(onlineProviders),autoDiscoverAudioFiles,nameAutoSearch,const DeepCollectionEquality().hash(rooms),activeRoomId);
+int get hashCode => Object.hash(runtimeType,libraryPath,metadataWriteBack,themeMode,languageCode,username,primaryColorSeed,configMode,const DeepCollectionEquality().hash(libraryLocations),isConfigured,const DeepCollectionEquality().hash(onlineProviders),autoDiscoverAudioFiles,nameAutoSearch,const DeepCollectionEquality().hash(rooms),activeRoomId);
 
 @override
 String toString() {
-  return 'AppSettings(libraryPath: $libraryPath, metadataWriteBack: $metadataWriteBack, themeMode: $themeMode, languageCode: $languageCode, username: $username, primaryColorSeed: $primaryColorSeed, configMode: $configMode, libraryLocations: $libraryLocations, isConfigured: $isConfigured, useThumbnailBackgroundInQueue: $useThumbnailBackgroundInQueue, useThumbnailBackgroundInLibrary: $useThumbnailBackgroundInLibrary, onlineProviders: $onlineProviders, autoDiscoverAudioFiles: $autoDiscoverAudioFiles, nameAutoSearch: $nameAutoSearch, rooms: $rooms, activeRoomId: $activeRoomId)';
+  return 'AppSettings(libraryPath: $libraryPath, metadataWriteBack: $metadataWriteBack, themeMode: $themeMode, languageCode: $languageCode, username: $username, primaryColorSeed: $primaryColorSeed, configMode: $configMode, libraryLocations: $libraryLocations, isConfigured: $isConfigured, onlineProviders: $onlineProviders, autoDiscoverAudioFiles: $autoDiscoverAudioFiles, nameAutoSearch: $nameAutoSearch, rooms: $rooms, activeRoomId: $activeRoomId)';
 }
 
 
@@ -48,7 +48,7 @@ abstract mixin class $AppSettingsCopyWith<$Res>  {
   factory $AppSettingsCopyWith(AppSettings value, $Res Function(AppSettings) _then) = _$AppSettingsCopyWithImpl;
 @useResult
 $Res call({
- String libraryPath, bool metadataWriteBack, String themeMode, String? languageCode, String username, int? primaryColorSeed, ConfigurationMode configMode, List<LibraryLocation> libraryLocations, bool isConfigured, bool useThumbnailBackgroundInQueue, bool useThumbnailBackgroundInLibrary, List<OnlineProviderConfig> onlineProviders, bool autoDiscoverAudioFiles, bool nameAutoSearch, List<Room> rooms, String? activeRoomId
+ String libraryPath, bool metadataWriteBack, String themeMode, String? languageCode, String username, int? primaryColorSeed, ConfigurationMode configMode, List<LibraryLocation> libraryLocations, bool isConfigured, List<OnlineProviderConfig> onlineProviders, bool autoDiscoverAudioFiles, bool nameAutoSearch, List<Room> rooms, String? activeRoomId
 });
 
 
@@ -65,7 +65,7 @@ class _$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? libraryPath = null,Object? metadataWriteBack = null,Object? themeMode = null,Object? languageCode = freezed,Object? username = null,Object? primaryColorSeed = freezed,Object? configMode = null,Object? libraryLocations = null,Object? isConfigured = null,Object? useThumbnailBackgroundInQueue = null,Object? useThumbnailBackgroundInLibrary = null,Object? onlineProviders = null,Object? autoDiscoverAudioFiles = null,Object? nameAutoSearch = null,Object? rooms = null,Object? activeRoomId = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? libraryPath = null,Object? metadataWriteBack = null,Object? themeMode = null,Object? languageCode = freezed,Object? username = null,Object? primaryColorSeed = freezed,Object? configMode = null,Object? libraryLocations = null,Object? isConfigured = null,Object? onlineProviders = null,Object? autoDiscoverAudioFiles = null,Object? nameAutoSearch = null,Object? rooms = null,Object? activeRoomId = freezed,}) {
   return _then(_self.copyWith(
 libraryPath: null == libraryPath ? _self.libraryPath : libraryPath // ignore: cast_nullable_to_non_nullable
 as String,metadataWriteBack: null == metadataWriteBack ? _self.metadataWriteBack : metadataWriteBack // ignore: cast_nullable_to_non_nullable
@@ -76,8 +76,6 @@ as String,primaryColorSeed: freezed == primaryColorSeed ? _self.primaryColorSeed
 as int?,configMode: null == configMode ? _self.configMode : configMode // ignore: cast_nullable_to_non_nullable
 as ConfigurationMode,libraryLocations: null == libraryLocations ? _self.libraryLocations : libraryLocations // ignore: cast_nullable_to_non_nullable
 as List<LibraryLocation>,isConfigured: null == isConfigured ? _self.isConfigured : isConfigured // ignore: cast_nullable_to_non_nullable
-as bool,useThumbnailBackgroundInQueue: null == useThumbnailBackgroundInQueue ? _self.useThumbnailBackgroundInQueue : useThumbnailBackgroundInQueue // ignore: cast_nullable_to_non_nullable
-as bool,useThumbnailBackgroundInLibrary: null == useThumbnailBackgroundInLibrary ? _self.useThumbnailBackgroundInLibrary : useThumbnailBackgroundInLibrary // ignore: cast_nullable_to_non_nullable
 as bool,onlineProviders: null == onlineProviders ? _self.onlineProviders : onlineProviders // ignore: cast_nullable_to_non_nullable
 as List<OnlineProviderConfig>,autoDiscoverAudioFiles: null == autoDiscoverAudioFiles ? _self.autoDiscoverAudioFiles : autoDiscoverAudioFiles // ignore: cast_nullable_to_non_nullable
 as bool,nameAutoSearch: null == nameAutoSearch ? _self.nameAutoSearch : nameAutoSearch // ignore: cast_nullable_to_non_nullable
@@ -168,10 +166,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  bool useThumbnailBackgroundInQueue,  bool useThumbnailBackgroundInLibrary,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  List<Room> rooms,  String? activeRoomId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  List<Room> rooms,  String? activeRoomId)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.useThumbnailBackgroundInQueue,_that.useThumbnailBackgroundInLibrary,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.rooms,_that.activeRoomId);case _:
+return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.rooms,_that.activeRoomId);case _:
   return orElse();
 
 }
@@ -189,10 +187,10 @@ return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  bool useThumbnailBackgroundInQueue,  bool useThumbnailBackgroundInLibrary,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  List<Room> rooms,  String? activeRoomId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  List<Room> rooms,  String? activeRoomId)  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings():
-return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.useThumbnailBackgroundInQueue,_that.useThumbnailBackgroundInLibrary,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.rooms,_that.activeRoomId);case _:
+return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.rooms,_that.activeRoomId);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -209,10 +207,10 @@ return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  bool useThumbnailBackgroundInQueue,  bool useThumbnailBackgroundInLibrary,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  List<Room> rooms,  String? activeRoomId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  List<Room> rooms,  String? activeRoomId)?  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.useThumbnailBackgroundInQueue,_that.useThumbnailBackgroundInLibrary,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.rooms,_that.activeRoomId);case _:
+return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.rooms,_that.activeRoomId);case _:
   return null;
 
 }
@@ -224,7 +222,7 @@ return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.
 
 @JsonSerializable(explicitToJson: true)
 class _AppSettings extends AppSettings {
-  const _AppSettings({required this.libraryPath, this.metadataWriteBack = false, this.themeMode = 'system', this.languageCode, this.username = 'User', this.primaryColorSeed, this.configMode = ConfigurationMode.centralized, final  List<LibraryLocation> libraryLocations = const [], this.isConfigured = false, this.useThumbnailBackgroundInQueue = false, this.useThumbnailBackgroundInLibrary = false, final  List<OnlineProviderConfig> onlineProviders = const [], this.autoDiscoverAudioFiles = false, this.nameAutoSearch = true, final  List<Room> rooms = const [], this.activeRoomId}): _libraryLocations = libraryLocations,_onlineProviders = onlineProviders,_rooms = rooms,super._();
+  const _AppSettings({required this.libraryPath, this.metadataWriteBack = false, this.themeMode = 'system', this.languageCode, this.username = 'User', this.primaryColorSeed, this.configMode = ConfigurationMode.centralized, final  List<LibraryLocation> libraryLocations = const [], this.isConfigured = false, final  List<OnlineProviderConfig> onlineProviders = const [], this.autoDiscoverAudioFiles = false, this.nameAutoSearch = true, final  List<Room> rooms = const [], this.activeRoomId}): _libraryLocations = libraryLocations,_onlineProviders = onlineProviders,_rooms = rooms,super._();
   factory _AppSettings.fromJson(Map<String, dynamic> json) => _$AppSettingsFromJson(json);
 
 @override final  String libraryPath;
@@ -242,8 +240,6 @@ class _AppSettings extends AppSettings {
 }
 
 @override@JsonKey() final  bool isConfigured;
-@override@JsonKey() final  bool useThumbnailBackgroundInQueue;
-@override@JsonKey() final  bool useThumbnailBackgroundInLibrary;
  final  List<OnlineProviderConfig> _onlineProviders;
 @override@JsonKey() List<OnlineProviderConfig> get onlineProviders {
   if (_onlineProviders is EqualUnmodifiableListView) return _onlineProviders;
@@ -275,16 +271,16 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.libraryPath, libraryPath) || other.libraryPath == libraryPath)&&(identical(other.metadataWriteBack, metadataWriteBack) || other.metadataWriteBack == metadataWriteBack)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.languageCode, languageCode) || other.languageCode == languageCode)&&(identical(other.username, username) || other.username == username)&&(identical(other.primaryColorSeed, primaryColorSeed) || other.primaryColorSeed == primaryColorSeed)&&(identical(other.configMode, configMode) || other.configMode == configMode)&&const DeepCollectionEquality().equals(other._libraryLocations, _libraryLocations)&&(identical(other.isConfigured, isConfigured) || other.isConfigured == isConfigured)&&(identical(other.useThumbnailBackgroundInQueue, useThumbnailBackgroundInQueue) || other.useThumbnailBackgroundInQueue == useThumbnailBackgroundInQueue)&&(identical(other.useThumbnailBackgroundInLibrary, useThumbnailBackgroundInLibrary) || other.useThumbnailBackgroundInLibrary == useThumbnailBackgroundInLibrary)&&const DeepCollectionEquality().equals(other._onlineProviders, _onlineProviders)&&(identical(other.autoDiscoverAudioFiles, autoDiscoverAudioFiles) || other.autoDiscoverAudioFiles == autoDiscoverAudioFiles)&&(identical(other.nameAutoSearch, nameAutoSearch) || other.nameAutoSearch == nameAutoSearch)&&const DeepCollectionEquality().equals(other._rooms, _rooms)&&(identical(other.activeRoomId, activeRoomId) || other.activeRoomId == activeRoomId));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.libraryPath, libraryPath) || other.libraryPath == libraryPath)&&(identical(other.metadataWriteBack, metadataWriteBack) || other.metadataWriteBack == metadataWriteBack)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.languageCode, languageCode) || other.languageCode == languageCode)&&(identical(other.username, username) || other.username == username)&&(identical(other.primaryColorSeed, primaryColorSeed) || other.primaryColorSeed == primaryColorSeed)&&(identical(other.configMode, configMode) || other.configMode == configMode)&&const DeepCollectionEquality().equals(other._libraryLocations, _libraryLocations)&&(identical(other.isConfigured, isConfigured) || other.isConfigured == isConfigured)&&const DeepCollectionEquality().equals(other._onlineProviders, _onlineProviders)&&(identical(other.autoDiscoverAudioFiles, autoDiscoverAudioFiles) || other.autoDiscoverAudioFiles == autoDiscoverAudioFiles)&&(identical(other.nameAutoSearch, nameAutoSearch) || other.nameAutoSearch == nameAutoSearch)&&const DeepCollectionEquality().equals(other._rooms, _rooms)&&(identical(other.activeRoomId, activeRoomId) || other.activeRoomId == activeRoomId));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,libraryPath,metadataWriteBack,themeMode,languageCode,username,primaryColorSeed,configMode,const DeepCollectionEquality().hash(_libraryLocations),isConfigured,useThumbnailBackgroundInQueue,useThumbnailBackgroundInLibrary,const DeepCollectionEquality().hash(_onlineProviders),autoDiscoverAudioFiles,nameAutoSearch,const DeepCollectionEquality().hash(_rooms),activeRoomId);
+int get hashCode => Object.hash(runtimeType,libraryPath,metadataWriteBack,themeMode,languageCode,username,primaryColorSeed,configMode,const DeepCollectionEquality().hash(_libraryLocations),isConfigured,const DeepCollectionEquality().hash(_onlineProviders),autoDiscoverAudioFiles,nameAutoSearch,const DeepCollectionEquality().hash(_rooms),activeRoomId);
 
 @override
 String toString() {
-  return 'AppSettings(libraryPath: $libraryPath, metadataWriteBack: $metadataWriteBack, themeMode: $themeMode, languageCode: $languageCode, username: $username, primaryColorSeed: $primaryColorSeed, configMode: $configMode, libraryLocations: $libraryLocations, isConfigured: $isConfigured, useThumbnailBackgroundInQueue: $useThumbnailBackgroundInQueue, useThumbnailBackgroundInLibrary: $useThumbnailBackgroundInLibrary, onlineProviders: $onlineProviders, autoDiscoverAudioFiles: $autoDiscoverAudioFiles, nameAutoSearch: $nameAutoSearch, rooms: $rooms, activeRoomId: $activeRoomId)';
+  return 'AppSettings(libraryPath: $libraryPath, metadataWriteBack: $metadataWriteBack, themeMode: $themeMode, languageCode: $languageCode, username: $username, primaryColorSeed: $primaryColorSeed, configMode: $configMode, libraryLocations: $libraryLocations, isConfigured: $isConfigured, onlineProviders: $onlineProviders, autoDiscoverAudioFiles: $autoDiscoverAudioFiles, nameAutoSearch: $nameAutoSearch, rooms: $rooms, activeRoomId: $activeRoomId)';
 }
 
 
@@ -295,7 +291,7 @@ abstract mixin class _$AppSettingsCopyWith<$Res> implements $AppSettingsCopyWith
   factory _$AppSettingsCopyWith(_AppSettings value, $Res Function(_AppSettings) _then) = __$AppSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- String libraryPath, bool metadataWriteBack, String themeMode, String? languageCode, String username, int? primaryColorSeed, ConfigurationMode configMode, List<LibraryLocation> libraryLocations, bool isConfigured, bool useThumbnailBackgroundInQueue, bool useThumbnailBackgroundInLibrary, List<OnlineProviderConfig> onlineProviders, bool autoDiscoverAudioFiles, bool nameAutoSearch, List<Room> rooms, String? activeRoomId
+ String libraryPath, bool metadataWriteBack, String themeMode, String? languageCode, String username, int? primaryColorSeed, ConfigurationMode configMode, List<LibraryLocation> libraryLocations, bool isConfigured, List<OnlineProviderConfig> onlineProviders, bool autoDiscoverAudioFiles, bool nameAutoSearch, List<Room> rooms, String? activeRoomId
 });
 
 
@@ -312,7 +308,7 @@ class __$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? libraryPath = null,Object? metadataWriteBack = null,Object? themeMode = null,Object? languageCode = freezed,Object? username = null,Object? primaryColorSeed = freezed,Object? configMode = null,Object? libraryLocations = null,Object? isConfigured = null,Object? useThumbnailBackgroundInQueue = null,Object? useThumbnailBackgroundInLibrary = null,Object? onlineProviders = null,Object? autoDiscoverAudioFiles = null,Object? nameAutoSearch = null,Object? rooms = null,Object? activeRoomId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? libraryPath = null,Object? metadataWriteBack = null,Object? themeMode = null,Object? languageCode = freezed,Object? username = null,Object? primaryColorSeed = freezed,Object? configMode = null,Object? libraryLocations = null,Object? isConfigured = null,Object? onlineProviders = null,Object? autoDiscoverAudioFiles = null,Object? nameAutoSearch = null,Object? rooms = null,Object? activeRoomId = freezed,}) {
   return _then(_AppSettings(
 libraryPath: null == libraryPath ? _self.libraryPath : libraryPath // ignore: cast_nullable_to_non_nullable
 as String,metadataWriteBack: null == metadataWriteBack ? _self.metadataWriteBack : metadataWriteBack // ignore: cast_nullable_to_non_nullable
@@ -323,8 +319,6 @@ as String,primaryColorSeed: freezed == primaryColorSeed ? _self.primaryColorSeed
 as int?,configMode: null == configMode ? _self.configMode : configMode // ignore: cast_nullable_to_non_nullable
 as ConfigurationMode,libraryLocations: null == libraryLocations ? _self._libraryLocations : libraryLocations // ignore: cast_nullable_to_non_nullable
 as List<LibraryLocation>,isConfigured: null == isConfigured ? _self.isConfigured : isConfigured // ignore: cast_nullable_to_non_nullable
-as bool,useThumbnailBackgroundInQueue: null == useThumbnailBackgroundInQueue ? _self.useThumbnailBackgroundInQueue : useThumbnailBackgroundInQueue // ignore: cast_nullable_to_non_nullable
-as bool,useThumbnailBackgroundInLibrary: null == useThumbnailBackgroundInLibrary ? _self.useThumbnailBackgroundInLibrary : useThumbnailBackgroundInLibrary // ignore: cast_nullable_to_non_nullable
 as bool,onlineProviders: null == onlineProviders ? _self._onlineProviders : onlineProviders // ignore: cast_nullable_to_non_nullable
 as List<OnlineProviderConfig>,autoDiscoverAudioFiles: null == autoDiscoverAudioFiles ? _self.autoDiscoverAudioFiles : autoDiscoverAudioFiles // ignore: cast_nullable_to_non_nullable
 as bool,nameAutoSearch: null == nameAutoSearch ? _self.nameAutoSearch : nameAutoSearch // ignore: cast_nullable_to_non_nullable

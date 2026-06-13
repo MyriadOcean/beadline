@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -211,7 +212,7 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
               title: Text(context.t.room.scanQr),
               subtitle: Text(context.t.room.scanQrDesc),
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
+                safeSnackBar(context, 
                   const SnackBar(
                     content: Text('QR scanning is not yet implemented.'),
                   ),
@@ -228,8 +229,13 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
     BuildContext context, [
     String? url,
   ]) async {
-    final targetUrl = url ?? _urlController.text.trim();
-    if (targetUrl.isEmpty) return;
+    final rawUrl = url ?? _urlController.text.trim();
+    if (rawUrl.isEmpty) return;
+
+    // Auto-add beadline:// prefix if missing
+    final targetUrl = rawUrl.startsWith('beadline://')
+        ? rawUrl
+        : 'beadline://$rawUrl';
 
     setState(() {
       _isJoining = true;
@@ -242,9 +248,11 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
         context.pop(true);
       }
     } catch (e) {
-      setState(() {
-        _joinError = 'Failed to connect: $e';
-      });
+      if (mounted) {
+        setState(() {
+          _joinError = 'Failed to connect: $e';
+        });
+      }
     } finally {
       if (mounted) {
         setState(() {

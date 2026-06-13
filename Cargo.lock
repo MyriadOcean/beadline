@@ -206,6 +206,7 @@ name = "beadline-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "log",
  "proptest",
  "sea-orm",
  "serde",
@@ -237,6 +238,7 @@ dependencies = [
  "beadline-core",
  "chrono",
  "criterion",
+ "log",
  "proptest",
  "rand 0.9.4",
  "sea-orm",

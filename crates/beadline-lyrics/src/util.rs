@@ -1,4 +1,4 @@
-﻿use crate::error::LyricError;
+use crate::error::LyricError;
 use chrono::Duration;
 
 pub fn parse_timestamp(raw: &str) -> Result<Duration, LyricError> {
@@ -30,16 +30,19 @@ pub fn parse_timestamp(raw: &str) -> Result<Duration, LyricError> {
             msg: "invalid minutes".into(),
         })?;
 
-        let (secs, millis) = parse_seconds_and_ms(secs_str).map_err(|msg| {
-            LyricError::InvalidTimestamp { ts: s.to_string(), msg }
-        })?;
+        let (secs, millis) =
+            parse_seconds_and_ms(secs_str).map_err(|msg| LyricError::InvalidTimestamp {
+                ts: s.to_string(),
+                msg,
+            })?;
 
         let total = mins * 60 + secs;
         return Ok(Duration::milliseconds(total * 1000 + millis));
     }
 
-    let (secs, millis) = parse_seconds_and_ms(s).map_err(|msg| {
-        LyricError::InvalidTimestamp { ts: s.to_string(), msg }
+    let (secs, millis) = parse_seconds_and_ms(s).map_err(|msg| LyricError::InvalidTimestamp {
+        ts: s.to_string(),
+        msg,
     })?;
 
     Ok(Duration::milliseconds(secs * 1000 + millis))
@@ -50,7 +53,9 @@ fn parse_seconds_and_ms(s: &str) -> Result<(i64, i64), String> {
         let int_part = &s[..dot_pos];
         let frac_part = &s[dot_pos + 1..];
 
-        let secs: i64 = int_part.parse().map_err(|_| "invalid seconds".to_string())?;
+        let secs: i64 = int_part
+            .parse()
+            .map_err(|_| "invalid seconds".to_string())?;
 
         let ms = match frac_part.len() {
             1 => frac_part.parse::<i64>().ok().map(|n| n * 100),

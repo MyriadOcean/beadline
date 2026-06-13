@@ -1,6 +1,6 @@
 import 'package:beadline/models/shared_queue_entry.dart';
 import 'package:beadline/models/sharing_protocol.dart';
-import 'package:beadline/services/shared_queue_manager.dart';
+import 'package:beadline/sharing/shared_queue_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../test_helpers/generator.dart';

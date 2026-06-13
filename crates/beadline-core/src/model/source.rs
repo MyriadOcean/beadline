@@ -1,10 +1,10 @@
-﻿use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 
 // ---------------------------------------------------------------------------
 // SourceOrigin
 // ---------------------------------------------------------------------------
 
-/// The provenance of a source 鈥?local file path, URL, or API reference.
+/// The provenance of a source —local file path, URL, or API reference.
 ///
 /// Uses internally-tagged representation: `{"type": "localFile", "path": "..."}`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -92,7 +92,7 @@ impl std::fmt::Display for SourceType {
 // Source structs
 // ---------------------------------------------------------------------------
 
-// Default functions for sourceType fields 鈥?used by serde(default = "...").
+// Default functions for sourceType fields —used by serde(default = "...").
 
 fn default_source_type_audio() -> String {
     "audio".to_string()
@@ -130,12 +130,6 @@ pub struct AudioSource {
     pub source_type: String,
 }
 
-impl AudioSource {
-    pub fn get_source_type(&self) -> SourceType {
-        SourceType::Audio
-    }
-}
-
 /// Display source (video or image).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DisplaySource {
@@ -155,12 +149,6 @@ pub struct DisplaySource {
     /// Discriminator written to JSON for DB compat. Always `"display"`.
     #[serde(rename = "sourceType", default = "default_source_type_display")]
     pub source_type: String,
-}
-
-impl DisplaySource {
-    pub fn get_source_type(&self) -> SourceType {
-        SourceType::Display
-    }
 }
 
 /// Instrumental / accompaniment source.
@@ -186,12 +174,6 @@ pub struct InstrumentalSource {
     pub source_type: String,
 }
 
-impl InstrumentalSource {
-    pub fn get_source_type(&self) -> SourceType {
-        SourceType::Accompaniment
-    }
-}
-
 /// Hover source (lyrics).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct HoverSource {
@@ -207,12 +189,6 @@ pub struct HoverSource {
     /// Discriminator written to JSON for DB compat. Always `"hover"`.
     #[serde(rename = "sourceType", default = "default_source_type_hover")]
     pub source_type: String,
-}
-
-impl HoverSource {
-    pub fn get_source_type(&self) -> SourceType {
-        SourceType::Hover
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -422,7 +398,7 @@ mod tests {
 
     #[test]
     fn audio_source_missing_optional_fields() {
-        // Minimal JSON 鈥?no displayName, no duration, no offset, no sourceType
+        // Minimal JSON —no displayName, no duration, no offset, no sourceType
         let json = json!({
             "id": "a2",
             "origin": {"type": "url", "url": "https://cdn.example.com/track.flac"},
@@ -446,5 +422,3 @@ mod tests {
         assert_eq!(val["path"], "/music/song.mp3");
     }
 }
-
-

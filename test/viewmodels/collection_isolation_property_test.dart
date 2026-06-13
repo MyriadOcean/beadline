@@ -11,7 +11,8 @@ import 'dart:math';
 
 import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/tag.dart';
-import 'package:beadline/viewmodels/tag_view_model.dart';
+import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
@@ -40,7 +41,7 @@ class CollectionIsolationTestContext {
       ),
     );
 
-    viewModel = TagViewModel(
+    viewModel = TagNotifier(
       tagRepository: tagRepo,
       libraryRepository: libraryRepo,
       settingsRepository: settingsRepo,
@@ -54,7 +55,7 @@ class CollectionIsolationTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
-  late final TagViewModel viewModel;
+  late final TagNotifier viewModel;
 
   static const Uuid _uuid = Uuid();
   static final Random _random = Random();
@@ -81,9 +82,9 @@ class CollectionIsolationTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        PlaylistItem(
+        TagItem(
           id: _uuid.v4(),
-          type: PlaylistItemType.songUnit,
+          type: TagItemType.songUnit,
           targetId: songs[i].id as String,
           order: i,
         ),
@@ -93,11 +94,11 @@ class CollectionIsolationTestContext {
   }
 
   /// Get song unit items from a collection.
-  Future<List<PlaylistItem>> getSongUnitItems(String collectionId) async {
+  Future<List<TagItem>> getSongUnitItems(String collectionId) async {
     final tag = await tagRepo.getTag(collectionId);
     if (tag == null || tag.playlistMetadata == null) return [];
     return tag.playlistMetadata!.items
-        .where((i) => i.type == PlaylistItemType.songUnit)
+        .where((i) => i.type == TagItemType.songUnit)
         .toList();
   }
 
@@ -108,7 +109,7 @@ class CollectionIsolationTestContext {
   }
 
   /// Get playlist item IDs from a collection.
-  Future<List<String>> getPlaylistItemIds(String collectionId) async {
+  Future<List<String>> getTagItemIds(String collectionId) async {
     final items = await getSongUnitItems(collectionId);
     return items.map((i) => i.id).toList();
   }
@@ -133,13 +134,13 @@ void main() {
     // **Validates: Requirements 16.1, 16.2**
     //
     // For any playlist with song units, adding it to a queue should create a
-    // new group whose song unit entries are independent PlaylistItem instances
+    // new group whose song unit entries are independent TagItem instances
     // (different IDs) pointing to the same song unit target IDs, and the
     // group's collection ID should differ from the playlist's ID.
     // ========================================================================
     test(
       'Property 31: Collection Copy Semantics on Queue Addition - '
-      'group has independent PlaylistItem instances with same target IDs',
+      'group has independent TagItem instances with same target IDs',
       () async {
         const iterations = 100;
 
@@ -153,8 +154,8 @@ void main() {
           final songs = await ctx.createSongs(songCount, prefix: 'P31_$i');
           final playlist = await ctx.createPlaylistWithSongs(songs);
 
-          // Get playlist's PlaylistItem IDs and target IDs before adding to queue
-          final playlistItemIds = await ctx.getPlaylistItemIds(playlist.id);
+          // Get playlist's TagItem IDs and target IDs before adding to queue
+          final TagItemIds = await ctx.getTagItemIds(playlist.id);
           final playlistTargetIds = await ctx.getSongUnitTargetIds(playlist.id);
 
           // Add playlist to queue
@@ -174,15 +175,15 @@ void main() {
             reason: 'Iteration $i: group ID should differ from playlist ID',
           );
 
-          // 2. Group's PlaylistItem IDs should all be different from playlist's
-          final groupItemIds = await ctx.getPlaylistItemIds(group.id);
+          // 2. Group's TagItem IDs should all be different from playlist's
+          final groupItemIds = await ctx.getTagItemIds(group.id);
           for (final groupItemId in groupItemIds) {
             expect(
-              playlistItemIds.contains(groupItemId),
+              TagItemIds.contains(groupItemId),
               isFalse,
               reason:
-                  'Iteration $i: group PlaylistItem ID "$groupItemId" '
-                  'should not match any playlist PlaylistItem ID',
+                  'Iteration $i: group TagItem ID "$groupItemId" '
+                  'should not match any playlist TagItem ID',
             );
           }
 
@@ -198,7 +199,7 @@ void main() {
           // 4. Item counts should match
           expect(
             groupItemIds.length,
-            equals(playlistItemIds.length),
+            equals(TagItemIds.length),
             reason:
                 'Iteration $i: group should have same number of items as playlist',
           );
@@ -281,9 +282,9 @@ void main() {
         final extraSong = (await ctx.createSongs(1, prefix: 'Extra_$i')).first;
         await ctx.tagRepo.addItemToCollection(
           playlist.id,
-          PlaylistItem(
+          TagItem(
             id: const Uuid().v4(),
-            type: PlaylistItemType.songUnit,
+            type: TagItemType.songUnit,
             targetId: extraSong.id as String,
             order: initialPlaylistCount,
           ),

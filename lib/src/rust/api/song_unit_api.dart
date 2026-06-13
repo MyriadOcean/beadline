@@ -7,7 +7,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../frb_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `to_domain`, `to_ffi`
+// These functions are ignored because they are not marked as `pub`: `datetime_to_millis`, `millis_to_datetime`, `to_domain`, `to_ffi`
 
 Future<void> createSongUnit({
   required String id,
@@ -87,10 +87,10 @@ Future<bool> hasTemporarySongUnitForPath({required String filePath}) => RustLib
     .api
     .crateApiSongUnitApiHasTemporarySongUnitForPath(filePath: filePath);
 
-Future<BigInt> deleteAllTemporarySongUnits() =>
+Future<void> deleteAllTemporarySongUnits() =>
     RustLib.instance.api.crateApiSongUnitApiDeleteAllTemporarySongUnits();
 
-Future<BigInt> deleteTemporarySongUnitByPath({required String filePath}) =>
+Future<void> deleteTemporarySongUnitByPath({required String filePath}) =>
     RustLib.instance.api.crateApiSongUnitApiDeleteTemporarySongUnitByPath(
       filePath: filePath,
     );

@@ -59,19 +59,19 @@ class SongUnitEditorNotifier
   final String? songUnitId;
 
   @override
-  late final LibraryNotifier libraryNotifier;
+  late LibraryNotifier libraryNotifier;
   @override
-  late final SettingsNotifier settingsNotifier;
+  late SettingsNotifier settingsNotifier;
   @override
-  late final Uuid uuid;
+  late Uuid uuid;
   @override
-  late final MetadataExtractor metadataExtractor;
+  late MetadataExtractor metadataExtractor;
   @override
-  late final ThumbnailExtractor thumbnailExtractor;
+  late ThumbnailExtractor thumbnailExtractor;
   @override
-  late final SourceAutoMatcher sourceAutoMatcher;
+  late SourceAutoMatcher sourceAutoMatcher;
   @override
-  late final VideoAudioExtractionService videoAudioExtractionService;
+  late VideoAudioExtractionService videoAudioExtractionService;
 
   @override
   SongUnitEditorState build() {
@@ -87,11 +87,18 @@ class SongUnitEditorNotifier
       Future.microtask(() => loadSongUnit(songUnitId!));
     }
 
+    // Always start with a fresh state — the family provider may be cached
     return const SongUnitEditorState();
   }
 
   bool get hasAudioSources =>
       state.audioSources.isNotEmpty || state.accompanimentSources.isNotEmpty;
+
+  /// Reset to fresh empty state for creating a new song unit.
+  /// The family provider caches by key, so null-keyed instances retain stale data.
+  void resetForNew() {
+    state = const SongUnitEditorState();
+  }
 
   EditorMessage? consumeMessage() {
     final msg = state.message;

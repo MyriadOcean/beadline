@@ -2,11 +2,12 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../i18n/translations.g.dart';
 import '../app/providers.dart';
+import '../i18n/translations.g.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_item.dart';
 import '../models/library_location.dart';
@@ -24,6 +25,7 @@ import 'library_content.dart';
 import 'library_search_bar.dart';
 import 'library_toolbar.dart';
 import 'library_view_model.dart';
+import 'song_unit_editor_view_model.dart';
 
 class LibraryView extends ConsumerStatefulWidget {
   const LibraryView({super.key});
@@ -252,7 +254,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
     if ((action == 'add_to_queue' || action == 'play') &&
         !roomVM.canAddToQueue) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(content: Text(context.t.room.addDisabled)),
       );
       return;
@@ -261,7 +263,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     // Participant: send to shared queue instead of playing locally
     if (roomVM.isGuest) {
       _sendToSharedQueue(songUnit);
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(
             context.t.search.addedToQueue
@@ -299,7 +301,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
             }
           });
         }
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(
               context.t.search.addedToQueue
@@ -330,32 +332,47 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     }
   }
 
-  void _showAddToPlaylistDialog(BuildContext context, SongUnit songUnit) {
-    showDialog(
+  void _showAddToPlaylistDialog(BuildContext context, SongUnit songUnit) async {
+    final playlistName = await showDialog<String?>(
       context: context,
-      builder: (context) => AddToPlaylistDialog(
+      builder: (_) => AddToPlaylistDialog(
         songUnit: songUnit,
         onCreatePlaylist: () => _showCreatePlaylistDialog(context, songUnit),
       ),
     );
+    if (!mounted || playlistName == null) return;
+    safeSuccessSnackBar(context, context.t.playlists.addedToPlaylist.replaceAll('{name}', playlistName));
   }
 
-  void _showCreatePlaylistDialog(BuildContext context, SongUnit songUnit) {
-    showDialog(
+  void _showCreatePlaylistDialog(BuildContext context, SongUnit songUnit) async {
+    final name = await showDialog<String?>(
       context: context,
-      builder: (context) => CreatePlaylistDialog(songUnit: songUnit),
+      builder: (_) => CreatePlaylistDialog(songUnit: songUnit),
     );
+    if (!mounted || name == null) return;
+    safeSuccessSnackBar(context, context.t.playlists.createdPlaylistAndAdded.replaceAll('{name}', name));
   }
 
   void _showDeleteDialog(
     BuildContext context,
     SongUnit songUnit,
     LibraryNotifier viewModel,
-  ) {
-    showDialog(
+  ) async {
+    final result = await showDialog<DeleteSongUnitResult>(
       context: context,
-      builder: (context) => DeleteSongUnitDialog(songUnit: songUnit),
+      builder: (_) => DeleteSongUnitDialog(songUnit: songUnit),
     );
+    if (!mounted || result == null) return;
+    if (result.success) {
+      final msg = result.deletedConfigFile
+          ? 'Deleted "${result.title}" and its configuration file.'
+          : 'Deleted "${result.title}".';
+      safeSuccessSnackBar(context, msg);
+    } else {
+      safeSnackBar(context, SnackBar(
+        content: Text('Failed to delete: ${result.error ?? "Unknown error"}'),
+      ));
+    }
   }
 
   void _deleteSelected() {
@@ -365,9 +382,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
         .where((s) => _selectedIds.contains(s.id))
         .toList();
 
-    showDialog(
-      context: context,
-      builder: (context) => BulkDeleteDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => BulkDeleteDialog(
         selectedItems: selectedItems,
         onConfirm: () async {
           for (final songUnit in selectedItems) {
@@ -378,14 +393,15 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
           if (mounted) {
             libraryViewModel.refresh();
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(context.t.library.deletedItems.replaceAll(
-                  '{count}',
-                  selectedItems.length.toString(),
-                )),
-              ),
+            final snackBar = SnackBar(
+              content: Text(context.t.library.deletedItems.replaceAll(
+                '{count}',
+                selectedItems.length.toString(),
+              )),
             );
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) safeSnackBar(context, snackBar);
+            });
           }
         },
       ),
@@ -412,7 +428,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
         _sendToSharedQueue(song);
       }
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(
               context.t.library.addedItemsToQueue.replaceAll(
@@ -432,7 +448,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     }
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(
             context.t.library.addedItemsToQueue.replaceAll(
@@ -454,7 +470,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
         .toList();
 
     if (selectedTemporary.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(content: Text(context.t.library.noTemporaryEntriesSelected)),
       );
       return;
@@ -498,7 +514,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     }
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(
             'Promoted $successCount of ${selectedTemporary.length} ${selectedTemporary.length == 1 ? "entry" : "entries"}',
@@ -516,9 +532,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final playlistTags =
         tagViewModel.allTags.where((t) => t.isPlaylist).toList();
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(
           context.t.library.addSongsToPlaylistTitle
               .replaceAll('{count}', _selectedIds.length.toString()),
@@ -546,7 +560,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                         Navigator.of(dialogContext).pop();
                       }
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        safeSnackBar(context, 
                           SnackBar(
                             content: Text(
                               'Added ${_selectedIds.length} song(s) to "${tag.name}"',
@@ -588,9 +602,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
     final selectedTagIds = <String>{};
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
+    showDialog<bool?>(context: context, builder: (dialogContext) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: Text(
             context.t.library.addSongsToPlaylistTitle
@@ -680,7 +692,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                       }
 
                       if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
+                        safeSnackBar(context, 
                           SnackBar(
                             content: Text(
                               'Added ${selectedTagIds.length} tag(s) to ${_selectedIds.length} song(s)',
@@ -702,9 +714,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final nameController = TextEditingController();
     final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(context.t.playlists.createPlaylist),
         content: TextField(
           controller: nameController,
@@ -731,7 +741,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
                   Navigator.of(dialogContext).pop();
                 }
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  safeSnackBar(context, 
                     SnackBar(
                       content: Text(
                         'Created "$name" and added ${_selectedIds.length} song(s)',
@@ -757,9 +767,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
     if (selectedSongs.length < 2) return;
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => MergeSongUnitsDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => MergeSongUnitsDialog(
         songUnits: selectedSongs,
         onMerge: (mergedSongUnit, deleteOriginals) async {
           await libraryViewModel.addSongUnit(mergedSongUnit);
@@ -771,13 +779,14 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
           }
 
           if (mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  'Merged ${selectedSongs.length} song units into "${mergedSongUnit.metadata.title}"',
-                ),
+            final snackBar = SnackBar(
+              content: Text(
+                'Merged ${selectedSongs.length} song units into "${mergedSongUnit.metadata.title}"',
               ),
             );
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) safeSnackBar(context, snackBar);
+            });
             _clearSelection();
           }
         },
@@ -809,7 +818,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       outputPath: outputPath,
     );
     if (file != null && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(
             context.t.library.exportedTo.replaceAll('{path}', file.path),
@@ -854,7 +863,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       outputPath: outputPath,
     );
     if (file != null && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(
             'Exported ${_selectedIds.length} song(s) to ${file.path}',
@@ -895,13 +904,12 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
   }
 
   void _showImportResultDialog(BuildContext context, dynamic importResult) {
-    showDialog(
-      context: context,
-      builder: (context) => ImportResultDialog(importResult: importResult),
+    showDialog<bool?>(context: context, builder: (context) => ImportResultDialog(importResult: importResult),
     );
   }
 
   void _createSongUnit(BuildContext context) {
+    ref.invalidate(songUnitEditorViewModelProvider);
     context.push('/song-unit-editor');
   }
 
@@ -920,7 +928,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
     if (!result.success) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text('Failed to promote: ${libraryViewModel.error}'),
           ),
@@ -931,7 +939,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
     final discovered = result.discovered;
     if (discovered != null && discovered.hasAnySources && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(
             'Auto-discovered ${discovered.totalCount} related source(s)',
@@ -950,7 +958,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       await libraryViewModel.refresh();
 
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(context.t.library.promoted
                 .replaceAll('{displayName}', result.promoted.displayName)),

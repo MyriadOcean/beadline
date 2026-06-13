@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:beadline/models/playlist_metadata.dart';
 
 /// In-memory storage for testing tag operations
 class InMemoryTagStorage {

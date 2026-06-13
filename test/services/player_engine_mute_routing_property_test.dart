@@ -17,8 +17,8 @@ import 'package:beadline/models/playback_preferences.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/services/platform_media_player.dart';
-import 'package:beadline/services/player_engine.dart';
+import 'package:beadline/player/platform_media_player.dart';
+import 'package:beadline/player/player_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../models/test_generators.dart';
@@ -123,7 +123,7 @@ void main() {
     // **Validates: Requirements 3.1, 3.2, 3.3, 3.4**
     // ========================================================================
     test(
-      'Property 6: Video mute routing invariant — video unmuted iff active '
+      'Property 6: Video mute routing invariant —video unmuted iff active '
       'audio is linked to active video',
       () async {
         const iterations = 100;
@@ -159,7 +159,7 @@ void main() {
 
           switch (scenario) {
             case 0:
-              // Audio IS linked to the active video → unmute video
+              // Audio IS linked to the active video →unmute video
               audioSource = AudioSource(
                 id: 'audio-$i',
                 origin: videoDisplay.origin,
@@ -173,7 +173,7 @@ void main() {
               expectVideoUnmuted = true;
 
             case 1:
-              // Audio linked to a DIFFERENT video → mute video
+              // Audio linked to a DIFFERENT video →mute video
               audioSource = AudioSource(
                 id: 'audio-$i',
                 origin: TestGenerators.randomSourceOrigin(),
@@ -187,7 +187,7 @@ void main() {
               expectVideoUnmuted = false;
 
             case 2:
-              // Audio with null linkedVideoSourceId → mute video
+              // Audio with null linkedVideoSourceId →mute video
               audioSource = AudioSource(
                 id: 'audio-$i',
                 origin: TestGenerators.randomSourceOrigin(),
@@ -200,7 +200,7 @@ void main() {
               expectVideoUnmuted = false;
 
             case 3:
-              // Image display source (not video) → mute video even if linked
+              // Image display source (not video) →mute video even if linked
               audioSource = AudioSource(
                 id: 'audio-$i',
                 origin: TestGenerators.randomSourceOrigin(),
@@ -276,7 +276,7 @@ void main() {
     );
 
     test(
-      'Property 6: Video mute routing invariant — switching audio source '
+      'Property 6: Video mute routing invariant —switching audio source '
       'updates mute state correctly',
       () async {
         const iterations = 100;
@@ -328,10 +328,10 @@ void main() {
             preferences: PlaybackPreferences.defaults(),
           );
 
-          // Play — unlinked audio has priority 0, so it's selected first
+          // Play —unlinked audio has priority 0, so it's selected first
           await engine.play(songUnit);
 
-          // Verify: unlinked audio active → video muted
+          // Verify: unlinked audio active →video muted
           expect(
             videoPlayer.lastVolume,
             equals(0.0),
@@ -347,7 +347,7 @@ void main() {
                 'should be unmuted',
           );
 
-          // Switch to linked audio → video should unmute
+          // Switch to linked audio →video should unmute
           await engine.switchAudioSource(linkedAudio);
 
           expect(
@@ -365,7 +365,7 @@ void main() {
                 'should be muted',
           );
 
-          // Switch back to unlinked audio → video should mute again
+          // Switch back to unlinked audio →video should mute again
           await engine.switchAudioSource(unlinkedAudio);
 
           expect(
@@ -389,7 +389,7 @@ void main() {
     );
 
     test(
-      'Property 6: Video mute routing invariant — switching to accompaniment '
+      'Property 6: Video mute routing invariant —switching to accompaniment '
       'always mutes video',
       () async {
         const iterations = 100;
@@ -441,7 +441,7 @@ void main() {
             preferences: PlaybackPreferences.defaults(),
           );
 
-          // Play with linked audio → video unmuted
+          // Play with linked audio →video unmuted
           await engine.play(songUnit);
           expect(
             videoPlayer.lastVolume,
@@ -450,7 +450,7 @@ void main() {
                 'Iteration $i: Video should be unmuted with linked audio',
           );
 
-          // Switch to accompaniment → video should mute
+          // Switch to accompaniment →video should mute
           await engine.switchToAccompaniment();
 
           expect(
@@ -468,7 +468,7 @@ void main() {
                 'accompaniment playback',
           );
 
-          // Switch back to original → video should unmute again
+          // Switch back to original →video should unmute again
           await engine.switchToOriginal();
 
           expect(

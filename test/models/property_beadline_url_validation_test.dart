@@ -21,7 +21,7 @@ class _ValidationGenerators {
       'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_';
 
   /// Generate a random valid host string (alphanumeric segments separated by
-  /// dots). Each segment is 1–10 characters, with 1–4 segments total.
+  /// dots). Each segment is 1—0 characters, with 1— segments total.
   static String randomHost() {
     final segmentCount = 1 + _random.nextInt(4);
     final segments = <String>[];
@@ -38,10 +38,10 @@ class _ValidationGenerators {
     return segments.join('.');
   }
 
-  /// Generate a random valid port in the range 1–65535.
+  /// Generate a random valid port in the range 1—5535.
   static int randomValidPort() => 1 + _random.nextInt(65535);
 
-  /// Generate a random path segment (1–15 characters).
+  /// Generate a random path segment (1—5 characters).
   static String _randomPathSegment() {
     final length = 1 + _random.nextInt(15);
     return String.fromCharCodes(
@@ -53,7 +53,7 @@ class _ValidationGenerators {
   }
 
   /// Generate an optional path string. Returns `null` ~33% of the time,
-  /// otherwise returns a path like `/seg1/seg2` with 1–3 segments.
+  /// otherwise returns a path like `/seg1/seg2` with 1— segments.
   static String? randomOptionalPath() {
     if (_random.nextInt(3) == 0) return null;
     final segmentCount = 1 + _random.nextInt(3);
@@ -76,7 +76,7 @@ class _ValidationGenerators {
     return buffer.toString();
   }
 
-  /// Generate a random string of printable ASCII characters (length 0–50).
+  /// Generate a random string of printable ASCII characters (length 0—0).
   static String randomAsciiString({int maxLength = 50}) {
     final length = _random.nextInt(maxLength + 1);
     return String.fromCharCodes(
@@ -116,11 +116,11 @@ class _ValidationGenerators {
         return 'beadline://:${randomValidPort()}';
 
       case 3:
-        // Port out of range — zero
+        // Port out of range —zero
         return 'beadline://${randomHost()}:0';
 
       case 4:
-        // Port out of range — above 65535
+        // Port out of range —above 65535
         final bigPort = 65536 + _random.nextInt(100000);
         return 'beadline://${randomHost()}:$bigPort';
 
@@ -152,7 +152,7 @@ void main() {
     //
     // For any string, BeadlineUrl.isValid() should return true if and only if
     // the string matches the beadline://<host>:<port>[/<path>] format with a
-    // valid port range (1–65535) and non-empty host. For any string that does
+    // valid port range (1—5535) and non-empty host. For any string that does
     // not start with beadline://, or has a missing/invalid port, or has an
     // empty host, isValid() should return false.
     // ========================================================================

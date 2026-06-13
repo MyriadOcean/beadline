@@ -13,6 +13,8 @@ import '../library/library_repository.dart';
 import '../models/display_mode.dart';
 import '../models/lyrics_extensions.dart';
 import '../models/song_unit.dart';
+import '../room/room_provider.dart';
+import '../sharing/room_view_model.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
 import '../src/rust/api/lyrics_api.dart';
@@ -51,6 +53,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
   StreamSubscription<PlaybackState>? _stateSub;
   StreamSubscription<LibraryEvent>? _librarySub;
 
+  /// Timestamp of the last playback state save (for rate-limiting I/O).
+  DateTime _lastSaveTime = DateTime(2000);
+  static const _saveThrottleDuration = Duration(seconds: 5);
+
   void Function()? onPlaybackCompleted;
 
   @override
@@ -86,20 +92,73 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   // --- State handling ---
   void _onPlaybackStateChanged(PlaybackState ps) {
-    final prevHover = state.currentState.activeHoverSource;
-    final prevUnit = state.currentState.currentUnit;
-    final prevStatus = state.currentState.status;
+    try {
+      final prevHover = state.currentState.activeHoverSource;
+      final prevUnit = state.currentState.currentUnit;
+      final prevStatus = state.currentState.status;
 
-    _savePlaybackState();
-    final hoverChanged = ps.activeHoverSource?.id != prevHover?.id;
-    final unitChanged = ps.currentUnit?.id != prevUnit?.id;
+      _savePlaybackStateThrottled();
+      final hoverChanged = ps.activeHoverSource?.id != prevHover?.id;
+      final unitChanged = ps.currentUnit?.id != prevUnit?.id;
 
-    state = state.copyWith(currentState: ps, isLoading: ps.status == PlaybackStatus.loading, error: ps.errorMessage);
+      state = state.copyWith(currentState: ps, isLoading: ps.status == PlaybackStatus.loading, error: ps.errorMessage);
 
-    if (hoverChanged || unitChanged) _loadLyrics(ps.activeHoverSource);
+      if (hoverChanged || unitChanged) _loadLyrics(ps.activeHoverSource);
 
-    if (prevStatus != PlaybackStatus.completed && ps.status == PlaybackStatus.completed) {
-      onPlaybackCompleted?.call();
+      // Check for break skipping
+      if (ps.isPlaying && state.currentLyrics != null) {
+        _checkAndSkipBreaks(ps.position);
+      }
+
+      if (prevStatus != PlaybackStatus.completed && ps.status == PlaybackStatus.completed) {
+        onPlaybackCompleted?.call();
+      }
+    } catch (e, stackTrace) {
+      debugPrint('PlayerNotifier: error in _onPlaybackStateChanged: $e');
+      debugPrint('PlayerNotifier: stack trace: $stackTrace');
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// Check if current position is within a break that should be skipped.
+  /// Each break is "patched" to [start + keepBeginning, end - keepEnd].
+  /// If position lands in the patched zone, seek past it.
+  void _checkAndSkipBreaks(Duration position) {
+    final lyrics = state.currentLyrics;
+    if (lyrics == null || lyrics.breaks.isEmpty) return;
+
+    final roomSettings = ref.read(roomViewModelProvider.notifier).effectiveSettings;
+    final shouldSkipIntro = roomSettings.skipIntro;
+    final shouldSkipBridge = roomSettings.skipBridge;
+    final shouldSkipOutro = roomSettings.skipOutro;
+    final keepBeginning = Duration(seconds: roomSettings.breakKeepBeginning);
+    final keepEnd = Duration(seconds: roomSettings.breakKeepEnd);
+
+    if (!shouldSkipIntro && !shouldSkipBridge && !shouldSkipOutro) return;
+
+    final adj = position + lyrics.metadata.offset;
+    for (final brk in lyrics.breaks) {
+      final shouldSkip = switch (brk.breakType) {
+        BreakType.intro => shouldSkipIntro,
+        BreakType.bridge => shouldSkipBridge,
+        BreakType.outro => shouldSkipOutro,
+      };
+      if (!shouldSkip) continue;
+
+      final patchedStart = brk.start + keepBeginning;
+      final patchedEnd = brk.end - keepEnd;
+
+      if (patchedEnd <= patchedStart) {
+        // keepBeginning + keepEnd covers the whole break — skip entire break
+        if (adj >= brk.start && adj < brk.end) {
+          _engine.seekTo(brk.end);
+          return;
+        }
+      } else if (adj >= patchedStart && adj < patchedEnd) {
+        // Inside the skip zone — jump to patchedEnd
+        _engine.seekTo(patchedEnd);
+        return;
+      }
     }
   }
 
@@ -273,6 +332,15 @@ class PlayerNotifier extends Notifier<PlayerState> {
     } else { _storage.clearPlaybackState(); }
   }
 
+  /// Throttled version of [_savePlaybackState] for automatic periodic saves.
+  /// Prevents excessive SharedPreferences I/O during rapid position updates.
+  void _savePlaybackStateThrottled() {
+    final now = DateTime.now();
+    if (now.difference(_lastSaveTime) < _saveThrottleDuration) return;
+    _lastSaveTime = now;
+    _savePlaybackState();
+  }
+
   void savePlaybackStateNow() => _savePlaybackState();
 
   Future<String?> restorePlaybackState() async {
@@ -302,6 +370,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     required bool isPlaying,
   }) {
     state = state.copyWith(
+      error: null,
       currentState: PlaybackState(
         currentUnit: songUnit,
         position: position,

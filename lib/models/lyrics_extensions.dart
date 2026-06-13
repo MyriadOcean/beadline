@@ -11,7 +11,7 @@ Color? blendColors(List<Color> colors) {
   if (colors.length == 1) return colors.first;
   var r = 0, g = 0, b = 0, a = 0;
   for (final c in colors) {
-    r += c.red; g += c.green; b += c.blue; a += c.alpha;
+    r += (c.r * 255.0).round(); g += (c.g * 255.0).round(); b += (c.b * 255.0).round(); a += (c.a * 255.0).round();
   }
   final n = colors.length;
   return Color.fromARGB(a ~/ n, r ~/ n, g ~/ n, b ~/ n);
@@ -77,18 +77,6 @@ extension LyricLineExt on LyricLine {
     }
     if (colors.isEmpty) return null;
     return blendColors(colors);
-  }
-
-  static Color? _parseHex(String? hex) {
-    if (hex == null) return null;
-    final h = hex.replaceFirst('#', '');
-    try {
-      if (h.length == 6) return Color(int.parse('FF$h', radix: 16));
-      if (h.length == 8) return Color(int.parse(h, radix: 16));
-      return null;
-    } catch (_) {
-      return null;
-    }
   }
 }
 

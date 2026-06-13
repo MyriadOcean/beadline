@@ -4,7 +4,7 @@ import 'package:beadline/data/settings_storage.dart';
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/beadline_url.dart';
 import 'package:beadline/models/remote_library_location.dart';
-import 'package:beadline/services/library_location_manager.dart';
+import 'package:beadline/library/library_location_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stub [SettingsStorage] that uses a temporary directory for persistence.
@@ -41,7 +41,7 @@ void main() {
     }
   });
 
-  group('LibraryLocationManager — Remote Locations', () {
+  group('LibraryLocationManager —Remote Locations', () {
     // -----------------------------------------------------------------------
     // addRemoteLocation
     // -----------------------------------------------------------------------

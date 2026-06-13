@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/theme.dart';
@@ -416,9 +417,7 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
 
     if (!mounted) return;
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text('${context.t.tags.viewSongUnits}: "${tag.name}"'),
         content: SizedBox(
           width: 400,
@@ -453,7 +452,7 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
                             _showTaggedSongUnitsDialog(context, tag);
                           }
                           if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
+                            safeSnackBar(context, 
                               SnackBar(
                                 content: Text(
                                   context.t.tags.removeFromSong,
@@ -502,7 +501,7 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
                   }
                   if (dialogContext.mounted) Navigator.of(dialogContext).pop();
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
+                    safeSnackBar(context, 
                       SnackBar(content: Text(context.t.tags.removeAll)),
                     );
                   }
@@ -523,9 +522,7 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
   void _showCreateTagDialog(BuildContext context, {String? parentId}) {
     final controller = TextEditingController();
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (context) => AlertDialog(
         title: Text(parentId != null ? context.t.tags.createChildTag : context.t.tags.createTag),
         content: TextField(
           controller: controller,
@@ -560,9 +557,7 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
   void _showAddAliasDialog(BuildContext context, Tag tag) {
     final controller = TextEditingController();
 
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (context) => AlertDialog(
         title: Text('${context.t.tags.addAliasFor} "${tag.name}"'),
         content: TextField(
           controller: controller,
@@ -595,9 +590,7 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
     final viewModel = ref.read(tagViewModelProvider.notifier);
     final hasChildren = viewModel.getChildTags(tag.id).isNotEmpty;
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text('${context.t.tags.deleteTagTitle.replaceAll('?', '')} "${tag.name}"?'),
         content: Column(
           mainAxisSize: MainAxisSize.min,

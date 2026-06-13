@@ -1,7 +1,9 @@
 
-part 'display_mode.g.dart';
+import 'package:json_annotation/json_annotation.dart';
+
 
 /// Display mode for video/image sources
+@JsonEnum()
 enum DisplayMode {
   /// Display video and image sources normally
   enabled,
@@ -26,5 +28,3 @@ enum DisplayMode {
     );
   }
 }
-
-const displayModeEnumMap = _$DisplayModeEnumMap;

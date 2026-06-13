@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -478,7 +479,7 @@ class _SearchViewState extends ConsumerState<SearchView>
             icon: const Icon(Icons.queue),
             onPressed: () {
               tagViewModel.requestSong(songUnit.id);
-              ScaffoldMessenger.of(context).showSnackBar(
+              safeSnackBar(context, 
                 SnackBar(
                   content: Text(context.t.search.addedToQueue.replaceAll('{title}', songUnit.metadata.title)),
                 ),
@@ -667,7 +668,7 @@ class _SearchViewState extends ConsumerState<SearchView>
         icon: const Icon(Icons.add),
         onPressed: () {
           // TODO: Add source to current Song Unit
-          ScaffoldMessenger.of(context).showSnackBar(
+          safeSnackBar(context, 
             SnackBar(content: Text(context.t.search.addSource.replaceAll('{title}', source.title))),
           );
         },

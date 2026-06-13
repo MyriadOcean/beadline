@@ -1,5 +1,5 @@
-use sha2::{Digest, Sha256};
 use serde_json;
+use sha2::{Digest, Sha256};
 
 use crate::model::song_unit::SongUnit;
 use crate::model::source::SourceOrigin;
@@ -35,15 +35,17 @@ fn build_hash_json(song_unit: &SongUnit) -> String {
 
     // "title": ...
     json.push_str("\"title\":");
-    json.push_str(&serde_json::to_string(&song_unit.metadata.title).unwrap());
+    json.push_str(&serde_json::to_string(&song_unit.metadata.title).expect("title serialization"));
 
     // "artists": [...]
     json.push_str(",\"artists\":");
-    json.push_str(&serde_json::to_string(&song_unit.metadata.artists).unwrap());
+    json.push_str(
+        &serde_json::to_string(&song_unit.metadata.artists).expect("artists serialization"),
+    );
 
     // "album": ...
     json.push_str(",\"album\":");
-    json.push_str(&serde_json::to_string(&song_unit.metadata.album).unwrap());
+    json.push_str(&serde_json::to_string(&song_unit.metadata.album).expect("album serialization"));
 
     // "year": ... (null or number)
     json.push_str(",\"year\":");
@@ -87,14 +89,14 @@ fn origin_to_ordered_json(origin: &SourceOrigin) -> String {
             let filename = path.rsplit(&['/', '\\'][..]).next().unwrap_or(path);
             let mut s = String::with_capacity(64);
             s.push_str("{\"type\":\"localFile\",\"path\":");
-            s.push_str(&serde_json::to_string(filename).unwrap());
+            s.push_str(&serde_json::to_string(filename).expect("path serialization"));
             s.push('}');
             s
         }
         SourceOrigin::Url { url } => {
             let mut s = String::with_capacity(64);
             s.push_str("{\"type\":\"url\",\"url\":");
-            s.push_str(&serde_json::to_string(url).unwrap());
+            s.push_str(&serde_json::to_string(url).expect("url serialization"));
             s.push('}');
             s
         }
@@ -104,9 +106,9 @@ fn origin_to_ordered_json(origin: &SourceOrigin) -> String {
         } => {
             let mut s = String::with_capacity(64);
             s.push_str("{\"type\":\"api\",\"provider\":");
-            s.push_str(&serde_json::to_string(provider).unwrap());
+            s.push_str(&serde_json::to_string(provider).expect("provider serialization"));
             s.push_str(",\"resourceId\":");
-            s.push_str(&serde_json::to_string(resource_id).unwrap());
+            s.push_str(&serde_json::to_string(resource_id).expect("resource_id serialization"));
             s.push('}');
             s
         }
@@ -117,11 +119,13 @@ fn origin_to_ordered_json(origin: &SourceOrigin) -> String {
         } => {
             let mut s = String::with_capacity(128);
             s.push_str("{\"type\":\"remote\",\"proxyUrl\":");
-            s.push_str(&serde_json::to_string(proxy_url).unwrap());
+            s.push_str(&serde_json::to_string(proxy_url).expect("proxy_url serialization"));
             s.push_str(",\"remoteSourceId\":");
-            s.push_str(&serde_json::to_string(remote_source_id).unwrap());
+            s.push_str(
+                &serde_json::to_string(remote_source_id).expect("remote_source_id serialization"),
+            );
             s.push_str(",\"serverUrl\":");
-            s.push_str(&serde_json::to_string(server_url).unwrap());
+            s.push_str(&serde_json::to_string(server_url).expect("server_url serialization"));
             s.push('}');
             s
         }

@@ -2,13 +2,13 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:beadline/data/settings_storage.dart';
+import 'package:beadline/library/discovery_service.dart';
+import 'package:beadline/library/entry_point_file_service.dart';
+import 'package:beadline/library/library_location_manager.dart';
+import 'package:beadline/library/library_repository.dart';
+import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/entry_point_file.dart';
-import 'package:beadline/repositories/library_repository.dart';
-import 'package:beadline/services/discovery_service.dart';
-import 'package:beadline/services/entry_point_file_service.dart';
-import 'package:beadline/services/library_location_manager.dart';
-import 'package:beadline/services/path_resolver.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../i18n/translations.g.dart';
 import '../models/display_mode.dart';
 import '../models/lyrics_mode.dart';
+import '../room/room_provider.dart';
 import '../settings/settings_view_model.dart';
 import '../tags/tag_view_model.dart';
 import 'platform_media_player.dart';
@@ -23,9 +24,8 @@ class PlayerCompactBar extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(playerViewModelProvider);
     final vm = ref.read(playerViewModelProvider.notifier);
-    final tagViewModel = ref.read(tagViewModelProvider.notifier);
+    final room = ref.watch(roomProvider);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -38,14 +38,8 @@ class PlayerCompactBar extends ConsumerWidget {
             children: [
               IconButton(
                 icon: const Icon(Icons.skip_previous),
-                onPressed: tagViewModel.hasPrevious
-                    ? () async {
-                        await tagViewModel.previous();
-                        final songUnit = tagViewModel.currentSongUnit;
-                        if (songUnit != null) {
-                          await vm.play(songUnit);
-                        }
-                      }
+                onPressed: room.canSkip
+                    ? () => room.skipPrevious()
                     : null,
                 iconSize: 28,
                 padding: EdgeInsets.zero,
@@ -58,9 +52,9 @@ class PlayerCompactBar extends ConsumerWidget {
                       ? Icons.pause_circle_filled
                       : Icons.play_circle_filled,
                 ),
-                onPressed: () => vm.togglePlayPause(
-                  songUnit: tagViewModel.currentSongUnit,
-                ),
+                onPressed: room.canControlPlayback
+                    ? () => room.togglePlayPause()
+                    : null,
                 iconSize: 48,
                 padding: EdgeInsets.zero,
                 constraints:
@@ -68,14 +62,8 @@ class PlayerCompactBar extends ConsumerWidget {
               ),
               IconButton(
                 icon: const Icon(Icons.skip_next),
-                onPressed: tagViewModel.hasNext
-                    ? () async {
-                        await tagViewModel.next();
-                        final songUnit = tagViewModel.currentSongUnit;
-                        if (songUnit != null) {
-                          await vm.play(songUnit);
-                        }
-                      }
+                onPressed: room.canSkip
+                    ? () => room.skipNext()
                     : null,
                 iconSize: 28,
                 padding: EdgeInsets.zero,
@@ -159,9 +147,7 @@ class PlayerCompactBar extends ConsumerWidget {
     switch (action) {
       case 'source':
         if (songUnit != null) {
-          showDialog(
-            context: context,
-            builder: (dialogContext) => SourceSelectionDialog(
+          showDialog<bool?>(context: context, builder: (dialogContext) => SourceSelectionDialog(
               songUnit: songUnit,
               playerNotifier: vm,
             ),
@@ -187,9 +173,7 @@ class PlayerCompactBar extends ConsumerWidget {
     BuildContext context,
     SettingsNotifier settingsVM,
   ) {
-    showDialog(
-      context: context,
-      builder: (context) => SimpleDialog(
+    showDialog<bool?>(context: context, builder: (context) => SimpleDialog(
         title: Text(context.t.player.displayMode.label),
         children: DisplayMode.values.map((mode) {
           return RadioListTile<DisplayMode>(
@@ -210,9 +194,7 @@ class PlayerCompactBar extends ConsumerWidget {
 
   void _showAudioModeMenu(BuildContext context, WidgetRef ref) {
     final vm = ref.read(playerViewModelProvider.notifier);
-    showDialog(
-      context: context,
-      builder: (context) => SimpleDialog(
+    showDialog<bool?>(context: context, builder: (context) => SimpleDialog(
         title: Text(context.t.player.audioMode.label),
         children: [
           ListTile(
@@ -236,9 +218,7 @@ class PlayerCompactBar extends ConsumerWidget {
 
   void _showPlaybackModeMenu(BuildContext context, WidgetRef ref) {
     final tagVM = ref.read(tagViewModelProvider.notifier);
-    showDialog(
-      context: context,
-      builder: (context) => SimpleDialog(
+    showDialog<bool?>(context: context, builder: (context) => SimpleDialog(
         title: Text(context.t.player.playbackMode.label),
         children: PlaybackMode.values.map((mode) {
           return RadioListTile<PlaybackMode>(
@@ -258,9 +238,7 @@ class PlayerCompactBar extends ConsumerWidget {
   }
 
   void _showLyricsModeMenu(BuildContext context, SettingsNotifier settingsVM) {
-    showDialog(
-      context: context,
-      builder: (context) => SimpleDialog(
+    showDialog<bool?>(context: context, builder: (context) => SimpleDialog(
         title: Text(context.t.player.lyricsMode.label),
         children: LyricsMode.values.map((mode) {
           return RadioListTile<LyricsMode>(

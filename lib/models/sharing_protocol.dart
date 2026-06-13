@@ -595,12 +595,14 @@ class PlaybackAction extends SharingMessage {
   const PlaybackAction({
     required this.action,
     this.positionMs,
+    this.songUnitId,
   });
 
   factory PlaybackAction.fromJson(Map<String, dynamic> json) {
     return PlaybackAction(
       action: PlaybackActionType.values.byName(json['action'] as String),
       positionMs: json['positionMs'] as int?,
+      songUnitId: json['songUnitId'] as String?,
     );
   }
 
@@ -612,6 +614,9 @@ class PlaybackAction extends SharingMessage {
   /// Target position in milliseconds (used for [PlaybackActionType.seek]).
   final int? positionMs;
 
+  /// Song unit ID (used for [PlaybackActionType.play] to identify which song).
+  final String? songUnitId;
+
   @override
   String get type => messageType;
 
@@ -620,6 +625,7 @@ class PlaybackAction extends SharingMessage {
         'type': messageType,
         'action': action.name,
         if (positionMs != null) 'positionMs': positionMs,
+        if (songUnitId != null) 'songUnitId': songUnitId,
       };
 
   @override
@@ -628,15 +634,17 @@ class PlaybackAction extends SharingMessage {
       other is PlaybackAction &&
           runtimeType == other.runtimeType &&
           action == other.action &&
-          positionMs == other.positionMs;
+          positionMs == other.positionMs &&
+          songUnitId == other.songUnitId;
 
   @override
-  int get hashCode => Object.hash(action, positionMs);
+  int get hashCode => Object.hash(action, positionMs, songUnitId);
 
   @override
   String toString() => 'PlaybackAction('
       'action: $action, '
-      'positionMs: $positionMs)';
+      'positionMs: $positionMs, '
+      'songUnitId: $songUnitId)';
 }
 
 /// Sent periodically by the server to detect stale connections.

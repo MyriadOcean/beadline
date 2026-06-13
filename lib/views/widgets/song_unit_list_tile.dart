@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../models/song_unit.dart';
 import '../../widgets/cached_thumbnail.dart';
 import '../../widgets/collection/collection_drag_data.dart';
-import 'thumbnail_background_container.dart';
 
 /// Universal song unit tile used across the entire app.
 /// Configurable for queue view, playlists page, library, song picker, etc.
@@ -15,7 +14,6 @@ class SongUnitListTile extends StatelessWidget {
     this.isSelected = false,
     this.showCheckbox = false,
     this.showRemoveButton = true,
-    this.showThumbnailBackground = false,
     this.onTap,
     this.onRemove,
     this.onToggleSelect,
@@ -32,7 +30,6 @@ class SongUnitListTile extends StatelessWidget {
   final bool isSelected;
   final bool showCheckbox;
   final bool showRemoveButton;
-  final bool showThumbnailBackground;
   final VoidCallback? onTap;
   final VoidCallback? onRemove;
   final VoidCallback? onToggleSelect;
@@ -49,16 +46,6 @@ class SongUnitListTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     var tile = _buildTile(context, theme);
-
-    if (showThumbnailBackground) {
-      tile = ThumbnailBackgroundContainer(
-        key: ValueKey('thumb_bg_${songUnit.id}'),
-        metadata: songUnit.metadata,
-        useThumbnailBackground: true,
-        fallbackSourceIds: _fallbackSourceIds,
-        child: tile,
-      );
-    }
 
     if (draggable && dragData != null) {
       tile = LongPressDraggable<CollectionDragData>(

@@ -380,6 +380,7 @@ mixin PlaybackControlMixin on Notifier<TagState> {
   Future<void> switchQueue(
     String queueId, {
     required PlayerNotifier playerVM,
+    String? roomId,
   }) async {
     try {
       if (queueId == state.activeQueueId) return;
@@ -404,7 +405,7 @@ mixin PlaybackControlMixin on Notifier<TagState> {
       }
 
       state = state.copyWith(activeQueueId: queueId);
-      await settingsRepository.setActiveQueueId(queueId);
+      await settingsRepository.setActiveQueueId(queueId, roomId: roomId);
       await loadCurrentQueueSongs();
       await updateCachedValues();
 

@@ -7,18 +7,10 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../frb_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `db_slot`, `lock_db`
+// These functions are ignored because they are not marked as `pub`: `db_slot`, `drop_all_tables`, `lock_db`, `read_schema_version`, `write_schema_version`
 
-/// Initialize the SQLite database at `db_path`.
-///
-/// Runs migrations and ensures built-in tags exist.
-/// Must be called once before any other tag/search operations.
 Future<void> initDatabase({required String dbPath}) =>
     RustLib.instance.api.crateApiDatabaseApiInitDatabase(dbPath: dbPath);
 
-/// Close the database connection.
-///
-/// After calling this, no further tag/search operations are possible
-/// until `init_database()` is called again.
 Future<void> closeDatabase() =>
     RustLib.instance.api.crateApiDatabaseApiCloseDatabase();

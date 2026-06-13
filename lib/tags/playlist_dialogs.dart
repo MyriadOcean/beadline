@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
@@ -104,10 +105,10 @@ Future<void> showAddSongsDialog(
     }
 
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(
-            '${context.t.queue.songs.replaceAll('{count}', '${selectedSongIds.length}')} → ${context.t.playlists.title}',
+            '${context.t.queue.songs.replaceAll('{count}', '${selectedSongIds.length}')} →${context.t.playlists.title}',
           ),
         ),
       );
@@ -123,9 +124,7 @@ Future<void> showCreateGroupDialog(
   final nameController = TextEditingController();
   final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-  await showDialog(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
+  await showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
       title: Text(context.t.playlists.createGroupTitle),
       content: TextField(
         controller: nameController,
@@ -174,16 +173,14 @@ Future<void> showAddCollectionReferenceDialog(
 
   if (availableCollections.isEmpty) {
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(content: Text(context.t.playlists.noOtherCollections)),
       );
     }
     return;
   }
 
-  await showDialog(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
+  await showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
       title: Text(context.t.playlists.addCollectionRefTitle),
       content: SizedBox(
         width: double.maxFinite,
@@ -205,7 +202,7 @@ Future<void> showAddCollectionReferenceDialog(
                 );
                 if (dialogContext.mounted) Navigator.of(dialogContext).pop();
                 if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
+                  safeSnackBar(context, 
                     SnackBar(
                       content: Text(
                         '${context.t.playlists.addReferenceTo} ${collection.name}',

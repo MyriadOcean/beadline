@@ -69,6 +69,19 @@ fn now_utc() -> chrono::DateTime<Utc> {
     Utc::now()
 }
 
+/// Batch-convert DB models to domain SongUnits (loads tag IDs for each).
+async fn models_to_domain(
+    conn: &DatabaseConnection,
+    models: Vec<song_unit::Model>,
+) -> Result<Vec<DomainSongUnit>, CoreError> {
+    let mut result = Vec::with_capacity(models.len());
+    for m in models {
+        let id = m.id.clone();
+        result.push(to_domain(m, load_tag_ids(conn, &id).await?)?);
+    }
+    Ok(result)
+}
+
 // ---------------------------------------------------------------------------
 // CRUD
 // ---------------------------------------------------------------------------
@@ -145,12 +158,7 @@ pub async fn get_all_song_units(
     conn: &DatabaseConnection,
 ) -> Result<Vec<DomainSongUnit>, CoreError> {
     let models = song_unit::Entity::find().all(conn).await?;
-    let mut result = Vec::with_capacity(models.len());
-    for m in models {
-        let id = m.id.clone();
-        result.push(to_domain(m, load_tag_ids(conn, &id).await?)?);
-    }
-    Ok(result)
+    models_to_domain(conn, models).await
 }
 
 pub async fn get_song_units_paginated(
@@ -163,12 +171,7 @@ pub async fn get_song_units_paginated(
         .limit(limit)
         .all(conn)
         .await?;
-    let mut result = Vec::with_capacity(models.len());
-    for m in models {
-        let id = m.id.clone();
-        result.push(to_domain(m, load_tag_ids(conn, &id).await?)?);
-    }
-    Ok(result)
+    models_to_domain(conn, models).await
 }
 
 pub async fn get_song_unit_count(conn: &DatabaseConnection) -> Result<u64, CoreError> {
@@ -183,12 +186,7 @@ pub async fn get_song_units_by_library_location(
         .filter(song_unit::Column::LibraryLocationId.eq(location_id))
         .all(conn)
         .await?;
-    let mut result = Vec::with_capacity(models.len());
-    for m in models {
-        let id = m.id.clone();
-        result.push(to_domain(m, load_tag_ids(conn, &id).await?)?);
-    }
-    Ok(result)
+    models_to_domain(conn, models).await
 }
 
 pub async fn get_song_units_by_hash(
@@ -199,12 +197,7 @@ pub async fn get_song_units_by_hash(
         .filter(song_unit::Column::Hash.eq(hash))
         .all(conn)
         .await?;
-    let mut result = Vec::with_capacity(models.len());
-    for m in models {
-        let id = m.id.clone();
-        result.push(to_domain(m, load_tag_ids(conn, &id).await?)?);
-    }
-    Ok(result)
+    models_to_domain(conn, models).await
 }
 
 pub async fn get_temporary_song_units(
@@ -214,12 +207,7 @@ pub async fn get_temporary_song_units(
         .filter(song_unit::Column::IsTemporary.eq(true))
         .all(conn)
         .await?;
-    let mut result = Vec::with_capacity(models.len());
-    for m in models {
-        let id = m.id.clone();
-        result.push(to_domain(m, load_tag_ids(conn, &id).await?)?);
-    }
-    Ok(result)
+    models_to_domain(conn, models).await
 }
 
 pub async fn has_temporary_for_path(

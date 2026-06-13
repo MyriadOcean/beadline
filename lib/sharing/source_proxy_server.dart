@@ -320,6 +320,19 @@ class SourceProxyServer {
         type: InternetAddressType.IPv4,
       );
       for (final iface in interfaces) {
+        final name = iface.name.toLowerCase();
+        // Skip virtual/hypervisor adapters
+        if (name.contains('vmware') ||
+            name.contains('vmnet') ||
+            name.contains('hyperv') ||
+            name.contains('vethernet') ||
+            name.contains('docker') ||
+            name.contains('wsl') ||
+            name.contains('virtual') ||
+            name.contains('vpn') ||
+            name.contains('tunnel') ||
+            name.contains('hamachi')) continue;
+
         for (final addr in iface.addresses) {
           if (!addr.isLoopback) {
             _cachedLocalIp = addr.address;

@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 
@@ -44,7 +45,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
 
     if (widget.songUnitId != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) async {
-        await _vm.loadSongUnit(widget.songUnitId!);
+        if (mounted) await _vm.loadSongUnit(widget.songUnitId!);
       });
     }
   }
@@ -57,7 +58,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     super.dispose();
   }
 
-  /// Rebuilds are driven by ref.watch below — no manual setState or ref.listen needed.
+  /// Rebuilds are driven by ref.watch below - no manual setState or ref.listen needed.
   /// Side effects (messages, pop, controller sync) are handled in build() itself.
 
   String _translateMessage(EditorMessage msg) {
@@ -80,7 +81,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     };
   }
 
-  /// Push VM metadata into text controllers (one-way: VM → controllers).
+  /// Push VM metadata into text controllers (one-way: VM -> controllers).
   void _syncControllersFromVm() {
     if (_nameController.text != _vm.name) _nameController.text = _vm.name;
     if (_albumController.text != _vm.album) _albumController.text = _vm.album;
@@ -96,7 +97,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
 
   @override
   Widget build(BuildContext context) {
-    // Watch state reactively — rebuilds automatically when Notifier changes state.
+    // Watch state reactively - rebuilds automatically when Notifier changes state.
     final state = ref.watch(songUnitEditorViewModelProvider(widget.songUnitId));
 
     // Handle one-shot side effects in post-frame to avoid build-time state mutation.
@@ -105,8 +106,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
       final vm = _vm;
       final msg = vm.consumeMessage();
       if (msg != null) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: Text(_translateMessage(msg))));
+        safeSnackBar(context, SnackBar(content: Text(_translateMessage(msg))));
       }
       if (vm.consumeShouldPop()) {
         Navigator.pop(context);
@@ -117,7 +117,6 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
 
     final isEditing = state.isEditing;
     final isLoading = state.isLoading;
-    final isNew = !isEditing;
 
     return Scaffold(
       appBar: AppBar(
@@ -196,13 +195,11 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
   }
 
   // ---------------------------------------------------------------------------
-  // Dialogs (UI-only — delegate actions to VM)
+  // Dialogs (UI-only - delegate actions to VM)
   // ---------------------------------------------------------------------------
 
   void _showAddSourceDialog(SourceType type) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
         title: Text(ctx.t.songEditor.addSource),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -234,7 +231,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
           final showWarning =
               await _vm.addSource(type, LocalFileOrigin(file.path!));
           if (showWarning && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
+            safeSnackBar(context, 
               SnackBar(
                 content: Text(context.t.songEditor.urlNotDirectMedia),
                 duration: const Duration(seconds: 5),
@@ -294,9 +291,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
       text: currentOffset.inMilliseconds.toString(),
     );
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(context.t.songEditor.setOffsetTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -349,9 +344,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
       text: item.source.displayName ?? '',
     );
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(context.t.songEditor.editDisplayNameTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -395,9 +388,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
 
   void _showAddArtistDialog(BuildContext context) {
     final controller = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
         title: Text(ctx.t.songEditor.addSongs),
         content: TextField(
           controller: controller,
@@ -444,7 +435,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
         await _vm.pickThumbnailFromBytes(bytes, fileName);
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          safeSnackBar(context, 
             SnackBar(
               content: Text(
                 context.t.dialogs.errorAddingCustomThumbnail
@@ -460,15 +451,13 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
   void _showThumbnailSelectionDialog() {
     final thumbnails = _vm.availableThumbnails;
     if (thumbnails.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(content: Text(context.t.common.noThumbnailsAvailable)),
       );
       return;
     }
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
+    showDialog<bool?>(context: context, builder: (dialogContext) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: Text(ctx.t.dialogs.selectThumbnail),
           content: SizedBox(
@@ -563,7 +552,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
   }
 
   void _showWriteMetadataDialog() {
-    ScaffoldMessenger.of(context).showSnackBar(
+    safeSnackBar(context, 
       SnackBar(
         content: Text(context.t.songEditor.metadataWriteNotImplemented),
       ),
@@ -580,7 +569,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     if (source is! HoverSource || source.format != LyricsFormat.lrc) return;
     if (source.origin is! LocalFileOrigin) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           const SnackBar(content: Text('Only local LRC files can be converted.')),
         );
       }
@@ -591,7 +580,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     final lrcFile = File(lrcPath);
     if (!await lrcFile.exists()) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           const SnackBar(content: Text('Source file not found.')),
         );
       }
@@ -614,18 +603,19 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
       );
       _vm.replaceSource(
         sources,
+        type,
         index,
         SourceWithValidation(newSource, item.error),
       );
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(content: Text('Converted to BLRC: ${p.basename(blrcPath)}')),
         );
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(content: Text('Conversion failed: $e')),
         );
       }

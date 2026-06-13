@@ -111,7 +111,7 @@ class FileSystemWatcher {
 
       _watchers[location.id] = watcher.listen(
         (event) => _handleFileSystemEvent(event, location),
-        onError: (error) {
+        onError: (Object error) {
           debugPrint(
             'FileSystemWatcher: Error watching ${location.rootPath}: $error',
           );

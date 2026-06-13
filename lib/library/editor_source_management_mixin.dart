@@ -52,28 +52,23 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
     int oldIndex,
     int newIndex,
   ) {
+    final mutable = List<SourceWithValidation>.from(sources);
     if (newIndex > oldIndex) newIndex--;
-    final item = sources.removeAt(oldIndex);
-    sources.insert(newIndex, item);
-    updateSourcePriorities(sources, type);
-    emitSourceState(type, sources);
+    final item = mutable.removeAt(oldIndex);
+    mutable.insert(newIndex, item);
+    updateSourcePriorities(mutable, type);
+    emitSourceState(type, mutable);
   }
 
   void replaceSource(
     List<SourceWithValidation> sources,
+    SourceType type,
     int index,
     SourceWithValidation newItem,
   ) {
-    sources[index] = newItem;
-    if (identical(sources, state.displaySources)) {
-      state = state.copyWith(displaySources: List.from(sources));
-    } else if (identical(sources, state.audioSources)) {
-      state = state.copyWith(audioSources: List.from(sources));
-    } else if (identical(sources, state.accompanimentSources)) {
-      state = state.copyWith(accompanimentSources: List.from(sources));
-    } else if (identical(sources, state.hoverSources)) {
-      state = state.copyWith(hoverSources: List.from(sources));
-    }
+    final mutable = List<SourceWithValidation>.from(sources);
+    mutable[index] = newItem;
+    emitSourceState(type, mutable);
   }
 
   VideoRemovalQuery? prepareRemoveSource(
@@ -81,14 +76,15 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
     SourceType type,
     int index,
   ) {
+    final mutable = List<SourceWithValidation>.from(sources);
     if (type == SourceType.display) {
-      final source = sources[index].source;
+      final source = mutable[index].source;
       if (source is DisplaySource && source.displayType == DisplayType.video) {
         for (var i = 0; i < state.audioSources.length; i++) {
           final audio = state.audioSources[i].source;
           if (audio is AudioSource && audio.linkedVideoSourceId == source.id) {
             return VideoRemovalQuery(
-              sources: sources,
+              sources: mutable,
               type: type,
               index: index,
               videoSource: source,
@@ -99,9 +95,9 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
         }
       }
     }
-    sources.removeAt(index);
-    updateSourcePriorities(sources, type);
-    emitSourceState(type, sources);
+    mutable.removeAt(index);
+    updateSourcePriorities(mutable, type);
+    emitSourceState(type, mutable);
     return null;
   }
 
@@ -151,7 +147,8 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
     int index,
     Duration offset,
   ) {
-    final item = sources[index];
+    final mutable = List<SourceWithValidation>.from(sources);
+    final item = mutable[index];
     Source updated;
     switch (type) {
       case SourceType.display:
@@ -164,8 +161,8 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
       case SourceType.hover:
         updated = (item.source as HoverSource).copyWith(offset: offset);
     }
-    sources[index] = SourceWithValidation(updated, item.error);
-    emitSourceState(type, sources);
+    mutable[index] = SourceWithValidation(updated, item.error);
+    emitSourceState(type, mutable);
   }
 
   void updateSourceDisplayName(
@@ -174,7 +171,8 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
     int index,
     String? displayName,
   ) {
-    final item = sources[index];
+    final mutable = List<SourceWithValidation>.from(sources);
+    final item = mutable[index];
     Source updated;
     switch (type) {
       case SourceType.display:
@@ -191,8 +189,8 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
         updated =
             (item.source as HoverSource).copyWith(displayName: displayName);
     }
-    sources[index] = SourceWithValidation(updated, item.error);
-    emitSourceState(type, sources);
+    mutable[index] = SourceWithValidation(updated, item.error);
+    emitSourceState(type, mutable);
   }
 
   void updateSourcePriorities(
@@ -232,13 +230,13 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
   List<SourceWithValidation> getSourceList(SourceType type) {
     switch (type) {
       case SourceType.display:
-        return state.displaySources;
+        return List<SourceWithValidation>.from(state.displaySources);
       case SourceType.audio:
-        return state.audioSources;
+        return List<SourceWithValidation>.from(state.audioSources);
       case SourceType.accompaniment:
-        return state.accompanimentSources;
+        return List<SourceWithValidation>.from(state.accompanimentSources);
       case SourceType.hover:
-        return state.hoverSources;
+        return List<SourceWithValidation>.from(state.hoverSources);
     }
   }
 
@@ -358,6 +356,13 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
       if (!hasOtherReal) {
         await extractMetadataFromOrigin(origin);
       }
+    }
+    // Also extract metadata from video sources (title auto-fill)
+    if (type == SourceType.display &&
+        source is DisplaySource &&
+        source.displayType == DisplayType.video &&
+        state.name.isEmpty) {
+      await extractMetadataFromOrigin(origin);
     }
     if (type == SourceType.audio || type == SourceType.accompaniment) {
       await extractThumbnailFromOrigin(origin, id);

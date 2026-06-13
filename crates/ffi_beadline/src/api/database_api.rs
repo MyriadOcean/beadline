@@ -1,5 +1,5 @@
 use sea_orm::{DatabaseConnection, Statement, DbBackend, ConnectionTrait};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::OnceLock;
 use tokio::sync::Mutex;
 
@@ -32,10 +32,10 @@ pub async fn init_database(db_path: String) -> Result<(), String> {
 
     // Set global directories for file stores.
     if beadline_tags::tag_store::set_tags_dir(tags_dir).is_err() {
-        eprintln!("tag_store directory already set — skipping");
+        log::debug!("tag_store directory already set — skipping");
     }
     if beadline_tags::collection_store::set_collections_dir(coll_dir).is_err() {
-        eprintln!("collection_store directory already set — skipping");
+        log::debug!("collection_store directory already set — skipping");
     }
 
     let conn = beadline_tags::database::open_database(&db_path)

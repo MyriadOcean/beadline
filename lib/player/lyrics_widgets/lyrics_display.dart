@@ -15,12 +15,18 @@ class LyricsDisplay extends StatelessWidget {
     required this.position,
     required this.mode,
     this.enableProgress = false,
+    this.countdownDotSize = 20,
+    this.countdownThreshold = 10,
+    this.countdownDisplaySeconds = 5,
   });
 
   final LyricsDocument? lyrics;
   final Duration position;
   final LyricsDisplayMode mode;
   final bool enableProgress;
+  final double countdownDotSize;
+  final int countdownThreshold;
+  final int countdownDisplaySeconds;
 
   @override
   Widget build(BuildContext context) {
@@ -28,7 +34,12 @@ class LyricsDisplay extends StatelessWidget {
       case LyricsDisplayMode.off:
         return const SizedBox.shrink();
       case LyricsDisplayMode.screen:
-        return ScreenLyricsWidget(lyrics: lyrics, position: position, enableProgress: enableProgress);
+        return ScreenLyricsWidget(
+          lyrics: lyrics, position: position, enableProgress: enableProgress,
+          countdownDotSize: countdownDotSize,
+          countdownThreshold: countdownThreshold,
+          countdownDisplaySeconds: countdownDisplaySeconds,
+        );
       case LyricsDisplayMode.rolling:
         return RollingLyricsWidget(lyrics: lyrics, position: position, enableProgress: enableProgress);
       case LyricsDisplayMode.floating:

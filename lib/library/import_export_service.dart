@@ -431,7 +431,7 @@ class ImportExportService {
     Map<String, dynamic> sources,
     Map<String, List<int>> sourceFiles,
   ) {
-    void addFromList(List? sourceList) {
+    void addFromList(List<dynamic>? sourceList) {
       if (sourceList == null) return;
       for (final source in sourceList) {
         final origin = source['origin'] as Map<String, dynamic>?;

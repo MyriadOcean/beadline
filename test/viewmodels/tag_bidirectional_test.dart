@@ -58,7 +58,7 @@ class InMemorySongUnitStore {
   void clear() => _songUnits.clear();
 }
 
-/// Simulates the bidirectional association logic from TagViewModel.
+/// Simulates the bidirectional association logic from TagNotifier.
 /// This mirrors the real implementation:
 /// - addTagToSongUnit: adds tagId to SongUnit.tagIds
 /// - removeTagFromSongUnit: removes tagId from SongUnit.tagIds
@@ -71,7 +71,7 @@ class BidirectionalAssociationService {
   final InMemorySongUnitStore _songUnitStore;
   String? lastError;
 
-  /// Add a tag to a song unit (mirrors TagViewModel.addTagToSongUnit)
+  /// Add a tag to a song unit (mirrors TagNotifier.addTagToSongUnit)
   Future<void> addTagToSongUnit(String songUnitId, String tagId) async {
     lastError = null;
     final songUnit = _songUnitStore.get(songUnitId);
@@ -89,7 +89,7 @@ class BidirectionalAssociationService {
     _songUnitStore.update(updated);
   }
 
-  /// Remove a tag from a song unit (mirrors TagViewModel.removeTagFromSongUnit)
+  /// Remove a tag from a song unit (mirrors TagNotifier.removeTagFromSongUnit)
   Future<void> removeTagFromSongUnit(String songUnitId, String tagId) async {
     lastError = null;
     final songUnit = _songUnitStore.get(songUnitId);

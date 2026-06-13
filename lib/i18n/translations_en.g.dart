@@ -2038,6 +2038,36 @@ class Translations$room$en {
 	/// en: 'Simulate per-word fill progress on lyrics'
 	String get lyricsProgressDesc => 'Simulate per-word fill progress on lyrics';
 
+	/// en: 'Countdown Dot Size'
+	String get countdownDotSize => 'Countdown Dot Size';
+
+	/// en: 'Diameter of the countdown indicator dots (px)'
+	String get countdownDotSizeDesc => 'Diameter of the countdown indicator dots (px)';
+
+	/// en: 'Dot Trigger Threshold'
+	String get countdownThreshold => 'Dot Trigger Threshold';
+
+	/// en: 'Minimum gap (seconds) between lyrics to show countdown dots'
+	String get countdownThresholdDesc => 'Minimum gap (seconds) between lyrics to show countdown dots';
+
+	/// en: 'Countdown Display Duration'
+	String get countdownDisplaySeconds => 'Countdown Display Duration';
+
+	/// en: 'How many seconds of countdown to show before next line'
+	String get countdownDisplaySecondsDesc => 'How many seconds of countdown to show before next line';
+
+	/// en: 'Next Lyric Preview Threshold'
+	String get nextLyricPreviewThreshold => 'Next Lyric Preview Threshold';
+
+	/// en: 'Show next lyric preview when gap exceeds this value (seconds)'
+	String get nextLyricPreviewThresholdDesc => 'Show next lyric preview when gap exceeds this value (seconds)';
+
+	/// en: 'Lyric Fade Delay'
+	String get lyricFadeDelay => 'Lyric Fade Delay';
+
+	/// en: 'Seconds to keep a completed lyric line visible before it disappears'
+	String get lyricFadeDelayDesc => 'Seconds to keep a completed lyric line visible before it disappears';
+
 	/// en: 'Device Playback Routing'
 	String get deviceRouting => 'Device Playback Routing';
 
@@ -2151,6 +2181,36 @@ class Translations$room$en {
 
 	/// en: 'Open Location'
 	String get openLocation => 'Open Location';
+
+	/// en: 'Skip Intro'
+	String get skipIntro => 'Skip Intro';
+
+	/// en: 'Skip intro breaks (first break event) during playback'
+	String get skipIntroDesc => 'Skip intro breaks (first break event) during playback';
+
+	/// en: 'Skip Bridge'
+	String get skipBridge => 'Skip Bridge';
+
+	/// en: 'Skip bridge breaks during playback'
+	String get skipBridgeDesc => 'Skip bridge breaks during playback';
+
+	/// en: 'Skip Outro'
+	String get skipOutro => 'Skip Outro';
+
+	/// en: 'Skip outro breaks (last break event) during playback'
+	String get skipOutroDesc => 'Skip outro breaks (last break event) during playback';
+
+	/// en: 'Break Keep Beginning'
+	String get breakKeepBeginning => 'Break Keep Beginning';
+
+	/// en: 'Seconds of break to play before jumping (keeps the beginning of the break)'
+	String get breakKeepBeginningDesc => 'Seconds of break to play before jumping (keeps the beginning of the break)';
+
+	/// en: 'Break Keep End'
+	String get breakKeepEnd => 'Break Keep End';
+
+	/// en: 'Seconds before break end to jump to (keeps the end of the break)'
+	String get breakKeepEndDesc => 'Seconds before break end to jump to (keeps the end of the break)';
 }
 
 // Path: library.actions
@@ -2977,6 +3037,16 @@ extension on Translations {
 			'room.displayMode' => 'Display Mode',
 			'room.lyricsProgress' => 'Lyrics Progress',
 			'room.lyricsProgressDesc' => 'Simulate per-word fill progress on lyrics',
+			'room.countdownDotSize' => 'Countdown Dot Size',
+			'room.countdownDotSizeDesc' => 'Diameter of the countdown indicator dots (px)',
+			'room.countdownThreshold' => 'Dot Trigger Threshold',
+			'room.countdownThresholdDesc' => 'Minimum gap (seconds) between lyrics to show countdown dots',
+			'room.countdownDisplaySeconds' => 'Countdown Display Duration',
+			'room.countdownDisplaySecondsDesc' => 'How many seconds of countdown to show before next line',
+			'room.nextLyricPreviewThreshold' => 'Next Lyric Preview Threshold',
+			'room.nextLyricPreviewThresholdDesc' => 'Show next lyric preview when gap exceeds this value (seconds)',
+			'room.lyricFadeDelay' => 'Lyric Fade Delay',
+			'room.lyricFadeDelayDesc' => 'Seconds to keep a completed lyric line visible before it disappears',
 			'room.deviceRouting' => 'Device Playback Routing',
 			'room.playbackOn' => 'Playback On',
 			'room.routingHostOnly' => 'Host Only',
@@ -3015,6 +3085,16 @@ extension on Translations {
 			'room.addDisabled' => 'Adding songs is disabled by the room host.',
 			'room.playlistsRestricted' => 'Playlists access is restricted by the room host.',
 			'room.openLocation' => 'Open Location',
+			'room.skipIntro' => 'Skip Intro',
+			'room.skipIntroDesc' => 'Skip intro breaks (first break event) during playback',
+			'room.skipBridge' => 'Skip Bridge',
+			'room.skipBridgeDesc' => 'Skip bridge breaks during playback',
+			'room.skipOutro' => 'Skip Outro',
+			'room.skipOutroDesc' => 'Skip outro breaks (last break event) during playback',
+			'room.breakKeepBeginning' => 'Break Keep Beginning',
+			'room.breakKeepBeginningDesc' => 'Seconds of break to play before jumping (keeps the beginning of the break)',
+			'room.breakKeepEnd' => 'Break Keep End',
+			'room.breakKeepEndDesc' => 'Seconds before break end to jump to (keeps the end of the break)',
 			_ => null,
 		};
 	}

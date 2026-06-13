@@ -94,7 +94,7 @@ pub async fn save_collection_metadata(
     if let Err(e) = crate::collection_store::write_collection(
         tag_id, &existing.name, ct, is_group, metadata,
     ) {
-        eprintln!("Failed to write collection file: {e}");
+        log::warn!("Failed to write collection file: {e}");
     }
 
     Ok(())
@@ -177,7 +177,7 @@ pub async fn create_collection(
         is_group,
         &metadata,
     ) {
-        eprintln!("Failed to write collection file: {e}");
+        log::warn!("Failed to write collection file: {e}");
     }
 
     get_collection(conn, &id)

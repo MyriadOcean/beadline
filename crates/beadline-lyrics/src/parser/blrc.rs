@@ -1,4 +1,4 @@
-﻿use crate::error::LyricError;
+use crate::error::LyricError;
 use crate::model::*;
 use crate::traits::LyricParser;
 use chrono::Duration;
@@ -7,13 +7,17 @@ use nom::{
     bytes::complete::{tag, take_while1},
     character::complete::{char, digit1, space0},
     combinator::{map, map_res, opt},
-    multi::separated_list1,
     sequence::{delimited, preceded},
-    IResult,
-    Parser,
+    IResult, Parser,
 };
+use regex::Regex;
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::sync::LazyLock;
+
+/// Regex for inline timing/channel tags: `<[s1,s2] .5>` or `<.14>`.
+static WORD_TAG_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"<(?:\[[^\]]*\]|[^>]*)>").expect("valid regex"));
 
 pub struct BlrcParser;
 
@@ -22,7 +26,23 @@ impl LyricParser for BlrcParser {
         "blrc"
     }
     fn can_parse(&self, content: &str) -> bool {
-        content.trim().starts_with("###")
+        let trimmed = content.trim();
+        if trimmed.starts_with("###") {
+            return true;
+        }
+        // Headerless BLRC: detect lines like [channel | start] text or [start | dur] text
+        // Distinguished from LRC by the `|` separator inside brackets
+        trimmed.lines().any(|l| {
+            let l = l.trim();
+            if !l.starts_with('[') || l.starts_with("![") {
+                return false;
+            }
+            // Check if there's a `|` before the closing `]`
+            match l.find(']') {
+                Some(end) => l[1..end].contains('|'),
+                None => false,
+            }
+        })
     }
     fn parse(&self, content: &str) -> Result<LyricsDocument, LyricError> {
         parse_blrc(content)
@@ -87,7 +107,12 @@ struct LyricsColorRaw {
 fn parse_blrc(content: &str) -> Result<LyricsDocument, LyricError> {
     let trimmed = content.trim();
     let (toml_str, body) = extract_toml_header(trimmed)?;
-    let header: BlrcHeader = toml::from_str(toml_str).map_err(LyricError::Toml)?;
+    let had_header = !toml_str.is_empty();
+    let header: BlrcHeader = if toml_str.is_empty() {
+        BlrcHeader::default()
+    } else {
+        toml::from_str(toml_str).map_err(LyricError::Toml)?
+    };
     let metadata = build_blrc_metadata(&header);
     let channel_ids: Vec<String> = metadata.channels.iter().map(|c| c.id.clone()).collect();
 
@@ -110,12 +135,13 @@ fn parse_blrc(content: &str) -> Result<LyricsDocument, LyricError> {
         }
 
         if line.starts_with('[') {
-            let (_, l) = parse_lyric_line(line, &metadata, &channel_ids).map_err(|_| {
-                LyricError::Syntax {
-                    line: line_num + 1,
-                    msg: "invalid lyric line".into(),
-                }
-            })?;
+            let (_, l) =
+                parse_lyric_line(line, &metadata, &channel_ids, !had_header).map_err(|_| {
+                    LyricError::Syntax {
+                        line: line_num + 1,
+                        msg: "invalid lyric line".into(),
+                    }
+                })?;
             lines.push(l);
             continue;
         }
@@ -135,13 +161,21 @@ fn parse_blrc(content: &str) -> Result<LyricsDocument, LyricError> {
 
 fn extract_toml_header(content: &str) -> Result<(&str, &str), LyricError> {
     let marker = "###";
-    let first = content
-        .find(marker)
-        .ok_or(LyricError::MissingField("opening ###"))?;
+    let first = match content.find(marker) {
+        Some(pos) => pos,
+        None => {
+            // No header — treat entire content as body with empty metadata
+            return Ok(("", content.trim()));
+        }
+    };
     let after = &content[first + marker.len()..];
-    let second = after
-        .find(marker)
-        .ok_or(LyricError::MissingField("closing ###"))?;
+    let second = match after.find(marker) {
+        Some(pos) => pos,
+        None => {
+            // Opening ### but no closing — treat as body with empty metadata
+            return Ok(("", after.trim()));
+        }
+    };
     Ok((
         after[..second].trim(),
         after[second + marker.len()..].trim(),
@@ -177,7 +211,8 @@ fn parse_timestamp(input: &str) -> IResult<&str, Duration> {
                 Ok(Duration::milliseconds(secs * 1000 + ms))
             },
         ),
-    )).parse(input)
+    ))
+    .parse(input)
 }
 
 fn parse_seconds_ms(input: &str) -> IResult<&str, (i64, i64)> {
@@ -200,29 +235,6 @@ fn parse_seconds_ms(input: &str) -> IResult<&str, (i64, i64)> {
     Ok((input, (secs, ms)))
 }
 
-/// Parse channel list: "s1" or "s1, s2"
-fn parse_channels<'a>(input: &'a str, channel_ids: &'a [String]) -> IResult<&'a str, Vec<String>> {
-    let (input, channels) = separated_list1(
-        preceded(space0, char(',')),
-        preceded(
-            space0,
-            take_while1(|c: char| c.is_alphanumeric() || c == '_' || c == '-'),
-        ),
-    ).parse(input)?;
-    let valid: Vec<String> = channels
-        .iter()
-        .map(|s: &&str| s.trim().to_string())
-        .filter(|c| !c.is_empty() && (channel_ids.contains(c) || c == "default"))
-        .collect();
-    if valid.is_empty() {
-        return Err(nom::Err::Error(nom::error::Error::new(
-            input,
-            nom::error::ErrorKind::Fail,
-        )));
-    }
-    Ok((input, valid))
-}
-
 /// Parse a break line: ![start | end | type]
 fn parse_break_line(input: &str) -> IResult<&str, BreakEvent> {
     let (input, _) = tag("![").parse(input)?;
@@ -239,7 +251,8 @@ fn parse_break_line(input: &str) -> IResult<&str, BreakEvent> {
                 _ => BreakType::Outro,
             },
         ),
-    ).parse(input)?;
+    )
+        .parse(input)?;
     let (input, _) = char(']').parse(input)?;
     Ok((
         input,
@@ -256,11 +269,13 @@ fn parse_lyric_line<'a>(
     input: &'a str,
     metadata: &'a LyricsMetadata,
     channel_ids: &'a [String],
+    headerless: bool,
 ) -> IResult<&'a str, LyricLine> {
     let (remaining, _) = char('[').parse(input)?;
 
     // Parse first token: everything until ] or |
-    let first_field = take_while1(|c: char| c != ']' && c != '|').parse(remaining)?
+    let first_field = take_while1(|c: char| c != ']' && c != '|')
+        .parse(remaining)?
         .1
         .trim();
     let input_after = &remaining[first_field.len()..];
@@ -271,10 +286,17 @@ fn parse_lyric_line<'a>(
         .map(|s| s.trim())
         .filter(|s| !s.is_empty())
         .collect();
-    let is_channel = !chan_parts.is_empty()
-        && chan_parts
+    let is_channel = if chan_parts.is_empty() {
+        false
+    } else if headerless {
+        // Headerless mode: no channel definitions in file. Treat first field as
+        // channel if it does NOT look like a timestamp.
+        chan_parts.iter().all(|c| parse_timestamp(c).is_err())
+    } else {
+        chan_parts
             .iter()
-            .all(|c| channel_ids.contains(&c.to_string()) || c == &"default");
+            .all(|c| channel_ids.contains(&c.to_string()) || c == &"default")
+    };
 
     let (channels, start, prescribed, text_input) = if is_channel {
         // Parse as: [channel | start | duration?] text
@@ -286,7 +308,8 @@ fn parse_lyric_line<'a>(
                 map(preceded(char('+'), parse_timestamp), |d| (true, d)),
                 map(parse_timestamp, |d| (false, d)),
             )),
-        )).parse(input)?;
+        ))
+        .parse(input)?;
         let (input, _) = char(']').parse(input)?;
         let (input, _) = opt(char(' ')).parse(input)?;
         (
@@ -304,7 +327,8 @@ fn parse_lyric_line<'a>(
                 map(preceded(char('+'), parse_timestamp), |d| (true, d)),
                 map(parse_timestamp, |d| (false, d)),
             )),
-        )).parse(input)?;
+        ))
+        .parse(input)?;
         let (input, _) = char(']').parse(input)?;
         let (input, _) = opt(char(' ')).parse(input)?;
         (vec![], start, prescribed, input)
@@ -341,9 +365,11 @@ struct LyricLineResult {
 impl LyricLineResult {
     fn into_lyric_line(self) -> Result<LyricLine, ()> {
         let word_total: Duration = self.words.iter().map(|w| w.duration).sum();
+        let has_zero_dur_words = self.words.iter().any(|w| w.duration <= Duration::zero());
         let duration = match self.prescribed {
             Some(pd) if word_total > pd => return Err(()), // conflict: words exceed prescribed
             Some(pd) => Some(pd),
+            None if has_zero_dur_words => None, // zero-dur words → let renderer use gap to next line
             None if word_total > Duration::zero() => Some(word_total),
             None => None,
         };
@@ -361,14 +387,37 @@ fn distribute_remaining_time(
     words: Vec<LyricWord>,
     prescribed: Option<Duration>,
 ) -> Vec<LyricWord> {
+    // Filter out empty words with zero duration (pause-only segments).
+    // Keep empty words with non-zero duration — they represent trailing pauses.
+    let words: Vec<LyricWord> = words
+        .into_iter()
+        .filter(|w| !w.text.is_empty() || w.duration > Duration::zero())
+        .collect();
+    if words.is_empty() {
+        return vec![];
+    }
+
     let Some(pd) = prescribed else {
-        return words;
+        // No prescribed duration — just compute rel_start from cumulative durations.
+        let mut result = Vec::with_capacity(words.len());
+        let mut rel = Duration::zero();
+        for w in words {
+            result.push(LyricWord {
+                rel_start: rel,
+                duration: w.duration,
+                text: w.text,
+                channels: w.channels,
+            });
+            rel = rel + w.duration;
+        }
+        return result;
     };
-    // Filter out empty words (pause-only segments without text)
-    let words: Vec<LyricWord> = words.into_iter().filter(|w| !w.text.is_empty()).collect();
-    if words.is_empty() { return vec![]; }
+
     let explicit: Duration = words.iter().map(|w| w.duration).sum();
-    let zero_count = words.iter().filter(|w| w.duration <= Duration::zero()).count();
+    let zero_count = words
+        .iter()
+        .filter(|w| w.duration <= Duration::zero())
+        .count();
     if explicit > pd {
         // Don't error — just don't distribute. Duration will be overridden below.
         // The LineResult handles the conflict.
@@ -379,7 +428,12 @@ fn distribute_remaining_time(
         let mut result = Vec::with_capacity(words.len());
         let mut rel = Duration::zero();
         for w in words {
-            result.push(LyricWord { rel_start: rel, duration: w.duration, text: w.text, channels: w.channels });
+            result.push(LyricWord {
+                rel_start: rel,
+                duration: w.duration,
+                text: w.text,
+                channels: w.channels,
+            });
             rel = rel + w.duration;
         }
         return result;
@@ -408,10 +462,11 @@ fn distribute_remaining_time(
 // ---- Per-word timing (with channel attribution support) ----
 
 fn parse_word_timings(
-    text: &str, metadata: &LyricsMetadata, channel_ids: &[String],
+    text: &str,
+    metadata: &LyricsMetadata,
+    channel_ids: &[String],
 ) -> Result<(String, Vec<LyricWord>), ()> {
-    let re = regex::Regex::new(r"<(?:\[[^\]]*\]|[^>]*)>").unwrap();
-    let plain = re.replace_all(text, "").to_string();
+    let plain = WORD_TAG_RE.replace_all(text, "").to_string();
 
     let chars: Vec<char> = text.chars().collect();
     let len = chars.len();
@@ -448,7 +503,9 @@ fn parse_word_timings(
                 // Channel-only switch: reset timing so following text gets remaining time
                 cur_dur = Duration::zero();
             }
-            if !channels.is_empty() { cur_ch = channels; }
+            if !channels.is_empty() {
+                cur_ch = channels;
+            }
 
             i = tag_end;
             continue;
@@ -474,7 +531,10 @@ fn parse_word_timings(
 /// Parse the content inside a <tag>: channel switch and/or timing.
 /// Returns (position after tag>, timing_duration, channel_ids)
 fn parse_tag_content(
-    chars: &[char], start: usize, metadata: &LyricsMetadata, channel_ids: &[String],
+    chars: &[char],
+    start: usize,
+    metadata: &LyricsMetadata,
+    channel_ids: &[String],
 ) -> (usize, Duration, Vec<String>) {
     let len = chars.len();
     let mut i = start + 1; // skip '<'
@@ -485,9 +545,15 @@ fn parse_tag_content(
     if i < len && chars[i] == '[' {
         i += 1; // skip '['
         let mut chan_str = String::new();
-        while i < len && chars[i] != ']' { chan_str.push(chars[i]); i += 1; }
-        if i < len && chars[i] == ']' { i += 1; }
-        channels = chan_str.split(',')
+        while i < len && chars[i] != ']' {
+            chan_str.push(chars[i]);
+            i += 1;
+        }
+        if i < len && chars[i] == ']' {
+            i += 1;
+        }
+        channels = chan_str
+            .split(',')
             .map(|s| s.trim().to_string())
             .filter(|c| !c.is_empty() && (channel_ids.contains(c) || metadata.channel_id_exists(c)))
             .collect();
@@ -495,20 +561,31 @@ fn parse_tag_content(
         // Optional timing after channel: <[s1,s2] .5>
         if i < len && chars[i] != '>' {
             let mut time_str = String::new();
-            while i < len && chars[i] != '>' { time_str.push(chars[i]); i += 1; }
+            while i < len && chars[i] != '>' {
+                time_str.push(chars[i]);
+                i += 1;
+            }
             dur = crate::util::parse_timestamp(time_str.trim()).unwrap_or(Duration::zero());
         }
-        if i < len && chars[i] == '>' { i += 1; }
+        if i < len && chars[i] == '>' {
+            i += 1;
+        }
         return (i, dur, channels);
     }
 
     // Plain timing tag: <2> or <.5>
     let mut tag_content = String::new();
-    while i < len && chars[i] != '>' { tag_content.push(chars[i]); i += 1; }
-    if i < len && chars[i] == '>' { i += 1; }
+    while i < len && chars[i] != '>' {
+        tag_content.push(chars[i]);
+        i += 1;
+    }
+    if i < len && chars[i] == '>' {
+        i += 1;
+    }
     dur = crate::util::parse_timestamp(tag_content.trim()).unwrap_or(Duration::zero());
     if dur <= Duration::zero() {
-        dur = crate::util::parse_word_timing(&format!("<{}>", tag_content.trim())).unwrap_or(Duration::zero());
+        dur = crate::util::parse_word_timing(&format!("<{}>", tag_content.trim()))
+            .unwrap_or(Duration::zero());
     }
     (i, dur, vec![])
 }
@@ -642,7 +719,8 @@ name = \"Singer\"
 
     #[test]
     fn parse_channel_fwd() {
-        let doc = simple_doc("###\n[channels.s1]\n[channels.s2]\n###\n[s1 | 10] Hello <[s2]> World");
+        let doc =
+            simple_doc("###\n[channels.s1]\n[channels.s2]\n###\n[s1 | 10] Hello <[s2]> World");
         let l = &doc.lines[0];
         assert!(l.words.len() >= 2);
         // Last word is " World" with s2 channel
@@ -652,7 +730,9 @@ name = \"Singer\"
 
     #[test]
     fn parse_channel_timing_fwd() {
-        let doc = simple_doc("###\n[channels.s1]\n[channels.s2]\n###\n[s1 | 10 | +3] Hello <[s2] .5> World");
+        let doc = simple_doc(
+            "###\n[channels.s1]\n[channels.s2]\n###\n[s1 | 10 | +3] Hello <[s2] .5> World",
+        );
         let l = &doc.lines[0];
         assert!(l.words.len() >= 2);
         let last = l.words.last().unwrap();
@@ -685,11 +765,13 @@ name = \"Singer\"
 
     #[test]
     fn parse_remaining_time_distribution() {
-        let doc = simple_doc("###
+        let doc = simple_doc(
+            "###
 [channels.s1]
 [channels.s2]
 ###
-[s2 | 10 | +5.650] 是想对秋香说的情话，<.2><[s1]>是唐寅挥笔时的潇洒，");
+[s2 | 10 | +5.650] 是想对秋香说的情话，<.2><[s1]>是唐寅挥笔时的潇洒，",
+        );
         let l = &doc.lines[0];
         assert!(l.words.len() >= 2);
         assert_eq!(l.duration, Some(Duration::milliseconds(5650)));
@@ -697,11 +779,13 @@ name = \"Singer\"
 
     #[test]
     fn parse_mid_line_channel_attribution() {
-        let doc = simple_doc("###
+        let doc = simple_doc(
+            "###
 [channels.s1]
 [channels.s2]
 ###
-[s1 | 10] Hello <[s2]> World<.5>");
+[s1 | 10] Hello <[s2]> World<.5>",
+        );
         let l = &doc.lines[0];
         assert!(l.words.len() >= 2);
         let last = l.words.last().unwrap();
@@ -736,5 +820,50 @@ lyrics.colorDone = \"#66CCFFFF\"
         assert_eq!(ch.color_done.as_deref(), Some("#66CCFFFF"));
     }
 
-}
+    #[test]
+    fn parse_headerless_with_channel() {
+        let doc = simple_doc("[s1 | 10] Hello World");
+        assert_eq!(doc.lines.len(), 1);
+        assert_eq!(doc.lines[0].text, "Hello World");
+        assert_eq!(doc.lines[0].start, Duration::seconds(10));
+        assert_eq!(doc.lines[0].channels, vec!["s1"]);
+    }
 
+    #[test]
+    fn parse_headerless_timestamp_only() {
+        let doc = simple_doc("[10 | +2] Hello");
+        assert_eq!(doc.lines.len(), 1);
+        assert_eq!(doc.lines[0].text, "Hello");
+        assert_eq!(doc.lines[0].start, Duration::seconds(10));
+        assert_eq!(doc.lines[0].duration, Some(Duration::seconds(2)));
+    }
+
+    #[test]
+    fn parse_headerless_with_word_timing() {
+        let doc = simple_doc("[10] <.368>我<.450>会");
+        assert_eq!(doc.lines.len(), 1);
+        let l = &doc.lines[0];
+        assert_eq!(l.words.len(), 2);
+        assert_eq!(l.words[0].text, "我");
+        assert_eq!(l.words[0].duration, Duration::milliseconds(368));
+        assert_eq!(l.words[1].text, "会");
+        assert_eq!(l.words[1].duration, Duration::milliseconds(450));
+    }
+
+    #[test]
+    fn headerless_detect_format() {
+        assert_eq!(
+            crate::detect_format("[10 | +2] Hello"),
+            Some("blrc".to_string())
+        );
+        assert_eq!(
+            crate::detect_format("[s1 | 10] Hello"),
+            Some("blrc".to_string())
+        );
+        // LRC should still be detected as lrc, not blrc
+        assert_eq!(
+            crate::detect_format("[00:10.00]Hello"),
+            Some("lrc".to_string())
+        );
+    }
+}

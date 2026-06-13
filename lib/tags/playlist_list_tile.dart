@@ -214,9 +214,7 @@ void _showRenameDialog(BuildContext context, WidgetRef ref, Tag tag) {
   final nameController = TextEditingController(text: tag.name);
   final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-  showDialog(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
+  showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
       title: Text(context.t.playlists.renamePlaylist),
       content: TextField(
         controller: nameController,
@@ -247,9 +245,7 @@ void _showDeleteDialog(BuildContext context, WidgetRef ref, Tag tag,
     {VoidCallback? onDeleted}) {
   final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-  showDialog(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
+  showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
       title: Text(context.t.playlists.deletePlaylist),
       content: Text(
         '${context.t.playlists.deletePlaylistConfirm} "${tag.name}"?\n\n'

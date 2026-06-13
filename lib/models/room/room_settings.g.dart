@@ -27,6 +27,18 @@ _RoomSettings _$RoomSettingsFromJson(Map<String, dynamic> json) =>
               json['defaultParticipantPermissions'] as Map<String, dynamic>,
             ),
       activeQueueId: json['activeQueueId'] as String?,
+      countdownDotSize: (json['countdownDotSize'] as num?)?.toDouble() ?? 20,
+      countdownThreshold: (json['countdownThreshold'] as num?)?.toInt() ?? 5,
+      countdownDisplaySeconds:
+          (json['countdownDisplaySeconds'] as num?)?.toInt() ?? 3,
+      nextLyricPreviewThreshold:
+          (json['nextLyricPreviewThreshold'] as num?)?.toInt() ?? 10,
+      lyricFadeDelay: (json['lyricFadeDelay'] as num?)?.toInt() ?? 3,
+      skipIntro: json['skipIntro'] as bool? ?? false,
+      skipBridge: json['skipBridge'] as bool? ?? false,
+      skipOutro: json['skipOutro'] as bool? ?? false,
+      breakKeepBeginning: (json['breakKeepBeginning'] as num?)?.toInt() ?? 0,
+      breakKeepEnd: (json['breakKeepEnd'] as num?)?.toInt() ?? 0,
     );
 
 Map<String, dynamic> _$RoomSettingsToJson(_RoomSettings instance) =>
@@ -38,6 +50,16 @@ Map<String, dynamic> _$RoomSettingsToJson(_RoomSettings instance) =>
       'defaultParticipantPermissions': instance.defaultParticipantPermissions
           .toJson(),
       'activeQueueId': instance.activeQueueId,
+      'countdownDotSize': instance.countdownDotSize,
+      'countdownThreshold': instance.countdownThreshold,
+      'countdownDisplaySeconds': instance.countdownDisplaySeconds,
+      'nextLyricPreviewThreshold': instance.nextLyricPreviewThreshold,
+      'lyricFadeDelay': instance.lyricFadeDelay,
+      'skipIntro': instance.skipIntro,
+      'skipBridge': instance.skipBridge,
+      'skipOutro': instance.skipOutro,
+      'breakKeepBeginning': instance.breakKeepBeginning,
+      'breakKeepEnd': instance.breakKeepEnd,
     };
 
 const _$LyricsModeEnumMap = {

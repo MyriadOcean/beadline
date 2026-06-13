@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/providers.dart';
@@ -74,10 +75,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       }
 
       if (!mounted) return;
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => _AutoDiscoveryProgressDialog(),
+      showDialog<bool?>(context: context, barrierDismissible: false, builder: (dialogContext) => _AutoDiscoveryProgressDialog(),
       );
 
       final audioDiscoveryService = ref.read(audioDiscoveryServiceProvider);
@@ -87,7 +85,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       if (locations.isEmpty) {
         if (mounted) {
           Navigator.of(context, rootNavigator: true).pop();
-          ScaffoldMessenger.of(context).showSnackBar(
+          safeSnackBar(context, 
             SnackBar(
               content: Text(context.t.dialogs.noLibraryLocationsConfigured),
               duration: const Duration(seconds: 2),
@@ -110,7 +108,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       await libraryViewModel.refreshAudioEntries();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(context.t.settings.foundAudioFiles.replaceAll('{count}', result.discovered.toString())),
             duration: const Duration(seconds: 2),
@@ -120,7 +118,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(context.t.settings.errorScanning.replaceAll('{error}', e.toString())),
           backgroundColor: Theme.of(context).colorScheme.error,
@@ -138,7 +136,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       await libraryViewModel.refreshAudioEntries();
 
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        safeSnackBar(context, 
           SnackBar(
             content: Text(context.t.settings.audioEntriesCleared),
             duration: const Duration(seconds: 2),
@@ -147,7 +145,7 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(context.t.settings.errorClearingAudio.replaceAll('{error}', e.toString())),
           backgroundColor: Theme.of(context).colorScheme.error,

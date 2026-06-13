@@ -14,7 +14,7 @@ import 'package:beadline/models/playback_preferences.dart';
 import 'package:beadline/models/sharing_permissions.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/services/sharing_settings_manager.dart';
+import 'package:beadline/sharing/sharing_settings_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stub [SettingsStorage] that uses a temporary directory for persistence.
@@ -40,7 +40,7 @@ class _CatalogGenerators {
   static const _idChars =
       'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
-  /// Generate a random string of length 1–12.
+  /// Generate a random string of length 1—2.
   static String _randomString({int maxLength = 12}) {
     final length = 1 + _random.nextInt(maxLength);
     return String.fromCharCodes(
@@ -162,7 +162,7 @@ void main() {
         for (var i = 0; i < iterations; i++) {
           final manager = await createManager();
 
-          // Generate 3–8 random location IDs
+          // Generate 3— random location IDs
           final locationCount = 3 + Random().nextInt(6);
           final locationIds =
               _CatalogGenerators.randomLocationIds(locationCount);
@@ -176,7 +176,7 @@ void main() {
             libraryLocationPermissions: permissionMap,
           ));
 
-          // Generate 5–20 random Song Units
+          // Generate 5—0 random Song Units
           final unitCount = 5 + Random().nextInt(16);
           final songUnits = _CatalogGenerators.randomSongUnits(
             locationIds: locationIds,

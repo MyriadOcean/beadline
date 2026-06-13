@@ -124,7 +124,8 @@ class AudioDiscoveryService {
 
           if (artworkBytes != null && artworkBytes.isNotEmpty) {
             try {
-              thumbnailSourceId = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+              final cachedPath = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+              thumbnailSourceId = ThumbnailCache.hashFromPath(cachedPath);
             } catch (_) {
               thumbnailSourceId = null;
             }
@@ -281,7 +282,8 @@ class AudioDiscoveryService {
               .timeout(const Duration(seconds: 5), onTimeout: () => null);
           if (artworkBytes != null && artworkBytes.isNotEmpty) {
             try {
-              thumbnailSourceId = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+              final cachedPath = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+              thumbnailSourceId = ThumbnailCache.hashFromPath(cachedPath);
             } catch (_) {
               thumbnailSourceId = null;
             }
@@ -340,7 +342,8 @@ class AudioDiscoveryService {
           final artworkBytes = await _thumbnailExtractor
               .extractThumbnailBytes(filePath);
           if (artworkBytes != null && artworkBytes.isNotEmpty) {
-            final hash = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+            final cachedPath = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+            final hash = ThumbnailCache.hashFromPath(cachedPath);
             final updated = unit.copyWith(
               metadata: unit.metadata.copyWith(
                 thumbnailSourceId: hash,

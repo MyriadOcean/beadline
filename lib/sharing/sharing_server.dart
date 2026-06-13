@@ -55,6 +55,11 @@ typedef PlaybackStateProvider = Future<Map<String, dynamic>?> Function();
 /// adds/removes/reorders queue entries.
 typedef QueueChangeCallback = void Function(QueueChange change);
 
+/// Callback invoked when a playback action is received from a client.
+///
+/// The host uses this to perform the requested playback change (play, pause, seek, etc.).
+typedef PlaybackActionCallback = void Function(PlaybackAction action);
+
 /// Callback signature for retrieving a thumbnail file by its source hash.
 ///
 /// Returns the file bytes or `null` if not found.
@@ -174,6 +179,12 @@ class SharingServer {
   /// If `null`, guest queue changes are only broadcast to other guests
   /// but not applied to the host's local queue.
   QueueChangeCallback? onQueueChange;
+
+  /// Callback invoked when a playback action is received from a guest.
+  ///
+  /// If `null`, guest playback actions are only broadcast to other guests
+  /// but not applied to the host's local player.
+  PlaybackActionCallback? onPlaybackAction;
 
   // ---------------------------------------------------------------------------
   // Constants
@@ -524,6 +535,7 @@ class SharingServer {
         conn.connectionManager.onHeartbeatReceived();
       case PlaybackAction():
         _broadcastExcept(sessionToken, message);
+        onPlaybackAction?.call(message);
       case QueueChange():
         _broadcastExcept(sessionToken, message);
         onQueueChange?.call(message);
@@ -657,8 +669,26 @@ class SharingServer {
       InternetAddress? preferred;
       InternetAddress? fallback;
 
+      // Skip virtual/hypervisor adapters (Hyper-V, VMware, Docker, WSL, etc.)
+      bool isVirtual(String name) {
+        final n = name.toLowerCase();
+        return n.contains('vmware') ||
+            n.contains('vmnet') ||
+            n.contains('hyperv') ||
+            n.contains('vethernet') ||
+            n.contains('docker') ||
+            n.contains('wsl') ||
+            n.contains('loopback') ||
+            n.contains('virtual') ||
+            n.contains('vpn') ||
+            n.contains('tunnel') ||
+            n.contains('hamachi');
+      }
+
       for (final iface in interfaces) {
         final name = iface.name.toLowerCase();
+        if (isVirtual(name)) continue;
+
         final isPreferred =
             name.contains('eth') ||
             name.contains('en') ||
@@ -668,7 +698,7 @@ class SharingServer {
         for (final addr in iface.addresses) {
           if (!addr.isLoopback) {
             if (isPreferred) {
-              preferred = addr;
+              preferred ??= addr; // first match wins
             } else {
               fallback ??= addr;
             }

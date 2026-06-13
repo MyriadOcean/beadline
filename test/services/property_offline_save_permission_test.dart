@@ -21,7 +21,7 @@ class _OfflineSaveGenerators {
   static const _idChars =
       'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
 
-  /// Generate a random string of length 1–12.
+  /// Generate a random string of length 1—2.
   static String _randomString({int maxLength = 12}) {
     final length = 1 + _random.nextInt(maxLength);
     return String.fromCharCodes(
@@ -159,7 +159,7 @@ void main() {
             allowOfflineSave: true,
           );
 
-          // Generate a batch of 1–10 random Song Units
+          // Generate a batch of 1—0 random Song Units
           final batchSize = 1 + Random().nextInt(10);
           final songUnits = List.generate(
             batchSize,
@@ -198,7 +198,7 @@ void main() {
             allowOfflineSave: false,
           );
 
-          // Generate a batch of 1–10 random Song Units
+          // Generate a batch of 1—0 random Song Units
           final batchSize = 1 + Random().nextInt(10);
           final songUnits = List.generate(
             batchSize,

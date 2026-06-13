@@ -67,6 +67,7 @@ class _RollingLyricsWidgetState extends State<RollingLyricsWidget> {
     final doc = widget.lyrics!;
     final currentIndex = doc.getLineIndexAt(widget.position);
     final activeLine = doc.getLineAt(widget.position);
+    final nextLine = doc.getNextLine(widget.position);
     final screenHeight = MediaQuery.of(context).size.height;
     final baseFontSize = (screenHeight / 480) * 28;
     final fontSize = baseFontSize.clamp(18.0, 288.0);
@@ -75,9 +76,13 @@ class _RollingLyricsWidgetState extends State<RollingLyricsWidget> {
     double? activeProgress;
     final adj = widget.position + (doc.metadata.offset);
     final hasTiming =
-        activeLine?.duration != null || (activeLine?.words.isNotEmpty ?? false);
-    if ((hasTiming || widget.enableProgress) && activeLine != null) {
-      final total = activeLine.duration ?? const Duration(seconds: 5);
+        activeLine?.duration != null || (activeLine?.words.any((w) => w.duration > Duration.zero) ?? false);
+    final hasWords = activeLine?.words.isNotEmpty ?? false;
+    if ((hasTiming || (widget.enableProgress && hasWords)) && activeLine != null) {
+      final total = activeLine.duration ??
+          (nextLine != null
+              ? nextLine.start - activeLine.start
+              : const Duration(seconds: 5));
       if (total > Duration.zero) {
         activeProgress =
             ((adj - activeLine.start).inMicroseconds / total.inMicroseconds)
@@ -137,10 +142,12 @@ class _RollingLyricsWidgetState extends State<RollingLyricsWidget> {
               line: line,
               lyrics: doc,
               progress: isCurrent ? activeProgress : null,
+              position: isCurrent ? adj : null,
               doneColor: doneColor,
               pendingCol: pendingCol,
               fontSize: fontSize,
               maxWidth: double.infinity,
+              simulateProgress: widget.enableProgress,
             );
 
             return AnimatedContainer(

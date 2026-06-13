@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
@@ -235,18 +236,6 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
     final items = metadata?.items ?? [];
     final hasSelection = tagNotifier.hasSelection;
 
-    void onContextMenu(Offset position) {
-      showPlaylistContentContextMenu(
-        context,
-        ref,
-        position,
-        playlistTagId,
-        onAddSongs: (ctx, id) => showAddSongsDialog(ctx, ref, id),
-        onCreateGroup: (ctx, id) => showCreateGroupDialog(ctx, ref, id),
-        onAddReference: (ctx, id) => showAddCollectionReferenceDialog(ctx, ref, id),
-      );
-    }
-
     return Column(
       children: [
         if (hasSelection)
@@ -267,7 +256,7 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
         const Divider(height: 1),
         Expanded(
           child: items.isEmpty
-              ? EmptyPlaylistContent(onContextMenu: onContextMenu)
+              ? EmptyPlaylistContent(onContextMenu: (_) {})
               : FutureBuilder<List<QueueDisplayItem>>(
                   future: tagNotifier.buildDisplayItemsForCollection(playlistTagId),
                   builder: (context, snapshot) {
@@ -276,7 +265,7 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
                     }
                     final displayItems = snapshot.data!;
                     if (displayItems.isEmpty) {
-                      return EmptyPlaylistContent(onContextMenu: onContextMenu);
+                      return EmptyPlaylistContent(onContextMenu: (_) {});
                     }
                     final libraryVM = ref.read(libraryViewModelProvider.notifier);
                     return CollectionListView(
@@ -402,9 +391,7 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
     final nameController = TextEditingController();
     final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
         title: Text(context.t.playlists.createPlaylist),
         content: TextField(
           controller: nameController,
@@ -475,13 +462,13 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
       final group = await tagViewModel.addCollectionToQueue(playlistId);
       if (context.mounted) {
         if (group != null) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          safeSnackBar(context, 
             SnackBar(
               content: Text('${context.t.common.add} "${group.name}"'),
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
+          safeSnackBar(context, 
             SnackBar(content: Text(context.t.common.error)),
           );
         }
@@ -490,7 +477,7 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
       final count = await tagViewModel.addCollectionItemsToQueue(playlistId);
       if (context.mounted) {
         if (count > 0) {
-          ScaffoldMessenger.of(context).showSnackBar(
+          safeSnackBar(context, 
             SnackBar(
               content: Text(
                 context.t.queue.songs.replaceAll('{count}', '$count'),
@@ -498,7 +485,7 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
             ),
           );
         } else {
-          ScaffoldMessenger.of(context).showSnackBar(
+          safeSnackBar(context, 
             SnackBar(content: Text(context.t.common.error)),
           );
         }

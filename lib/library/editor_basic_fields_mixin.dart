@@ -158,12 +158,7 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
     final duration = calculateDurationFromSources();
     String? thumbnailSourceId;
     if (state.thumbnailPath != null) {
-      final fileName =
-          state.thumbnailPath!.split('/').last.split('\\').last;
-      final hash = fileName.endsWith('.jpg')
-          ? fileName.substring(0, fileName.length - 4)
-          : fileName;
-      if (hash.length == 64) thumbnailSourceId = hash;
+      thumbnailSourceId = ThumbnailCache.hashFromPath(state.thumbnailPath!);
     }
     final metadata = Metadata(
       title: state.name,
@@ -219,6 +214,11 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
       if (d != null && d > Duration.zero) return d;
     }
     for (final s in state.accompanimentSources) {
+      final d = s.source.getDuration();
+      if (d != null && d > Duration.zero) return d;
+    }
+    // Fall back to display (video) sources for duration
+    for (final s in state.displaySources) {
       final d = s.source.getDuration();
       if (d != null && d > Duration.zero) return d;
     }
@@ -439,7 +439,7 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
     try {
       final player = mk.Player();
       final completer = Completer<Duration?>();
-      StreamSubscription? sub;
+      StreamSubscription<Duration>? sub;
       sub = player.stream.duration.listen((d) {
         if (d > Duration.zero && !completer.isCompleted) {
           completer.complete(d);

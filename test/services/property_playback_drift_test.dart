@@ -1,4 +1,4 @@
-import 'package:beadline/services/playback_sync_manager.dart';
+import 'package:beadline/sharing/playback_sync_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../test_helpers/generator.dart';

@@ -49,9 +49,9 @@ void main() {
     /// **Feature: storage-locations, Property 7: Library Location Aggregation**
     /// **Validates: Requirements 1.4**
     ///
-    /// For any set of N library locations containing M₁, M₂, ..., Mₙ Song Units
+    /// For any set of N library locations containing M₁ M₂ ..., M₃Song Units
     /// respectively, the aggregated library view SHALL contain exactly
-    /// M₁ + M₂ + ... + Mₙ Song Units.
+    /// M₁+ M₂+ ... + M₃Song Units.
     test('Property 7: Library location aggregation counts correctly', () {
       for (var i = 0; i < 100; i++) {
         // Generate random library locations

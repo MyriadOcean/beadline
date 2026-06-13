@@ -908,6 +908,16 @@ class Translations$room$zh_Hans extends Translations$room$en {
 	@override String get lyricsMode => '歌词模式';
 	@override String get displayMode => '显示模式';
 	@override String get lyricsProgressDesc => '模拟每个字的填充进度';
+	@override String get countdownDotSize => '倒计时圆点大小';
+	@override String get countdownDotSizeDesc => '倒计时指示器圆点的直径（像素）';
+	@override String get countdownThreshold => '圆点触发阈值';
+	@override String get countdownThresholdDesc => '歌词之间最小间隔（秒）以显示倒计时圆点';
+	@override String get countdownDisplaySeconds => '倒计时显示时长';
+	@override String get countdownDisplaySecondsDesc => '下一句歌词前显示多少秒的倒计时';
+	@override String get nextLyricPreviewThreshold => '下一句歌词预览阈值';
+	@override String get nextLyricPreviewThresholdDesc => '歌词间隔超过此值时显示下一句歌词预览（秒）';
+	@override String get lyricFadeDelay => '歌词淡出延迟';
+	@override String get lyricFadeDelayDesc => '已完成的歌词行保持可见的秒数';
 	@override String get deviceRouting => '设备播放路由';
 	@override String get playbackOn => '播放设备';
 	@override String get routingHostOnly => '仅主机';
@@ -946,6 +956,16 @@ class Translations$room$zh_Hans extends Translations$room$en {
 	@override String get addDisabled => '主机已禁用添加歌曲到队列。';
 	@override String get playlistsRestricted => '主机已限制播放列表访问。';
 	@override String get openLocation => '打开位置';
+	@override String get skipIntro => '跳过前奏';
+	@override String get skipIntroDesc => '播放时跳过前奏间奏';
+	@override String get skipBridge => '跳过间奏';
+	@override String get skipBridgeDesc => '播放时跳过间奏部分';
+	@override String get skipOutro => '跳过尾奏';
+	@override String get skipOutroDesc => '播放时跳过尾奏间奏';
+	@override String get breakKeepBeginning => '间奏保留开头';
+	@override String get breakKeepBeginningDesc => '间奏跳转前播放的秒数';
+	@override String get breakKeepEnd => '间奏保留结尾';
+	@override String get breakKeepEndDesc => '跳转到间奏结束前的秒数';
 }
 
 // Path: library.actions
@@ -1681,6 +1701,16 @@ extension on TranslationsZhHans {
 			'room.lyricsMode' => '歌词模式',
 			'room.displayMode' => '显示模式',
 			'room.lyricsProgressDesc' => '模拟每个字的填充进度',
+			'room.countdownDotSize' => '倒计时圆点大小',
+			'room.countdownDotSizeDesc' => '倒计时指示器圆点的直径（像素）',
+			'room.countdownThreshold' => '圆点触发阈值',
+			'room.countdownThresholdDesc' => '歌词之间最小间隔（秒）以显示倒计时圆点',
+			'room.countdownDisplaySeconds' => '倒计时显示时长',
+			'room.countdownDisplaySecondsDesc' => '下一句歌词前显示多少秒的倒计时',
+			'room.nextLyricPreviewThreshold' => '下一句歌词预览阈值',
+			'room.nextLyricPreviewThresholdDesc' => '歌词间隔超过此值时显示下一句歌词预览（秒）',
+			'room.lyricFadeDelay' => '歌词淡出延迟',
+			'room.lyricFadeDelayDesc' => '已完成的歌词行保持可见的秒数',
 			'room.deviceRouting' => '设备播放路由',
 			'room.playbackOn' => '播放设备',
 			'room.routingHostOnly' => '仅主机',
@@ -1719,6 +1749,16 @@ extension on TranslationsZhHans {
 			'room.addDisabled' => '主机已禁用添加歌曲到队列。',
 			'room.playlistsRestricted' => '主机已限制播放列表访问。',
 			'room.openLocation' => '打开位置',
+			'room.skipIntro' => '跳过前奏',
+			'room.skipIntroDesc' => '播放时跳过前奏间奏',
+			'room.skipBridge' => '跳过间奏',
+			'room.skipBridgeDesc' => '播放时跳过间奏部分',
+			'room.skipOutro' => '跳过尾奏',
+			'room.skipOutroDesc' => '播放时跳过尾奏间奏',
+			'room.breakKeepBeginning' => '间奏保留开头',
+			'room.breakKeepBeginningDesc' => '间奏跳转前播放的秒数',
+			'room.breakKeepEnd' => '间奏保留结尾',
+			'room.breakKeepEndDesc' => '跳转到间奏结束前的秒数',
 			_ => null,
 		};
 	}

@@ -19,10 +19,7 @@ void main() {
           // consistently via the same error handling path.
           final localMissing = LocalFileOrigin('/nonexistent/$originId.mp3');
           final urlMissing = UrlOrigin('https://nonexistent.example/$originId.mp3');
-          final remoteMissing = RemoteSourceOrigin(
-            proxyUrl: 'http://offline/$originId.mp3',
-            serverUrl: 'beadline://server',
-            remoteSourceId: originId,
+          final remoteMissing = RemoteSourceOrigin('http://offline/$originId.mp3', 'beadline://server', originId,
           );
 
           // Verify all origin types are properly constructed
@@ -50,10 +47,7 @@ void main() {
           (proxy, server, remoteId) => (proxy: proxy, server: server, remoteId: remoteId),
         ),
         (input) {
-          final origin = RemoteSourceOrigin(
-            proxyUrl: input.proxy,
-            serverUrl: 'beadline://${input.server}',
-            remoteSourceId: input.remoteId,
+          final origin = RemoteSourceOrigin(input.proxy, 'beadline://${input.server}', input.remoteId,
           );
 
           expect(origin.proxyUrl, input.proxy);

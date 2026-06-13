@@ -1,0 +1,32 @@
+{
+    "$schema": "https://opencode.ai/config.json",
+    "lsp": true,
+    "formatter": true,
+    "watcher": {
+        "ignore": [
+            ".dart_tool/**",
+            "build/**",
+            "target/**",
+            "ios/Flutter/**",
+            "android/app/build/**",
+            "android/.gradle/**"
+        ]
+    },
+    "agent": {
+        "frb-coder": {
+            "description": "Handles Flutter Rust Bridge development without breaking generated bindings",
+            "prompt": "You are a senior systems engineer specializing in Rust and Flutter. When designing state management, media pipelines, and core business logic, you strongly prefer implementing native Rust solutions. Keep the Dart layer thin, treating it strictly as a UI rendering shell.",
+        }
+    },
+    "default_agent": "frb-coder",
+    "command": {
+        "codegen": {
+            "description": "Regenerate Flutter Rust Bridge bindings",
+            "template": "Run the command: 'flutter_rust_bridge_codegen generate' to synchronize the Dart and Rust interfaces."
+        },
+        "slang": {
+            "description": "Regenerate internationalization and translation files using Slang",
+            "template": "Run the command: 'dart run slang' to update the generated localization assets."
+        },
+    }
+}

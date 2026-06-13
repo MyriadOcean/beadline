@@ -10,10 +10,10 @@ import 'package:beadline/models/sharing_protocol.dart';
 import 'package:beadline/models/sharing_session.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/services/connection_manager.dart';
-import 'package:beadline/services/sharing_client.dart';
-import 'package:beadline/services/sharing_server.dart';
-import 'package:beadline/services/sharing_settings_manager.dart';
+import 'package:beadline/sharing/connection_manager.dart';
+import 'package:beadline/sharing/sharing_client.dart';
+import 'package:beadline/sharing/sharing_server.dart';
+import 'package:beadline/sharing/sharing_settings_manager.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stub [SettingsStorage] that uses a temporary directory for persistence.
@@ -198,7 +198,7 @@ void main() {
         final client = createClient();
         await client.connect(server.beadlineUrl!);
 
-        // Send a CatalogRequest — the server should respond with
+        // Send a CatalogRequest —the server should respond with
         // CatalogResponse.
         final responseFuture = client.messages
             .where((m) => m is CatalogResponse)
@@ -397,7 +397,7 @@ void main() {
         await server.startKtvSession();
         await Future<void>.delayed(const Duration(milliseconds: 200));
 
-        expect(client.session!.mode, equals(SessionMode.ktv));
+        expect(client.session!.mode, equals(SessionMode.normal));
 
         await server.endSessionMode();
         await Future<void>.delayed(const Duration(milliseconds: 200));

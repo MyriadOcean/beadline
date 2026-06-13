@@ -1,7 +1,8 @@
 import 'dart:math';
+
+import 'package:beadline/library/source_validator.dart';
 import 'package:beadline/models/source.dart';
 import 'package:beadline/models/source_origin.dart';
-import 'package:beadline/services/source_validator.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Test generators for source validation property tests

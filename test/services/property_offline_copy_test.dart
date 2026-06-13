@@ -34,10 +34,7 @@ void main() {
         (input) {
           // Build a RemoteSongUnit with N remote sources
           final remoteOrigins = List.generate(input.count, (i) =>
-              RemoteSourceOrigin(
-                proxyUrl: 'http://proxy/$i',
-                serverUrl: 'beadline://server',
-                remoteSourceId: 'src-$i',
+              RemoteSourceOrigin('http://proxy/$i', 'beadline://server', 'src-$i',
               ));
 
           final sources = remoteOrigins.map((origin) => AudioSource(

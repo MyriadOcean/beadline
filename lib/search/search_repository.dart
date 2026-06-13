@@ -7,7 +7,6 @@ import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../sharing/online_source_provider.dart';
 import '../src/rust/api/evaluator_api.dart' as rust_evaluator;
-import '../tags/tag_repository.dart';
 
 /// Search result with pagination info
 class SearchResult<T> {
@@ -30,12 +29,10 @@ class SearchResult<T> {
 class SearchRepository {
   SearchRepository(
     this._libraryRepository,
-    this._tagRepository,
     this._fileSystem, {
     OnlineSourceProviderRegistry? onlineProviders,
   }) : _onlineProviders = onlineProviders ?? OnlineSourceProviderRegistry();
   final LibraryRepository _libraryRepository;
-  final TagRepository _tagRepository;
   final FileSystemService _fileSystem;
   final OnlineSourceProviderRegistry _onlineProviders;
 

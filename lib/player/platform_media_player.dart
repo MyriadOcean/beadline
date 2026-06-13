@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart' as mk;
 import 'package:media_kit_video/media_kit_video.dart' show VideoController;
 
@@ -227,6 +228,8 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   StreamSubscription<Duration>? _positionSubscription;
   StreamSubscription<Duration>? _durationSubscription;
   StreamSubscription<bool>? _completedSubscription;
+  StreamSubscription<String>? _errorSubscription;
+  StreamSubscription<mk.PlayerLog>? _logSubscription;
   String? _pendingMediaPath;
   Duration? _pendingSeekPosition;
   bool _isLoadingWithSeek = false;
@@ -263,31 +266,71 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   }
 
   void _setupListeners() {
-    _playingSubscription = _player.stream.playing.listen((playing) {
-      if (playing) {
-        _updateState(_currentState.copyWith(status: PlaybackStatus.playing));
-      } else if (_currentState.status == PlaybackStatus.playing) {
-        _updateState(_currentState.copyWith(status: PlaybackStatus.paused));
-      }
-    });
+    _playingSubscription = _player.stream.playing.listen(
+      (playing) {
+        if (playing) {
+          _updateState(_currentState.copyWith(status: PlaybackStatus.playing));
+        } else if (_currentState.status == PlaybackStatus.playing) {
+          _updateState(_currentState.copyWith(status: PlaybackStatus.paused));
+        }
+      },
+      onError: _onPlayerStreamError,
+    );
 
-    _positionSubscription = _player.stream.position.listen((pos) {
-      if (!_isLoadingWithSeek) {
-        _updateState(_currentState.copyWith(position: pos));
-      }
-    });
+    _positionSubscription = _player.stream.position.listen(
+      (pos) {
+        if (!_isLoadingWithSeek) {
+          _updateState(_currentState.copyWith(position: pos));
+        }
+      },
+      onError: _onPlayerStreamError,
+    );
 
-    _durationSubscription = _player.stream.duration.listen((dur) {
-      if (dur != Duration.zero) {
-        _updateState(_currentState.copyWith(duration: dur));
-      }
-    });
+    _durationSubscription = _player.stream.duration.listen(
+      (dur) {
+        if (dur != Duration.zero) {
+          _updateState(_currentState.copyWith(duration: dur));
+        }
+      },
+      onError: _onPlayerStreamError,
+    );
 
-    _completedSubscription = _player.stream.completed.listen((completed) {
-      if (completed) {
-        _updateState(_currentState.copyWith(status: PlaybackStatus.completed));
-      }
-    });
+    _completedSubscription = _player.stream.completed.listen(
+      (completed) {
+        if (completed) {
+          _updateState(_currentState.copyWith(status: PlaybackStatus.completed));
+        }
+      },
+      onError: _onPlayerStreamError,
+    );
+
+    // Subscribe to the native player's error stream for diagnostics.
+    // These are informational mpv/libmpv messages — they do NOT block playback.
+    _errorSubscription = _player.stream.error.listen(
+      (error) {
+        debugPrint('MediaKitPlayer: native player message: $error');
+      },
+      onError: _onPlayerStreamError,
+    );
+
+    // Log internal player messages for diagnostics (verbose, use debug level).
+    _logSubscription = _player.stream.log.listen(
+      (log) {
+        debugPrint(
+          'MediaKitPlayer [${log.prefix}]: ${log.text}',
+        );
+      },
+      onError: _onPlayerStreamError,
+    );
+  }
+
+  /// Handles errors from native player stream subscriptions.
+  /// Logs the error but does NOT set the player to error state — stream
+  /// subscription errors are infrastructure issues that should not block
+  /// playback or trigger a user-visible error.
+  void _onPlayerStreamError(Object error, StackTrace stackTrace) {
+    debugPrint('MediaKitPlayer: stream subscription error: $error');
+    debugPrint('MediaKitPlayer: stack trace: $stackTrace');
   }
 
   @override
@@ -398,6 +441,10 @@ class MediaKitPlayer implements PlatformMediaPlayer {
       return;
     }
 
+    // Apply workarounds before opening media to prevent native crashes
+    // with problematic codecs (e.g. AV1 hardware decoding failures).
+    await _applyPlayerWorkarounds();
+
     _updateState(_currentState.copyWith(status: PlaybackStatus.loading));
     try {
       await _player.open(mk.Media(_pendingMediaPath!));
@@ -416,6 +463,29 @@ class MediaKitPlayer implements PlatformMediaPlayer {
     }
   }
 
+  /// Apply player workarounds before opening media to mitigate native crashes
+  /// with certain codecs (e.g. AV1, VP9) on specific GPU/driver combinations.
+  ///
+  /// Disables hardware video decoding to force software decoding, which is
+  /// more stable at the cost of higher CPU usage.
+  Future<void> _applyPlayerWorkarounds() async {
+    try {
+      final platform = _player.platform;
+      if (platform is mk.NativePlayer) {
+        // hwdec=no: force software-only video decoding. Hardware decoders
+        // for AV1/VP9 can be unstable on Windows with certain drivers.
+        await platform.setProperty('hwdec', 'no');
+
+        // Limit video decoder threads to reduce memory pressure and avoid
+        // thread-related crashes with dav1d software decoder.
+        await platform.setProperty('vd-lavc-threads', '2');
+      }
+    } catch (e) {
+      // Setting mpv properties is best-effort; failures are non-fatal.
+      debugPrint('MediaKitPlayer: workaround apply failed: $e');
+    }
+  }
+
   /// Open the media file and immediately pause.
   /// This makes the first video frame available and allows seeking,
   /// without producing any audible output.
@@ -425,6 +495,7 @@ class MediaKitPlayer implements PlatformMediaPlayer {
     if (_currentState.status == PlaybackStatus.error) return;
 
     try {
+      await _applyPlayerWorkarounds();
       await _player.open(mk.Media(_pendingMediaPath!), play: false);
 
       // Wait for the player to be ready (duration becomes available)
@@ -546,6 +617,8 @@ class MediaKitPlayer implements PlatformMediaPlayer {
     await _positionSubscription?.cancel();
     await _durationSubscription?.cancel();
     await _completedSubscription?.cancel();
+    await _errorSubscription?.cancel();
+    await _logSubscription?.cancel();
     await _player.dispose();
     if (!_stateController.isClosed) await _stateController.close();
   }

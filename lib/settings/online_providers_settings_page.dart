@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
@@ -104,7 +105,7 @@ class _OnlineProvidersSettingsPageState
     final success = await viewModel.testOnlineProviderConnection(config);
 
     if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
+      safeSnackBar(context, 
         SnackBar(
           content: Text(
             success
@@ -180,7 +181,7 @@ class _OnlineProvidersSettingsPageState
               children: [
                 Text('${context.t.common.id}: ${provider.providerId}'),
                 Text('${context.t.common.url}: ${provider.baseUrl}'),
-                if (provider.apiKey != null) Text('${context.t.common.apiKey}: •••••••'),
+                if (provider.apiKey != null) Text('${context.t.common.apiKey}: ••••••'),
               ],
             ),
             trailing: Row(

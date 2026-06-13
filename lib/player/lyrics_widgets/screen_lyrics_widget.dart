@@ -11,13 +11,21 @@ class ScreenLyricsWidget extends StatelessWidget {
     required this.lyrics,
     required this.position,
     this.enableProgress = false,
+    this.countdownDotSize = 20,
+    this.countdownThreshold = 5,
+    this.countdownDisplaySeconds = 3,
+    this.nextLyricPreviewThreshold = 10,
+    this.lyricFadeDelay = 3,
   });
 
   final LyricsDocument? lyrics;
   final Duration position;
   final bool enableProgress;
-
-  static const int _countdownThreshold = 10;
+  final double countdownDotSize;
+  final int countdownThreshold;
+  final int countdownDisplaySeconds;
+  final int nextLyricPreviewThreshold;
+  final int lyricFadeDelay;
 
   @override
   Widget build(BuildContext context) {
@@ -28,8 +36,29 @@ class ScreenLyricsWidget extends StatelessWidget {
     final nextLine = lyrics!.getNextLine(position);
 
     final currentIsLeft = currentIndex.isOdd;
-    final leftLine = currentIsLeft ? currentLine : nextLine;
-    final rightLine = currentIsLeft ? nextLine : currentLine;
+
+    final adjustedPosition = position + (lyrics?.metadata.offset ?? Duration.zero);
+    final timeUntilNext = nextLine != null ? nextLine.start - adjustedPosition : Duration.zero;
+    final totalInterval = nextLine != null
+        ? nextLine.start - (currentLine?.start ?? Duration.zero)
+        : Duration.zero;
+
+    // Lyric fade delay: hide completed line after it finishes + delay seconds
+    final lineEnd = currentLine != null
+        ? currentLine.start + (currentLine.duration ?? const Duration(seconds: 5))
+        : Duration.zero;
+    final lineFinished = currentLine != null && adjustedPosition > lineEnd;
+    final fadeExpired = lineFinished &&
+        (adjustedPosition - lineEnd).inSeconds >= lyricFadeDelay;
+    final effectiveCurrentLine = fadeExpired ? null : currentLine;
+
+    // Show next lyric as preview when remaining time is within threshold.
+    final showNextPreview = nextLine != null &&
+        timeUntilNext > Duration.zero &&
+        timeUntilNext.inSeconds <= nextLyricPreviewThreshold;
+
+    final leftLine = currentIsLeft ? effectiveCurrentLine : (showNextPreview ? nextLine : null);
+    final rightLine = currentIsLeft ? (showNextPreview ? nextLine : null) : effectiveCurrentLine;
     final leftIsCurrent = currentIsLeft;
 
     // Compute progress
@@ -37,10 +66,16 @@ class ScreenLyricsWidget extends StatelessWidget {
     double? rightProgress;
     final adj = position + (lyrics?.metadata.offset ?? Duration.zero);
     final activeLine = leftIsCurrent ? leftLine : rightLine;
-    final hasTiming = activeLine?.duration != null || (activeLine?.words.isNotEmpty ?? false);
-    final shouldProgress = hasTiming || enableProgress;
+    final activeNext = leftIsCurrent ? rightLine : leftLine;
+    final hasTiming = activeLine?.duration != null ||
+        (activeLine?.words.any((w) => w.duration > Duration.zero) ?? false);
+    final hasWords = activeLine?.words.isNotEmpty ?? false;
+    final shouldProgress = hasTiming || (enableProgress && hasWords);
     if (shouldProgress && activeLine != null) {
-      final total = activeLine.duration ?? const Duration(seconds: 5);
+      final total = activeLine.duration ??
+          (activeNext != null
+              ? activeNext.start - activeLine.start
+              : const Duration(seconds: 5));
       if (total > Duration.zero) {
         final p = (adj - activeLine.start).inMicroseconds / total.inMicroseconds;
         if (leftIsCurrent) {
@@ -61,18 +96,21 @@ class ScreenLyricsWidget extends StatelessWidget {
     final fontSize = baseFontSize.clamp(24.0, 96.0);
 
     Widget? countdownWidget;
-    if (nextLine != null) {
-      final adjustedPosition = position + lyrics!.metadata.offset;
-      final timeUntilNext = nextLine.start - adjustedPosition;
-      final totalInterval = nextLine.start - (currentLine?.start ?? Duration.zero);
-      if (totalInterval.inSeconds > _countdownThreshold &&
-          timeUntilNext.inSeconds <= 5 &&
-          timeUntilNext > Duration.zero) {
-        countdownWidget = _CountdownIndicator(secondsRemaining: timeUntilNext.inSeconds);
-      }
+    if (totalInterval.inSeconds > countdownThreshold &&
+        timeUntilNext.inSeconds <= countdownDisplaySeconds &&
+        timeUntilNext > Duration.zero) {
+      countdownWidget = _CountdownIndicator(
+        timeUntilNext: timeUntilNext,
+        totalDots: countdownDisplaySeconds,
+        dotSize: countdownDotSize,
+      );
     }
 
     final nextLineIsLeft = !currentIsLeft;
+
+    // When next line is not shown as preview, place dots below the current line
+    // aligned to the side where the next line would appear.
+    final currentLineSide = currentIsLeft ? Alignment.centerLeft : Alignment.centerRight;
 
     return Container(
       width: double.infinity,
@@ -91,23 +129,39 @@ class ScreenLyricsWidget extends StatelessWidget {
             leftLine,
             isCurrent: leftIsCurrent,
             progress: leftProgress,
+            position: leftIsCurrent ? adj : null,
             alignment: Alignment.centerLeft,
             doneColor: leftIsCurrent ? activeColor : nextPendingCol,
             pendingCol: leftIsCurrent ? currentPendingCol : nextPendingCol,
             fontSize: fontSize,
-            countdown: nextLineIsLeft ? countdownWidget : null,
+            countdown: (showNextPreview && nextLineIsLeft) ? countdownWidget : null,
+            simulateProgress: enableProgress,
           ),
           const SizedBox(height: 4),
           _buildSlot(
             rightLine,
             isCurrent: !leftIsCurrent,
             progress: rightProgress,
+            position: !leftIsCurrent ? adj : null,
             alignment: Alignment.centerRight,
             doneColor: !leftIsCurrent ? activeColor : nextPendingCol,
             pendingCol: !leftIsCurrent ? currentPendingCol : nextPendingCol,
             fontSize: fontSize,
-            countdown: !nextLineIsLeft ? countdownWidget : null,
+            countdown: (showNextPreview && !nextLineIsLeft) ? countdownWidget : null,
+            simulateProgress: enableProgress,
           ),
+          // Dots below when next line preview is not shown
+          if (countdownWidget != null && !showNextPreview)
+            Padding(
+              padding: EdgeInsets.only(
+                left: currentIsLeft ? 0 : 48,
+                right: currentIsLeft ? 48 : 0,
+              ),
+              child: Align(
+                alignment: currentIsLeft ? Alignment.centerLeft : Alignment.centerRight,
+                child: countdownWidget,
+              ),
+            ),
         ],
       ),
     );
@@ -117,11 +171,13 @@ class ScreenLyricsWidget extends StatelessWidget {
     LyricLine? line, {
     required bool isCurrent,
     double? progress,
+    Duration? position,
     required Alignment alignment,
     Color? doneColor,
     Color? pendingCol,
     required double fontSize,
     Widget? countdown,
+    bool simulateProgress = false,
   }) {
     final isLeft = alignment == Alignment.centerLeft;
     return Column(
@@ -142,10 +198,12 @@ class ScreenLyricsWidget extends StatelessWidget {
             line: line,
             lyrics: lyrics,
             progress: isCurrent ? progress : null,
+            position: position,
             doneColor: doneColor,
             pendingCol: pendingCol,
             fontSize: fontSize,
             alignment: alignment,
+            simulateProgress: simulateProgress,
           ),
         ),
       ],
@@ -154,35 +212,80 @@ class ScreenLyricsWidget extends StatelessWidget {
 }
 
 /// Countdown indicator for long intervals between lyrics.
-/// Shows 3 dots that change color as the next lyric approaches.
+/// Each dot fills smoothly over its 1-second window.
 class _CountdownIndicator extends StatelessWidget {
-  const _CountdownIndicator({required this.secondsRemaining});
-  final int secondsRemaining;
-  static const int _dotCount = 3;
+  const _CountdownIndicator({
+    required this.timeUntilNext,
+    this.totalDots = 5,
+    this.dotSize = 20,
+  });
+  final Duration timeUntilNext;
+  final int totalDots;
+  final double dotSize;
 
   @override
   Widget build(BuildContext context) {
-    final coloredDots = secondsRemaining <= 3 ? (4 - secondsRemaining) : 0;
+    final remainingMs = timeUntilNext.inMilliseconds.toDouble();
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: [
-        for (int i = 0; i < _dotCount; i++)
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeOutCubic,
-              width: 10, height: 10,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: i < coloredDots ? Colors.yellow : Colors.white54,
-                boxShadow: i < coloredDots
-                    ? [BoxShadow(color: Colors.yellow.withValues(alpha: 0.8), blurRadius: 8, spreadRadius: 2)]
-                    : null,
-              ),
+      children: List.generate(totalDots, (i) {
+        // Each dot covers a 1-second window.
+        // Dot index 0 = the closest to next line (last second).
+        // Dot index (totalDots-1) = furthest from next line (first second).
+        final dotStartMs = (totalDots - 1 - i) * 1000.0;
+        final dotEndMs = dotStartMs + 1000.0;
+
+        double fillFraction;
+        if (remainingMs >= dotEndMs) {
+          fillFraction = 0.0; // not yet reached
+        } else if (remainingMs <= dotStartMs) {
+          fillFraction = 1.0; // fully done
+        } else {
+          fillFraction = (dotEndMs - remainingMs) / 1000.0;
+        }
+        fillFraction = fillFraction.clamp(0.0, 1.0);
+
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4),
+          child: SizedBox(
+            width: dotSize,
+            height: dotSize,
+            child: Stack(
+              children: [
+                // Background (pending)
+                Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.white54,
+                  ),
+                ),
+                // Filled portion (done) — clips to circle
+                ClipOval(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    widthFactor: fillFraction,
+                    child: Container(
+                      width: dotSize,
+                      height: dotSize,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.yellow,
+                        boxShadow: fillFraction > 0
+                            ? [BoxShadow(
+                                color: Colors.yellow.withValues(alpha: 0.8),
+                                blurRadius: 8,
+                                spreadRadius: 2,
+                              )]
+                            : null,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-      ],
+        );
+      }),
     );
   }
 }
