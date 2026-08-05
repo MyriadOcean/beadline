@@ -26,10 +26,7 @@ class SettingsSectionRoom extends ConsumerWidget {
     );
   }
 
-  Widget _buildRoomSection(
-    BuildContext context,
-    RoomNotifier roomVM,
-  ) {
+  Widget _buildRoomSection(BuildContext context, RoomNotifier roomVM) {
     final isHosting = roomVM.isHosting;
     final isGuest = roomVM.isGuest;
     final roomName = isGuest
@@ -43,21 +40,23 @@ class SettingsSectionRoom extends ConsumerWidget {
       children: [
         ListTile(
           leading: Icon(
-            isGuest
-                ? Icons.link
-                : (isHosting ? Icons.share : Icons.home),
+            isGuest ? Icons.link : (isHosting ? Icons.share : Icons.home),
             color: isGuest || isHosting ? Colors.green : null,
           ),
           title: Text(roomName),
           subtitle: Text(
             isGuest
                 ? context.t.room.connectedAsParticipant
-                : (isHosting ? context.t.room.sharingOnLan : context.t.room.localPrivate),
+                : (isHosting
+                      ? context.t.room.sharingOnLan
+                      : context.t.room.localPrivate),
           ),
           trailing: isGuest || isHosting
               ? Chip(
                   label: Text(
-                    isGuest ? context.t.room.roleGuest : context.t.room.roleHost,
+                    isGuest
+                        ? context.t.room.roleGuest
+                        : context.t.room.roleHost,
                     style: const TextStyle(fontSize: 11),
                   ),
                   backgroundColor: isGuest
@@ -75,9 +74,11 @@ class SettingsSectionRoom extends ConsumerWidget {
               color: isHosting ? Colors.green : null,
             ),
             title: Text(context.t.room.shareThisRoom),
-            subtitle: Text(isHosting
-                ? context.t.room.roomIsSharedOnLan
-                : context.t.room.allowOthersToJoin),
+            subtitle: Text(
+              isHosting
+                  ? context.t.room.roomIsSharedOnLan
+                  : context.t.room.allowOthersToJoin,
+            ),
             value: isHosting,
             onChanged: (v) {
               if (v) {
@@ -129,10 +130,10 @@ class SettingsSectionRoom extends ConsumerWidget {
             if (isGuest) {
               roomVM.leaveRoom();
             } else {
-              final joined =
-                  await context.push<bool>('/room-join');
+              final joined = await context.push<bool>('/room-join');
               if (joined == true && context.mounted) {
-                safeSnackBar(context, 
+                safeSnackBar(
+                  context,
                   SnackBar(
                     content: Text(
                       context.t.room.connectedTo.replaceAll(
@@ -147,12 +148,6 @@ class SettingsSectionRoom extends ConsumerWidget {
             }
           },
         ),
-        if (isHosting && roomVM.beadlineUrl != null)
-          ListTile(
-            leading: const Icon(Icons.link),
-            title: SelectableText(roomVM.beadlineUrl!),
-            subtitle: Text(context.t.room.shareUrl),
-          ),
       ],
     );
   }

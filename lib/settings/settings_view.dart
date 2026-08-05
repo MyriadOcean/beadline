@@ -75,7 +75,10 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       }
 
       if (!mounted) return;
-      showDialog<bool?>(context: context, barrierDismissible: false, builder: (dialogContext) => _AutoDiscoveryProgressDialog(),
+      showDialog<bool?>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => _AutoDiscoveryProgressDialog(),
       );
 
       final audioDiscoveryService = ref.read(audioDiscoveryServiceProvider);
@@ -85,7 +88,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       if (locations.isEmpty) {
         if (mounted) {
           Navigator.of(context, rootNavigator: true).pop();
-          safeSnackBar(context, 
+          safeSnackBar(
+            context,
             SnackBar(
               content: Text(context.t.dialogs.noLibraryLocationsConfigured),
               duration: const Duration(seconds: 2),
@@ -108,9 +112,15 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       await libraryViewModel.refreshAudioEntries();
 
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
-            content: Text(context.t.settings.foundAudioFiles.replaceAll('{count}', result.discovered.toString())),
+            content: Text(
+              context.t.settings.foundAudioFiles.replaceAll(
+                '{count}',
+                result.discovered.toString(),
+              ),
+            ),
             duration: const Duration(seconds: 2),
           ),
         );
@@ -118,9 +128,15 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     } catch (e) {
       if (!mounted) return;
       Navigator.of(context, rootNavigator: true).pop();
-      safeSnackBar(context, 
+      safeSnackBar(
+        context,
         SnackBar(
-          content: Text(context.t.settings.errorScanning.replaceAll('{error}', e.toString())),
+          content: Text(
+            context.t.settings.errorScanning.replaceAll(
+              '{error}',
+              e.toString(),
+            ),
+          ),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -136,7 +152,8 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       await libraryViewModel.refreshAudioEntries();
 
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text(context.t.settings.audioEntriesCleared),
             duration: const Duration(seconds: 2),
@@ -145,9 +162,15 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       }
     } catch (e) {
       if (!mounted) return;
-      safeSnackBar(context, 
+      safeSnackBar(
+        context,
         SnackBar(
-          content: Text(context.t.settings.errorClearingAudio.replaceAll('{error}', e.toString())),
+          content: Text(
+            context.t.settings.errorClearingAudio.replaceAll(
+              '{error}',
+              e.toString(),
+            ),
+          ),
           backgroundColor: Theme.of(context).colorScheme.error,
         ),
       );
@@ -182,16 +205,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
             SettingsSectionAbout(),
           ],
         ),
-        if (viewModel.isMigrating)
-          _buildMigrationOverlay(context, viewModel),
+        if (viewModel.isMigrating) _buildMigrationOverlay(context, viewModel),
       ],
     );
   }
 
-  Widget _buildMigrationOverlay(
-    BuildContext context,
-    SettingsState viewModel,
-  ) {
+  Widget _buildMigrationOverlay(BuildContext context, SettingsState viewModel) {
     final theme = Theme.of(context);
     final progress = viewModel.migrationTotal > 0
         ? viewModel.migrationCurrent / viewModel.migrationTotal

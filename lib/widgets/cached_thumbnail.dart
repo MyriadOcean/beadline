@@ -115,8 +115,9 @@ class _CachedThumbnailState extends State<CachedThumbnail> {
       // Try primary thumbnailSourceId first
       String? thumbnailPath;
       if (widget.metadata.thumbnailSourceId != null) {
-        thumbnailPath = await ThumbnailCache.instance
-            .getThumbnailFromMetadata(widget.metadata);
+        thumbnailPath = await ThumbnailCache.instance.getThumbnailFromMetadata(
+          widget.metadata,
+        );
       }
 
       // If not found, try fallback source IDs

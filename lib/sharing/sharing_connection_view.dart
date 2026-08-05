@@ -43,7 +43,9 @@ class SharingConnectionView extends StatelessWidget {
                     ),
                     const SizedBox(width: 8),
                     Text(
-                      connected ? 'Connected' : (connectionState ?? 'Disconnected'),
+                      connected
+                          ? 'Connected'
+                          : (connectionState ?? 'Disconnected'),
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                   ],
@@ -72,17 +74,22 @@ class SharingConnectionView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Nearby Servers', style: Theme.of(context).textTheme.titleSmall),
+                Text(
+                  'Nearby Servers',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
                 const SizedBox(height: 8),
                 if (nearbyServers.isEmpty)
                   const Text('No nearby servers found.')
                 else
-                  ...nearbyServers.map((url) => ListTile(
-                        leading: const Icon(Icons.computer),
-                        title: Text(url),
-                        trailing: const Icon(Icons.arrow_forward),
-                        onTap: () => onConnectDiscovered(url),
-                      )),
+                  ...nearbyServers.map(
+                    (url) => ListTile(
+                      leading: const Icon(Icons.computer),
+                      title: Text(url),
+                      trailing: const Icon(Icons.arrow_forward),
+                      onTap: () => onConnectDiscovered(url),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -97,7 +104,10 @@ class SharingConnectionView extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Manual Connection', style: Theme.of(context).textTheme.titleSmall),
+                Text(
+                  'Manual Connection',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
                 const SizedBox(height: 8),
                 Row(
                   children: [

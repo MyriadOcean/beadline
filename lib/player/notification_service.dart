@@ -60,36 +60,40 @@ class NotificationService {
     if (handler == null) return;
 
     // Update the media item (metadata shown in notification)
-    handler.mediaItem.add(MediaItem(
-      id: 'current',
-      title: title,
-      artist: artist,
-      duration: duration != null && duration > 0
-          ? Duration(milliseconds: duration)
-          : null,
-      artUri: thumbnailPath != null ? Uri.file(thumbnailPath) : null,
-    ));
+    handler.mediaItem.add(
+      MediaItem(
+        id: 'current',
+        title: title,
+        artist: artist,
+        duration: duration != null && duration > 0
+            ? Duration(milliseconds: duration)
+            : null,
+        artUri: thumbnailPath != null ? Uri.file(thumbnailPath) : null,
+      ),
+    );
 
     // Update playback state
-    handler.playbackState.add(PlaybackState(
-      controls: [
-        MediaControl.skipToPrevious,
-        if (isPlaying) MediaControl.pause else MediaControl.play,
-        MediaControl.skipToNext,
-      ],
-      systemActions: const {
-        MediaAction.seek,
-        MediaAction.seekForward,
-        MediaAction.seekBackward,
-      },
-      androidCompactActionIndices: const [0, 1, 2],
-      processingState: AudioProcessingState.ready,
-      playing: isPlaying,
-      updatePosition: position != null
-          ? Duration(milliseconds: position)
-          : Duration.zero,
-      updateTime: DateTime.now(),
-    ));
+    handler.playbackState.add(
+      PlaybackState(
+        controls: [
+          MediaControl.skipToPrevious,
+          if (isPlaying) MediaControl.pause else MediaControl.play,
+          MediaControl.skipToNext,
+        ],
+        systemActions: const {
+          MediaAction.seek,
+          MediaAction.seekForward,
+          MediaAction.seekBackward,
+        },
+        androidCompactActionIndices: const [0, 1, 2],
+        processingState: AudioProcessingState.ready,
+        playing: isPlaying,
+        updatePosition: position != null
+            ? Duration(milliseconds: position)
+            : Duration.zero,
+        updateTime: DateTime.now(),
+      ),
+    );
   }
 
   /// Hide the media playback notification
@@ -97,9 +101,7 @@ class NotificationService {
     final handler = _audioHandler;
     if (handler == null) return;
 
-    handler.playbackState.add(PlaybackState(
-      controls: [],
-    ));
+    handler.playbackState.add(PlaybackState(controls: []));
   }
 
   /// Request audio focus (handled automatically by audio_session on Android)

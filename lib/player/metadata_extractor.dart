@@ -125,7 +125,9 @@ class MetadataExtractor {
         );
       }
     } catch (e) {
-      debugPrint('MetadataExtractor: lofty extraction failed, falling back: $e');
+      debugPrint(
+        'MetadataExtractor: lofty extraction failed, falling back: $e',
+      );
     }
 
     // Fallback: filename parsing + file header duration

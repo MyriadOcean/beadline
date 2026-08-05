@@ -214,7 +214,9 @@ class DiscoveryService {
       for (final filename in visibleFiles) {
         final nameWithoutExt = p.basenameWithoutExtension(filename);
         if (nameWithoutExt.isNotEmpty) {
-          candidateNames.add(_entryPointFileService.sanitizeName(nameWithoutExt));
+          candidateNames.add(
+            _entryPointFileService.sanitizeName(nameWithoutExt),
+          );
           candidateNames.add(nameWithoutExt);
         }
       }
@@ -271,9 +273,7 @@ class DiscoveryService {
         entryPoint.songUnitId,
       );
       final isNew = existing == null;
-      debugPrint(
-        'DiscoveryService: isNew=$isNew for ${entryPoint.name}',
-      );
+      debugPrint('DiscoveryService: isNew=$isNew for ${entryPoint.name}');
 
       // Check if update is needed by comparing content
       var needsUpdate = false;
@@ -309,12 +309,8 @@ class DiscoveryService {
         libraryLocation: location,
       );
     } catch (e, stackTrace) {
-      debugPrint(
-        'DiscoveryService: Error processing $filePath: $e',
-      );
-      debugPrint(
-        'DiscoveryService: Stack trace: $stackTrace',
-      );
+      debugPrint('DiscoveryService: Error processing $filePath: $e');
+      debugPrint('DiscoveryService: Stack trace: $stackTrace');
       return DiscoveryResult(
         filePath: filePath,
         error: 'Failed to read entry point file: $e',
@@ -508,9 +504,7 @@ class DiscoveryService {
           );
           if (songUnit != null) {
             imported++;
-            debugPrint(
-              'DiscoveryService.syncAll: Imported ${entryPoint.name}',
-            );
+            debugPrint('DiscoveryService.syncAll: Imported ${entryPoint.name}');
           } else {
             debugPrint(
               'DiscoveryService.syncAll: Import returned null for ${entryPoint.name} (already exists?)',
@@ -596,24 +590,27 @@ class DiscoveryService {
             'DiscoveryService.syncAll: Deferring thumbnail re-extraction for ${needsReExtraction.length} units (too many for startup)',
           );
         } else {
-        debugPrint(
-          'DiscoveryService.syncAll: Re-extracting thumbnails for ${needsReExtraction.length} units',
-        );
-        for (var i = 0; i < needsReExtraction.length; i++) {
-          final unit = needsReExtraction[i];
-          try {
-            final updated = await _extractThumbnailForSongUnit(unit);
-            if (updated.metadata.thumbnailSourceId != unit.metadata.thumbnailSourceId) {
-              await _libraryRepository.updateSongUnit(updated);
+          debugPrint(
+            'DiscoveryService.syncAll: Re-extracting thumbnails for ${needsReExtraction.length} units',
+          );
+          for (var i = 0; i < needsReExtraction.length; i++) {
+            final unit = needsReExtraction[i];
+            try {
+              final updated = await _extractThumbnailForSongUnit(unit);
+              if (updated.metadata.thumbnailSourceId !=
+                  unit.metadata.thumbnailSourceId) {
+                await _libraryRepository.updateSongUnit(updated);
+              }
+            } catch (e) {
+              debugPrint(
+                'DiscoveryService.syncAll: thumbnail re-extraction failed for ${unit.metadata.title}: $e',
+              );
             }
-          } catch (e) {
-            debugPrint('DiscoveryService.syncAll: thumbnail re-extraction failed for ${unit.metadata.title}: $e');
+            // Yield to the event loop every 5 units so the UI stays responsive
+            if (i % 5 == 4) {
+              await Future<void>.delayed(Duration.zero);
+            }
           }
-          // Yield to the event loop every 5 units so the UI stays responsive
-          if (i % 5 == 4) {
-            await Future<void>.delayed(Duration.zero);
-          }
-        }
         }
       }
     } catch (e) {
@@ -747,7 +744,9 @@ class DiscoveryService {
             .timeout(const Duration(seconds: 5), onTimeout: () => null);
 
         if (artworkBytes != null && artworkBytes.isNotEmpty) {
-          final cachedPath = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+          final cachedPath = await ThumbnailCache.instance.cacheFromBytes(
+            artworkBytes,
+          );
           final hash = ThumbnailCache.hashFromPath(cachedPath);
           debugPrint(
             'DiscoveryService: Cached thumbnail for ${songUnit.metadata.title} (hash: ${hash?.substring(0, 8)}...)',

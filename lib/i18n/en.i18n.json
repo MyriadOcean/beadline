@@ -742,6 +742,7 @@
   },
   "display": {
     "noSource": "No display source",
+    "imageOnlyMode": "Image-only mode — video hidden",
     "loading": "Loading: {name}",
     "@loading": {
       "placeholders": {

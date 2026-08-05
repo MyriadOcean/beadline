@@ -53,17 +53,15 @@ class ReferenceSongList extends ConsumerWidget {
                   height: 28,
                   borderRadius: BorderRadius.circular(4),
                   placeholderColor: theme.colorScheme.tertiary,
-                  placeholderBackgroundColor:
-                      theme.colorScheme.tertiaryContainer.withValues(
-                        alpha: 0.5,
-                      ),
+                  placeholderBackgroundColor: theme
+                      .colorScheme
+                      .tertiaryContainer
+                      .withValues(alpha: 0.5),
                 )
               : CircleAvatar(
                   radius: 14,
-                  backgroundColor:
-                      theme.colorScheme.tertiaryContainer.withValues(
-                        alpha: 0.5,
-                      ),
+                  backgroundColor: theme.colorScheme.tertiaryContainer
+                      .withValues(alpha: 0.5),
                   child: Icon(
                     Icons.music_note,
                     size: 14,

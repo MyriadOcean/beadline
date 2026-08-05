@@ -6,6 +6,7 @@
 ///
 /// Other files should import this instead of the packages directly.
 library;
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -37,10 +38,7 @@ Widget? handleSubWindowArgs(List<String> args) {
   final windowType = argument['type'] as String?;
 
   if (windowType == 'floating_lyrics') {
-    return _FloatingLyricsSubWindowApp(
-      windowId: windowId,
-      argument: argument,
-    );
+    return _FloatingLyricsSubWindowApp(windowId: windowId, argument: argument);
   }
   return null;
 }
@@ -77,7 +75,7 @@ Future<void> setDesktopFullscreen(bool fullscreen) async {
 
 /// Create a system-level floating lyrics window (desktop only).
 /// Returns a [DesktopFloatingLyricsHandle] or null on non-desktop.
-/// 
+///
 /// NOTE: Currently disabled due to compatibility issues with media_kit playback.
 /// Creating a separate window process interferes with audio/video playback.
 /// TODO: Investigate alternative approaches (overlay window, platform channels, etc.)
@@ -101,7 +99,9 @@ class DesktopFloatingLyricsHandle {
 
   void show({Offset? initialPosition}) {
     if (_isShowing || _isCreating) {
-      debugPrint('FloatingLyrics: Already showing or creating (showing: $_isShowing, creating: $_isCreating)');
+      debugPrint(
+        'FloatingLyrics: Already showing or creating (showing: $_isShowing, creating: $_isCreating)',
+      );
       return;
     }
     _isCreating = true;
@@ -126,16 +126,16 @@ class DesktopFloatingLyricsHandle {
         // Show the window first - this makes it visible
         await controller.show();
         debugPrint('FloatingLyrics: Window shown');
-        
+
         // Mark as showing immediately after show() succeeds
         _isShowing = true;
         _isCreating = false;
         debugPrint('FloatingLyrics: Marked as showing');
-        
+
         // Now try to set frame and title after the window is visible
         // Wait a bit for the window to be fully initialized
         await Future.delayed(const Duration(milliseconds: 200));
-        
+
         try {
           await controller.invokeMethod('setFrame', {
             'x': initialPosition?.dx ?? 100,
@@ -154,12 +154,16 @@ class DesktopFloatingLyricsHandle {
         } catch (e) {
           debugPrint('FloatingLyrics: Failed to set title (non-fatal): $e');
         }
-        
+
         // DON'T try to return focus - this was causing playback to stop
         // The floating window should stay in background and not steal focus
-        debugPrint('FloatingLyrics: Window created successfully, not forcing focus change');
+        debugPrint(
+          'FloatingLyrics: Window created successfully, not forcing focus change',
+        );
       } catch (e, stackTrace) {
-        debugPrint('FloatingLyrics: Failed to create floating lyrics window: $e');
+        debugPrint(
+          'FloatingLyrics: Failed to create floating lyrics window: $e',
+        );
         debugPrint('FloatingLyrics: Stack trace: $stackTrace');
         _isShowing = false;
         _isCreating = false;
@@ -185,7 +189,9 @@ class DesktopFloatingLyricsHandle {
           await controller.invokeMethod('close');
           debugPrint('FloatingLyrics: Window closed');
         } catch (e) {
-          debugPrint('FloatingLyrics: Failed to close floating lyrics window: $e');
+          debugPrint(
+            'FloatingLyrics: Failed to close floating lyrics window: $e',
+          );
         }
       });
     }
@@ -207,7 +213,9 @@ class DesktopFloatingLyricsHandle {
         }
       });
     } else {
-      debugPrint('FloatingLyrics: updateLyrics called but window not ready (showing: $_isShowing, controller: ${_windowController != null})');
+      debugPrint(
+        'FloatingLyrics: updateLyrics called but window not ready (showing: $_isShowing, controller: ${_windowController != null})',
+      );
     }
   }
 
@@ -306,16 +314,15 @@ class _FloatingLyricsSubWindowState extends State<_FloatingLyricsSubWindow> {
               // Lyrics text (centered)
               Center(
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 48,
+                    vertical: 12,
+                  ),
                   child: _buildText(),
                 ),
               ),
               // Control buttons (top right)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: _buildControls(),
-              ),
+              Positioned(top: 4, right: 4, child: _buildControls()),
             ],
           ),
         ),

@@ -88,8 +88,7 @@ class UserTagsSection extends ConsumerWidget {
                   runSpacing: 8,
                   children: userTags.map((tag) {
                     final isSelected = selectedUserTagIds.contains(tag.id);
-                    final displayName =
-                        _getTagDisplayName(tag, tagViewModel);
+                    final displayName = _getTagDisplayName(tag, tagViewModel);
                     return FilterChip(
                       label: Text(displayName),
                       selected: isSelected,

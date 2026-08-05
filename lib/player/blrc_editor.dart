@@ -36,14 +36,21 @@ class _BlrcSyntaxController extends TextEditingController {
 
   static TextSpan _highlightLine(String line, TextStyle? baseStyle) {
     TextStyle s(Color c) => (baseStyle ?? const TextStyle()).copyWith(color: c);
-    if (line.startsWith('###')) return TextSpan(text: line, style: s(const Color(0xFF569CD6)));
-    if (line.startsWith('![')) return TextSpan(text: line, style: s(const Color(0xFFD16969)));
+    if (line.startsWith('###'))
+      return TextSpan(text: line, style: s(const Color(0xFF569CD6)));
+    if (line.startsWith('!['))
+      return TextSpan(text: line, style: s(const Color(0xFFD16969)));
     if (line.startsWith('[') && line.contains(']')) {
       final b = line.indexOf(']');
-      return TextSpan(children: [
-        TextSpan(text: line.substring(0, b + 1), style: s(const Color(0xFF6A9955))),
-        TextSpan(text: line.substring(b + 1)),
-      ]);
+      return TextSpan(
+        children: [
+          TextSpan(
+            text: line.substring(0, b + 1),
+            style: s(const Color(0xFF6A9955)),
+          ),
+          TextSpan(text: line.substring(b + 1)),
+        ],
+      );
     }
     return TextSpan(text: line);
   }
@@ -71,14 +78,22 @@ class _BlrcEditorState extends State<BlrcEditor> {
     try {
       final file = File(widget.filePath);
       if (!await file.exists()) {
-        setState(() { _fileError = 'File not found'; _isLoading = false; });
+        setState(() {
+          _fileError = 'File not found';
+          _isLoading = false;
+        });
         return;
       }
       _controller.text = await file.readAsString();
       _runValidation();
-      setState(() { _isLoading = false; });
+      setState(() {
+        _isLoading = false;
+      });
     } catch (e) {
-      setState(() { _fileError = 'Failed to load: $e'; _isLoading = false; });
+      setState(() {
+        _fileError = 'Failed to load: $e';
+        _isLoading = false;
+      });
     }
   }
 
@@ -91,7 +106,11 @@ class _BlrcEditorState extends State<BlrcEditor> {
   Future<void> _runValidation() async {
     try {
       await parseLyrics(content: _controller.text, formatHint: 'blrc');
-      if (mounted) setState(() { _parseError = null; _parseErrorLine = null; });
+      if (mounted)
+        setState(() {
+          _parseError = null;
+          _parseErrorLine = null;
+        });
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString();
@@ -128,8 +147,14 @@ class _BlrcEditorState extends State<BlrcEditor> {
           title: const Text('Parse Errors'),
           content: Text('The BLRC has errors:\n\n$_parseError\n\nSave anyway?'),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-            TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Save')),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Save'),
+            ),
           ],
         ),
       );
@@ -138,9 +163,11 @@ class _BlrcEditorState extends State<BlrcEditor> {
     try {
       await File(widget.filePath).writeAsString(_controller.text);
       setState(() => _hasChanges = false);
-      if (mounted) safeSnackBar(context, const SnackBar(content: Text('Saved.')));
+      if (mounted)
+        safeSnackBar(context, const SnackBar(content: Text('Saved.')));
     } catch (e) {
-      if (mounted) safeSnackBar(context, SnackBar(content: Text('Save failed: $e')));
+      if (mounted)
+        safeSnackBar(context, SnackBar(content: Text('Save failed: $e')));
     }
   }
 
@@ -152,8 +179,14 @@ class _BlrcEditorState extends State<BlrcEditor> {
         title: const Text('Unsaved Changes'),
         content: const Text('Discard changes?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Discard')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard'),
+          ),
         ],
       ),
     );
@@ -188,11 +221,19 @@ class _BlrcEditorState extends State<BlrcEditor> {
             else if (!_isLoading)
               Padding(
                 padding: const EdgeInsets.only(right: 4),
-                child: Icon(Icons.error_outline, color: Colors.orange.shade300, size: 20),
+                child: Icon(
+                  Icons.error_outline,
+                  color: Colors.orange.shade300,
+                  size: 20,
+                ),
               ),
             const SizedBox(width: 8),
             if (_hasChanges)
-              IconButton(icon: const Icon(Icons.save), tooltip: 'Save', onPressed: _save),
+              IconButton(
+                icon: const Icon(Icons.save),
+                tooltip: 'Save',
+                onPressed: _save,
+              ),
           ],
         ),
         body: Column(
@@ -202,11 +243,20 @@ class _BlrcEditorState extends State<BlrcEditor> {
                 onTap: _goToErrorLine,
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 6,
+                  ),
                   color: Colors.red.shade800,
                   child: Text(
-                    _parseErrorLine != null ? 'L$_parseErrorLine: $_parseError \u25B6' : _parseError!,
-                    style: const TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'monospace'),
+                    _parseErrorLine != null
+                        ? 'L$_parseErrorLine: $_parseError \u25B6'
+                        : _parseError!,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontFamily: 'monospace',
+                    ),
                   ),
                 ),
               ),
@@ -214,29 +264,36 @@ class _BlrcEditorState extends State<BlrcEditor> {
               child: _isLoading
                   ? const Center(child: CircularProgressIndicator())
                   : _fileError != null
-                      ? Center(child: Padding(
-                          padding: const EdgeInsets.all(24),
-                          child: Text(_fileError!, style: const TextStyle(color: Colors.red)),
-                        ))
-                      : TextField(
-                          key: const ValueKey('blrc_editor'),
-                          controller: _controller,
-                          focusNode: _focusNode,
-                          maxLines: null,
-                          expands: true,
-                          textAlignVertical: TextAlignVertical.top,
-                          keyboardType: TextInputType.multiline,
-                          style: TextStyle(
-                            fontFamily: 'monospace',
-                            fontSize: 14,
-                            color: isDark ? const Color(0xFFD4D4D4) : const Color(0xFF333333),
-                            height: 1.5,
-                          ),
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            contentPadding: EdgeInsets.all(12),
-                          ),
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(
+                          _fileError!,
+                          style: const TextStyle(color: Colors.red),
                         ),
+                      ),
+                    )
+                  : TextField(
+                      key: const ValueKey('blrc_editor'),
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      maxLines: null,
+                      expands: true,
+                      textAlignVertical: TextAlignVertical.top,
+                      keyboardType: TextInputType.multiline,
+                      style: TextStyle(
+                        fontFamily: 'monospace',
+                        fontSize: 14,
+                        color: isDark
+                            ? const Color(0xFFD4D4D4)
+                            : const Color(0xFF333333),
+                        height: 1.5,
+                      ),
+                      decoration: const InputDecoration(
+                        border: InputBorder.none,
+                        contentPadding: EdgeInsets.all(12),
+                      ),
+                    ),
             ),
           ],
         ),

@@ -206,7 +206,10 @@ class _LibraryLocationSetupDialogState
 
             // Selected locations list
             if (_selectedPaths.isNotEmpty) ...[
-              Text('${context.t.locationSetup.selectedLocations}:', style: theme.textTheme.titleSmall),
+              Text(
+                '${context.t.locationSetup.selectedLocations}:',
+                style: theme.textTheme.titleSmall,
+              ),
               const SizedBox(height: 8),
               Container(
                 constraints: const BoxConstraints(maxHeight: 200),

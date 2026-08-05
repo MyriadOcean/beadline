@@ -25,6 +25,10 @@
     <!-- Internet for online sources -->
     <uses-permission android:name="android.permission.INTERNET" />
     
+    <!-- LAN discovery: allow multicast for UDP broadcast (peer discovery) -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    
     <application
         android:label="beadline"
         android:name="${applicationName}"

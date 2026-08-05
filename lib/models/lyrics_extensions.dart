@@ -11,7 +11,10 @@ Color? blendColors(List<Color> colors) {
   if (colors.length == 1) return colors.first;
   var r = 0, g = 0, b = 0, a = 0;
   for (final c in colors) {
-    r += (c.r * 255.0).round(); g += (c.g * 255.0).round(); b += (c.b * 255.0).round(); a += (c.a * 255.0).round();
+    r += (c.r * 255.0).round();
+    g += (c.g * 255.0).round();
+    b += (c.b * 255.0).round();
+    a += (c.a * 255.0).round();
   }
   final n = colors.length;
   return Color.fromARGB(a ~/ n, r ~/ n, g ~/ n, b ~/ n);
@@ -46,7 +49,8 @@ extension LyricLineExt on LyricLine {
     for (final cId in channels) {
       for (final c in doc.metadata.channels) {
         if (c.id == cId) {
-          final done = parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending);
+          final done =
+              parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending);
           if (done != null) colors.add(done);
           break;
         }
@@ -124,7 +128,8 @@ extension LyricsDocumentExt on LyricsDocument {
     final adj = position + metadata.offset;
     final result = <LyricLine>[];
     for (final line in lines) {
-      final lineEnd = line.start + (line.duration ?? const Duration(seconds: 5));
+      final lineEnd =
+          line.start + (line.duration ?? const Duration(seconds: 5));
       if (line.start <= adj && adj < lineEnd) {
         result.add(line);
       }
@@ -133,7 +138,10 @@ extension LyricsDocumentExt on LyricsDocument {
   }
 
   /// Returns lines starting within [lookahead] seconds from [position].
-  List<LyricLine> getUpcomingLines(Duration position, {int lookaheadSeconds = 8}) {
+  List<LyricLine> getUpcomingLines(
+    Duration position, {
+    int lookaheadSeconds = 8,
+  }) {
     final adj = position + metadata.offset;
     final cutoff = adj + Duration(seconds: lookaheadSeconds);
     final result = <LyricLine>[];

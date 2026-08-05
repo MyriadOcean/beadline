@@ -55,9 +55,11 @@ class UnionLibraryAggregator {
   /// Total number of unique Song Units across all peers.
   int get totalUniqueUnits => unionLibrary.length;
 
-  final ValueNotifier<List<RemoteSongUnit>> _unionNotifier =
-      ValueNotifier(const []);
-  ValueNotifier<List<RemoteSongUnit>> get unionLibraryNotifier => _unionNotifier;
+  final ValueNotifier<List<RemoteSongUnit>> _unionNotifier = ValueNotifier(
+    const [],
+  );
+  ValueNotifier<List<RemoteSongUnit>> get unionLibraryNotifier =>
+      _unionNotifier;
 
   void _notifyUpdate() {
     _unionNotifier.value = unionLibrary;

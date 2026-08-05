@@ -2,10 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
-import '../models/display_mode.dart';
-import '../models/lyrics_mode.dart';
-import '../models/room/participant_permissions.dart';
-import '../models/room/playback_device_routing.dart';
+import '../room/room_extensions.dart';
+import '../src/rust/api/sharing_api.dart';
 import 'room_view_model.dart';
 
 /// Room settings sub-page — editable by host, read-only for participants.
@@ -16,48 +14,49 @@ class RoomSettingsView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final roomVM = ref.watch(roomViewModelProvider);
     final roomNotifier = ref.read(roomViewModelProvider.notifier);
-        final isHost = roomNotifier.role.name == 'host';
-        final settings = roomNotifier.effectiveSettings;
+    final isHost = roomNotifier.role.name == 'host';
+    final settings = roomNotifier.effectiveSettings;
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(context.t.room.roomSettings),
-          ),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (!isHost)
-                Card(
-                  color: Theme.of(context).colorScheme.tertiaryContainer,
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: Theme.of(context)
-                              .colorScheme
-                              .onTertiaryContainer,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Text(context.t.room.playbackManaged),
-                        ),
-                      ],
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t.room.roomSettings)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (!isHost)
+            Card(
+              color: Theme.of(context).colorScheme.tertiaryContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.info_outline,
+                      color: Theme.of(context).colorScheme.onTertiaryContainer,
                     ),
-                  ),
+                    const SizedBox(width: 12),
+                    Expanded(child: Text(context.t.room.playbackManaged)),
+                  ],
                 ),
-              const SizedBox(height: 8),
-              _buildPlaybackSection(context, roomVM, roomNotifier, settings, isHost),
-              const SizedBox(height: 24),
-              if (isHost) _buildDeviceRoutingSection(context, roomVM, roomNotifier, settings),
-              if (isHost) const SizedBox(height: 24),
-              if (isHost)
-                _buildPermissionsSection(context, roomVM, roomNotifier, settings),
-            ],
+              ),
+            ),
+          const SizedBox(height: 8),
+          _buildPlaybackSection(
+            context,
+            roomVM,
+            roomNotifier,
+            settings,
+            isHost,
           ),
-        );
-    }
+          const SizedBox(height: 24),
+          if (isHost)
+            _buildDeviceRoutingSection(context, roomVM, roomNotifier, settings),
+          if (isHost) const SizedBox(height: 24),
+          if (isHost)
+            _buildPermissionsSection(context, roomVM, roomNotifier, settings),
+        ],
+      ),
+    );
+  }
 
   Widget _buildPlaybackSection(
     BuildContext context,
@@ -74,7 +73,7 @@ class RoomSettingsView extends ConsumerWidget {
         ListTile(
           leading: const Icon(Icons.lyrics),
           title: Text(context.t.room.lyricsMode),
-          subtitle: Text(_lyricsModeLabel(settings.lyricsMode)),
+          subtitle: Text(_lyricsModeLabel(context, settings.lyricsMode)),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
               ? () => _showLyricsModeDialog(context, roomNotifier, settings)
@@ -83,7 +82,7 @@ class RoomSettingsView extends ConsumerWidget {
         ListTile(
           leading: const Icon(Icons.tv),
           title: Text(context.t.room.displayMode),
-          subtitle: Text(_displayModeLabel(settings.displayMode)),
+          subtitle: Text(_displayModeLabel(context, settings.displayMode)),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
               ? () => _showDisplayModeDialog(context, roomNotifier, settings)
@@ -104,7 +103,8 @@ class RoomSettingsView extends ConsumerWidget {
           subtitle: Text('${settings.countdownDotSize.round()} px'),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
-              ? () => _showCountdownDotSizeDialog(context, roomNotifier, settings)
+              ? () =>
+                    _showCountdownDotSizeDialog(context, roomNotifier, settings)
               : null,
         ),
         ListTile(
@@ -113,7 +113,11 @@ class RoomSettingsView extends ConsumerWidget {
           subtitle: Text('${settings.countdownThreshold} s'),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
-              ? () => _showCountdownThresholdDialog(context, roomNotifier, settings)
+              ? () => _showCountdownThresholdDialog(
+                  context,
+                  roomNotifier,
+                  settings,
+                )
               : null,
         ),
         ListTile(
@@ -122,7 +126,11 @@ class RoomSettingsView extends ConsumerWidget {
           subtitle: Text('${settings.countdownDisplaySeconds} s'),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
-              ? () => _showCountdownDisplaySecondsDialog(context, roomNotifier, settings)
+              ? () => _showCountdownDisplaySecondsDialog(
+                  context,
+                  roomNotifier,
+                  settings,
+                )
               : null,
         ),
         ListTile(
@@ -131,7 +139,11 @@ class RoomSettingsView extends ConsumerWidget {
           subtitle: Text('${settings.nextLyricPreviewThreshold} s'),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
-              ? () => _showNextLyricPreviewThresholdDialog(context, roomNotifier, settings)
+              ? () => _showNextLyricPreviewThresholdDialog(
+                  context,
+                  roomNotifier,
+                  settings,
+                )
               : null,
         ),
         ListTile(
@@ -170,7 +182,11 @@ class RoomSettingsView extends ConsumerWidget {
           subtitle: Text('${settings.breakKeepBeginning} s'),
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
-              ? () => _showBreakKeepBeginningDialog(context, roomNotifier, settings)
+              ? () => _showBreakKeepBeginningDialog(
+                  context,
+                  roomNotifier,
+                  settings,
+                )
               : null,
         ),
         ListTile(
@@ -221,8 +237,8 @@ class RoomSettingsView extends ConsumerWidget {
     RoomNotifier roomNotifier,
     dynamic settings,
   ) {
-    final perms = settings.defaultParticipantPermissions
-        as ParticipantPermissions;
+    final perms =
+        settings.defaultParticipantPermissions as ParticipantPermissions;
 
     return _buildCard(
       context,
@@ -297,9 +313,7 @@ class RoomSettingsView extends ConsumerWidget {
           onChanged: (value) {
             roomNotifier.updateRoomSettings(
               roomNotifier.effectiveSettings.copyWith(
-                defaultParticipantPermissions: perms.copyWith(
-                  canSkip: value,
-                ),
+                defaultParticipantPermissions: perms.copyWith(canSkip: value),
               ),
             );
           },
@@ -312,9 +326,7 @@ class RoomSettingsView extends ConsumerWidget {
           onChanged: (value) {
             roomNotifier.updateRoomSettings(
               roomNotifier.effectiveSettings.copyWith(
-                defaultParticipantPermissions: perms.copyWith(
-                  canSeek: value,
-                ),
+                defaultParticipantPermissions: perms.copyWith(canSeek: value),
               ),
             );
           },
@@ -322,7 +334,9 @@ class RoomSettingsView extends ConsumerWidget {
         SwitchListTile(
           secondary: const Icon(Icons.remove_circle_outline),
           title: const Text('Remove from Queue'),
-          subtitle: const Text('Allow participants to remove items from the queue'),
+          subtitle: const Text(
+            'Allow participants to remove items from the queue',
+          ),
           value: perms.canRemoveFromQueue,
           onChanged: (value) {
             roomNotifier.updateRoomSettings(
@@ -367,7 +381,9 @@ class RoomSettingsView extends ConsumerWidget {
         SwitchListTile(
           secondary: const Icon(Icons.playlist_remove),
           title: const Text('Remove After Play'),
-          subtitle: const Text('Allow participants to toggle remove-after-play'),
+          subtitle: const Text(
+            'Allow participants to toggle remove-after-play',
+          ),
           value: perms.canUseRemoveAfterPlay,
           onChanged: (value) {
             roomNotifier.updateRoomSettings(
@@ -422,7 +438,9 @@ class RoomSettingsView extends ConsumerWidget {
     RoomNotifier roomVM,
     dynamic settings,
   ) {
-    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
         title: Text(context.t.room.lyricsMode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -430,7 +448,7 @@ class RoomSettingsView extends ConsumerWidget {
             final isSelected = settings.lyricsMode == mode;
             return ListTile(
               leading: Icon(_lyricsModeIcon(mode)),
-              title: Text(_lyricsModeLabel(mode)),
+              title: Text(_lyricsModeLabel(ctx, mode)),
               trailing: isSelected ? const Icon(Icons.check) : null,
               selected: isSelected,
               onTap: () {
@@ -449,23 +467,28 @@ class RoomSettingsView extends ConsumerWidget {
     RoomNotifier roomVM,
     dynamic settings,
   ) {
-    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
         title: Text(context.t.room.displayMode),
         content: Column(
           mainAxisSize: MainAxisSize.min,
-          children: DisplayMode.values.map((mode) {
-            final isSelected = settings.displayMode == mode;
-            return ListTile(
-              leading: Icon(_displayModeIcon(mode)),
-              title: Text(_displayModeLabel(mode)),
-              trailing: isSelected ? const Icon(Icons.check) : null,
-              selected: isSelected,
-              onTap: () {
-                roomVM.setDisplayMode(mode);
-                Navigator.of(ctx).pop();
-              },
-            );
-          }).toList(),
+          children: DisplayMode.values
+              .where((m) => m != DisplayMode.hidden)
+              .map((mode) {
+                final isSelected = settings.displayMode == mode;
+                return ListTile(
+                  leading: Icon(_displayModeIcon(mode)),
+                  title: Text(_displayModeLabel(ctx, mode)),
+                  trailing: isSelected ? const Icon(Icons.check) : null,
+                  selected: isSelected,
+                  onTap: () {
+                    roomVM.setDisplayMode(mode);
+                    Navigator.of(ctx).pop();
+                  },
+                );
+              })
+              .toList(),
         ),
       ),
     );
@@ -476,7 +499,9 @@ class RoomSettingsView extends ConsumerWidget {
     RoomNotifier roomVM,
     PlaybackDeviceRouting routing,
   ) {
-    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
         title: Text(context.t.room.deviceRouting),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -493,9 +518,7 @@ class RoomSettingsView extends ConsumerWidget {
               trailing: isSelected ? const Icon(Icons.check) : null,
               selected: isSelected,
               onTap: () {
-                roomVM.setPlaybackDeviceRouting(
-                  routing.copyWith(mode: mode),
-                );
+                roomVM.setPlaybackDeviceRouting(routing.copyWith(mode: mode));
                 Navigator.of(ctx).pop();
               },
             );
@@ -505,12 +528,12 @@ class RoomSettingsView extends ConsumerWidget {
     );
   }
 
-  String _lyricsModeLabel(LyricsMode mode) {
+  String _lyricsModeLabel(BuildContext context, LyricsMode mode) {
     return switch (mode) {
-      LyricsMode.off => 'Off',
-      LyricsMode.screen => 'Screen',
-      LyricsMode.floating => 'Floating',
-      LyricsMode.rolling => 'Rolling',
+      LyricsMode.off => context.t.player.lyricsMode.off,
+      LyricsMode.screen => context.t.player.lyricsMode.screen,
+      LyricsMode.floating => context.t.player.lyricsMode.floating,
+      LyricsMode.rolling => context.t.player.lyricsMode.rolling,
     };
   }
 
@@ -523,12 +546,12 @@ class RoomSettingsView extends ConsumerWidget {
     };
   }
 
-  String _displayModeLabel(DisplayMode mode) {
+  String _displayModeLabel(BuildContext context, DisplayMode mode) {
     return switch (mode) {
-      DisplayMode.enabled => 'Enabled',
-      DisplayMode.imageOnly => 'Image Only',
-      DisplayMode.disabled => 'Disabled',
-      DisplayMode.hidden => 'Hidden',
+      DisplayMode.enabled => context.t.player.displayMode.enabled,
+      DisplayMode.imageOnly => context.t.player.displayMode.imageOnly,
+      DisplayMode.disabled => context.t.player.displayMode.disabled,
+      DisplayMode.hidden => context.t.player.displayMode.hidden,
     };
   }
 

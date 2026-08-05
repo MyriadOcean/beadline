@@ -139,11 +139,7 @@ class ThumbnailCache {
     await initialize();
     final dir = Directory(_cacheDirPath);
     if (!dir.existsSync()) {
-      return const CacheStats(
-        totalEntries: 0,
-        totalBytes: 0,
-        orphanCount: 0,
-      );
+      return const CacheStats(totalEntries: 0, totalBytes: 0, orphanCount: 0);
     }
 
     var totalEntries = 0;

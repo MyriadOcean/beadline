@@ -7,7 +7,6 @@ part 'source_collection.g.dart';
 /// Collection of sources for a Song Unit
 @freezed
 abstract class SourceCollection with _$SourceCollection {
-
   @JsonSerializable(explicitToJson: true)
   const factory SourceCollection({
     @Default([]) List<DisplaySource> displaySources,

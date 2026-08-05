@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:beadline/player/player_engine.dart' show PlayerEngine;
@@ -6,11 +7,10 @@ import 'package:media_kit/media_kit.dart' hide PlayerState;
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../i18n/translations.g.dart';
-import '../models/display_mode.dart';
 import '../models/lyrics_extensions.dart';
-import '../models/lyrics_mode.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
+import '../src/rust/api/sharing_api.dart';
 import 'lyrics_widgets.dart' show RollingLyricsWidget, ScreenLyricsWidget;
 import 'player_view_model.dart';
 
@@ -62,11 +62,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
   void initState() {
     super.initState();
 
-    // When display becomes visible after being hidden, reload the display source.
-    if (widget.displayMode != DisplayMode.hidden &&
-        widget.displayMode != DisplayMode.disabled) {
-      widget.notifier.setDisplayMode(widget.displayMode);
-    }
+    // Display mode is managed through settings/room layer.
 
     _ensureVideoController();
   }
@@ -74,15 +70,51 @@ class _DisplayScreenState extends State<DisplayScreen> {
   @override
   void didUpdateWidget(DisplayScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Recreate the video controller whenever the configuration that governs
+    // whether the [Video] widget is actually mounted in the tree changes
+    // (display mode, native player identity, or active video source id).
+    // Keeping a stale controller around after the [Video] widget has been
+    // unmounted leaves a render surface that media_kit has torn down, which
+    // manifests as a black screen when the user switches back from image-only
+    // mode to enabled mode.
+    if (_videoController != null &&
+        (widget.displayMode != oldWidget.displayMode ||
+            !identical(
+              widget.notifier.videoNativePlayer,
+              oldWidget.notifier.videoNativePlayer,
+            ) ||
+            _videoSourceId(widget) != _videoSourceId(oldWidget))) {
+      _videoController = null;
+    }
     _ensureVideoController();
   }
 
-  /// Ensure the video controller exists.
-  /// Uses the shared Player from PlayerEngine.
+  /// The id of the currently active video display source (if any).
+  /// Used to detect that the underlying video has been swapped, in which
+  /// case the [VideoController] must be rebuilt.
+  static String? _videoSourceId(DisplayScreen w) {
+    final src = w.viewModel.activeDisplaySource;
+    return src is DisplaySource && src.displayType == DisplayType.video
+        ? src.id
+        : null;
+  }
+
+  /// Whether the [Video] widget will actually be rendered in the current
+  /// build, i.e. we are in [DisplayMode.enabled] (not image-only/disabled/
+  /// hidden) and the active source is a video source.
+  bool _shouldRenderVideo() {
+    if (widget.displayMode != DisplayMode.enabled) return false;
+    final src = widget.viewModel.activeDisplaySource;
+    return src is DisplaySource && src.displayType == DisplayType.video;
+  }
+
+  /// Ensure the video controller exists and matches the current render
+  /// configuration. Uses the shared Player from PlayerEngine.
   void _ensureVideoController() {
-    // Do not create a video controller when display is hidden or disabled.
-    if (widget.displayMode == DisplayMode.hidden ||
-        widget.displayMode == DisplayMode.disabled) {
+    final shouldRender = _shouldRenderVideo();
+    if (!shouldRender) {
+      // The [Video] widget is not going to be mounted; drop any stale
+      // controller so the next time we do render it we get a fresh surface.
       if (_videoController != null) {
         _videoController = null;
         if (mounted) setState(() {});
@@ -94,6 +126,15 @@ class _DisplayScreenState extends State<DisplayScreen> {
     if (_videoController != null) return;
 
     _videoController = VideoController(nativePlayer);
+
+    // media_kit only routes frames to a video output that was registered
+    // when the media was opened. If this controller is attached AFTER the
+    // media was already opened (app-launch restore that completed before
+    // this widget built, or switching back from image-only mode), no frames
+    // reach the texture and the screen stays black. Re-open the media so
+    // it renders into the fresh controller. The engine no-ops if no media
+    // is open yet.
+    unawaited(widget.notifier.refreshDisplaySurface());
 
     if (mounted) {
       setState(() {});
@@ -141,13 +182,11 @@ class _DisplayScreenState extends State<DisplayScreen> {
     }
 
     if (source is DisplaySource) {
-      if (widget.displayMode == DisplayMode.imageOnly &&
-          source.displayType == DisplayType.video) {
-        return _buildCleanBackground(context);
-      }
-
       switch (source.displayType) {
         case DisplayType.video:
+          if (widget.displayMode == DisplayMode.imageOnly) {
+            return _buildImagePlaceholder(context, source);
+          }
           return _buildVideoPlayer(context, source);
 
         case DisplayType.image:
@@ -156,6 +195,39 @@ class _DisplayScreenState extends State<DisplayScreen> {
     }
 
     return _buildPlaceholder(context);
+  }
+
+  Widget _buildImagePlaceholder(BuildContext context, DisplaySource source) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.image,
+            size: 64,
+            color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+          ),
+          const SizedBox(height: 16),
+          Text(
+            context.t.display.imageOnlyMode,
+            style: theme.textTheme.bodyLarge?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+            ),
+          ),
+          if (source.displayName != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              source.displayName!,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurface.withValues(alpha: 0.3),
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   Widget _buildPlaceholder(BuildContext context) {
@@ -224,7 +296,10 @@ class _DisplayScreenState extends State<DisplayScreen> {
         width: MediaQuery.of(context).size.width,
         height: MediaQuery.of(context).size.width * 9.0 / 16.0,
         // Use [Video] widget to display video output.
-        child: Video(controller: _videoController!, controls: (state) => const SizedBox.shrink()),
+        child: Video(
+          controller: _videoController!,
+          controls: (state) => const SizedBox.shrink(),
+        ),
       ),
     );
   }
@@ -332,6 +407,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
       );
     }
 
+    // screen mode
     return Positioned(
       left: 0,
       right: 0,

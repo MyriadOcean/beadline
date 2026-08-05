@@ -81,10 +81,7 @@ abstract class LibraryState with _$LibraryState {
 // ---------------------------------------------------------------------------
 
 class LibraryNotifier extends Notifier<LibraryState>
-    with
-        LibraryCrudMixin,
-        LibraryImportMixin,
-        LibraryDiscoveryMixin {
+    with LibraryCrudMixin, LibraryImportMixin, LibraryDiscoveryMixin {
   @override
   late final LibraryRepository libraryRepository;
   @override

@@ -14,7 +14,9 @@ abstract class LibraryLocation with _$LibraryLocation {
     required String rootPath,
     @Default(false) bool isDefault,
     required DateTime addedAt,
-    @JsonKey(includeFromJson: false, includeToJson: false) @Default(true) bool isAccessible,
+    @JsonKey(includeFromJson: false, includeToJson: false)
+    @Default(true)
+    bool isAccessible,
     ConfigurationMode? configMode,
   }) = _LibraryLocation;
 

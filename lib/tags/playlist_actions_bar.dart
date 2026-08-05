@@ -59,7 +59,9 @@ void _showCreateDialog(BuildContext context, WidgetRef ref) {
   final nameController = TextEditingController();
   final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-  showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+  showDialog<bool?>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
       title: Text(context.t.playlists.createPlaylist),
       content: TextField(
         controller: nameController,

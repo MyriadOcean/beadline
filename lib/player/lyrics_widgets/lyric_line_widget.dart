@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../models/lyrics_extensions.dart' show LyricLine, LyricWord, LyricsDocument, parseHexColor, blendColors;
+import '../../models/lyrics_extensions.dart'
+    show LyricLine, LyricWord, LyricsDocument, parseHexColor, blendColors;
 
 /// Renders a single lyric line with progress fill, channel colors,
 /// and per-word timing support.
@@ -22,6 +23,7 @@ class LyricLineWidget extends StatelessWidget {
   final String text;
   final LyricLine? line;
   final double? progress;
+
   /// Absolute playback position for per-word timing.
   final Duration? position;
   final Color? doneColor;
@@ -30,6 +32,7 @@ class LyricLineWidget extends StatelessWidget {
   final Alignment alignment;
   final double maxWidth;
   final LyricsDocument? lyrics;
+
   /// Whether line-level simulated progress should fill zero-duration words.
   final bool simulateProgress;
 
@@ -40,17 +43,23 @@ class LyricLineWidget extends StatelessWidget {
     final doneC = doneColor ?? Colors.yellow;
     final pendC = pendingCol ?? Colors.white70;
 
-    final hasChannelWords = line != null &&
+    final hasChannelWords =
+        line != null &&
         line!.words.isNotEmpty &&
         line!.words.any((w) => w.channels.isNotEmpty);
 
-    final hasWordTiming = line != null &&
+    final hasWordTiming =
+        line != null &&
         line!.words.isNotEmpty &&
         line!.words.any((w) => w.duration > Duration.zero);
 
     Widget textWidget;
     if (hasWordTiming && position != null && line != null && lyrics != null) {
-      textWidget = _buildPerWordTimed(doneC, pendC, simulateProgress ? progress : null);
+      textWidget = _buildPerWordTimed(
+        doneC,
+        pendC,
+        simulateProgress ? progress : null,
+      );
     } else if (hasChannelWords && lyrics != null) {
       textWidget = _buildPerWordChannel(doneC, pendC);
     } else if (progress != null) {
@@ -58,13 +67,23 @@ class LyricLineWidget extends StatelessWidget {
     } else {
       // No timing, no progress — render as a single color.
       // If position has passed the line start, it's done; otherwise pending.
-      final lineDone = position != null && line != null && position! >= line!.start;
+      final lineDone =
+          position != null && line != null && position! >= line!.start;
       final color = lineDone ? doneC : pendC;
       final weight = lineDone ? FontWeight.bold : FontWeight.w500;
-      textWidget = Text(text, style: TextStyle(
-        color: color, fontSize: fontSize, fontWeight: weight,
-        shadows: const [Shadow(blurRadius: 4, color: Colors.black54, offset: Offset(1, 1))]),
-        maxLines: 2, overflow: TextOverflow.ellipsis);
+      textWidget = Text(
+        text,
+        style: TextStyle(
+          color: color,
+          fontSize: fontSize,
+          fontWeight: weight,
+          shadows: const [
+            Shadow(blurRadius: 4, color: Colors.black54, offset: Offset(1, 1)),
+          ],
+        ),
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+      );
     }
 
     return Align(
@@ -92,7 +111,14 @@ class LyricLineWidget extends StatelessWidget {
         stops: [p, p],
       ).createShader(bounds),
       blendMode: BlendMode.srcIn,
-      child: Text(text, style: TextStyle(color: Colors.white, fontSize: fontSize, fontWeight: FontWeight.bold)),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: fontSize,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
     );
   }
 
@@ -108,23 +134,43 @@ class LyricLineWidget extends StatelessWidget {
     for (final w in line!.words) {
       if (w.text.isEmpty) continue;
       final (wDone, wPend) = _resolveWordColors(w, doneC, pendC);
-      doneSpans.add(TextSpan(text: w.text, style: TextStyle(color: wDone, fontSize: fontSize, fontWeight: FontWeight.bold)));
-      pendingSpans.add(TextSpan(text: w.text, style: TextStyle(color: wPend, fontSize: fontSize, fontWeight: FontWeight.w500)));
+      doneSpans.add(
+        TextSpan(
+          text: w.text,
+          style: TextStyle(
+            color: wDone,
+            fontSize: fontSize,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      );
+      pendingSpans.add(
+        TextSpan(
+          text: w.text,
+          style: TextStyle(
+            color: wPend,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      );
     }
 
     if (progress != null && progress! > 0) {
       final p = progress!.clamp(0.0, 1.0);
-      return Stack(children: [
-        RichText(text: TextSpan(children: pendingSpans)),
-        ShaderMask(
-          shaderCallback: (bounds) => LinearGradient(
-            colors: const [Colors.white, Colors.transparent],
-            stops: [p, p],
-          ).createShader(bounds),
-          blendMode: BlendMode.dstIn,
-          child: RichText(text: TextSpan(children: doneSpans)),
-        ),
-      ]);
+      return Stack(
+        children: [
+          RichText(text: TextSpan(children: pendingSpans)),
+          ShaderMask(
+            shaderCallback: (bounds) => LinearGradient(
+              colors: const [Colors.white, Colors.transparent],
+              stops: [p, p],
+            ).createShader(bounds),
+            blendMode: BlendMode.dstIn,
+            child: RichText(text: TextSpan(children: doneSpans)),
+          ),
+        ],
+      );
     }
     return RichText(text: TextSpan(children: pendingSpans));
   }
@@ -156,9 +202,16 @@ class LyricLineWidget extends StatelessWidget {
       if (w.text.isEmpty) continue;
       final (wDone, wPend) = _resolveWordColors(w, doneC, pendC);
 
-      pendingSpans.add(TextSpan(text: w.text, style: TextStyle(
-        color: wPend, fontSize: fontSize, fontWeight: FontWeight.w500,
-      )));
+      pendingSpans.add(
+        TextSpan(
+          text: w.text,
+          style: TextStyle(
+            color: wPend,
+            fontSize: fontSize,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+      );
 
       final wordStart = line!.start + w.relStart;
       final wordEnd = wordStart + w.duration;
@@ -167,19 +220,42 @@ class LyricLineWidget extends StatelessWidget {
         // Word has explicit timing — use per-word position
         if (pos >= wordEnd) {
           anyDone = true;
-          doneSpans.add(TextSpan(text: w.text, style: TextStyle(
-            color: wDone, fontSize: fontSize, fontWeight: FontWeight.bold,
-          )));
+          doneSpans.add(
+            TextSpan(
+              text: w.text,
+              style: TextStyle(
+                color: wDone,
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          );
         } else if (pos >= wordStart) {
-          final intraP = ((pos - wordStart).inMicroseconds / w.duration.inMicroseconds).clamp(0.0, 1.0);
+          final intraP =
+              ((pos - wordStart).inMicroseconds / w.duration.inMicroseconds)
+                  .clamp(0.0, 1.0);
           activeCharPos = charOffset + w.text.length * intraP;
-          doneSpans.add(TextSpan(text: w.text, style: TextStyle(
-            color: wDone, fontSize: fontSize, fontWeight: FontWeight.bold,
-          )));
+          doneSpans.add(
+            TextSpan(
+              text: w.text,
+              style: TextStyle(
+                color: wDone,
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          );
         } else {
-          doneSpans.add(TextSpan(text: w.text, style: TextStyle(
-            color: Colors.transparent, fontSize: fontSize, fontWeight: FontWeight.bold,
-          )));
+          doneSpans.add(
+            TextSpan(
+              text: w.text,
+              style: TextStyle(
+                color: Colors.transparent,
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          );
         }
       } else {
         // Zero-duration word — use line-level progress if available
@@ -188,26 +264,55 @@ class LyricLineWidget extends StatelessWidget {
           final charEndFrac = (charOffset + w.text.length) / totalVisibleChars;
           if (lineProgress >= charEndFrac) {
             anyDone = true;
-            doneSpans.add(TextSpan(text: w.text, style: TextStyle(
-              color: wDone, fontSize: fontSize, fontWeight: FontWeight.bold,
-            )));
+            doneSpans.add(
+              TextSpan(
+                text: w.text,
+                style: TextStyle(
+                  color: wDone,
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            );
           } else if (lineProgress > charStartFrac) {
-            final frac = (lineProgress - charStartFrac) / (charEndFrac - charStartFrac);
+            final frac =
+                (lineProgress - charStartFrac) / (charEndFrac - charStartFrac);
             activeCharPos = charOffset + w.text.length * frac;
-            doneSpans.add(TextSpan(text: w.text, style: TextStyle(
-              color: wDone, fontSize: fontSize, fontWeight: FontWeight.bold,
-            )));
+            doneSpans.add(
+              TextSpan(
+                text: w.text,
+                style: TextStyle(
+                  color: wDone,
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            );
           } else {
-            doneSpans.add(TextSpan(text: w.text, style: TextStyle(
-              color: Colors.transparent, fontSize: fontSize, fontWeight: FontWeight.bold,
-            )));
+            doneSpans.add(
+              TextSpan(
+                text: w.text,
+                style: TextStyle(
+                  color: Colors.transparent,
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            );
           }
         } else {
           // No line progress — zero-duration word is immediately done
           anyDone = true;
-          doneSpans.add(TextSpan(text: w.text, style: TextStyle(
-            color: wDone, fontSize: fontSize, fontWeight: FontWeight.bold,
-          )));
+          doneSpans.add(
+            TextSpan(
+              text: w.text,
+              style: TextStyle(
+                color: wDone,
+                fontSize: fontSize,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          );
         }
       }
       charOffset += w.text.length;
@@ -217,24 +322,30 @@ class LyricLineWidget extends StatelessWidget {
         ? (activeCharPos / totalVisibleChars).clamp(0.0, 1.0)
         : (anyDone ? 1.0 : 0.0);
 
-    return Stack(children: [
-      RichText(text: TextSpan(children: pendingSpans)),
-      ShaderMask(
-        shaderCallback: (bounds) => LinearGradient(
-          colors: const [Colors.white, Colors.transparent],
-          stops: [stop, stop],
-        ).createShader(bounds),
-        blendMode: BlendMode.dstIn,
-        child: RichText(text: TextSpan(children: doneSpans)),
-      ),
-    ]);
+    return Stack(
+      children: [
+        RichText(text: TextSpan(children: pendingSpans)),
+        ShaderMask(
+          shaderCallback: (bounds) => LinearGradient(
+            colors: const [Colors.white, Colors.transparent],
+            stops: [stop, stop],
+          ).createShader(bounds),
+          blendMode: BlendMode.dstIn,
+          child: RichText(text: TextSpan(children: doneSpans)),
+        ),
+      ],
+    );
   }
 
   // -------------------------------------------------------------------------
   // Channel color resolution
   // -------------------------------------------------------------------------
 
-  (Color done, Color pending) _resolveWordColors(LyricWord w, Color doneC, Color pendC) {
+  (Color done, Color pending) _resolveWordColors(
+    LyricWord w,
+    Color doneC,
+    Color pendC,
+  ) {
     final lCh = line!.channels;
     final doc = lyrics!;
     final chIds = w.channels.isNotEmpty ? w.channels : lCh;
@@ -244,7 +355,10 @@ class LyricLineWidget extends StatelessWidget {
       var found = false;
       for (final c in doc.metadata.channels) {
         if (c.id == compoundKey) {
-          wDone = parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending) ?? doneC;
+          wDone =
+              parseHexColor(c.colorDone) ??
+              parseHexColor(c.colorPending) ??
+              doneC;
           wPend = parseHexColor(c.colorPending) ?? pendC;
           found = true;
           break;
@@ -256,7 +370,8 @@ class LyricLineWidget extends StatelessWidget {
         for (final chId in chIds) {
           for (final c in doc.metadata.channels) {
             if (c.id == chId) {
-              final d = parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending);
+              final d =
+                  parseHexColor(c.colorDone) ?? parseHexColor(c.colorPending);
               if (d != null) doneColors.add(d);
               final p = parseHexColor(c.colorPending);
               if (p != null) pendingColors.add(p);
@@ -273,5 +388,3 @@ class LyricLineWidget extends StatelessWidget {
     return (wDone, wPend);
   }
 }
-
-

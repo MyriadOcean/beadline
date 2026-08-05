@@ -66,30 +66,6 @@ class SharingSettingsView extends StatelessWidget {
           ),
         ),
 
-        if (isServerRunning && beadlineUrl != null) ...[
-          const Divider(),
-          Card(
-            color: Theme.of(context).colorScheme.primaryContainer,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                children: [
-                  Text('Server URL:', style: Theme.of(context).textTheme.titleSmall),
-                  const SizedBox(height: 8),
-                  SelectableText(
-                    beadlineUrl!,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                        ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text('Active sessions: $activeSessionCount'),
-                ],
-              ),
-            ),
-          ),
-        ],
-
         const Divider(),
 
         // Management buttons

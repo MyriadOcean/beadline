@@ -5,7 +5,6 @@ import '../data/settings_storage.dart';
 import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
 import '../models/online_provider_config.dart';
-import '../models/room/room.dart';
 
 /// Events emitted by the SettingsRepository
 sealed class SettingsEvent {
@@ -263,33 +262,17 @@ class SettingsRepository {
     await saveSettings(newSettings);
   }
 
-  /// Get the active queue ID from the user's rooms.
+  /// Get the active queue ID from the user's room (Rust-side).
   /// Returns 'default' if not set.
   Future<String> getActiveQueueId() async {
     final settings = await loadSettings();
-    return settings.rooms.firstOrNull?.settings.activeQueueId ?? 'default';
+    return settings.activeRoomId ?? 'default';
   }
 
-  /// Set the active queue ID in the first room's settings.
+  /// Set the active queue ID in the room settings.
   Future<void> setActiveQueueId(String queueId, {String? roomId}) async {
     final settings = await loadSettings();
-    var rooms = List<Room>.of(settings.rooms);
-    if (rooms.isEmpty) {
-      rooms = [const Room(id: 'default', name: 'My Room')];
-    }
-    if (roomId != null) {
-      final idx = rooms.indexWhere((r) => r.id == roomId);
-      if (idx >= 0) {
-        rooms[idx] = rooms[idx].copyWith(
-          settings: rooms[idx].settings.copyWith(activeQueueId: queueId),
-        );
-      }
-    } else {
-      rooms[0] = rooms[0].copyWith(
-        settings: rooms[0].settings.copyWith(activeQueueId: queueId),
-      );
-    }
-    await saveSettings(settings.copyWith(rooms: rooms));
+    await saveSettings(settings.copyWith(activeRoomId: queueId));
   }
 
   /// Dispose of resources

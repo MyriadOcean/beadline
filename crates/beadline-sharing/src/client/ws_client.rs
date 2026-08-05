@@ -1,0 +1,189 @@
+use std::sync::Arc;
+use std::time::Duration;
+
+use std::sync::Mutex;
+
+use futures_util::{SinkExt, StreamExt};
+use tokio::sync::{broadcast, mpsc};
+use tokio_tungstenite::{connect_async, tungstenite::Message};
+
+use crate::error::SharingError;
+use crate::protocol::{HandshakeRequest, SharingMessage};
+
+/// Configuration for the sharing client.
+pub struct ClientConfig {
+    pub device_name: String,
+    pub device_id: String,
+}
+
+/// Connection state exposed to Dart.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ConnectionState {
+    Connecting,
+    Connected,
+    Reconnecting,
+    Disconnected,
+}
+
+/// A WebSocket client that connects to a sharing server.
+pub struct WsClient {
+    /// Channel to send messages to the writer task.
+    write_tx: mpsc::Sender<String>,
+    /// Incoming messages from the server (reader puts JSON strings here).
+    message_tx: broadcast::Sender<String>,
+    /// Receiver for incoming messages — wrapped in Mutex for interior mutability.
+    message_rx: Mutex<broadcast::Receiver<String>>,
+    /// Connection state changes.
+    state_tx: broadcast::Sender<ConnectionState>,
+    /// Host's device name from handshake.
+    host_name: String,
+}
+
+impl WsClient {
+    /// Connect to a server. Returns the client handle.
+    pub async fn connect(
+        config: ClientConfig,
+        url: String,
+    ) -> Result<Arc<Self>, SharingError> {
+        let (message_tx, _) = broadcast::channel(256);
+        let (state_tx, _) = broadcast::channel(16);
+
+        let _ = state_tx.send(ConnectionState::Connecting);
+
+        let ws_url = if url.starts_with("beadline://") {
+            let stripped = url.strip_prefix("beadline://").unwrap_or(&url);
+            format!("ws://{stripped}/ws")
+        } else if url.starts_with("ws://") || url.starts_with("wss://") {
+            if url.ends_with("/ws") { url.clone() } else { format!("{url}/ws") }
+        } else {
+            format!("ws://{url}/ws")
+        };
+
+        let (ws_stream, _) = connect_async(&ws_url)
+            .await
+            .map_err(|e| SharingError::WebSocket(e.to_string()))?;
+
+        let (mut ws_sink, mut ws_source) = ws_stream.split();
+
+        // Send handshake
+        let handshake = SharingMessage::HandshakeRequest(HandshakeRequest {
+            version: "1.0".into(),
+            device_name: config.device_name,
+            device_id: config.device_id,
+        });
+        ws_sink
+            .send(Message::Text(handshake.to_json_string()))
+            .await
+            .map_err(|e| SharingError::WebSocket(e.to_string()))?;
+
+        // Wait for handshake response (10s timeout)
+        let response = tokio::time::timeout(Duration::from_secs(10), ws_source.next())
+            .await
+            .map_err(|_| SharingError::ConnectionTimeout)?
+            .ok_or_else(|| SharingError::WebSocket("Connection closed during handshake".into()))?
+            .map_err(|e| SharingError::WebSocket(e.to_string()))?;
+
+        let (session_token, host_name) = match response {
+            Message::Text(text) => match SharingMessage::from_json_str(&text) {
+                Some(SharingMessage::HandshakeAck(ack)) => {
+                    (ack.session_token, ack.host_name)
+                }
+                Some(SharingMessage::ConnectionDenied(denied)) => {
+                    return Err(SharingError::ConnectionDenied(denied.reason));
+                }
+                _ => {
+                    return Err(SharingError::Protocol(
+                        "Unexpected handshake response".into(),
+                    ));
+                }
+            },
+            _ => {
+                return Err(SharingError::Protocol(
+                    "Non-text response during handshake".into(),
+                ));
+            }
+        };
+
+        let _ = state_tx.send(ConnectionState::Connected);
+
+        // Channel for sending messages to the writer task
+        let (write_tx, mut write_rx) = mpsc::channel::<String>(64);
+
+        let client = Arc::new(Self {
+            write_tx,
+            message_tx: message_tx.clone(),
+            message_rx: Mutex::new(message_tx.subscribe()),
+            state_tx: state_tx.clone(),
+            host_name,
+        });
+
+        // Spawn writer task — reads from write_rx and writes to ws_sink
+        tokio::spawn(async move {
+            while let Some(json) = write_rx.recv().await {
+                if ws_sink.send(Message::Text(json)).await.is_err() {
+                    break;
+                }
+            }
+            let _ = ws_sink.close().await;
+        });
+
+        // Spawn reader task — reads from ws_source and forwards to message_tx
+        let msg_tx = message_tx.clone();
+        let st_tx = state_tx.clone();
+        tokio::spawn(async move {
+            while let Some(msg_result) = ws_source.next().await {
+                match msg_result {
+                    Ok(Message::Text(text)) => {
+                        let _ = msg_tx.send(text);
+                    }
+                    Ok(Message::Close(_)) => {
+                        let _ = st_tx.send(ConnectionState::Disconnected);
+                        break;
+                    }
+                    Err(e) => {
+                        log::warn!("Client read error: {}", e);
+                        let _ = st_tx.send(ConnectionState::Disconnected);
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+        });
+
+        Ok(client)
+    }
+
+    /// Send a message to the server.
+    pub async fn send_message(&self, json: &str) -> Result<(), SharingError> {
+        self.write_tx
+            .send(json.to_string())
+            .await
+            .map_err(|_| SharingError::WebSocket("Writer channel closed".into()))
+    }
+
+    /// Subscribe to incoming messages from the server.
+    pub fn subscribe_messages(&self) -> broadcast::Receiver<String> {
+        self.message_tx.subscribe()
+    }
+
+    /// Subscribe to connection state changes.
+    pub fn subscribe_state(&self) -> broadcast::Receiver<ConnectionState> {
+        self.state_tx.subscribe()
+    }
+
+    /// Disconnect from the server by dropping the write channel.
+    pub fn disconnect(&self) {
+        let _ = self.write_tx.try_send(String::new());
+    }
+
+    /// Get the host's device name from the handshake.
+    pub fn host_name(&self) -> &str {
+        &self.host_name
+    }
+
+    /// Receive the next message from the server (non-blocking).
+    pub fn try_recv_message(&self) -> Option<String> {
+        self.message_rx.try_lock().ok()?.try_recv().ok()
+    }
+}

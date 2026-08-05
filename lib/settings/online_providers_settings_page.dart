@@ -97,15 +97,16 @@ class _OnlineProvidersSettingsPageState
     final viewModel = ref.read(settingsViewModelProvider.notifier);
 
     if (mounted) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(context.t.settings.testingConnection)));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.t.settings.testingConnection)),
+      );
     }
 
     final success = await viewModel.testOnlineProviderConnection(config);
 
     if (mounted) {
-      safeSnackBar(context, 
+      safeSnackBar(
+        context,
         SnackBar(
           content: Text(
             success
@@ -181,7 +182,8 @@ class _OnlineProvidersSettingsPageState
               children: [
                 Text('${context.t.common.id}: ${provider.providerId}'),
                 Text('${context.t.common.url}: ${provider.baseUrl}'),
-                if (provider.apiKey != null) Text('${context.t.common.apiKey}: ••••••'),
+                if (provider.apiKey != null)
+                  Text('${context.t.common.apiKey}: ••••••'),
               ],
             ),
             trailing: Row(
@@ -204,12 +206,18 @@ class _OnlineProvidersSettingsPageState
                     }
                   },
                   itemBuilder: (context) => [
-                    PopupMenuItem(value: 'edit', child: Text(context.t.common.edit)),
+                    PopupMenuItem(
+                      value: 'edit',
+                      child: Text(context.t.common.edit),
+                    ),
                     PopupMenuItem(
                       value: 'test',
                       child: Text(context.t.common.testConnection),
                     ),
-                    PopupMenuItem(value: 'delete', child: Text(context.t.common.delete)),
+                    PopupMenuItem(
+                      value: 'delete',
+                      child: Text(context.t.common.delete),
+                    ),
                   ],
                 ),
               ],
@@ -291,7 +299,11 @@ class _ProviderEditDialogState extends State<_ProviderEditDialog> {
     final isEditing = widget.provider != null;
 
     return AlertDialog(
-      title: Text(isEditing ? context.t.onlineProviders.editProvider : context.t.onlineProviders.addProvider),
+      title: Text(
+        isEditing
+            ? context.t.onlineProviders.editProvider
+            : context.t.onlineProviders.addProvider,
+      ),
       content: SingleChildScrollView(
         child: Form(
           key: _formKey,

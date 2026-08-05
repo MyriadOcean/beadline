@@ -61,7 +61,8 @@ class SongUnitListTile extends StatelessWidget {
       tile = Listener(
         behavior: HitTestBehavior.translucent,
         onPointerDown: (event) {
-          if (event.buttons == 2) { // secondary button (right-click)
+          if (event.buttons == 2) {
+            // secondary button (right-click)
             onSecondaryTap!(event.position);
           }
         },
@@ -78,7 +79,8 @@ class SongUnitListTile extends StatelessWidget {
   ];
 
   Widget _buildTile(BuildContext context, ThemeData theme) {
-    final effectiveTrailing = trailing ??
+    final effectiveTrailing =
+        trailing ??
         (showRemoveButton && onRemove != null
             ? IconButton(
                 icon: const Icon(Icons.remove_circle_outline, size: 18),
@@ -126,7 +128,10 @@ class SongUnitListTile extends StatelessWidget {
                   if (songUnit.isRemote) ...[
                     const SizedBox(width: 4),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: theme.colorScheme.errorContainer,
                         borderRadius: BorderRadius.circular(4),

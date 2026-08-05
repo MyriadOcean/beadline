@@ -61,7 +61,9 @@ class _SongPickerDialogState extends ConsumerState<SongPickerDialog> {
                   Icon(Icons.library_music, color: theme.colorScheme.primary),
                   const SizedBox(width: 12),
                   Text(
-                    widget.multiSelect ? context.t.songPicker.selectSongs : context.t.songPicker.selectSong,
+                    widget.multiSelect
+                        ? context.t.songPicker.selectSongs
+                        : context.t.songPicker.selectSong,
                     style: theme.textTheme.titleLarge,
                   ),
                   const Spacer(),
@@ -257,11 +259,7 @@ class _SongPickerDialogState extends ConsumerState<SongPickerDialog> {
   Widget _buildSongThumbnail(dynamic song) {
     if (song.metadata.thumbnailSourceId != null) {
       return ClipOval(
-        child: CachedThumbnail(
-          metadata: song.metadata,
-          width: 40,
-          height: 40,
-        ),
+        child: CachedThumbnail(metadata: song.metadata, width: 40, height: 40),
       );
     }
     return CircleAvatar(

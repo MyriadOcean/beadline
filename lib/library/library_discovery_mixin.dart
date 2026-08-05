@@ -66,9 +66,9 @@ mixin LibraryDiscoveryMixin on Notifier<LibraryState> {
     debugPrint('LibraryNotifier.FileChange: ${event.type} - ${event.path}');
     final extension = p.extension(event.path).toLowerCase();
     final fileName = p.basename(event.path);
-    final isEntryPointFile = extension == '.json' &&
-        (fileName.startsWith('beadline-') ||
-            fileName.startsWith('.beadline-'));
+    final isEntryPointFile =
+        extension == '.json' &&
+        (fileName.startsWith('beadline-') || fileName.startsWith('.beadline-'));
     if (!isEntryPointFile) {
       return;
     }
@@ -93,7 +93,9 @@ mixin LibraryDiscoveryMixin on Notifier<LibraryState> {
         final locations = await locationManager.getLocations();
         entryPointFileService!.updateLocations(locations);
       } catch (e) {
-        debugPrint('LibraryNotifier: Failed to update PathResolver locations: $e');
+        debugPrint(
+          'LibraryNotifier: Failed to update PathResolver locations: $e',
+        );
       }
       final entryPoint = await entryPointFileService!.readEntryPoint(
         event.path,
@@ -158,11 +160,14 @@ mixin LibraryDiscoveryMixin on Notifier<LibraryState> {
   }
 
   /// Discover audio files in a given path
-  Future<DiscoveryResult> discoverAudioFiles(List<dynamic> locations, {
+  Future<DiscoveryResult> discoverAudioFiles(
+    List<dynamic> locations, {
     void Function(int current, int total, String message)? onProgress,
   }) async {
-    return audioDiscoveryService.discoverAudioFiles(locations,
-        onProgress: onProgress);
+    return audioDiscoveryService.discoverAudioFiles(
+      locations,
+      onProgress: onProgress,
+    );
   }
 
   /// Process an audio file for discovery
@@ -170,9 +175,6 @@ mixin LibraryDiscoveryMixin on Notifier<LibraryState> {
     String filePath,
     String libraryLocationId,
   ) async {
-    return audioDiscoveryService.processAudioFile(
-      filePath,
-      libraryLocationId,
-    );
+    return audioDiscoveryService.processAudioFile(filePath, libraryLocationId);
   }
 }

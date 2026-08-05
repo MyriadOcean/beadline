@@ -139,8 +139,9 @@ class _BuiltInTagField extends StatelessWidget {
             children: [
               Chip(
                 label: Text(tagName),
-                backgroundColor:
-                    AppTheme.builtInTagColor.withValues(alpha: 0.2),
+                backgroundColor: AppTheme.builtInTagColor.withValues(
+                  alpha: 0.2,
+                ),
                 labelStyle: const TextStyle(
                   color: AppTheme.builtInTagColor,
                   fontWeight: FontWeight.bold,
@@ -170,8 +171,7 @@ class _BuiltInTagField extends StatelessWidget {
             ),
             keyboardType: keyboardType,
             validator: isRequired
-                ? (v) =>
-                    (v == null || v.isEmpty) ? '$label is required' : null
+                ? (v) => (v == null || v.isEmpty) ? '$label is required' : null
                 : null,
           ),
         ),
@@ -204,8 +204,9 @@ class _ArtistTagsField extends StatelessWidget {
               width: 80,
               child: Chip(
                 label: Text(context.t.songEditor.artist),
-                backgroundColor:
-                    AppTheme.builtInTagColor.withValues(alpha: 0.2),
+                backgroundColor: AppTheme.builtInTagColor.withValues(
+                  alpha: 0.2,
+                ),
                 labelStyle: const TextStyle(
                   color: AppTheme.builtInTagColor,
                   fontWeight: FontWeight.bold,
@@ -224,8 +225,9 @@ class _ArtistTagsField extends StatelessWidget {
                     (entry) => InputChip(
                       label: Text(entry.value),
                       onDeleted: () => onRemove(entry.key),
-                      backgroundColor:
-                          AppTheme.builtInTagColor.withValues(alpha: 0.1),
+                      backgroundColor: AppTheme.builtInTagColor.withValues(
+                        alpha: 0.1,
+                      ),
                     ),
                   ),
                   ActionChip(
@@ -288,8 +290,9 @@ class _ThumbnailField extends StatelessWidget {
             children: [
               Chip(
                 label: Text(context.t.songEditor.thumbnail),
-                backgroundColor:
-                    AppTheme.builtInTagColor.withValues(alpha: 0.2),
+                backgroundColor: AppTheme.builtInTagColor.withValues(
+                  alpha: 0.2,
+                ),
                 labelStyle: const TextStyle(
                   color: AppTheme.builtInTagColor,
                   fontWeight: FontWeight.bold,
@@ -410,7 +413,10 @@ class _ThumbnailField extends StatelessWidget {
                   Text(
                     availableThumbnails.isEmpty
                         ? context.t.songEditor.addImageOrExtract
-                        : context.t.songEditor.thumbnailsAvailable.replaceAll('{count}', availableThumbnails.length.toString()),
+                        : context.t.songEditor.thumbnailsAvailable.replaceAll(
+                            '{count}',
+                            availableThumbnails.length.toString(),
+                          ),
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                     ),

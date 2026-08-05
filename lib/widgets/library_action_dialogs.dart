@@ -11,7 +11,6 @@ import 'error_display.dart';
 
 /// Dialog for adding a song unit to a playlist
 class AddToPlaylistDialog extends ConsumerWidget {
-
   const AddToPlaylistDialog({
     required this.songUnit,
     this.onCreatePlaylist,
@@ -92,15 +91,12 @@ class AddToPlaylistDialog extends ConsumerWidget {
 
 /// Dialog for creating a new playlist and adding a song unit to it
 class CreatePlaylistDialog extends ConsumerStatefulWidget {
-
-  const CreatePlaylistDialog({
-    required this.songUnit,
-    super.key,
-  });
+  const CreatePlaylistDialog({required this.songUnit, super.key});
   final SongUnit songUnit;
 
   @override
-  ConsumerState<CreatePlaylistDialog> createState() => _CreatePlaylistDialogState();
+  ConsumerState<CreatePlaylistDialog> createState() =>
+      _CreatePlaylistDialogState();
 }
 
 class _CreatePlaylistDialogState extends ConsumerState<CreatePlaylistDialog> {
@@ -165,15 +161,12 @@ class DeleteSongUnitResult {
 
 /// Dialog for deleting a song unit with optional config file deletion
 class DeleteSongUnitDialog extends ConsumerStatefulWidget {
-
-  const DeleteSongUnitDialog({
-    required this.songUnit,
-    super.key,
-  });
+  const DeleteSongUnitDialog({required this.songUnit, super.key});
   final SongUnit songUnit;
 
   @override
-  ConsumerState<DeleteSongUnitDialog> createState() => _DeleteSongUnitDialogState();
+  ConsumerState<DeleteSongUnitDialog> createState() =>
+      _DeleteSongUnitDialogState();
 }
 
 class _DeleteSongUnitDialogState extends ConsumerState<DeleteSongUnitDialog> {
@@ -189,9 +182,7 @@ class _DeleteSongUnitDialogState extends ConsumerState<DeleteSongUnitDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            context.t.library.deleteItemsConfirm.replaceAll('{count}', '1'),
-          ),
+          Text(context.t.library.deleteItemsConfirm.replaceAll('{count}', '1')),
           const SizedBox(height: 16),
           CheckboxListTile(
             value: _deleteConfigFile,
@@ -201,9 +192,7 @@ class _DeleteSongUnitDialogState extends ConsumerState<DeleteSongUnitDialog> {
               });
             },
             title: Text(context.t.library.alsoDeleteConfigFile),
-            subtitle: Text(
-              context.t.library.configFileNote,
-            ),
+            subtitle: Text(context.t.library.configFileNote),
             controlAffinity: ListTileControlAffinity.leading,
             contentPadding: EdgeInsets.zero,
           ),
@@ -217,28 +206,35 @@ class _DeleteSongUnitDialogState extends ConsumerState<DeleteSongUnitDialog> {
         TextButton(
           onPressed: () async {
             if (_deleteConfigFile) {
-              final settingsViewModel = ref.read(settingsViewModelProvider.notifier);
+              final settingsViewModel = ref.read(
+                settingsViewModelProvider.notifier,
+              );
               final success = await viewModel.deleteSongUnitWithConfig(
                 id: widget.songUnit.id,
                 deleteConfigFile: true,
                 currentMode: settingsViewModel.configMode,
-                libraryLocations: settingsViewModel.settings?.libraryLocations ?? [],
+                libraryLocations:
+                    settingsViewModel.settings?.libraryLocations ?? [],
               );
               if (context.mounted) {
-                Navigator.of(context).pop(DeleteSongUnitResult(
-                  success: success,
-                  title: widget.songUnit.metadata.title,
-                  deletedConfigFile: true,
-                  error: viewModel.error,
-                ));
+                Navigator.of(context).pop(
+                  DeleteSongUnitResult(
+                    success: success,
+                    title: widget.songUnit.metadata.title,
+                    deletedConfigFile: true,
+                    error: viewModel.error,
+                  ),
+                );
               }
             } else {
               await viewModel.deleteSongUnit(widget.songUnit.id);
               if (context.mounted) {
-                Navigator.of(context).pop(DeleteSongUnitResult(
-                  success: true,
-                  title: widget.songUnit.metadata.title,
-                ));
+                Navigator.of(context).pop(
+                  DeleteSongUnitResult(
+                    success: true,
+                    title: widget.songUnit.metadata.title,
+                  ),
+                );
               }
             }
           },
@@ -252,7 +248,6 @@ class _DeleteSongUnitDialogState extends ConsumerState<DeleteSongUnitDialog> {
 
 /// Dialog for bulk deleting selected song units
 class BulkDeleteDialog extends StatelessWidget {
-
   const BulkDeleteDialog({
     required this.selectedItems,
     required this.onConfirm,
@@ -273,8 +268,12 @@ class BulkDeleteDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.t.library.deleteItemsConfirm
-              .replaceAll('{count}', totalCount.toString())),
+          Text(
+            context.t.library.deleteItemsConfirm.replaceAll(
+              '{count}',
+              totalCount.toString(),
+            ),
+          ),
           if (fullCount > 0)
             Padding(
               padding: const EdgeInsets.only(top: 8),
@@ -307,11 +306,7 @@ class BulkDeleteDialog extends StatelessWidget {
 
 /// Dialog showing import results
 class ImportResultDialog extends StatelessWidget {
-
-  const ImportResultDialog({
-    required this.importResult,
-    super.key,
-  });
+  const ImportResultDialog({required this.importResult, super.key});
   final dynamic importResult;
 
   @override
@@ -322,10 +317,18 @@ class ImportResultDialog extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(context.t.library.imported.replaceAll(
-              '{count}', importResult.imported.length.toString())),
-          Text(context.t.library.skippedDuplicates.replaceAll(
-              '{count}', importResult.skipped.length.toString())),
+          Text(
+            context.t.library.imported.replaceAll(
+              '{count}',
+              importResult.imported.length.toString(),
+            ),
+          ),
+          Text(
+            context.t.library.skippedDuplicates.replaceAll(
+              '{count}',
+              importResult.skipped.length.toString(),
+            ),
+          ),
           if (importResult.errors.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -333,7 +336,9 @@ class ImportResultDialog extends StatelessWidget {
               style: const TextStyle(color: Colors.red),
             ),
             const SizedBox(height: 4),
-            ...importResult.errors.take(3).map<Widget>(
+            ...importResult.errors
+                .take(3)
+                .map<Widget>(
                   (e) => Text(
                     '- ${e.fileName}: ${e.message}',
                     style: Theme.of(context).textTheme.bodySmall,
@@ -342,8 +347,12 @@ class ImportResultDialog extends StatelessWidget {
                   ),
                 ),
             if (importResult.errors.length > 3)
-              Text(context.t.library.importMore.replaceAll(
-                  '{count}', (importResult.errors.length - 3).toString())),
+              Text(
+                context.t.library.importMore.replaceAll(
+                  '{count}',
+                  (importResult.errors.length - 3).toString(),
+                ),
+              ),
           ],
         ],
       ),

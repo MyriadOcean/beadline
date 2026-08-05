@@ -51,10 +51,11 @@ abstract class SongUnitEditorState with _$SongUnitEditorState {
 // Notifier
 // ---------------------------------------------------------------------------
 
-class SongUnitEditorNotifier
-    extends Notifier<SongUnitEditorState>
-    with EditorBasicFieldsMixin, EditorSourceManagementMixin, EditorTagOperationsMixin {
-
+class SongUnitEditorNotifier extends Notifier<SongUnitEditorState>
+    with
+        EditorBasicFieldsMixin,
+        EditorSourceManagementMixin,
+        EditorTagOperationsMixin {
   SongUnitEditorNotifier([this.songUnitId]);
   final String? songUnitId;
 
@@ -223,5 +224,8 @@ class ErrorMsg extends EditorMessage {
 }
 
 final songUnitEditorViewModelProvider =
-    NotifierProvider.family<SongUnitEditorNotifier, SongUnitEditorState, String?>(
-        SongUnitEditorNotifier.new);
+    NotifierProvider.family<
+      SongUnitEditorNotifier,
+      SongUnitEditorState,
+      String?
+    >(SongUnitEditorNotifier.new);

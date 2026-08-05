@@ -136,11 +136,7 @@ class _FloatingLyricsWindowState extends State<FloatingLyricsWindow> {
                   ),
                 ),
                 // Control buttons (top right)
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: _buildControls(),
-                ),
+                Positioned(top: 4, right: 4, child: _buildControls()),
                 // Drag handle (top left)
                 const Positioned(
                   top: 8,
@@ -163,24 +159,18 @@ class _FloatingLyricsWindowState extends State<FloatingLyricsWindow> {
     if (widget.lyrics == null || widget.lyrics!.isEmpty) {
       return Text(
         t.lyrics.noLyrics,
-        style: TextStyle(
-          color: Colors.white38,
-          fontSize: _fontSize * 0.8,
-        ),
+        style: TextStyle(color: Colors.white38, fontSize: _fontSize * 0.8),
         textAlign: TextAlign.center,
       );
     }
     if (text.isEmpty) {
       return Text(
         String.fromCharCode(0x266A),
-        style: TextStyle(
-          color: Colors.white38,
-          fontSize: _fontSize,
-        ),
+        style: TextStyle(color: Colors.white38, fontSize: _fontSize),
         textAlign: TextAlign.center,
       );
     }
-    
+
     if (isCurrentLine) {
       // Current line: bright with glow effect
       return Text(
@@ -280,7 +270,7 @@ class SystemFloatingLyricsManager {
       debugPrint('SystemFloatingLyricsManager: Failed to create handle');
       return;
     }
-    
+
     _handle!.show(initialPosition: initialPosition);
     // The handle's show() is async, but we mark as showing immediately
     // so we don't try to show multiple times
@@ -301,7 +291,9 @@ class SystemFloatingLyricsManager {
 
   /// Update the lyrics text
   void updateLyrics(String text) {
-    debugPrint('SystemFloatingLyricsManager: updateLyrics called with: "$text" (showing: $_isShowing)');
+    debugPrint(
+      'SystemFloatingLyricsManager: updateLyrics called with: "$text" (showing: $_isShowing)',
+    );
     _handle?.updateLyrics(text);
   }
 

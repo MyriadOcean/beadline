@@ -14,13 +14,11 @@ import '../models/tag_extensions.dart';
 import '../player/playback_mode.dart';
 import '../player/player_view_model.dart';
 import '../settings/settings_repository.dart';
-import '../sharing/sharing_client.dart';
-import 'collection_crud_mixin.dart';
+import '../sharing/sharing_layer.dart';
+import 'item_crud_mixin.dart';
 import 'navigation_mixin.dart';
-import 'playback_control_mixin.dart';
-import 'queue_ops_mixin.dart';
+import 'queue_playback_mixin.dart';
 import 'selection_mixin.dart';
-import 'tag_crud_mixin.dart';
 import 'tag_repository.dart'
     show
         TagRepository,
@@ -44,12 +42,12 @@ class QueueDisplayItem {
     this.playlistItemId,
     this.groupId,
     this.isRemote = false,
-  })  : type = QueueDisplayItemType.song,
-        groupName = null,
-        songCount = 0,
-        isLocked = false,
-        groupSongs = null,
-        subItems = null;
+  }) : type = QueueDisplayItemType.song,
+       groupName = null,
+       songCount = 0,
+       isLocked = false,
+       groupSongs = null,
+       subItems = null;
 
   const QueueDisplayItem.group({
     required this.groupName,
@@ -58,11 +56,11 @@ class QueueDisplayItem {
     required this.isLocked,
     this.groupSongs,
     this.subItems,
-  })  : type = QueueDisplayItemType.group,
-        songUnit = null,
-        flatIndex = -1,
-        playlistItemId = null,
-        isRemote = false;
+  }) : type = QueueDisplayItemType.group,
+       songUnit = null,
+       flatIndex = -1,
+       playlistItemId = null,
+       isRemote = false;
 
   final QueueDisplayItemType type;
   final SongUnit? songUnit;
@@ -111,13 +109,7 @@ abstract class TagState with _$TagState {
 // ---------------------------------------------------------------------------
 
 class TagNotifier extends Notifier<TagState>
-    with
-        TagCrudMixin,
-        CollectionCrudMixin,
-        QueueOpsMixin,
-        PlaybackControlMixin,
-        NavigationMixin,
-        SelectionMixin {
+    with ItemCrudMixin, QueuePlaybackMixin, NavigationMixin, SelectionMixin {
   @override
   late final TagRepository tagRepository;
   @override
@@ -191,9 +183,9 @@ class TagNotifier extends Notifier<TagState>
   @override
   SongUnit? get currentSongUnit =>
       state.cachedCurrentIndex >= 0 &&
-              state.cachedCurrentIndex < state.currentQueueSongs.length
-          ? state.currentQueueSongs[state.cachedCurrentIndex]
-          : null;
+          state.cachedCurrentIndex < state.currentQueueSongs.length
+      ? state.currentQueueSongs[state.cachedCurrentIndex]
+      : null;
   @override
   bool get hasNext =>
       state.cachedCurrentIndex < state.currentQueueSongs.length - 1;
@@ -267,21 +259,21 @@ class TagNotifier extends Notifier<TagState>
   /// Update only the current playing index (guest mode).
   void updateGuestIndex(int index) {
     if (index < 0) return;
+    if (index == state.cachedCurrentIndex) return;
     final songs = state.currentQueueSongs;
     final items = <QueueDisplayItem>[];
     for (var i = 0; i < songs.length; i++) {
-      items.add(QueueDisplayItem.song(
-        songUnit: songs[i],
-        flatIndex: i,
-        playlistItemId: i < state.queueDisplayItems.length
-            ? state.queueDisplayItems[i].playlistItemId
-            : null,
-      ));
+      items.add(
+        QueueDisplayItem.song(
+          songUnit: songs[i],
+          flatIndex: i,
+          playlistItemId: i < state.queueDisplayItems.length
+              ? state.queueDisplayItems[i].playlistItemId
+              : null,
+        ),
+      );
     }
-    state = state.copyWith(
-      cachedCurrentIndex: index,
-      queueDisplayItems: items,
-    );
+    state = state.copyWith(cachedCurrentIndex: index, queueDisplayItems: items);
   }
 
   /// Reorder the queue to match the given song unit IDs (host receives from guest).
@@ -308,10 +300,7 @@ class TagNotifier extends Notifier<TagState>
 
       final items = <QueueDisplayItem>[];
       for (var i = 0; i < reordered.length; i++) {
-        items.add(QueueDisplayItem.song(
-          songUnit: reordered[i],
-          flatIndex: i,
-        ));
+        items.add(QueueDisplayItem.song(songUnit: reordered[i], flatIndex: i));
       }
 
       state = state.copyWith(
@@ -328,14 +317,11 @@ class TagNotifier extends Notifier<TagState>
 
   void _onTagEvent(TagEvent event) {
     if (suppressEvents) return;
-    debugPrint('TagNotifier._onTagEvent: $event');
     switch (event) {
       case TagCreated(tag: final tag):
-        debugPrint('Tag created: ${tag.id} ${tag.name}');
         state = state.copyWith(allTags: [...state.allTags, tag]);
         categorizeTag(tag);
       case TagUpdated(tag: final tag):
-        debugPrint('Tag updated: ${tag.id} ${tag.name}');
         final index = state.allTags.indexWhere((t) => t.id == tag.id);
         if (index != -1) {
           final updatedAll = [...state.allTags];
@@ -344,16 +330,13 @@ class TagNotifier extends Notifier<TagState>
           recategorizeTags();
         }
       case TagDeleted(tagId: final id):
-        debugPrint('Tag deleted: $id');
         state = state.copyWith(
           allTags: state.allTags.where((t) => t.id != id).toList(),
         );
         recategorizeTags();
       case AliasAdded():
-        debugPrint('AliasAdded event');
         loadAllTags();
       case AliasRemoved():
-        debugPrint('AliasRemoved event');
         loadAllTags();
     }
   }
@@ -369,19 +352,21 @@ class TagNotifier extends Notifier<TagState>
   void _onLibraryEvent(LibraryEvent event) async {
     switch (event) {
       case SongUnitUpdated(songUnit: final songUnit):
-        final index = state.currentQueueSongs
-            .indexWhere((s) => s.id == songUnit.id);
+        final index = state.currentQueueSongs.indexWhere(
+          (s) => s.id == songUnit.id,
+        );
         if (index != -1) {
-          state = state.copyWith(currentQueueSongs: [
-            ...state.currentQueueSongs.sublist(0, index),
-            songUnit,
-            ...state.currentQueueSongs.sublist(index + 1),
-          ]);
+          state = state.copyWith(
+            currentQueueSongs: [
+              ...state.currentQueueSongs.sublist(0, index),
+              songUnit,
+              ...state.currentQueueSongs.sublist(index + 1),
+            ],
+          );
           updateDisplayItemsForSongUnit(songUnit);
         }
       case SongUnitDeleted(songUnitId: final id):
-        final index =
-            state.currentQueueSongs.indexWhere((s) => s.id == id);
+        final index = state.currentQueueSongs.indexWhere((s) => s.id == id);
         if (index != -1) {
           final updatedSongs = state.currentQueueSongs
               .where((s) => s.id != id)
@@ -403,27 +388,32 @@ class TagNotifier extends Notifier<TagState>
                 .where((item) => item.targetId != id)
                 .toList();
 
-            await updateActiveQueue(metadata.copyWith(
-                items: updatedItems, currentIndex: newIndex));
+            await updateActiveQueue(
+              metadata.copyWith(items: updatedItems, currentIndex: newIndex),
+            );
           }
           state = state.copyWith(currentQueueSongs: updatedSongs);
         }
       case SongUnitAdded():
         break;
       case SongUnitMoved(songUnit: final songUnit):
-        final index = state.currentQueueSongs
-            .indexWhere((s) => s.id == songUnit.id);
+        final index = state.currentQueueSongs.indexWhere(
+          (s) => s.id == songUnit.id,
+        );
         if (index != -1) {
-          state = state.copyWith(currentQueueSongs: [
-            ...state.currentQueueSongs.sublist(0, index),
-            songUnit,
-            ...state.currentQueueSongs.sublist(index + 1),
-          ]);
+          state = state.copyWith(
+            currentQueueSongs: [
+              ...state.currentQueueSongs.sublist(0, index),
+              songUnit,
+              ...state.currentQueueSongs.sublist(index + 1),
+            ],
+          );
           updateDisplayItemsForSongUnit(songUnit);
         }
     }
   }
 }
 
-final tagViewModelProvider =
-    NotifierProvider<TagNotifier, TagState>(TagNotifier.new);
+final tagViewModelProvider = NotifierProvider<TagNotifier, TagState>(
+  TagNotifier.new,
+);

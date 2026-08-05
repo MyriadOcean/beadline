@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
-import '../models/room/room_role.dart';
+import '../room/room_extensions.dart';
+import '../src/rust/api/sharing_api.dart';
 import 'room_view_model.dart';
 
 /// View for managing room participants (host only).
@@ -12,33 +13,31 @@ class ParticipantListView extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final roomNotifier = ref.read(roomViewModelProvider.notifier);
-        final participants = roomNotifier.activeRoom.participants;
-        final isHost = roomNotifier.role == RoomRole.host;
+    final participants = roomNotifier.activeRoom.participants;
+    final isHost = roomNotifier.role == RoomRole.host;
 
-        return Scaffold(
-          appBar: AppBar(
-            title: Text(context.t.room.participants),
-          ),
-          body: participants.isEmpty
-              ? const Center(child: Text('No participants connected.'))
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: participants.map((p) {
-                    return _ParticipantTile(
-                      participant: p,
-                      isHost: isHost,
-                      onPermissionsChanged: (perms) {
-                        roomNotifier.updateParticipantPermissions(
-                          p.deviceId,
-                          perms,
-                        );
-                      },
+    return Scaffold(
+      appBar: AppBar(title: Text(context.t.room.participants)),
+      body: participants.isEmpty
+          ? const Center(child: Text('No participants connected.'))
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: participants.map((p) {
+                return _ParticipantTile(
+                  participant: p,
+                  isHost: isHost,
+                  onPermissionsChanged: (perms) {
+                    roomNotifier.updateParticipantPermissions(
+                      p.deviceId,
+                      perms,
                     );
-                  }).toList(),
-                ),
-        );
-    }
+                  },
+                );
+              }).toList(),
+            ),
+    );
   }
+}
 
 class _ParticipantTile extends StatelessWidget {
   const _ParticipantTile({
@@ -100,73 +99,96 @@ class _ParticipantTile extends StatelessWidget {
             const Divider(),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Text(t.room.permissions, style: theme.textTheme.titleSmall),
+              child: Text(
+                t.room.permissions,
+                style: theme.textTheme.titleSmall,
+              ),
             ),
             _buildPermissionTile(
-              context, t.room.permAddToQueue, Icons.queue_music,
+              context,
+              t.room.permAddToQueue,
+              Icons.queue_music,
               participant.permissions.canAddToQueue,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canAddToQueue: v),
               ),
             ),
             _buildPermissionTile(
-              context, t.room.permViewLibrary, Icons.library_music,
+              context,
+              t.room.permViewLibrary,
+              Icons.library_music,
               participant.permissions.canViewLibrary,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canViewLibrary: v),
               ),
             ),
             _buildPermissionTile(
-              context, t.room.permViewPlaylists, Icons.playlist_play,
+              context,
+              t.room.permViewPlaylists,
+              Icons.playlist_play,
               participant.permissions.canViewPlaylists,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canViewPlaylists: v),
               ),
             ),
             _buildPermissionTile(
-              context, t.room.permControlPlayback, Icons.play_arrow,
+              context,
+              t.room.permControlPlayback,
+              Icons.play_arrow,
               participant.permissions.canControlPlayback,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canControlPlayback: v),
               ),
             ),
             _buildPermissionTile(
-              context, t.room.permSkip, Icons.skip_next,
+              context,
+              t.room.permSkip,
+              Icons.skip_next,
               participant.permissions.canSkip,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canSkip: v),
               ),
             ),
             _buildPermissionTile(
-              context, t.room.permSeek, Icons.fast_forward,
+              context,
+              t.room.permSeek,
+              Icons.fast_forward,
               participant.permissions.canSeek,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canSeek: v),
               ),
             ),
             _buildPermissionTile(
-              context, 'Remove from Queue', Icons.remove_circle_outline,
+              context,
+              'Remove from Queue',
+              Icons.remove_circle_outline,
               participant.permissions.canRemoveFromQueue,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canRemoveFromQueue: v),
               ),
             ),
             _buildPermissionTile(
-              context, 'Rearrange Queue', Icons.drag_indicator,
+              context,
+              'Rearrange Queue',
+              Icons.drag_indicator,
               participant.permissions.canRearrangeQueue,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canRearrangeQueue: v),
               ),
             ),
             _buildPermissionTile(
-              context, 'Shuffle Queue', Icons.shuffle,
+              context,
+              'Shuffle Queue',
+              Icons.shuffle,
               participant.permissions.canShuffleQueue,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canShuffleQueue: v),
               ),
             ),
             _buildPermissionTile(
-              context, 'Remove After Play', Icons.playlist_remove,
+              context,
+              'Remove After Play',
+              Icons.playlist_remove,
               participant.permissions.canUseRemoveAfterPlay,
               (v) => _updatePermissions(
                 participant.permissions.copyWith(canUseRemoveAfterPlay: v),

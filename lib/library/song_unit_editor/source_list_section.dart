@@ -5,38 +5,44 @@ import '../../models/source.dart';
 import 'source_with_validation.dart';
 
 /// Callback signatures for source operations
-typedef SourceReorderCallback = void Function(
-  List<SourceWithValidation> sources,
-  SourceType type,
-  int oldIndex,
-  int newIndex,
-);
-typedef SourceRemoveCallback = Future<void> Function(
-  List<SourceWithValidation> sources,
-  SourceType type,
-  int index,
-);
+typedef SourceReorderCallback =
+    void Function(
+      List<SourceWithValidation> sources,
+      SourceType type,
+      int oldIndex,
+      int newIndex,
+    );
+typedef SourceRemoveCallback =
+    Future<void> Function(
+      List<SourceWithValidation> sources,
+      SourceType type,
+      int index,
+    );
 typedef SourceAddCallback = void Function(SourceType type);
-typedef SourceEditNameCallback = void Function(
-  List<SourceWithValidation> sources,
-  SourceType type,
-  int index,
-);
-typedef SourceOffsetCallback = void Function(
-  List<SourceWithValidation> sources,
-  SourceType type,
-  int index,
-);
-typedef SourceConvertBlrcCallback = Future<void> Function(
-  List<SourceWithValidation> sources,
-  SourceType type,
-  int index,
-);
-typedef SourceEditBlrcCallback = void Function(
-  List<SourceWithValidation> sources,
-  SourceType type,
-  int index,
-);
+typedef SourceEditNameCallback =
+    void Function(
+      List<SourceWithValidation> sources,
+      SourceType type,
+      int index,
+    );
+typedef SourceOffsetCallback =
+    void Function(
+      List<SourceWithValidation> sources,
+      SourceType type,
+      int index,
+    );
+typedef SourceConvertBlrcCallback =
+    Future<void> Function(
+      List<SourceWithValidation> sources,
+      SourceType type,
+      int index,
+    );
+typedef SourceEditBlrcCallback =
+    void Function(
+      List<SourceWithValidation> sources,
+      SourceType type,
+      int index,
+    );
 
 /// The entire "Sources" card containing all four source type lists.
 class SourcesSection extends StatelessWidget {
@@ -276,20 +282,25 @@ class _SourceListView extends StatelessWidget {
                                     Icon(
                                       Icons.videocam,
                                       size: 14,
-                                      color:
-                                          Theme.of(context).colorScheme.tertiary,
+                                      color: Theme.of(
+                                        context,
+                                      ).colorScheme.tertiary,
                                     ),
                                     const SizedBox(width: 4),
                                     Flexible(
                                       child: Text(
-                                        context.t.songEditor.linkedVideoFrom.replaceAll('{name}', linkedVideoName),
+                                        context.t.songEditor.linkedVideoFrom
+                                            .replaceAll(
+                                              '{name}',
+                                              linkedVideoName,
+                                            ),
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall
                                             ?.copyWith(
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .tertiary,
+                                              color: Theme.of(
+                                                context,
+                                              ).colorScheme.tertiary,
                                             ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
@@ -303,14 +314,15 @@ class _SourceListView extends StatelessWidget {
                                 ),
                               if (offset != Duration.zero)
                                 Text(
-                                  context.t.songEditor.offsetDisplay.replaceAll('{value}', _formatOffsetMs(offset)),
-                                  style: Theme.of(context)
-                                      .textTheme
-                                      .bodySmall
+                                  context.t.songEditor.offsetDisplay.replaceAll(
+                                    '{value}',
+                                    _formatOffsetMs(offset),
+                                  ),
+                                  style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .secondary,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.secondary,
                                       ),
                                 ),
                               Row(
@@ -319,7 +331,8 @@ class _SourceListView extends StatelessWidget {
                                   if (type == SourceType.hover &&
                                       onConvertBlrc != null &&
                                       item.source is HoverSource &&
-                                      (item.source as HoverSource).format == LyricsFormat.lrc)
+                                      (item.source as HoverSource).format ==
+                                          LyricsFormat.lrc)
                                     IconButton(
                                       icon: const Icon(Icons.swap_horiz),
                                       iconSize: 20,
@@ -331,7 +344,8 @@ class _SourceListView extends StatelessWidget {
                                   if (type == SourceType.hover &&
                                       onEditBlrc != null &&
                                       item.source is HoverSource &&
-                                      (item.source as HoverSource).format == LyricsFormat.blrc)
+                                      (item.source as HoverSource).format ==
+                                          LyricsFormat.blrc)
                                     IconButton(
                                       icon: const Icon(Icons.code),
                                       iconSize: 20,
@@ -346,7 +360,8 @@ class _SourceListView extends StatelessWidget {
                                     visualDensity: VisualDensity.compact,
                                     onPressed: () =>
                                         onEditName(sources, type, index),
-                                    tooltip: context.t.songEditor.editDisplayName,
+                                    tooltip:
+                                        context.t.songEditor.editDisplayName,
                                   ),
                                   IconButton(
                                     icon: const Icon(Icons.timer),

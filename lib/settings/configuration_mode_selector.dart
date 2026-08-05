@@ -54,8 +54,11 @@ class _ConfigurationModeSelectorState extends State<ConfigurationModeSelector> {
                         title: context.t.configMode.centralizedTitle,
                         icon: Icons.folder_special,
                         description: context.t.configMode.centralizedDesc,
-                        benefits: context.t.configMode.centralizedPros.split('\n'),
-                        considerations: context.t.configMode.centralizedCons.split('\n'),
+                        benefits: context.t.configMode.centralizedPros.split(
+                          '\n',
+                        ),
+                        considerations: context.t.configMode.centralizedCons
+                            .split('\n'),
                       ),
                       const SizedBox(height: 16),
                       _buildModeOption(
@@ -65,7 +68,9 @@ class _ConfigurationModeSelectorState extends State<ConfigurationModeSelector> {
                         icon: Icons.folder_open,
                         description: context.t.configMode.inPlaceDesc,
                         benefits: context.t.configMode.inPlacePros.split('\n'),
-                        considerations: context.t.configMode.inPlaceCons.split('\n'),
+                        considerations: context.t.configMode.inPlaceCons.split(
+                          '\n',
+                        ),
                       ),
                       const SizedBox(height: 32),
                       _buildContinueButton(theme),

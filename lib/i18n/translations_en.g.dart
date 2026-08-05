@@ -1566,6 +1566,9 @@ class Translations$display$en {
 	/// en: 'No display source'
 	String get noSource => 'No display source';
 
+	/// en: 'Image-only mode — video hidden'
+	String get imageOnlyMode => 'Image-only mode — video hidden';
+
 	/// en: 'Loading: {name}'
 	String get loading => 'Loading: {name}';
 
@@ -2068,6 +2071,36 @@ class Translations$room$en {
 	/// en: 'Seconds to keep a completed lyric line visible before it disappears'
 	String get lyricFadeDelayDesc => 'Seconds to keep a completed lyric line visible before it disappears';
 
+	/// en: 'Skip Intro'
+	String get skipIntro => 'Skip Intro';
+
+	/// en: 'Jump over intro breaks during playback'
+	String get skipIntroDesc => 'Jump over intro breaks during playback';
+
+	/// en: 'Skip Bridge'
+	String get skipBridge => 'Skip Bridge';
+
+	/// en: 'Jump over bridge breaks during playback'
+	String get skipBridgeDesc => 'Jump over bridge breaks during playback';
+
+	/// en: 'Skip Outro'
+	String get skipOutro => 'Skip Outro';
+
+	/// en: 'Jump over outro breaks during playback'
+	String get skipOutroDesc => 'Jump over outro breaks during playback';
+
+	/// en: 'Break Keep Beginning'
+	String get breakKeepBeginning => 'Break Keep Beginning';
+
+	/// en: 'Seconds of break to play before jumping'
+	String get breakKeepBeginningDesc => 'Seconds of break to play before jumping';
+
+	/// en: 'Break Keep End'
+	String get breakKeepEnd => 'Break Keep End';
+
+	/// en: 'Seconds before break end to jump to'
+	String get breakKeepEndDesc => 'Seconds before break end to jump to';
+
 	/// en: 'Device Playback Routing'
 	String get deviceRouting => 'Device Playback Routing';
 
@@ -2181,36 +2214,6 @@ class Translations$room$en {
 
 	/// en: 'Open Location'
 	String get openLocation => 'Open Location';
-
-	/// en: 'Skip Intro'
-	String get skipIntro => 'Skip Intro';
-
-	/// en: 'Skip intro breaks (first break event) during playback'
-	String get skipIntroDesc => 'Skip intro breaks (first break event) during playback';
-
-	/// en: 'Skip Bridge'
-	String get skipBridge => 'Skip Bridge';
-
-	/// en: 'Skip bridge breaks during playback'
-	String get skipBridgeDesc => 'Skip bridge breaks during playback';
-
-	/// en: 'Skip Outro'
-	String get skipOutro => 'Skip Outro';
-
-	/// en: 'Skip outro breaks (last break event) during playback'
-	String get skipOutroDesc => 'Skip outro breaks (last break event) during playback';
-
-	/// en: 'Break Keep Beginning'
-	String get breakKeepBeginning => 'Break Keep Beginning';
-
-	/// en: 'Seconds of break to play before jumping (keeps the beginning of the break)'
-	String get breakKeepBeginningDesc => 'Seconds of break to play before jumping (keeps the beginning of the break)';
-
-	/// en: 'Break Keep End'
-	String get breakKeepEnd => 'Break Keep End';
-
-	/// en: 'Seconds before break end to jump to (keeps the end of the break)'
-	String get breakKeepEndDesc => 'Seconds before break end to jump to (keeps the end of the break)';
 }
 
 // Path: library.actions
@@ -2904,6 +2907,7 @@ extension on Translations {
 			'onlineProviders.timeoutDefault' => '10',
 			'onlineProviders.timeoutError' => 'Timeout must be a positive number',
 			'display.noSource' => 'No display source',
+			'display.imageOnlyMode' => 'Image-only mode — video hidden',
 			'display.loading' => 'Loading: {name}',
 			'display.failedToLoad' => 'Failed to load: {name}',
 			'lyrics.noLyrics' => 'No lyrics',
@@ -2939,9 +2943,9 @@ extension on Translations {
 			'dialogs.removeGroup' => 'Remove Group',
 			'dialogs.removeGroupQuestion' => 'How would you like to remove "{groupName}"?',
 			'dialogs.ungroupKeepSongs' => 'Ungroup (keep songs)',
-			'dialogs.removeAll' => 'Remove all',
 			_ => null,
 		} ?? switch (path) {
+			'dialogs.removeAll' => 'Remove all',
 			'dialogs.renameGroup' => 'Rename Group',
 			'dialogs.createNestedGroup' => 'Create Nested Group',
 			'dialogs.createGroup' => 'Create Group',
@@ -3047,6 +3051,16 @@ extension on Translations {
 			'room.nextLyricPreviewThresholdDesc' => 'Show next lyric preview when gap exceeds this value (seconds)',
 			'room.lyricFadeDelay' => 'Lyric Fade Delay',
 			'room.lyricFadeDelayDesc' => 'Seconds to keep a completed lyric line visible before it disappears',
+			'room.skipIntro' => 'Skip Intro',
+			'room.skipIntroDesc' => 'Jump over intro breaks during playback',
+			'room.skipBridge' => 'Skip Bridge',
+			'room.skipBridgeDesc' => 'Jump over bridge breaks during playback',
+			'room.skipOutro' => 'Skip Outro',
+			'room.skipOutroDesc' => 'Jump over outro breaks during playback',
+			'room.breakKeepBeginning' => 'Break Keep Beginning',
+			'room.breakKeepBeginningDesc' => 'Seconds of break to play before jumping',
+			'room.breakKeepEnd' => 'Break Keep End',
+			'room.breakKeepEndDesc' => 'Seconds before break end to jump to',
 			'room.deviceRouting' => 'Device Playback Routing',
 			'room.playbackOn' => 'Playback On',
 			'room.routingHostOnly' => 'Host Only',
@@ -3085,16 +3099,6 @@ extension on Translations {
 			'room.addDisabled' => 'Adding songs is disabled by the room host.',
 			'room.playlistsRestricted' => 'Playlists access is restricted by the room host.',
 			'room.openLocation' => 'Open Location',
-			'room.skipIntro' => 'Skip Intro',
-			'room.skipIntroDesc' => 'Skip intro breaks (first break event) during playback',
-			'room.skipBridge' => 'Skip Bridge',
-			'room.skipBridgeDesc' => 'Skip bridge breaks during playback',
-			'room.skipOutro' => 'Skip Outro',
-			'room.skipOutroDesc' => 'Skip outro breaks (last break event) during playback',
-			'room.breakKeepBeginning' => 'Break Keep Beginning',
-			'room.breakKeepBeginningDesc' => 'Seconds of break to play before jumping (keeps the beginning of the break)',
-			'room.breakKeepEnd' => 'Break Keep End',
-			'room.breakKeepEndDesc' => 'Seconds before break end to jump to (keeps the end of the break)',
 			_ => null,
 		};
 	}

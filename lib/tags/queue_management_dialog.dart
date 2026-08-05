@@ -5,7 +5,6 @@ import '../i18n/translations.g.dart';
 import '../library/library_view_model.dart';
 import '../models/tag_extensions.dart';
 import '../player/player_view_model.dart';
-import '../room/room_provider.dart';
 import '../views/widgets/bulk_action_toolbar.dart';
 import '../views/widgets/group_picker_dialog.dart';
 import 'queue_actions_bar.dart';
@@ -164,7 +163,10 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
                   : null,
             ),
             subtitle: Text(
-              context.t.queue.songs.replaceAll('{count}', '${queue.itemCount}') +
+              context.t.queue.songs.replaceAll(
+                    '{count}',
+                    '${queue.itemCount}',
+                  ) +
                   (isActive ? ' · ${context.t.common.on}' : ''),
               style: isActive
                   ? TextStyle(color: theme.colorScheme.onPrimaryContainer)
@@ -185,12 +187,14 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
                 ),
                 PopupMenuButton<String>(
                   onSelected: (value) async {
-                    final tagNotifier =
-                        ref.read(tagViewModelProvider.notifier);
-                    final room = ref.read(roomProvider);
+                    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+                    final playerVM = ref.read(playerViewModelProvider.notifier);
                     switch (value) {
                       case 'switch':
-                        await room.switchQueue(queue.id);
+                        await tagNotifier.switchQueue(
+                          queue.id,
+                          playerVM: playerVM,
+                        );
                         if (context.mounted) {
                           Navigator.of(context).pop();
                         }
@@ -209,11 +213,24 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
                   },
                   itemBuilder: (context) => [
                     if (!isActive)
-                      _popupItem('switch', Icons.swap_horiz, context.t.queue.switchToQueue),
+                      _popupItem(
+                        'switch',
+                        Icons.swap_horiz,
+                        context.t.queue.switchToQueue,
+                      ),
                     _popupItem('rename', Icons.edit, context.t.common.rename),
-                    _popupItem('duplicate', Icons.content_copy, context.t.common.duplicate),
+                    _popupItem(
+                      'duplicate',
+                      Icons.content_copy,
+                      context.t.common.duplicate,
+                    ),
                     if (!isActive && queues.length > 1)
-                      _popupItem('delete', Icons.delete, context.t.common.delete, isDestructive: true),
+                      _popupItem(
+                        'delete',
+                        Icons.delete,
+                        context.t.common.delete,
+                        isDestructive: true,
+                      ),
                   ],
                 ),
               ],
@@ -221,8 +238,9 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
             onTap: isActive
                 ? null
                 : () async {
-                    final room = ref.read(roomProvider);
-                    await room.switchQueue(queue.id);
+                    final tagNotifier = ref.read(tagViewModelProvider.notifier);
+                    final playerVM = ref.read(playerViewModelProvider.notifier);
+                    await tagNotifier.switchQueue(queue.id, playerVM: playerVM);
                     if (context.mounted) {
                       Navigator.of(context).pop();
                     }
@@ -233,12 +251,20 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     );
   }
 
-  PopupMenuItem<String> _popupItem(String value, IconData icon, String title, {bool isDestructive = false}) {
+  PopupMenuItem<String> _popupItem(
+    String value,
+    IconData icon,
+    String title, {
+    bool isDestructive = false,
+  }) {
     return PopupMenuItem(
       value: value,
       child: ListTile(
         leading: Icon(icon, color: isDestructive ? Colors.red : null),
-        title: Text(title, style: isDestructive ? const TextStyle(color: Colors.red) : null),
+        title: Text(
+          title,
+          style: isDestructive ? const TextStyle(color: Colors.red) : null,
+        ),
         dense: true,
         contentPadding: EdgeInsets.zero,
       ),
@@ -249,7 +275,9 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     final nameController = TextEditingController();
     final tagVM = ref.read(tagViewModelProvider.notifier);
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         title: Text(context.t.queue.createQueue),
         content: TextField(
           controller: nameController,
@@ -258,7 +286,8 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
             hintText: context.t.queue.enterQueueName,
           ),
           autofocus: true,
-          onSubmitted: (_) => _submitCreate(dialogContext, tagVM, nameController),
+          onSubmitted: (_) =>
+              _submitCreate(dialogContext, tagVM, nameController),
         ),
         actions: [
           TextButton(
@@ -266,7 +295,8 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
             child: Text(context.t.common.cancel),
           ),
           FilledButton(
-            onPressed: () => _submitCreate(dialogContext, tagVM, nameController),
+            onPressed: () =>
+                _submitCreate(dialogContext, tagVM, nameController),
             child: Text(context.t.common.create),
           ),
         ],
@@ -274,7 +304,11 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     );
   }
 
-  Future<void> _submitCreate(BuildContext dialogContext, TagNotifier tagVM, TextEditingController c) async {
+  Future<void> _submitCreate(
+    BuildContext dialogContext,
+    TagNotifier tagVM,
+    TextEditingController c,
+  ) async {
     final name = c.text.trim();
     if (name.isNotEmpty) {
       await tagVM.createCollection(name, isQueue: true);
@@ -287,7 +321,9 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     final nameController = TextEditingController(text: queue.name);
     final tagVM = ref.read(tagViewModelProvider.notifier);
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         title: Text(context.t.queue.renameQueue),
         content: TextField(
           controller: nameController,
@@ -296,7 +332,8 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
             hintText: context.t.queue.enterNewName,
           ),
           autofocus: true,
-          onSubmitted: (_) => _submitRename(dialogContext, tagVM, queue, nameController),
+          onSubmitted: (_) =>
+              _submitRename(dialogContext, tagVM, queue, nameController),
         ),
         actions: [
           TextButton(
@@ -304,7 +341,8 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
             child: Text(context.t.common.cancel),
           ),
           FilledButton(
-            onPressed: () => _submitRename(dialogContext, tagVM, queue, nameController),
+            onPressed: () =>
+                _submitRename(dialogContext, tagVM, queue, nameController),
             child: Text(context.t.common.rename),
           ),
         ],
@@ -312,7 +350,12 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
     );
   }
 
-  Future<void> _submitRename(BuildContext dialogContext, TagNotifier tagVM, Tag queue, TextEditingController c) async {
+  Future<void> _submitRename(
+    BuildContext dialogContext,
+    TagNotifier tagVM,
+    Tag queue,
+    TextEditingController c,
+  ) async {
     final name = c.text.trim();
     if (name.isNotEmpty && name != queue.name) {
       await tagVM.renameTag(queue.id, name);
@@ -324,7 +367,9 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
   void _showDeleteDialog(BuildContext context, Tag queue) {
     final tagVM = ref.read(tagViewModelProvider.notifier);
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         title: Text(context.t.queue.deleteQueue),
         content: Text(
           '${context.t.queue.deleteQueueConfirm} "${queue.name}"?\n\n'
@@ -413,8 +458,9 @@ class _QueueContentViewState extends State<_QueueContentView> {
             final groupSongs = <GroupSongData>[];
             for (final groupItem in groupMeta.items) {
               if (groupItem.itemType == TagItemType.songUnit) {
-                final su =
-                    await widget.libraryVM.getSongUnit(groupItem.targetId);
+                final su = await widget.libraryVM.getSongUnit(
+                  groupItem.targetId,
+                );
                 groupSongs.add(
                   GroupSongData(
                     title: su?.metadata.title ?? 'Unknown',

@@ -35,13 +35,19 @@ class LyricsDisplay extends StatelessWidget {
         return const SizedBox.shrink();
       case LyricsDisplayMode.screen:
         return ScreenLyricsWidget(
-          lyrics: lyrics, position: position, enableProgress: enableProgress,
+          lyrics: lyrics,
+          position: position,
+          enableProgress: enableProgress,
           countdownDotSize: countdownDotSize,
           countdownThreshold: countdownThreshold,
           countdownDisplaySeconds: countdownDisplaySeconds,
         );
       case LyricsDisplayMode.rolling:
-        return RollingLyricsWidget(lyrics: lyrics, position: position, enableProgress: enableProgress);
+        return RollingLyricsWidget(
+          lyrics: lyrics,
+          position: position,
+          enableProgress: enableProgress,
+        );
       case LyricsDisplayMode.floating:
         return const SizedBox.shrink(); // handled separately by FloatingLyricsWindow
     }

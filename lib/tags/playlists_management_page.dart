@@ -27,7 +27,8 @@ class PlaylistsManagementPage extends ConsumerStatefulWidget {
       PlaylistsManagementPageState();
 }
 
-class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage> {
+class PlaylistsManagementPageState
+    extends ConsumerState<PlaylistsManagementPage> {
   String? _selectedPlaylistId;
   bool _menuOpen = false;
 
@@ -79,8 +80,8 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
               Text(
                 context.t.room.playlistsRestricted,
                 style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    ),
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
                 textAlign: TextAlign.center,
               ),
             ],
@@ -113,10 +114,7 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
 
     return Row(
       children: [
-        SizedBox(
-          width: 280,
-          child: _buildPlaylistList(context, playlistTags),
-        ),
+        SizedBox(width: 280, child: _buildPlaylistList(context, playlistTags)),
         const VerticalDivider(width: 1),
         Expanded(
           child: _selectedPlaylistId != null
@@ -146,16 +144,21 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
             onPointerDown: (e) {
               if (e.buttons == kSecondaryMouseButton && !_menuOpen) {
                 _menuOpen = true;
-                _showPlaylistListContextMenu(context, e.position).whenComplete(() {
-                  _menuOpen = false;
-                });
+                _showPlaylistListContextMenu(context, e.position).whenComplete(
+                  () {
+                    _menuOpen = false;
+                  },
+                );
               } else if (e.buttons == kPrimaryMouseButton || e.buttons == 0) {
                 _longPressPos = e.position;
                 _longPressTimer?.cancel();
                 _longPressTimer = Timer(const Duration(milliseconds: 500), () {
                   if (!_menuOpen && _longPressPos != null) {
                     _menuOpen = true;
-                    _showPlaylistListContextMenu(context, _longPressPos!).whenComplete(() {
+                    _showPlaylistListContextMenu(
+                      context,
+                      _longPressPos!,
+                    ).whenComplete(() {
                       _menuOpen = false;
                     });
                   }
@@ -190,7 +193,9 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
                 final moved = reordered.removeAt(oldIndex);
                 reordered.insert(newIndex, moved);
                 final tagVM = ref.read(tagViewModelProvider.notifier);
-                await tagVM.reorderPlaylists(reordered.map((t) => t.id).toList());
+                await tagVM.reorderPlaylists(
+                  reordered.map((t) => t.id).toList(),
+                );
               },
               itemBuilder: (context, index) {
                 final tag = sorted[index];
@@ -258,7 +263,9 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
           child: items.isEmpty
               ? EmptyPlaylistContent(onContextMenu: (_) {})
               : FutureBuilder<List<QueueDisplayItem>>(
-                  future: tagNotifier.buildDisplayItemsForCollection(playlistTagId),
+                  future: tagNotifier.buildDisplayItemsForCollection(
+                    playlistTagId,
+                  ),
                   builder: (context, snapshot) {
                     if (!snapshot.hasData) {
                       return const Center(child: CircularProgressIndicator());
@@ -267,7 +274,9 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
                     if (displayItems.isEmpty) {
                       return EmptyPlaylistContent(onContextMenu: (_) {});
                     }
-                    final libraryVM = ref.read(libraryViewModelProvider.notifier);
+                    final libraryVM = ref.read(
+                      libraryViewModelProvider.notifier,
+                    );
                     return CollectionListView(
                       collectionId: playlistTagId,
                       displayItems: displayItems,
@@ -286,22 +295,27 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
                         onSongRemove: (songUnitId, groupId) {
                           if (groupId != null) {
                             final groupTag = tagNotifier.getTagById(groupId);
-                            final groupItems =
-                                groupTag?.metadata?.items ?? [];
+                            final groupItems = groupTag?.metadata?.items ?? [];
                             final item = groupItems
-                                .where((i) =>
-                                    i.itemType == TagItemType.songUnit &&
-                                    i.targetId == songUnitId)
+                                .where(
+                                  (i) =>
+                                      i.itemType == TagItemType.songUnit &&
+                                      i.targetId == songUnitId,
+                                )
                                 .firstOrNull;
                             if (item != null) {
                               tagNotifier.removeFromCollection(
-                                  groupId, item.id);
+                                groupId,
+                                item.id,
+                              );
                             }
                           } else {
                             final item = items
-                                .where((i) =>
-                                    i.itemType == TagItemType.songUnit &&
-                                    i.targetId == songUnitId)
+                                .where(
+                                  (i) =>
+                                      i.itemType == TagItemType.songUnit &&
+                                      i.targetId == songUnitId,
+                                )
                                 .firstOrNull;
                             if (item != null) {
                               _removeItem(context, playlistTagId, item.id);
@@ -357,7 +371,10 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
 
   // Context menu (list level)
 
-  Future<void> _showPlaylistListContextMenu(BuildContext context, Offset position) {
+  Future<void> _showPlaylistListContextMenu(
+    BuildContext context,
+    Offset position,
+  ) {
     return showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
@@ -391,7 +408,9 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
     final nameController = TextEditingController();
     final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         title: Text(context.t.playlists.createPlaylist),
         content: TextField(
           controller: nameController,
@@ -424,7 +443,9 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
   // Actions
 
   void _removeItem(BuildContext context, String playlistId, String itemId) {
-    ref.read(tagViewModelProvider.notifier).removeFromCollection(playlistId, itemId);
+    ref
+        .read(tagViewModelProvider.notifier)
+        .removeFromCollection(playlistId, itemId);
   }
 
   void _playSong(BuildContext context, String songUnitId) {
@@ -440,9 +461,7 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(context.t.library.actions.addToQueue),
-        content: Text(
-          '${context.t.playlists.addReferenceTo} "$playlistName"?',
-        ),
+        content: Text('${context.t.playlists.addReferenceTo} "$playlistName"?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -462,13 +481,13 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
       final group = await tagViewModel.addCollectionToQueue(playlistId);
       if (context.mounted) {
         if (group != null) {
-          safeSnackBar(context, 
-            SnackBar(
-              content: Text('${context.t.common.add} "${group.name}"'),
-            ),
+          safeSnackBar(
+            context,
+            SnackBar(content: Text('${context.t.common.add} "${group.name}"')),
           );
         } else {
-          safeSnackBar(context, 
+          safeSnackBar(
+            context,
             SnackBar(content: Text(context.t.common.error)),
           );
         }
@@ -477,7 +496,8 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
       final count = await tagViewModel.addCollectionItemsToQueue(playlistId);
       if (context.mounted) {
         if (count > 0) {
-          safeSnackBar(context, 
+          safeSnackBar(
+            context,
             SnackBar(
               content: Text(
                 context.t.queue.songs.replaceAll('{count}', '$count'),
@@ -485,7 +505,8 @@ class PlaylistsManagementPageState extends ConsumerState<PlaylistsManagementPage
             ),
           );
         } else {
-          safeSnackBar(context, 
+          safeSnackBar(
+            context,
             SnackBar(content: Text(context.t.common.error)),
           );
         }

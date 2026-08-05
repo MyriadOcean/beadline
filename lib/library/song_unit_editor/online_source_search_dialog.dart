@@ -17,7 +17,7 @@ class OnlineSourceSearchDialog extends StatefulWidget {
   final SearchNotifier searchViewModel;
   final List<OnlineProviderConfig> providers;
   final void Function(OnlineSourceResult result, SourceType sourceType)
-      onSourceSelected;
+  onSourceSelected;
 
   @override
   State<OnlineSourceSearchDialog> createState() =>
@@ -188,9 +188,7 @@ class _OnlineSourceSearchDialogState extends State<OnlineSourceSearchDialog> {
     }
 
     if (_results.isEmpty) {
-      return Center(
-        child: Text(context.t.common.noResultsEnterSearch),
-      );
+      return Center(child: Text(context.t.common.noResultsEnterSearch));
     }
 
     return ListView.builder(
@@ -205,8 +203,7 @@ class _OnlineSourceSearchDialogState extends State<OnlineSourceSearchDialog> {
                     width: 60,
                     height: 60,
                     fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) =>
-                        const Icon(Icons.music_note),
+                    errorBuilder: (_, _, _) => const Icon(Icons.music_note),
                   )
                 : const Icon(Icons.music_note, size: 40),
             title: Text(result.title),
@@ -220,7 +217,12 @@ class _OnlineSourceSearchDialogState extends State<OnlineSourceSearchDialog> {
                 Text('${context.t.common.platformLabel} ${result.platform}'),
                 if (result.duration != null)
                   Text(
-                    context.t.songEditor.durationDisplay.replaceAll('{value}', Duration(seconds: result.duration!).toString().split('.').first),
+                    context.t.songEditor.durationDisplay.replaceAll(
+                      '{value}',
+                      Duration(
+                        seconds: result.duration!,
+                      ).toString().split('.').first,
+                    ),
                   ),
               ],
             ),

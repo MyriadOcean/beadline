@@ -13,11 +13,9 @@ import '../models/source_origin.dart';
 
 /// Saves remote Song Units as local offline copies by downloading source files.
 class OfflineCopyService {
-  OfflineCopyService({
-    required String targetLibraryPath,
-    Uuid? uuid,
-  })  : _targetPath = targetLibraryPath,
-        _uuid = uuid ?? const Uuid();
+  OfflineCopyService({required String targetLibraryPath, Uuid? uuid})
+    : _targetPath = targetLibraryPath,
+      _uuid = uuid ?? const Uuid();
 
   final String _targetPath;
   final Uuid _uuid;
@@ -113,7 +111,9 @@ class OfflineCopyService {
     return null;
   }
 
-  Future<AccompanimentSource?> _downloadAccompanimentSource(AccompanimentSource source) async {
+  Future<AccompanimentSource?> _downloadAccompanimentSource(
+    AccompanimentSource source,
+  ) async {
     if (source.origin is! RemoteSourceOrigin) return source;
 
     final remote = source.origin as RemoteSourceOrigin;

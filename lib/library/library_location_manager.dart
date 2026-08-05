@@ -403,8 +403,7 @@ class LibraryLocationManager {
       final jsonString = await file.readAsString();
       final jsonList = json.decode(jsonString) as List<dynamic>;
       _cachedRemoteLocations = jsonList
-          .map((e) =>
-              RemoteLibraryLocation.fromJson(e as Map<String, dynamic>))
+          .map((e) => RemoteLibraryLocation.fromJson(e as Map<String, dynamic>))
           .toList();
     } catch (_) {
       _cachedRemoteLocations = [];
@@ -419,8 +418,9 @@ class LibraryLocationManager {
     final filePath = await _remoteLocationsFilePath();
     final file = File(filePath);
     await file.parent.create(recursive: true);
-    final jsonString = const JsonEncoder.withIndent('  ')
-        .convert(locations.map((l) => l.toJson()).toList());
+    final jsonString = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(locations.map((l) => l.toJson()).toList());
     await file.writeAsString(jsonString);
   }
 }

@@ -47,8 +47,12 @@ class PlayerSongInfo extends ConsumerWidget {
     return content;
   }
 
-  Widget _buildCompactInfo(BuildContext context, ThemeData theme,
-      PlayerNotifier vm, SongUnit? songUnit) {
+  Widget _buildCompactInfo(
+    BuildContext context,
+    ThemeData theme,
+    PlayerNotifier vm,
+    SongUnit? songUnit,
+  ) {
     final error = vm.error;
     final hasError = vm.status == PlaybackStatus.error;
 
@@ -114,7 +118,10 @@ class PlayerSongInfo extends ConsumerWidget {
   }
 
   Widget _buildFullInfo(
-      BuildContext context, ThemeData theme, SongUnit? songUnit) {
+    BuildContext context,
+    ThemeData theme,
+    SongUnit? songUnit,
+  ) {
     if (songUnit == null) {
       return Text(
         context.t.player.noSongPlaying,
@@ -146,7 +153,10 @@ class PlayerSongInfo extends ConsumerWidget {
   }
 
   Widget _buildMobileInfo(
-      BuildContext context, ThemeData theme, SongUnit? songUnit) {
+    BuildContext context,
+    ThemeData theme,
+    SongUnit? songUnit,
+  ) {
     if (songUnit == null) {
       return Text(
         context.t.library.noSong,
@@ -210,8 +220,9 @@ class _TappableSongInfoState extends State<_TappableSongInfo> {
       onExit: (_) => setState(() => _hovered = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTapDown:
-            widget.enabled ? (_) => setState(() => _pressed = true) : null,
+        onTapDown: widget.enabled
+            ? (_) => setState(() => _pressed = true)
+            : null,
         onTapUp: widget.enabled
             ? (_) {
                 setState(() => _pressed = false);
@@ -228,8 +239,8 @@ class _TappableSongInfoState extends State<_TappableSongInfo> {
             color: _pressed
                 ? theme.colorScheme.onSurface.withValues(alpha: 0.08)
                 : _hovered && widget.enabled
-                    ? theme.colorScheme.onSurface.withValues(alpha: 0.04)
-                    : Colors.transparent,
+                ? theme.colorScheme.onSurface.withValues(alpha: 0.04)
+                : Colors.transparent,
           ),
           transform: _pressed
               ? (Matrix4.identity()..scale(0.97))

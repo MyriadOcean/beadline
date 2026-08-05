@@ -27,7 +27,6 @@ abstract class PlaylistItem with _$PlaylistItem {
 /// Metadata for collection tags (playlists/queues)
 @freezed
 abstract class PlaylistMetadata with _$PlaylistMetadata {
-
   const factory PlaylistMetadata({
     required bool isLocked,
     required int displayOrder,
@@ -63,7 +62,5 @@ abstract class PlaylistMetadata with _$PlaylistMetadata {
 
   /// Check if this collection has any playback state
   bool get hasPlaybackState =>
-      currentIndex != -1 ||
-      playbackPositionMs != 0 ||
-      wasPlaying;
+      currentIndex != -1 || playbackPositionMs != 0 || wasPlaying;
 }

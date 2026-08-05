@@ -33,7 +33,12 @@ class AudioDiscoveryService {
 
   /// Supported audio file extensions
   static const _audioExtensions = [
-    '.mp3', '.flac', '.wav', '.aac', '.ogg', '.m4a',
+    '.mp3',
+    '.flac',
+    '.wav',
+    '.aac',
+    '.ogg',
+    '.m4a',
   ];
 
   /// Discover audio files in all library locations
@@ -111,7 +116,9 @@ class AudioDiscoveryService {
         }
 
         // Extract metadata
-        final extractionResult = await _metadataExtractor.extractFromFile(filePath);
+        final extractionResult = await _metadataExtractor.extractFromFile(
+          filePath,
+        );
         final metadata = extractionResult.metadata ?? Metadata.empty();
 
         // Extract thumbnail
@@ -124,7 +131,9 @@ class AudioDiscoveryService {
 
           if (artworkBytes != null && artworkBytes.isNotEmpty) {
             try {
-              final cachedPath = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+              final cachedPath = await ThumbnailCache.instance.cacheFromBytes(
+                artworkBytes,
+              );
               thumbnailSourceId = ThumbnailCache.hashFromPath(cachedPath);
             } catch (_) {
               thumbnailSourceId = null;
@@ -219,7 +228,9 @@ class AudioDiscoveryService {
     return SongUnit(
       id: _uuid.v4(),
       metadata: Metadata(
-        title: metadata.title.isNotEmpty ? metadata.title : p.basename(filePath),
+        title: metadata.title.isNotEmpty
+            ? metadata.title
+            : p.basename(filePath),
         artists: metadata.artists,
         album: metadata.album,
         duration: metadata.duration,
@@ -247,13 +258,20 @@ class AudioDiscoveryService {
 
   static AudioFormat _getAudioFormat(String ext) {
     switch (ext) {
-      case 'mp3': return AudioFormat.mp3;
-      case 'flac': return AudioFormat.flac;
-      case 'wav': return AudioFormat.wav;
-      case 'aac': return AudioFormat.aac;
-      case 'ogg': return AudioFormat.ogg;
-      case 'm4a': return AudioFormat.m4a;
-      default: return AudioFormat.other;
+      case 'mp3':
+        return AudioFormat.mp3;
+      case 'flac':
+        return AudioFormat.flac;
+      case 'wav':
+        return AudioFormat.wav;
+      case 'aac':
+        return AudioFormat.aac;
+      case 'ogg':
+        return AudioFormat.ogg;
+      case 'm4a':
+        return AudioFormat.m4a;
+      default:
+        return AudioFormat.other;
     }
   }
 
@@ -270,7 +288,9 @@ class AudioDiscoveryService {
       }
       if (await _isFileReferencedBySongUnit(filePath)) return false;
 
-      final extractionResult = await _metadataExtractor.extractFromFile(filePath);
+      final extractionResult = await _metadataExtractor.extractFromFile(
+        filePath,
+      );
       final metadata = extractionResult.metadata ?? Metadata.empty();
 
       final audioSourceId = _uuid.v4();
@@ -282,7 +302,9 @@ class AudioDiscoveryService {
               .timeout(const Duration(seconds: 5), onTimeout: () => null);
           if (artworkBytes != null && artworkBytes.isNotEmpty) {
             try {
-              final cachedPath = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+              final cachedPath = await ThumbnailCache.instance.cacheFromBytes(
+                artworkBytes,
+              );
               thumbnailSourceId = ThumbnailCache.hashFromPath(cachedPath);
             } catch (_) {
               thumbnailSourceId = null;
@@ -339,15 +361,16 @@ class AudioDiscoveryService {
         onProgress?.call(i + 1, total, 'Extracting: ${p.basename(filePath)}');
 
         try {
-          final artworkBytes = await _thumbnailExtractor
-              .extractThumbnailBytes(filePath);
+          final artworkBytes = await _thumbnailExtractor.extractThumbnailBytes(
+            filePath,
+          );
           if (artworkBytes != null && artworkBytes.isNotEmpty) {
-            final cachedPath = await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
+            final cachedPath = await ThumbnailCache.instance.cacheFromBytes(
+              artworkBytes,
+            );
             final hash = ThumbnailCache.hashFromPath(cachedPath);
             final updated = unit.copyWith(
-              metadata: unit.metadata.copyWith(
-                thumbnailSourceId: hash,
-              ),
+              metadata: unit.metadata.copyWith(thumbnailSourceId: hash),
             );
             await _libraryRepository.updateSongUnit(updated);
             extracted++;

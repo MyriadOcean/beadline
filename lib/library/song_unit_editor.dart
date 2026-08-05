@@ -69,14 +69,19 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
       NoAudioSourcesForMetadataMsg() => t.noAudioSourcesForMetadata,
       CannotExtractFromApiMsg() => t.cannotExtractFromApi,
       MetadataReloadedMsg() => t.metadataReloaded,
-      AudioExtractedMsg(:final name) =>
-        t.audioExtracted.replaceAll('{name}', name),
-      NoAudioFoundMsg(:final name) =>
-        t.noAudioFound.replaceAll('{name}', name),
-      AutoDiscoveredMsg(:final types) =>
-        t.autoDiscovered.replaceAll('{types}', types),
-      AddedSourceMsg(:final title) =>
-        t.addedSource.replaceAll('{title}', title),
+      AudioExtractedMsg(:final name) => t.audioExtracted.replaceAll(
+        '{name}',
+        name,
+      ),
+      NoAudioFoundMsg(:final name) => t.noAudioFound.replaceAll('{name}', name),
+      AutoDiscoveredMsg(:final types) => t.autoDiscovered.replaceAll(
+        '{types}',
+        types,
+      ),
+      AddedSourceMsg(:final title) => t.addedSource.replaceAll(
+        '{title}',
+        title,
+      ),
       ErrorMsg(:final detail) => '${context.t.common.error}: $detail',
     };
   }
@@ -120,7 +125,11 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(isEditing ? context.t.songEditor.titleEdit : context.t.songEditor.titleNew),
+        title: Text(
+          isEditing
+              ? context.t.songEditor.titleEdit
+              : context.t.songEditor.titleNew,
+        ),
         actions: [
           if (isEditing) ...[
             IconButton(
@@ -199,7 +208,9 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
   // ---------------------------------------------------------------------------
 
   void _showAddSourceDialog(SourceType type) {
-    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
         title: Text(ctx.t.songEditor.addSource),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -228,14 +239,20 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     if (result != null && result.files.isNotEmpty) {
       for (final file in result.files) {
         if (file.path != null) {
-          final showWarning =
-              await _vm.addSource(type, LocalFileOrigin(file.path!));
+          final showWarning = await _vm.addSource(
+            type,
+            LocalFileOrigin(file.path!),
+          );
           if (showWarning && mounted) {
-            safeSnackBar(context, 
+            safeSnackBar(
+              context,
               SnackBar(
                 content: Text(context.t.songEditor.urlNotDirectMedia),
                 duration: const Duration(seconds: 5),
-                action: SnackBarAction(label: context.t.common.ok, onPressed: () {}),
+                action: SnackBarAction(
+                  label: context.t.common.ok,
+                  onPressed: () {},
+                ),
               ),
             );
           }
@@ -291,7 +308,9 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
       text: currentOffset.inMilliseconds.toString(),
     );
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         title: Text(context.t.songEditor.setOffsetTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -308,8 +327,7 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
                 hintText: '0',
                 suffixText: context.t.common.ms,
               ),
-              keyboardType:
-                  const TextInputType.numberWithOptions(signed: true),
+              keyboardType: const TextInputType.numberWithOptions(signed: true),
               autofocus: true,
             ),
           ],
@@ -323,7 +341,10 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
             onPressed: () {
               final ms = int.tryParse(controller.text) ?? 0;
               _vm.updateSourceOffset(
-                sources, type, index, Duration(milliseconds: ms),
+                sources,
+                type,
+                index,
+                Duration(milliseconds: ms),
               );
               Navigator.pop(dialogContext);
             },
@@ -344,7 +365,9 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
       text: item.source.displayName ?? '',
     );
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         title: Text(context.t.songEditor.editDisplayNameTitle),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -374,7 +397,9 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
           FilledButton(
             onPressed: () {
               _vm.updateSourceDisplayName(
-                sources, type, index,
+                sources,
+                type,
+                index,
                 controller.text.isEmpty ? null : controller.text,
               );
               Navigator.pop(dialogContext);
@@ -388,7 +413,9 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
 
   void _showAddArtistDialog(BuildContext context) {
     final controller = TextEditingController();
-    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
         title: Text(ctx.t.songEditor.addSongs),
         content: TextField(
           controller: controller,
@@ -435,11 +462,14 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
         await _vm.pickThumbnailFromBytes(bytes, fileName);
       } catch (e) {
         if (mounted) {
-          safeSnackBar(context, 
+          safeSnackBar(
+            context,
             SnackBar(
               content: Text(
-                context.t.dialogs.errorAddingCustomThumbnail
-                    .replaceAll('{error}', e.toString()),
+                context.t.dialogs.errorAddingCustomThumbnail.replaceAll(
+                  '{error}',
+                  e.toString(),
+                ),
               ),
             ),
           );
@@ -451,13 +481,16 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
   void _showThumbnailSelectionDialog() {
     final thumbnails = _vm.availableThumbnails;
     if (thumbnails.isEmpty) {
-      safeSnackBar(context, 
+      safeSnackBar(
+        context,
         SnackBar(content: Text(context.t.common.noThumbnailsAvailable)),
       );
       return;
     }
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => StatefulBuilder(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
         builder: (ctx, setDialogState) => AlertDialog(
           title: Text(ctx.t.dialogs.selectThumbnail),
           content: SizedBox(
@@ -485,9 +518,13 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
                               borderRadius: BorderRadius.circular(4),
                               child: Image.file(
                                 File(thumbnailPath),
-                                width: 60, height: 60, fit: BoxFit.cover,
+                                width: 60,
+                                height: 60,
+                                fit: BoxFit.cover,
                                 errorBuilder: (_, _, _) => Container(
-                                  width: 60, height: 60, color: Colors.grey,
+                                  width: 60,
+                                  height: 60,
+                                  color: Colors.grey,
                                   child: const Icon(Icons.error),
                                 ),
                               ),
@@ -502,8 +539,10 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
                               ),
                             ),
                             if (isSelected)
-                              Icon(Icons.check_circle,
-                                  color: Theme.of(ctx).colorScheme.primary),
+                              Icon(
+                                Icons.check_circle,
+                                color: Theme.of(ctx).colorScheme.primary,
+                              ),
                             IconButton(
                               icon: const Icon(Icons.delete_outline, size: 20),
                               onPressed: () {
@@ -513,7 +552,8 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
                                   Navigator.of(dialogContext).pop();
                                 }
                               },
-                              tooltip: context.t.songEditor.removeFromCollection,
+                              tooltip:
+                                  context.t.songEditor.removeFromCollection,
                             ),
                           ],
                         ),
@@ -544,18 +584,15 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     final source = item.source;
     if (source is! HoverSource || source.origin is! LocalFileOrigin) return;
     final path = (source.origin as LocalFileOrigin).path;
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (_) => BlrcEditor(filePath: path),
-      ),
-    );
+    Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => BlrcEditor(filePath: path)));
   }
 
   void _showWriteMetadataDialog() {
-    safeSnackBar(context, 
-      SnackBar(
-        content: Text(context.t.songEditor.metadataWriteNotImplemented),
-      ),
+    safeSnackBar(
+      context,
+      SnackBar(content: Text(context.t.songEditor.metadataWriteNotImplemented)),
     );
   }
 
@@ -569,8 +606,11 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     if (source is! HoverSource || source.format != LyricsFormat.lrc) return;
     if (source.origin is! LocalFileOrigin) {
       if (mounted) {
-        safeSnackBar(context, 
-          const SnackBar(content: Text('Only local LRC files can be converted.')),
+        safeSnackBar(
+          context,
+          const SnackBar(
+            content: Text('Only local LRC files can be converted.'),
+          ),
         );
       }
       return;
@@ -580,7 +620,8 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
     final lrcFile = File(lrcPath);
     if (!await lrcFile.exists()) {
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           const SnackBar(content: Text('Source file not found.')),
         );
       }
@@ -609,15 +650,14 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
       );
 
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(content: Text('Converted to BLRC: ${p.basename(blrcPath)}')),
         );
       }
     } catch (e) {
       if (mounted) {
-        safeSnackBar(context, 
-          SnackBar(content: Text('Conversion failed: $e')),
-        );
+        safeSnackBar(context, SnackBar(content: Text('Conversion failed: $e')));
       }
     }
   }

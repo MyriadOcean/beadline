@@ -69,8 +69,16 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
     switch (type) {
       case SourceType.display:
         return [
-          'mp4', 'mkv', 'avi', 'mov', 'webm',
-          'jpg', 'jpeg', 'png', 'gif', 'webp',
+          'mp4',
+          'mkv',
+          'avi',
+          'mov',
+          'webm',
+          'jpg',
+          'jpeg',
+          'png',
+          'gif',
+          'webp',
         ];
       case SourceType.audio:
       case SourceType.accompaniment:
@@ -90,10 +98,7 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
 
   void addArtists(String artistString) {
     state = state.copyWith(
-      artistValues: [
-        ...state.artistValues,
-        ...parseArtists(artistString),
-      ],
+      artistValues: [...state.artistValues, ...parseArtists(artistString)],
     );
   }
 
@@ -169,15 +174,18 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
       thumbnailSourceId: thumbnailSourceId,
     );
     final sources = SourceCollection(
-      displaySources:
-          state.displaySources.map((s) => s.source as DisplaySource).toList(),
-      audioSources:
-          state.audioSources.map((s) => s.source as AudioSource).toList(),
+      displaySources: state.displaySources
+          .map((s) => s.source as DisplaySource)
+          .toList(),
+      audioSources: state.audioSources
+          .map((s) => s.source as AudioSource)
+          .toList(),
       accompanimentSources: state.accompanimentSources
           .map((s) => s.source as AccompanimentSource)
           .toList(),
-      hoverSources:
-          state.hoverSources.map((s) => s.source as HoverSource).toList(),
+      hoverSources: state.hoverSources
+          .map((s) => s.source as HoverSource)
+          .toList(),
     );
     if (state.isEditing && state.originalSongUnit != null) {
       final updated = state.originalSongUnit!.copyWith(
@@ -235,11 +243,11 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
       songUnit.metadata.thumbnailSourceId!,
     );
     if (cachedPath == null) return;
-    final updatedThumbToSource =
-        Map<String, String>.from(state.thumbnailToSourceId);
+    final updatedThumbToSource = Map<String, String>.from(
+      state.thumbnailToSourceId,
+    );
     updatedThumbToSource[cachedPath] = songUnit.metadata.thumbnailSourceId!;
-    final isCustom =
-        songUnit.metadata.thumbnailSourceId!.startsWith('custom_');
+    final isCustom = songUnit.metadata.thumbnailSourceId!.startsWith('custom_');
     String displayName;
     if (isCustom) {
       displayName =
@@ -248,13 +256,9 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
       final matchingSource = [
         ...songUnit.sources.audioSources,
         ...songUnit.sources.accompanimentSources,
-      ]
-          .where((s) => s.id == songUnit.metadata.thumbnailSourceId)
-          .firstOrNull;
-      if (matchingSource != null &&
-          matchingSource.origin is LocalFileOrigin) {
-        final fileName = (matchingSource.origin as LocalFileOrigin)
-            .path
+      ].where((s) => s.id == songUnit.metadata.thumbnailSourceId).firstOrNull;
+      if (matchingSource != null && matchingSource.origin is LocalFileOrigin) {
+        final fileName = (matchingSource.origin as LocalFileOrigin).path
             .split('/')
             .last
             .split('\\')
@@ -288,16 +292,20 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
       final displayName = 'From: $fileName';
       if (state.availableThumbnails.containsKey(displayName)) continue;
       try {
-        final artworkBytes =
-            await thumbnailExtractor.extractThumbnailBytes(entry.key);
+        final artworkBytes = await thumbnailExtractor.extractThumbnailBytes(
+          entry.key,
+        );
         if (artworkBytes != null && artworkBytes.isNotEmpty) {
-          final cachedPath =
-              await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
-          final updatedAvail =
-              Map<String, String>.from(state.availableThumbnails);
+          final cachedPath = await ThumbnailCache.instance.cacheFromBytes(
+            artworkBytes,
+          );
+          final updatedAvail = Map<String, String>.from(
+            state.availableThumbnails,
+          );
           updatedAvail[displayName] = cachedPath;
-          final updatedMap =
-              Map<String, String>.from(state.thumbnailToSourceId);
+          final updatedMap = Map<String, String>.from(
+            state.thumbnailToSourceId,
+          );
           updatedMap[cachedPath] = entry.value;
           state = state.copyWith(
             availableThumbnails: updatedAvail,
@@ -320,16 +328,18 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
       final fileName = filePath.split('/').last.split('\\').last;
       final displayName = 'From: $fileName';
       if (state.availableThumbnails.containsKey(displayName)) return;
-      final artworkBytes =
-          await thumbnailExtractor.extractThumbnailBytes(filePath);
+      final artworkBytes = await thumbnailExtractor.extractThumbnailBytes(
+        filePath,
+      );
       if (artworkBytes != null && artworkBytes.isNotEmpty) {
-        final cachedPath =
-            await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
-        final updatedAvail =
-            Map<String, String>.from(state.availableThumbnails);
+        final cachedPath = await ThumbnailCache.instance.cacheFromBytes(
+          artworkBytes,
+        );
+        final updatedAvail = Map<String, String>.from(
+          state.availableThumbnails,
+        );
         updatedAvail[displayName] = cachedPath;
-        final updatedMap =
-            Map<String, String>.from(state.thumbnailToSourceId);
+        final updatedMap = Map<String, String>.from(state.thumbnailToSourceId);
         updatedMap[cachedPath] = sourceId;
         state = state.copyWith(
           availableThumbnails: updatedAvail,
@@ -357,16 +367,20 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
         final fileName = entry.key.split('/').last.split('\\').last;
         final displayName = 'From: $fileName';
         if (state.availableThumbnails.containsKey(displayName)) continue;
-        final artworkBytes =
-            await thumbnailExtractor.extractThumbnailBytes(entry.key);
+        final artworkBytes = await thumbnailExtractor.extractThumbnailBytes(
+          entry.key,
+        );
         if (artworkBytes != null && artworkBytes.isNotEmpty) {
-          final cachedPath =
-              await ThumbnailCache.instance.cacheFromBytes(artworkBytes);
-          final updatedAvail =
-              Map<String, String>.from(state.availableThumbnails);
+          final cachedPath = await ThumbnailCache.instance.cacheFromBytes(
+            artworkBytes,
+          );
+          final updatedAvail = Map<String, String>.from(
+            state.availableThumbnails,
+          );
           updatedAvail[displayName] = cachedPath;
-          final updatedMap =
-              Map<String, String>.from(state.thumbnailToSourceId);
+          final updatedMap = Map<String, String>.from(
+            state.thumbnailToSourceId,
+          );
           updatedMap[cachedPath] = entry.value;
           state = state.copyWith(
             availableThumbnails: updatedAvail,
@@ -380,10 +394,7 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
     state = state.copyWith(isExtractingThumbnails: false);
   }
 
-  Future<void> pickThumbnailFromBytes(
-    Uint8List bytes,
-    String fileName,
-  ) async {
+  Future<void> pickThumbnailFromBytes(Uint8List bytes, String fileName) async {
     final customId = 'custom_${uuid.v4()}';
     final cachedPath = await ThumbnailCache.instance.cacheFromBytes(bytes);
     final displayName = 'Custom: $fileName';
@@ -448,10 +459,14 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
       });
       await player
           .open(mk.Media(mediaPath), play: false)
-          .timeout(const Duration(seconds: 10),
-              onTimeout: () => throw TimeoutException('timeout'));
-      final duration = await completer.future
-          .timeout(const Duration(seconds: 3), onTimeout: () => null);
+          .timeout(
+            const Duration(seconds: 10),
+            onTimeout: () => throw TimeoutException('timeout'),
+          );
+      final duration = await completer.future.timeout(
+        const Duration(seconds: 3),
+        onTimeout: () => null,
+      );
       await player.dispose();
       return duration;
     } catch (e) {
@@ -481,7 +496,8 @@ mixin EditorBasicFieldsMixin on Notifier<SongUnitEditorState> {
       if (result.success && result.metadata != null) {
         state = state.copyWith(
           name: state.name.isEmpty ? result.metadata!.title : state.name,
-          artistValues: state.artistValues.isEmpty && result.metadata!.artist.isNotEmpty
+          artistValues:
+              state.artistValues.isEmpty && result.metadata!.artist.isNotEmpty
               ? parseArtists(result.metadata!.artist)
               : state.artistValues,
           album: state.album.isEmpty ? result.metadata!.album : state.album,

@@ -33,12 +33,22 @@ class PlaylistListTile extends ConsumerWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       onSecondaryTapUp: (details) {
-        _showItemContextMenu(context, ref, details.globalPosition, tag,
-            onDeleted: onDeleted);
+        _showItemContextMenu(
+          context,
+          ref,
+          details.globalPosition,
+          tag,
+          onDeleted: onDeleted,
+        );
       },
       onLongPressStart: (details) {
-        _showItemContextMenu(context, ref, details.globalPosition, tag,
-            onDeleted: onDeleted);
+        _showItemContextMenu(
+          context,
+          ref,
+          details.globalPosition,
+          tag,
+          onDeleted: onDeleted,
+        );
       },
       child: ReorderableDragStartListener(
         index: index,
@@ -50,8 +60,9 @@ class PlaylistListTile extends ConsumerWidget {
           title: Text(tag.name),
           subtitle: Text('$count ${context.t.common.songs}'),
           selected: isSelected,
-          selectedTileColor: theme.colorScheme.primaryContainer
-              .withValues(alpha: 0.3),
+          selectedTileColor: theme.colorScheme.primaryContainer.withValues(
+            alpha: 0.3,
+          ),
           trailing: PopupMenuButton<String>(
             onSelected: (action) =>
                 _handleAction(context, ref, tag, action, onDeleted: onDeleted),
@@ -59,12 +70,12 @@ class PlaylistListTile extends ConsumerWidget {
               PopupMenuItem(
                 value: 'lock',
                 child: ListTile(
-                  leading: Icon(
-                    isLocked ? Icons.lock_open : Icons.lock,
+                  leading: Icon(isLocked ? Icons.lock_open : Icons.lock),
+                  title: Text(
+                    isLocked
+                        ? context.t.playlists.unlock
+                        : context.t.playlists.lock,
                   ),
-                  title: Text(isLocked
-                      ? context.t.playlists.unlock
-                      : context.t.playlists.lock),
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                 ),
@@ -159,9 +170,9 @@ Future<void> _showItemContextMenu(
         value: 'lock',
         child: ListTile(
           leading: Icon(isLocked ? Icons.lock_open : Icons.lock),
-          title: Text(isLocked
-              ? context.t.playlists.unlock
-              : context.t.playlists.lock),
+          title: Text(
+            isLocked ? context.t.playlists.unlock : context.t.playlists.lock,
+          ),
           dense: true,
           contentPadding: EdgeInsets.zero,
         ),
@@ -194,8 +205,13 @@ Future<void> _showItemContextMenu(
   });
 }
 
-void _handleAction(BuildContext context, WidgetRef ref, Tag tag, String action,
-    {VoidCallback? onDeleted}) {
+void _handleAction(
+  BuildContext context,
+  WidgetRef ref,
+  Tag tag,
+  String action, {
+  VoidCallback? onDeleted,
+}) {
   switch (action) {
     case 'lock':
       _toggleLock(ref, tag.id);
@@ -214,7 +230,9 @@ void _showRenameDialog(BuildContext context, WidgetRef ref, Tag tag) {
   final nameController = TextEditingController(text: tag.name);
   final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-  showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+  showDialog<bool?>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
       title: Text(context.t.playlists.renamePlaylist),
       content: TextField(
         controller: nameController,
@@ -241,11 +259,17 @@ void _showRenameDialog(BuildContext context, WidgetRef ref, Tag tag) {
   );
 }
 
-void _showDeleteDialog(BuildContext context, WidgetRef ref, Tag tag,
-    {VoidCallback? onDeleted}) {
+void _showDeleteDialog(
+  BuildContext context,
+  WidgetRef ref,
+  Tag tag, {
+  VoidCallback? onDeleted,
+}) {
   final tagViewModel = ref.read(tagViewModelProvider.notifier);
 
-  showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+  showDialog<bool?>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
       title: Text(context.t.playlists.deletePlaylist),
       content: Text(
         '${context.t.playlists.deletePlaylistConfirm} "${tag.name}"?\n\n'

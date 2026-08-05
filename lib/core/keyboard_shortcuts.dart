@@ -73,8 +73,8 @@ class KeyboardShortcutsWrapper extends StatelessWidget {
     final focusNode = FocusManager.instance.primaryFocus;
     if (focusNode == null) return false;
     // EditableText is the inner widget used by TextField / TextFormField.
-    final editableText =
-        focusNode.context?.findAncestorWidgetOfExactType<EditableText>();
+    final editableText = focusNode.context
+        ?.findAncestorWidgetOfExactType<EditableText>();
     return editableText != null;
   }
 
@@ -95,25 +95,30 @@ class KeyboardShortcutsWrapper extends StatelessWidget {
     return CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         if (onPlayPause != null)
-          KeyboardShortcuts.playPause:
-              _guardedCallback(context, onPlayPause!),
+          KeyboardShortcuts.playPause: _guardedCallback(context, onPlayPause!),
         if (onNext != null)
           KeyboardShortcuts.nextTrack: _guardedCallback(context, onNext!),
         if (onPrevious != null)
-          KeyboardShortcuts.previousTrack:
-              _guardedCallback(context, onPrevious!),
+          KeyboardShortcuts.previousTrack: _guardedCallback(
+            context,
+            onPrevious!,
+          ),
         if (onSearch != null)
           KeyboardShortcuts.search: _guardedCallback(context, onSearch!),
         if (onVolumeUp != null)
           KeyboardShortcuts.volumeUp: _guardedCallback(context, onVolumeUp!),
         if (onVolumeDown != null)
-          KeyboardShortcuts.volumeDown:
-              _guardedCallback(context, onVolumeDown!),
+          KeyboardShortcuts.volumeDown: _guardedCallback(
+            context,
+            onVolumeDown!,
+          ),
         if (onMute != null)
           KeyboardShortcuts.mute: _guardedCallback(context, onMute!),
         if (onFullscreen != null)
-          KeyboardShortcuts.fullscreen:
-              _guardedCallback(context, onFullscreen!),
+          KeyboardShortcuts.fullscreen: _guardedCallback(
+            context,
+            onFullscreen!,
+          ),
         if (onEscape != null)
           KeyboardShortcuts.escape: _guardedCallback(context, onEscape!),
       },
@@ -157,10 +162,7 @@ class AppShortcuts extends StatelessWidget {
         KeyboardShortcuts.previousTrack: const PreviousTrackIntent(),
         KeyboardShortcuts.search: const SearchIntent(),
       },
-      child: Actions(
-        actions: actions,
-        child: child,
-      ),
+      child: Actions(actions: actions, child: child),
     );
   }
 }

@@ -15,9 +15,7 @@ class AllowedDevicesView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (devices.isEmpty) {
-      return const Center(
-        child: Text('No always-allowed devices.'),
-      );
+      return const Center(child: Text('No always-allowed devices.'));
     }
 
     return ListView.builder(
@@ -27,7 +25,9 @@ class AllowedDevicesView extends StatelessWidget {
         return ListTile(
           leading: const Icon(Icons.devices),
           title: Text(device.deviceName),
-          subtitle: Text('Allowed since: ${_formatDate(device.firstAllowedAt)}'),
+          subtitle: Text(
+            'Allowed since: ${_formatDate(device.firstAllowedAt)}',
+          ),
           trailing: IconButton(
             icon: const Icon(Icons.block, color: Colors.red),
             tooltip: 'Revoke access',

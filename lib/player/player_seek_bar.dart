@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/providers.dart';
+import '../models/sharing_protocol.dart';
 import '../sharing/room_view_model.dart';
+import '../sharing/sharing_layer.dart';
 import 'player_view_model.dart';
 
 class PlayerSeekBar extends ConsumerStatefulWidget {
-  const PlayerSeekBar({
-    super.key,
-    required this.isCompact,
-  });
+  const PlayerSeekBar({super.key, required this.isCompact});
 
   final bool isCompact;
 
@@ -26,9 +26,7 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
   }
 
   Duration _positionFromValue(PlayerNotifier vm, double value) {
-    return Duration(
-      milliseconds: (value * vm.duration.inMilliseconds).round(),
-    );
+    return Duration(milliseconds: (value * vm.duration.inMilliseconds).round());
   }
 
   @override
@@ -38,9 +36,13 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
     final roomNotifier = ref.read(roomViewModelProvider.notifier);
     final position = state.currentState.position;
     final duration = state.currentState.duration;
-    final displayValue = _dragValue ??
+    final displayValue =
+        _dragValue ??
         (duration.inMilliseconds > 0
-            ? (position.inMilliseconds / duration.inMilliseconds).clamp(0.0, 1.0)
+            ? (position.inMilliseconds / duration.inMilliseconds).clamp(
+                0.0,
+                1.0,
+              )
             : 0.0);
     final canSeek = roomNotifier.canSeek;
     final trackHeight = widget.isCompact ? 3.0 : 4.0;
@@ -62,27 +64,42 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
         onChangeEnd: canSeek
             ? (value) {
                 setState(() => _dragValue = null);
-                vm.seekTo(_positionFromValue(vm, value));
+                final pos = _positionFromValue(vm, value);
+                if (roomNotifier.isGuest) {
+                  final client = ref.read(sharingClientProvider);
+                  client.send(
+                    PlaybackAction(
+                      action: PlaybackActionType.seek,
+                      positionMs: pos.inMilliseconds,
+                    ),
+                  );
+                } else {
+                  vm.seekTo(pos);
+                }
               }
             : null,
       ),
     );
 
     if (widget.isCompact) {
-      final displayPosition =
-          _dragValue != null ? _positionFromValue(vm, _dragValue!) : position;
+      final displayPosition = _dragValue != null
+          ? _positionFromValue(vm, _dragValue!)
+          : position;
       return Row(
         children: [
-          Text(_fmt(displayPosition),
-              style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            _fmt(displayPosition),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
           Expanded(child: slider),
           Text(_fmt(duration), style: Theme.of(context).textTheme.bodySmall),
         ],
       );
     }
 
-    final displayPosition =
-        _dragValue != null ? _positionFromValue(vm, _dragValue!) : position;
+    final displayPosition = _dragValue != null
+        ? _positionFromValue(vm, _dragValue!)
+        : position;
     return Column(
       children: [
         slider,
@@ -90,10 +107,7 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
           padding: const EdgeInsets.symmetric(horizontal: 16),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(_fmt(displayPosition)),
-              Text(_fmt(duration)),
-            ],
+            children: [Text(_fmt(displayPosition)), Text(_fmt(duration))],
           ),
         ),
       ],

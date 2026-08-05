@@ -19,17 +19,36 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
   final _urlController = TextEditingController();
   bool _isJoining = false;
   String? _joinError;
+  bool _hasScanned = false;
+  VoidCallback? _nearbyListener;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(roomViewModelProvider.notifier).startDiscovering();
+      final roomVM = ref.read(roomViewModelProvider.notifier);
+      roomVM.startDiscovering();
+      // Mark scanned after first poll cycle (3s)
+      _nearbyListener = () {
+        if (!_hasScanned && mounted) {
+          setState(() => _hasScanned = true);
+        }
+      };
+      roomVM.nearbyRooms.addListener(_nearbyListener!);
     });
   }
 
   @override
   void dispose() {
+    if (_nearbyListener != null) {
+      // Use ref before it becomes unsafe
+      try {
+        ref
+            .read(roomViewModelProvider.notifier)
+            .nearbyRooms
+            .removeListener(_nearbyListener!);
+      } catch (_) {}
+    }
     _urlController.dispose();
     super.dispose();
   }
@@ -37,9 +56,7 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(context.t.room.joinRoom),
-      ),
+      appBar: AppBar(title: Text(context.t.room.joinRoom)),
       body: Builder(
         builder: (context) {
           final roomNotifier = ref.read(roomViewModelProvider.notifier);
@@ -53,7 +70,9 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
   }
 
   Widget _buildConnectedInfo(BuildContext context, RoomNotifier roomVM) {
-    final hostName = roomVM.activeRoom.remoteHostName ?? 'Room';
+    final hostName = (roomVM.activeRoom.remoteHostName ?? '').isNotEmpty
+        ? roomVM.activeRoom.remoteHostName!
+        : roomVM.effectiveRoom.name;
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(32),
@@ -135,9 +154,11 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.link),
-                      label: Text(_isJoining
-                          ? context.t.room.connecting
-                          : context.t.room.connect),
+                      label: Text(
+                        _isJoining
+                            ? context.t.room.connecting
+                            : context.t.room.connect,
+                      ),
                     ),
                   ),
                 ],
@@ -162,7 +183,9 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
                       Text(context.t.room.lanDiscovery),
                       const Spacer(),
                       TextButton.icon(
-                        onPressed: () => ref.read(roomViewModelProvider.notifier).startDiscovering(),
+                        onPressed: () => ref
+                            .read(roomViewModelProvider.notifier)
+                            .startDiscovering(),
                         icon: const Icon(Icons.refresh, size: 16),
                         label: Text(context.t.room.refresh),
                       ),
@@ -173,11 +196,46 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
                     valueListenable: roomVM.nearbyRooms,
                     builder: (context, rooms, _) {
                       if (rooms.isEmpty) {
+                        if (!_hasScanned) {
+                          return const Padding(
+                            padding: EdgeInsets.all(24),
+                            child: Center(
+                              child: Column(
+                                children: [
+                                  SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2,
+                                    ),
+                                  ),
+                                  SizedBox(height: 12),
+                                  Text('Scanning for nearby rooms...'),
+                                ],
+                              ),
+                            ),
+                          );
+                        }
                         return Padding(
                           padding: const EdgeInsets.all(16),
                           child: Center(
-                            child: Text(context.t.room.noNearbyRooms,
-                                textAlign: TextAlign.center),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  Icons.wifi_find,
+                                  size: 32,
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant
+                                      .withValues(alpha: 0.4),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  context.t.room.noNearbyRooms,
+                                  textAlign: TextAlign.center,
+                                ),
+                              ],
+                            ),
                           ),
                         );
                       }
@@ -188,8 +246,7 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
                             title: Text(room.name),
                             subtitle: Text(room.serverUrl),
                             trailing: const Icon(Icons.arrow_forward),
-                            onTap: () =>
-                                _connectToUrl(context, room.serverUrl),
+                            onTap: () => _connectToUrl(context, room.serverUrl),
                           );
                         }).toList(),
                       );
@@ -212,7 +269,8 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
               title: Text(context.t.room.scanQr),
               subtitle: Text(context.t.room.scanQrDesc),
               onTap: () {
-                safeSnackBar(context, 
+                safeSnackBar(
+                  context,
                   const SnackBar(
                     content: Text('QR scanning is not yet implemented.'),
                   ),
@@ -225,10 +283,7 @@ class _RoomJoinViewState extends ConsumerState<RoomJoinView> {
     );
   }
 
-  Future<void> _connectToUrl(
-    BuildContext context, [
-    String? url,
-  ]) async {
+  Future<void> _connectToUrl(BuildContext context, [String? url]) async {
     final rawUrl = url ?? _urlController.text.trim();
     if (rawUrl.isEmpty) return;
 

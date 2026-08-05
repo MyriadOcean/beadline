@@ -5,11 +5,7 @@
 /// - `port` is an integer in the range 1–65535
 /// - `path` is an optional path segment (e.g., `/queue/<queueId>`)
 class BeadlineUrl {
-  const BeadlineUrl({
-    required this.host,
-    required this.port,
-    this.path,
-  });
+  const BeadlineUrl({required this.host, required this.port, this.path});
 
   /// Parse a `beadline://` URL string into a [BeadlineUrl].
   ///
@@ -55,10 +51,7 @@ class BeadlineUrl {
       throw FormatException('Invalid port number: "$portStr"', url);
     }
     if (port < 1 || port > 65535) {
-      throw FormatException(
-        'Port must be between 1 and 65535, got $port',
-        url,
-      );
+      throw FormatException('Port must be between 1 and 65535, got $port', url);
     }
 
     return BeadlineUrl(host: host, port: port, path: path);
@@ -112,6 +105,5 @@ class BeadlineUrl {
   int get hashCode => Object.hash(host, port, path);
 
   @override
-  String toString() =>
-      'BeadlineUrl(host: $host, port: $port, path: $path)';
+  String toString() => 'BeadlineUrl(host: $host, port: $port, path: $path)';
 }

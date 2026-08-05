@@ -479,9 +479,15 @@ class _SearchViewState extends ConsumerState<SearchView>
             icon: const Icon(Icons.queue),
             onPressed: () {
               tagViewModel.requestSong(songUnit.id);
-              safeSnackBar(context, 
+              safeSnackBar(
+                context,
                 SnackBar(
-                  content: Text(context.t.search.addedToQueue.replaceAll('{title}', songUnit.metadata.title)),
+                  content: Text(
+                    context.t.search.addedToQueue.replaceAll(
+                      '{title}',
+                      songUnit.metadata.title,
+                    ),
+                  ),
                 ),
               );
             },
@@ -490,10 +496,7 @@ class _SearchViewState extends ConsumerState<SearchView>
           IconButton(
             icon: const Icon(Icons.edit),
             onPressed: () {
-              context.push(
-                '/song-unit-editor',
-                extra: songUnit.id,
-              );
+              context.push('/song-unit-editor', extra: songUnit.id);
             },
             tooltip: 'Edit',
           ),
@@ -576,10 +579,7 @@ class _SearchViewState extends ConsumerState<SearchView>
     }
   }
 
-  Widget _buildSourceResultsList(
-    BuildContext context,
-    SearchState viewModel,
-  ) {
+  Widget _buildSourceResultsList(BuildContext context, SearchState viewModel) {
     final searchNotifier = ref.read(searchViewModelProvider.notifier);
 
     if (viewModel.isSearching && viewModel.sourceResults.isEmpty) {
@@ -607,7 +607,8 @@ class _SearchViewState extends ConsumerState<SearchView>
 
     return ListView.builder(
       itemCount:
-          viewModel.sourceResults.length + (searchNotifier.hasMoreSources ? 1 : 0),
+          viewModel.sourceResults.length +
+          (searchNotifier.hasMoreSources ? 1 : 0),
       itemBuilder: (context, index) {
         if (index == viewModel.sourceResults.length) {
           return viewModel.isSearching
@@ -668,8 +669,13 @@ class _SearchViewState extends ConsumerState<SearchView>
         icon: const Icon(Icons.add),
         onPressed: () {
           // TODO: Add source to current Song Unit
-          safeSnackBar(context, 
-            SnackBar(content: Text(context.t.search.addSource.replaceAll('{title}', source.title))),
+          safeSnackBar(
+            context,
+            SnackBar(
+              content: Text(
+                context.t.search.addSource.replaceAll('{title}', source.title),
+              ),
+            ),
           );
         },
         tooltip: 'Add to Song Unit',

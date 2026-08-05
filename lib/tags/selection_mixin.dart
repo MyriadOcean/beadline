@@ -34,10 +34,7 @@ mixin SelectionMixin on Notifier<TagState> {
     } else {
       updated.add(itemId);
     }
-    state = state.copyWith(
-      selectedItemIds: updated,
-      selectionModeActive: true,
-    );
+    state = state.copyWith(selectedItemIds: updated, selectionModeActive: true);
   }
 
   void clearSelection() {
@@ -47,8 +44,7 @@ mixin SelectionMixin on Notifier<TagState> {
     );
   }
 
-  bool isSelected(String itemId) =>
-      state.selectedItemIds.contains(itemId);
+  bool isSelected(String itemId) => state.selectedItemIds.contains(itemId);
 
   // ---------------------------------------------------------------------------
   // Internal Helpers
@@ -58,18 +54,17 @@ mixin SelectionMixin on Notifier<TagState> {
     String collectionId,
   ) async {
     final result = <TagItem>[];
-    final parentTag =
-        await tagRepository.getCollectionTag(collectionId);
+    final parentTag = await tagRepository.getCollectionTag(collectionId);
     if (parentTag == null || !parentTag.isCollection) return result;
 
     final items = parentTag.metadata?.items ?? [];
     for (final item in items) {
       if (item.itemType == TagItemType.tagReference) {
-        final refTag =
-            await tagRepository.getCollectionTag(item.targetId);
+        final refTag = await tagRepository.getCollectionTag(item.targetId);
         if (refTag != null && refTag.isGroup) {
-          final groupItems =
-              await tagRepository.getCollectionItems(item.targetId);
+          final groupItems = await tagRepository.getCollectionItems(
+            item.targetId,
+          );
           for (final gi in groupItems) {
             if (state.selectedItemIds.contains(gi.id)) {
               result.add(gi);
@@ -85,11 +80,12 @@ mixin SelectionMixin on Notifier<TagState> {
     String collectionId,
     String itemId,
   ) async {
-    final containingId =
-        await _findContainingCollectionForBulk(collectionId, itemId);
+    final containingId = await _findContainingCollectionForBulk(
+      collectionId,
+      itemId,
+    );
     if (containingId != null) {
-      await tagRepository.removeItemFromCollection(
-          containingId, itemId);
+      await tagRepository.removeItemFromCollection(containingId, itemId);
     }
   }
 
@@ -99,8 +95,7 @@ mixin SelectionMixin on Notifier<TagState> {
     int depth = 0,
   }) async {
     if (depth > 10) return null;
-    final parentTag =
-        await tagRepository.getCollectionTag(parentCollectionId);
+    final parentTag = await tagRepository.getCollectionTag(parentCollectionId);
     if (parentTag == null || !parentTag.isCollection) return null;
     final items = parentTag.metadata?.items ?? [];
 
@@ -110,8 +105,7 @@ mixin SelectionMixin on Notifier<TagState> {
 
     for (final item in items) {
       if (item.itemType == TagItemType.tagReference) {
-        final refTag =
-            await tagRepository.getCollectionTag(item.targetId);
+        final refTag = await tagRepository.getCollectionTag(item.targetId);
         if (refTag != null && refTag.isGroup) {
           final found = await _findContainingCollectionForBulk(
             item.targetId,
@@ -138,14 +132,12 @@ mixin SelectionMixin on Notifier<TagState> {
     try {
       state = state.copyWith(error: null);
 
-      final allItems =
-          await tagRepository.getCollectionItems(collectionId);
+      final allItems = await tagRepository.getCollectionItems(collectionId);
       final selectedItems = allItems
           .where((item) => state.selectedItemIds.contains(item.id))
           .toList();
 
-      final groupItems =
-          await _collectSelectedItemsFromGroups(collectionId);
+      final groupItems = await _collectSelectedItemsFromGroups(collectionId);
       selectedItems.addAll(groupItems);
 
       if (selectedItems.isEmpty) {
@@ -162,8 +154,9 @@ mixin SelectionMixin on Notifier<TagState> {
         await _removeItemFromCurrentLocation(collectionId, item.id);
       }
 
-      final existingGroupItems =
-          await tagRepository.getCollectionItems(targetGroupId);
+      final existingGroupItems = await tagRepository.getCollectionItems(
+        targetGroupId,
+      );
       var insertOrder = existingGroupItems.isEmpty
           ? 0
           : existingGroupItems.map((i) => i.order).reduce(max) + 1;
@@ -204,8 +197,7 @@ mixin SelectionMixin on Notifier<TagState> {
     try {
       state = state.copyWith(error: null);
 
-      final selectedItems =
-          await _collectSelectedItemsFromGroups(collectionId);
+      final selectedItems = await _collectSelectedItemsFromGroups(collectionId);
       selectedItems.sort((a, b) => a.order.compareTo(b.order));
 
       if (selectedItems.isEmpty) {
@@ -220,8 +212,9 @@ mixin SelectionMixin on Notifier<TagState> {
         await _removeItemFromCurrentLocation(collectionId, item.id);
       }
 
-      final topLevelItems =
-          await tagRepository.getCollectionItems(collectionId);
+      final topLevelItems = await tagRepository.getCollectionItems(
+        collectionId,
+      );
       var insertOrder = topLevelItems.isEmpty
           ? 0
           : topLevelItems.map((i) => i.order).reduce(max) + 1;

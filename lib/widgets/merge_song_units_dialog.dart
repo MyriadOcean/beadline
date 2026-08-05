@@ -10,14 +10,20 @@ import '../models/source.dart';
 import '../models/source_collection.dart';
 import '../models/source_origin.dart';
 import '../tags/tag_view_model.dart';
+
 class MergeSongUnitsDialog extends ConsumerStatefulWidget {
-  const MergeSongUnitsDialog({super.key, required this.songUnits, required this.onMerge});
+  const MergeSongUnitsDialog({
+    super.key,
+    required this.songUnits,
+    required this.onMerge,
+  });
   final List<SongUnit> songUnits;
   final Future<void> Function(SongUnit mergedSongUnit, bool deleteOriginals)
   onMerge;
 
   @override
-  ConsumerState<MergeSongUnitsDialog> createState() => MergeSongUnitsDialogState();
+  ConsumerState<MergeSongUnitsDialog> createState() =>
+      MergeSongUnitsDialogState();
 }
 
 class MergeSongUnitsDialogState extends ConsumerState<MergeSongUnitsDialog> {
@@ -139,7 +145,10 @@ class MergeSongUnitsDialogState extends ConsumerState<MergeSongUnitsDialog> {
         return 'url:$url';
       case ApiOrigin(:final provider, :final resourceId):
         return 'api:$provider:$resourceId';
-      case RemoteSourceOrigin(serverUrl: final serverUrl, remoteSourceId: final remoteSourceId):
+      case RemoteSourceOrigin(
+        serverUrl: final serverUrl,
+        remoteSourceId: final remoteSourceId,
+      ):
         return 'remote:$serverUrl:$remoteSourceId';
     }
   }
@@ -301,7 +310,10 @@ class MergeSongUnitsDialogState extends ConsumerState<MergeSongUnitsDialog> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(context.t.library.sectionMetadata, style: theme.textTheme.titleMedium),
+        Text(
+          context.t.library.sectionMetadata,
+          style: theme.textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         Text(
           context.t.songEditor.chooseMetadataValues,

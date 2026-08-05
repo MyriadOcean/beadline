@@ -1,7 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/providers.dart';
 import '../i18n/translations.g.dart';
+import '../room/room_extensions.dart';
+import '../sharing/room_view_model.dart';
+import '../sharing/sharing_layer.dart';
+import '../src/rust/api/sharing_api.dart';
 import '../views/home_page.dart';
 import 'player_compact_bar.dart';
 import 'player_controls.dart';
@@ -20,6 +25,7 @@ class PlayerControlPanel extends ConsumerWidget {
     this.onSongInfoTap,
   });
   final bool isHorizontal;
+
   /// Called when the user taps the song info area (title/artist/thumbnail).
   final VoidCallback? onSongInfoTap;
 
@@ -117,13 +123,34 @@ class PlayerControlPanel extends ConsumerWidget {
 
   Widget _buildAudioModeButton(BuildContext context, WidgetRef ref) {
     final vm = ref.read(playerViewModelProvider.notifier);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
     final audioMode = vm.audioMode;
     final isOriginal = audioMode == AudioMode.original;
+
+    Future<void> handleToggle() async {
+      final switchingTo = isOriginal ? 'accompaniment' : 'original';
+      debugPrint('[AudioMode] toggle: $audioMode → $switchingTo');
+      await vm.toggleAudioMode();
+      debugPrint('[AudioMode] toggle complete, new mode: ${vm.audioMode}');
+      final updated = roomVM.effectiveSettings.copyWith(audioMode: switchingTo);
+      if (roomVM.isGuest) {
+        try {
+          final client = ref.read(sharingClientProvider);
+          client.send(SettingsChange(settingsJson: updated.toJson()));
+          debugPrint('[AudioMode] guest: sent SettingsChange to host');
+        } catch (e) {
+          debugPrint('[AudioMode] guest: failed to send SettingsChange: $e');
+        }
+      } else {
+        await roomVM.updateRoomSettings(updated);
+        debugPrint('[AudioMode] host: updated room settings');
+      }
+    }
 
     if (isHorizontal) {
       return IconButton(
         icon: Icon(isOriginal ? Icons.music_note : Icons.mic),
-        onPressed: vm.toggleAudioMode,
+        onPressed: handleToggle,
         tooltip: isOriginal
             ? context.t.player.audioMode.original
             : context.t.player.audioMode.accompaniment,
@@ -135,10 +162,12 @@ class PlayerControlPanel extends ConsumerWidget {
 
     return TextButton.icon(
       icon: Icon(isOriginal ? Icons.music_note : Icons.mic),
-      label: Text(isOriginal
-          ? context.t.player.audioMode.original
-          : context.t.player.audioMode.accompaniment),
-      onPressed: vm.toggleAudioMode,
+      label: Text(
+        isOriginal
+            ? context.t.player.audioMode.original
+            : context.t.player.audioMode.accompaniment,
+      ),
+      onPressed: handleToggle,
       style: TextButton.styleFrom(
         foregroundColor: isOriginal
             ? Theme.of(context).colorScheme.primary

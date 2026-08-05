@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/providers.dart';
 import '../i18n/translations.g.dart';
-import '../models/display_mode.dart';
-import '../models/lyrics_mode.dart';
 import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
-import '../settings/settings_view_model.dart';
+import '../room/room_state.dart';
+import '../room/room_extensions.dart';
 import '../sharing/room_view_model.dart';
+import '../sharing/sharing_layer.dart';
+import '../src/rust/api/sharing_api.dart';
 import '../tags/tag_view_model.dart';
 import 'playback_mode.dart';
 import 'player_view_model.dart';
@@ -32,7 +34,8 @@ class SourceSelectionButton extends ConsumerWidget {
     final hasMultipleLyrics = songUnit.sources.hoverSources.length > 1;
     final hasMultipleDisplay = songUnit.sources.displaySources.length > 1;
 
-    final hasMultipleSources = hasMultipleAudio ||
+    final hasMultipleSources =
+        hasMultipleAudio ||
         hasMultipleAccompaniment ||
         hasMultipleLyrics ||
         hasMultipleDisplay;
@@ -49,16 +52,17 @@ class SourceSelectionButton extends ConsumerWidget {
   }
 
   void _showDialog(BuildContext context, PlayerNotifier vm, SongUnit songUnit) {
-    showDialog<bool?>(context: context, builder: (dialogContext) => SourceSelectionDialog(
-        songUnit: songUnit,
-        playerNotifier: vm,
-      ),
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) =>
+          SourceSelectionDialog(songUnit: songUnit, playerNotifier: vm),
     );
   }
 }
 
 class SourceSelectionDialog extends StatefulWidget {
-  const SourceSelectionDialog({super.key, 
+  const SourceSelectionDialog({
+    super.key,
     required this.songUnit,
     required this.playerNotifier,
   });
@@ -80,13 +84,17 @@ class _SourceSelectionDialogState extends State<SourceSelectionDialog> {
   void initState() {
     super.initState();
     final prefs = widget.songUnit.preferences;
-    _selectedAudioId = prefs.preferredAudioSourceId ??
+    _selectedAudioId =
+        prefs.preferredAudioSourceId ??
         widget.songUnit.sources.audioSources.firstOrNull?.id;
-    _selectedAccompanimentId = prefs.preferredAccompanimentSourceId ??
+    _selectedAccompanimentId =
+        prefs.preferredAccompanimentSourceId ??
         widget.songUnit.sources.accompanimentSources.firstOrNull?.id;
-    _selectedLyricsId = prefs.preferredHoverSourceId ??
+    _selectedLyricsId =
+        prefs.preferredHoverSourceId ??
         widget.songUnit.sources.hoverSources.firstOrNull?.id;
-    _selectedDisplayId = prefs.preferredDisplaySourceId ??
+    _selectedDisplayId =
+        prefs.preferredDisplaySourceId ??
         widget.songUnit.sources.displaySources.firstOrNull?.id;
   }
 
@@ -118,8 +126,10 @@ class _SourceSelectionDialogState extends State<SourceSelectionDialog> {
                 const Divider(),
               ],
               if (sources.accompanimentSources.length > 1) ...[
-                Text(context.t.player.audioMode.accompaniment,
-                    style: theme.textTheme.titleSmall),
+                Text(
+                  context.t.player.audioMode.accompaniment,
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 8),
                 ...sources.accompanimentSources.map(
                   (source) => _buildSourceTile(
@@ -134,8 +144,10 @@ class _SourceSelectionDialogState extends State<SourceSelectionDialog> {
                 const Divider(),
               ],
               if (sources.hoverSources.length > 1) ...[
-                Text(context.t.player.lyrics,
-                    style: theme.textTheme.titleSmall),
+                Text(
+                  context.t.player.lyrics,
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 8),
                 ...sources.hoverSources.map(
                   (source) => _buildSourceTile(
@@ -149,8 +161,10 @@ class _SourceSelectionDialogState extends State<SourceSelectionDialog> {
                 const Divider(),
               ],
               if (sources.displaySources.length > 1) ...[
-                Text(context.t.player.display,
-                    style: theme.textTheme.titleSmall),
+                Text(
+                  context.t.player.display,
+                  style: theme.textTheme.titleSmall,
+                ),
                 const SizedBox(height: 8),
                 ...sources.displaySources.map(
                   (source) => _buildSourceTile(
@@ -214,8 +228,7 @@ class _SourceSelectionDialogState extends State<SourceSelectionDialog> {
     }
 
     return ListTile(
-      leading:
-          Icon(icon, color: isSelected ? theme.colorScheme.primary : null),
+      leading: Icon(icon, color: isSelected ? theme.colorScheme.primary : null),
       title: Text(
         displayName,
         style: TextStyle(
@@ -269,6 +282,29 @@ class _SourceSelectionDialogState extends State<SourceSelectionDialog> {
       hoverSourceId: _selectedLyricsId,
       displaySourceId: _selectedDisplayId,
     );
+    // Send source selection to host if guest
+    try {
+      final container = ProviderScope.containerOf(context);
+      final roomVM = container.read(roomViewModelProvider.notifier);
+      if (roomVM.isGuest) {
+        final currentSettings = roomVM.effectiveSettings;
+        final client = container.read(sharingClientProvider);
+        client.send(
+          SettingsChange(
+            settingsJson: currentSettings
+                .copyWith(
+                  sourceSelection: {
+                    'audio': _selectedAudioId ?? '',
+                    'accompaniment': _selectedAccompanimentId ?? '',
+                    'hover': _selectedLyricsId ?? '',
+                    'display': _selectedDisplayId ?? '',
+                  },
+                )
+                .toJson(),
+          ),
+        );
+      }
+    } catch (_) {}
     Navigator.of(context).pop();
   }
 }
@@ -278,17 +314,23 @@ class DisplayModeButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final vm = ref.read(playerViewModelProvider.notifier);
-    final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
-    final currentMode = settingsNotifier.displayMode;
+    ref.watch(roomViewModelProvider);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    final currentMode = roomVM.effectiveSettings.displayMode;
+    final isGuest = roomVM.isGuest;
 
     return PopupMenuButton<DisplayMode>(
       icon: Icon(_displayModeIcon(currentMode)),
       tooltip:
           '${context.t.player.displayMode.label}: ${_displayModeName(context, currentMode)}',
       onSelected: (mode) {
-        settingsNotifier.setDisplayMode(mode);
-        vm.setDisplayMode(mode);
+        roomVM.setDisplayMode(mode);
+        if (isGuest) {
+          _sendSettingsToHost(
+            ref,
+            roomVM.effectiveSettings.copyWith(displayMode: mode),
+          );
+        }
       },
       itemBuilder: (context) => [
         PopupMenuItem(
@@ -319,17 +361,6 @@ class DisplayModeButton extends ConsumerWidget {
             leading: const Icon(Icons.lyrics),
             title: Text(context.t.player.displayMode.disabled),
             trailing: currentMode == DisplayMode.disabled
-                ? const Icon(Icons.check)
-                : null,
-            dense: true,
-          ),
-        ),
-        PopupMenuItem(
-          value: DisplayMode.hidden,
-          child: ListTile(
-            leading: const Icon(Icons.visibility_off),
-            title: Text(context.t.player.displayMode.hidden),
-            trailing: currentMode == DisplayMode.hidden
                 ? const Icon(Icons.check)
                 : null,
             dense: true,
@@ -479,11 +510,10 @@ class LyricsModeButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Watch room state to reactively rebuild when version bumps (which
-    // happens on any room setting change, including lyrics mode).
     ref.watch(roomViewModelProvider);
-    final currentMode = ref.read(roomViewModelProvider.notifier).lyricsMode;
-    final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    final currentMode = roomVM.lyricsMode;
+    final isGuest = roomVM.isGuest;
 
     return PopupMenuButton<LyricsMode>(
       icon: Icon(
@@ -493,7 +523,15 @@ class LyricsModeButton extends ConsumerWidget {
             : null,
       ),
       tooltip: '${context.t.player.lyricsMode.label}: ${currentMode.name}',
-      onSelected: settingsNotifier.setLyricsMode,
+      onSelected: (mode) {
+        roomVM.setLyricsMode(mode);
+        if (isGuest) {
+          _sendSettingsToHost(
+            ref,
+            roomVM.effectiveSettings.copyWith(lyricsMode: mode),
+          );
+        }
+      },
       itemBuilder: (context) => [
         PopupMenuItem(
           value: LyricsMode.off,
@@ -509,7 +547,7 @@ class LyricsModeButton extends ConsumerWidget {
         PopupMenuItem(
           value: LyricsMode.screen,
           child: ListTile(
-            leading: const Icon(Icons.tv),
+            leading: const Icon(Icons.view_list),
             title: Text(context.t.player.lyricsMode.screen),
             trailing: currentMode == LyricsMode.screen
                 ? const Icon(Icons.check)
@@ -520,7 +558,7 @@ class LyricsModeButton extends ConsumerWidget {
         PopupMenuItem(
           value: LyricsMode.floating,
           child: ListTile(
-            leading: const Icon(Icons.picture_in_picture),
+            leading: const Icon(Icons.tv),
             title: Text(context.t.player.lyricsMode.floating),
             trailing: currentMode == LyricsMode.floating
                 ? const Icon(Icons.check)
@@ -555,4 +593,11 @@ class LyricsModeButton extends ConsumerWidget {
         return Icons.view_list;
     }
   }
+}
+
+void _sendSettingsToHost(WidgetRef ref, RoomSettings settings) {
+  try {
+    final client = ref.read(sharingClientProvider);
+    client.send(SettingsChange(settingsJson: settings.toJson()));
+  } catch (_) {}
 }

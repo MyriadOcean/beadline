@@ -423,7 +423,8 @@ class EntryPointFileService {
               format: _parseAudioFormat(ref.metadata['format']),
               duration: _parseDuration(ref.metadata['duration']),
               offset: offset,
-              linkedVideoSourceId: ref.metadata['linkedVideoSourceId'] as String?,
+              linkedVideoSourceId:
+                  ref.metadata['linkedVideoSourceId'] as String?,
             ),
           );
         case 'accompaniment':

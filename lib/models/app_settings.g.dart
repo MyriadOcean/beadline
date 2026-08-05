@@ -29,11 +29,6 @@ _AppSettings _$AppSettingsFromJson(Map<String, dynamic> json) => _AppSettings(
       const [],
   autoDiscoverAudioFiles: json['autoDiscoverAudioFiles'] as bool? ?? false,
   nameAutoSearch: json['nameAutoSearch'] as bool? ?? true,
-  rooms:
-      (json['rooms'] as List<dynamic>?)
-          ?.map((e) => Room.fromJson(e as Map<String, dynamic>))
-          .toList() ??
-      const [],
   activeRoomId: json['activeRoomId'] as String?,
 );
 
@@ -52,7 +47,6 @@ Map<String, dynamic> _$AppSettingsToJson(
   'onlineProviders': instance.onlineProviders.map((e) => e.toJson()).toList(),
   'autoDiscoverAudioFiles': instance.autoDiscoverAudioFiles,
   'nameAutoSearch': instance.nameAutoSearch,
-  'rooms': instance.rooms.map((e) => e.toJson()).toList(),
   'activeRoomId': instance.activeRoomId,
 };
 

@@ -7,8 +7,8 @@ import 'collection_drop_zone.dart';
 
 /// Callback signatures for group card operations
 typedef OnReorderInGroup = void Function(String songUnitId, int newIndex);
-typedef OnMoveIntoGroup = void Function(
-    CollectionDragData data, int insertIndex);
+typedef OnMoveIntoGroup =
+    void Function(CollectionDragData data, int insertIndex);
 
 /// A card widget that displays a group (header + children).
 ///
@@ -52,7 +52,7 @@ class CollectionGroupCard extends StatefulWidget {
   /// Receives the global tap position and insert index so the parent can
   /// show a context menu and create the group at the right position.
   final void Function(Offset position, String groupId, int insertIndex)?
-      onEmptySpaceRightClick;
+  onEmptySpaceRightClick;
 
   final List<PopupMenuEntry<String>>? extraMenuItems;
 
@@ -120,8 +120,8 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
               color: showHighlight
                   ? theme.colorScheme.primary
                   : isLocked
-                      ? theme.colorScheme.secondary
-                      : theme.colorScheme.outlineVariant,
+                  ? theme.colorScheme.secondary
+                  : theme.colorScheme.outlineVariant,
               width: showHighlight ? 2 : 1,
             ),
           ),
@@ -182,7 +182,8 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
 
   Widget _buildHeader(BuildContext context, ThemeData theme, bool highlight) {
     final isLocked = group.isLocked;
-    final songCount = group.metadata?.items
+    final songCount =
+        group.metadata?.items
             .where((i) => i.itemType == TagItemType.songUnit)
             .length ??
         0;
@@ -191,17 +192,18 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
       color: highlight
           ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
           : isLocked
-              ? theme.colorScheme.secondaryContainer.withValues(alpha: 0.2)
-              : theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.5),
+          ? theme.colorScheme.secondaryContainer.withValues(alpha: 0.2)
+          : theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.5),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: Row(
         children: [
-          Icon(Icons.folder,
-              size: 18,
-              color: isLocked
-                  ? theme.colorScheme.secondary
-                  : theme.colorScheme.primary),
+          Icon(
+            Icons.folder,
+            size: 18,
+            color: isLocked
+                ? theme.colorScheme.secondary
+                : theme.colorScheme.primary,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -216,9 +218,12 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          Text('$songCount',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
+          Text(
+            '$songCount',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
           const SizedBox(width: 4),
           if (widget.onToggleCollapse != null)
             SizedBox(
@@ -226,8 +231,9 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
               height: 28,
               child: IconButton(
                 icon: Icon(
-                    isExpanded ? Icons.expand_less : Icons.expand_more,
-                    size: 16),
+                  isExpanded ? Icons.expand_less : Icons.expand_more,
+                  size: 16,
+                ),
                 padding: EdgeInsets.zero,
                 onPressed: widget.onToggleCollapse,
                 tooltip: isExpanded
@@ -236,9 +242,10 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
               ),
             ),
           SizedBox(
-              width: 28,
-              height: 28,
-              child: _buildActionsMenu(context, theme)),
+            width: 28,
+            height: 28,
+            child: _buildActionsMenu(context, theme),
+          ),
         ],
       ),
     );
@@ -248,10 +255,10 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
     if (widget.childCount == 0) {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onSecondaryTapUp: (d) => widget.onEmptySpaceRightClick
-            ?.call(d.globalPosition, group.id, 0),
-        onLongPressStart: (d) => widget.onEmptySpaceRightClick
-            ?.call(d.globalPosition, group.id, 0),
+        onSecondaryTapUp: (d) =>
+            widget.onEmptySpaceRightClick?.call(d.globalPosition, group.id, 0),
+        onLongPressStart: (d) =>
+            widget.onEmptySpaceRightClick?.call(d.globalPosition, group.id, 0),
         child: EmptyGroupDropZone(
           emptyText: context.t.playlists.noSongsInGroup,
           dropText: context.t.playlists.dropHere,
@@ -280,10 +287,16 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
   Widget _groupDropZone(int insertIndex) {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onSecondaryTapUp: (d) =>
-          widget.onEmptySpaceRightClick?.call(d.globalPosition, group.id, insertIndex),
-      onLongPressStart: (d) =>
-          widget.onEmptySpaceRightClick?.call(d.globalPosition, group.id, insertIndex),
+      onSecondaryTapUp: (d) => widget.onEmptySpaceRightClick?.call(
+        d.globalPosition,
+        group.id,
+        insertIndex,
+      ),
+      onLongPressStart: (d) => widget.onEmptySpaceRightClick?.call(
+        d.globalPosition,
+        group.id,
+        insertIndex,
+      ),
       child: CollectionDropZone(
         minHeight: 20,
         onDragEnter: _incDrag,
@@ -304,8 +317,11 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
 
   Widget _buildActionsMenu(BuildContext context, ThemeData theme) {
     return PopupMenuButton<String>(
-      icon: Icon(Icons.more_vert,
-          size: 16, color: theme.colorScheme.onSurfaceVariant),
+      icon: Icon(
+        Icons.more_vert,
+        size: 16,
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
       padding: EdgeInsets.zero,
       tooltip: context.t.queue.groupActions,
       onSelected: (value) {
@@ -323,39 +339,48 @@ class _CollectionGroupCardState extends State<CollectionGroupCard> {
       itemBuilder: (context) => [
         if (widget.onRename != null)
           PopupMenuItem(
-              value: 'rename',
-              child: ListTile(
-                  leading: const Icon(Icons.edit),
-                  title: Text(context.t.common.rename),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero)),
+            value: 'rename',
+            child: ListTile(
+              leading: const Icon(Icons.edit),
+              title: Text(context.t.common.rename),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
         if (widget.onToggleLock != null)
           PopupMenuItem(
-              value: 'toggle_lock',
-              child: ListTile(
-                  leading:
-                      Icon(group.isLocked ? Icons.lock_open : Icons.lock),
-                  title: Text(group.isLocked
-                      ? context.t.playlists.unlock
-                      : context.t.playlists.lock),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero)),
+            value: 'toggle_lock',
+            child: ListTile(
+              leading: Icon(group.isLocked ? Icons.lock_open : Icons.lock),
+              title: Text(
+                group.isLocked
+                    ? context.t.playlists.unlock
+                    : context.t.playlists.lock,
+              ),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
         if (widget.onCreateNestedGroup != null)
           PopupMenuItem(
-              value: 'add_nested_group',
-              child: ListTile(
-                  leading: const Icon(Icons.create_new_folder_outlined),
-                  title: Text(context.t.playlists.createGroup),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero)),
+            value: 'add_nested_group',
+            child: ListTile(
+              leading: const Icon(Icons.create_new_folder_outlined),
+              title: Text(context.t.playlists.createGroup),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
         if (widget.onRemoveGroup != null)
           PopupMenuItem(
-              value: 'remove',
-              child: ListTile(
-                  leading: const Icon(Icons.remove_circle_outline),
-                  title: Text(context.t.common.remove),
-                  dense: true,
-                  contentPadding: EdgeInsets.zero)),
+            value: 'remove',
+            child: ListTile(
+              leading: const Icon(Icons.remove_circle_outline),
+              title: Text(context.t.common.remove),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
         ...?widget.extraMenuItems,
       ],
     );

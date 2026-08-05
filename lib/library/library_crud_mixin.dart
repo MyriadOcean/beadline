@@ -19,7 +19,8 @@ import 'file_system_watcher.dart';
 import 'import_export_service.dart';
 import 'library_location_manager.dart';
 import 'library_repository.dart';
-import 'library_view_model.dart' show LibraryState, OperationProgress, PromoteResult;
+import 'library_view_model.dart'
+    show LibraryState, OperationProgress, PromoteResult;
 import 'source_auto_matcher.dart';
 
 mixin LibraryCrudMixin on Notifier<LibraryState> {
@@ -37,9 +38,8 @@ mixin LibraryCrudMixin on Notifier<LibraryState> {
 
   /// Build library items from song units list
   List<LibraryItem> buildLibraryItems(List<SongUnit> units) {
-    final items = <LibraryItem>[
-      ...units.map(LibraryItem.new),
-    ]..sort((a, b) => b.sortDate.compareTo(a.sortDate));
+    final items = <LibraryItem>[...units.map(LibraryItem.new)]
+      ..sort((a, b) => b.sortDate.compareTo(a.sortDate));
     return items;
   }
 
@@ -283,9 +283,7 @@ mixin LibraryCrudMixin on Notifier<LibraryState> {
         for (final source in unit.sources.getAllSources()) {
           if (source.origin is LocalFileOrigin) {
             final sourcePath = (source.origin as LocalFileOrigin).path;
-            referencedPaths.add(
-              p.normalize(p.absolute(sourcePath)),
-            );
+            referencedPaths.add(p.normalize(p.absolute(sourcePath)));
             final absPath = p.absolute(sourcePath);
             final key =
                 '${p.normalize(p.dirname(absPath))}/${p.basename(sourcePath)}';
@@ -348,18 +346,13 @@ mixin LibraryCrudMixin on Notifier<LibraryState> {
         return;
       }
       try {
-        final success = await processAudioFile(
-          filePath,
-          libraryLocationId,
-        );
+        final success = await processAudioFile(filePath, libraryLocationId);
         if (success) {
           debugPrint(
             'LibraryNotifier: Successfully re-discovered file: $filePath',
           );
         } else {
-          debugPrint(
-            'LibraryNotifier: Failed to re-discover file: $filePath',
-          );
+          debugPrint('LibraryNotifier: Failed to re-discover file: $filePath');
         }
       } catch (e) {
         debugPrint(
@@ -367,9 +360,7 @@ mixin LibraryCrudMixin on Notifier<LibraryState> {
         );
       }
     } catch (e) {
-      debugPrint(
-        'LibraryNotifier: Error re-discovering file $filePath: $e',
-      );
+      debugPrint('LibraryNotifier: Error re-discovering file $filePath: $e');
     }
   }
 

@@ -5,7 +5,8 @@ library;
 import '../src/rust/api/tag_api.dart';
 
 // Re-export FRB types so consumers only need one import.
-export '../src/rust/api/tag_api.dart' show Tag, TagType, TagMetadata, TagItem, TagItemType;
+export '../src/rust/api/tag_api.dart'
+    show Tag, TagType, TagMetadata, TagItem, TagItemType;
 
 /// Convenience getters on [Tag].
 extension TagExtensions on Tag {
@@ -19,7 +20,8 @@ extension TagExtensions on Tag {
   bool get isPlaylist => metadata != null && !isGroup && !metadata!.isQueue;
 
   /// Whether this is a queue collection.
-  bool get isQueueCollection => metadata != null && !isGroup && metadata!.isQueue;
+  bool get isQueueCollection =>
+      metadata != null && !isGroup && metadata!.isQueue;
 
   /// Number of items in metadata (0 if no metadata).
   int get itemCount => metadata?.items.length ?? 0;

@@ -69,7 +69,9 @@ class SearchRepository {
     // Get all song units for filtering results
     final allSongUnits = await _libraryRepository.getAllSongUnits();
 
-    final matchingSongUnits = allSongUnits.where((u) => idSet.contains(u.id)).toList();
+    final matchingSongUnits = allSongUnits
+        .where((u) => idSet.contains(u.id))
+        .toList();
 
     // Apply pagination
     final startIndex = page * pageSize;

@@ -201,9 +201,15 @@ class NetEaseSourceProvider extends OnlineSourceProvider {
                     title: (item['name'] as String?) ?? '',
                     platform: displayName,
                     url: 'https://music.163.com/#/song?id=${item['id']}',
-                    artist: _extractArtists((item['artists'] ?? item['ar']) as dynamic),
-                    album: (item['album'] as Map<String, dynamic>?)?['name'] ?? (item['al'] as Map<String, dynamic>?)?['name'],
-                    duration: ((item['duration'] ?? item['dt']) as num?)?.toInt() ?? 0,
+                    artist: _extractArtists(
+                      (item['artists'] ?? item['ar']) as dynamic,
+                    ),
+                    album:
+                        (item['album'] as Map<String, dynamic>?)?['name'] ??
+                        (item['al'] as Map<String, dynamic>?)?['name'],
+                    duration:
+                        ((item['duration'] ?? item['dt']) as num?)?.toInt() ??
+                        0,
                     thumbnailUrl:
                         (item['album'] as Map<String, dynamic>?)?['picUrl'] ??
                         (item['al'] as Map<String, dynamic>?)?['picUrl'] ??

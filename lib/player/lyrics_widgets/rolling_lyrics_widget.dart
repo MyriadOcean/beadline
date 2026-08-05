@@ -76,10 +76,13 @@ class _RollingLyricsWidgetState extends State<RollingLyricsWidget> {
     double? activeProgress;
     final adj = widget.position + (doc.metadata.offset);
     final hasTiming =
-        activeLine?.duration != null || (activeLine?.words.any((w) => w.duration > Duration.zero) ?? false);
+        activeLine?.duration != null ||
+        (activeLine?.words.any((w) => w.duration > Duration.zero) ?? false);
     final hasWords = activeLine?.words.isNotEmpty ?? false;
-    if ((hasTiming || (widget.enableProgress && hasWords)) && activeLine != null) {
-      final total = activeLine.duration ??
+    if ((hasTiming || (widget.enableProgress && hasWords)) &&
+        activeLine != null) {
+      final total =
+          activeLine.duration ??
           (nextLine != null
               ? nextLine.start - activeLine.start
               : const Duration(seconds: 5));

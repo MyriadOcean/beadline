@@ -717,6 +717,7 @@
   },
   "display": {
     "noSource": "無畫面源",
+    "imageOnlyMode": "僅圖像模式 — 視訊已隱藏",
     "loading": "載入中：{name}",
     "@loading": {
       "placeholders": {

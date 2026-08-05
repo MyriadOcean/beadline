@@ -10,7 +10,7 @@ import '../models/library_location.dart';
 /// - Absolute paths: preserved for files outside library locations
 class PathResolver {
   PathResolver(List<LibraryLocation> libraryLocations)
-      : _libraryLocations = List.of(libraryLocations);
+    : _libraryLocations = List.of(libraryLocations);
   List<LibraryLocation> _libraryLocations;
 
   /// Update the library locations used for path resolution.

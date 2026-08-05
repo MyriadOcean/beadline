@@ -36,18 +36,18 @@ class QueueTileItem {
     required this.songTitle,
     required this.songArtist,
     required this.flatIndex,
-  })  : type = QueueTileItemType.song,
-        groupTag = null,
-        groupSongs = const [];
+  }) : type = QueueTileItemType.song,
+       groupTag = null,
+       groupSongs = const [];
 
   QueueTileItem.group({
     required this.playlistItem,
     required this.groupTag,
     required this.groupSongs,
-  })  : type = QueueTileItemType.group,
-        songTitle = '',
-        songArtist = '',
-        flatIndex = -1;
+  }) : type = QueueTileItemType.group,
+       songTitle = '',
+       songArtist = '',
+       flatIndex = -1;
 
   final QueueTileItemType type;
   final TagItem playlistItem;
@@ -89,9 +89,7 @@ Widget buildSongThumbnailOrIcon(
   SongUnit? su;
   if (songUnitId != null) {
     final libraryVM = ref.read(libraryViewModelProvider);
-    su = libraryVM.songUnits
-        .where((s) => s.id == songUnitId)
-        .firstOrNull;
+    su = libraryVM.songUnits.where((s) => s.id == songUnitId).firstOrNull;
   }
   if (su != null && su.metadata.thumbnailSourceId != null) {
     return ClipOval(
@@ -317,8 +315,8 @@ class QueueListTile extends ConsumerWidget {
         color: isSelected
             ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
             : isCurrent
-                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
-                : null,
+            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.3)
+            : null,
         child: Row(
           children: [
             if (hasSelection)
@@ -707,8 +705,8 @@ class _QueueGroupCardState extends ConsumerState<QueueGroupCard> {
         side: isDropTarget
             ? BorderSide(color: theme.colorScheme.primary, width: 2)
             : hasCurrentSong
-                ? BorderSide(color: theme.colorScheme.primary, width: 2)
-                : BorderSide.none,
+            ? BorderSide(color: theme.colorScheme.primary, width: 2)
+            : BorderSide.none,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -750,8 +748,13 @@ class _QueueGroupCardState extends ConsumerState<QueueGroupCard> {
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          context.t.queue.songs.replaceAll('{count}', '$songCount') +
-                              (isDropTarget ? ' - ${context.t.common.add}' : ''),
+                          context.t.queue.songs.replaceAll(
+                                '{count}',
+                                '$songCount',
+                              ) +
+                              (isDropTarget
+                                  ? ' - ${context.t.common.add}'
+                                  : ''),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: isDropTarget
                                 ? theme.colorScheme.primary

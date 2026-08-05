@@ -266,62 +266,42 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   }
 
   void _setupListeners() {
-    _playingSubscription = _player.stream.playing.listen(
-      (playing) {
-        if (playing) {
-          _updateState(_currentState.copyWith(status: PlaybackStatus.playing));
-        } else if (_currentState.status == PlaybackStatus.playing) {
-          _updateState(_currentState.copyWith(status: PlaybackStatus.paused));
-        }
-      },
-      onError: _onPlayerStreamError,
-    );
+    _playingSubscription = _player.stream.playing.listen((playing) {
+      if (playing) {
+        _updateState(_currentState.copyWith(status: PlaybackStatus.playing));
+      } else if (_currentState.status == PlaybackStatus.playing) {
+        _updateState(_currentState.copyWith(status: PlaybackStatus.paused));
+      }
+    }, onError: _onPlayerStreamError);
 
-    _positionSubscription = _player.stream.position.listen(
-      (pos) {
-        if (!_isLoadingWithSeek) {
-          _updateState(_currentState.copyWith(position: pos));
-        }
-      },
-      onError: _onPlayerStreamError,
-    );
+    _positionSubscription = _player.stream.position.listen((pos) {
+      if (!_isLoadingWithSeek) {
+        _updateState(_currentState.copyWith(position: pos));
+      }
+    }, onError: _onPlayerStreamError);
 
-    _durationSubscription = _player.stream.duration.listen(
-      (dur) {
-        if (dur != Duration.zero) {
-          _updateState(_currentState.copyWith(duration: dur));
-        }
-      },
-      onError: _onPlayerStreamError,
-    );
+    _durationSubscription = _player.stream.duration.listen((dur) {
+      if (dur != Duration.zero) {
+        _updateState(_currentState.copyWith(duration: dur));
+      }
+    }, onError: _onPlayerStreamError);
 
-    _completedSubscription = _player.stream.completed.listen(
-      (completed) {
-        if (completed) {
-          _updateState(_currentState.copyWith(status: PlaybackStatus.completed));
-        }
-      },
-      onError: _onPlayerStreamError,
-    );
+    _completedSubscription = _player.stream.completed.listen((completed) {
+      if (completed) {
+        _updateState(_currentState.copyWith(status: PlaybackStatus.completed));
+      }
+    }, onError: _onPlayerStreamError);
 
     // Subscribe to the native player's error stream for diagnostics.
     // These are informational mpv/libmpv messages — they do NOT block playback.
-    _errorSubscription = _player.stream.error.listen(
-      (error) {
-        debugPrint('MediaKitPlayer: native player message: $error');
-      },
-      onError: _onPlayerStreamError,
-    );
+    _errorSubscription = _player.stream.error.listen((error) {
+      debugPrint('MediaKitPlayer: native player message: $error');
+    }, onError: _onPlayerStreamError);
 
     // Log internal player messages for diagnostics (verbose, use debug level).
-    _logSubscription = _player.stream.log.listen(
-      (log) {
-        debugPrint(
-          'MediaKitPlayer [${log.prefix}]: ${log.text}',
-        );
-      },
-      onError: _onPlayerStreamError,
-    );
+    _logSubscription = _player.stream.log.listen((log) {
+      debugPrint('MediaKitPlayer [${log.prefix}]: ${log.text}');
+    }, onError: _onPlayerStreamError);
   }
 
   /// Handles errors from native player stream subscriptions.

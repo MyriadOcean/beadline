@@ -7,7 +7,6 @@ import '../models/library_item.dart';
 import '../models/library_location.dart';
 import '../models/song_unit.dart';
 import '../sharing/room_view_model.dart';
-import '../sharing/sharing_view_model.dart';
 import '../widgets/error_display.dart';
 import '../widgets/library_item_widgets.dart';
 import 'library_view_model.dart';
@@ -110,7 +109,7 @@ class LibraryContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final viewModel = ref.watch(libraryViewModelProvider);
-    ref.watch(sharingViewModelProvider);
+    ref.watch(sharingClientProvider);
     final allItems = mergeRemoteItems(ref, viewModel.libraryItems);
 
     if (viewModel.error != null && allItems.isEmpty) {
@@ -305,10 +304,7 @@ class _LibraryEmptyState extends StatelessWidget {
 }
 
 class _LibraryErrorState extends StatelessWidget {
-  const _LibraryErrorState({
-    required this.error,
-    required this.onRetry,
-  });
+  const _LibraryErrorState({required this.error, required this.onRetry});
 
   final String error;
   final VoidCallback onRetry;

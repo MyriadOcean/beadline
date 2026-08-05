@@ -23,8 +23,10 @@ mixin NavigationMixin on Notifier<TagState> {
   Future<Tag?> getActiveQueue();
   Future<void> recomputeDisplayOrders(String collectionId);
   Future<void> loadTagsSilent();
-  Future<bool> isReferencedByOtherCollections(String groupId,
-      {required String excludeCollectionId});
+  Future<bool> isReferencedByOtherCollections(
+    String groupId, {
+    required String excludeCollectionId,
+  });
 
   // ---------------------------------------------------------------------------
   // Add Collection to Queue
@@ -36,15 +38,15 @@ mixin NavigationMixin on Notifier<TagState> {
   }) async {
     try {
       state = state.copyWith(error: null);
-      final sourceCollection =
-          await tagRepository.getCollectionTag(collectionId);
+      final sourceCollection = await tagRepository.getCollectionTag(
+        collectionId,
+      );
       if (sourceCollection == null || !sourceCollection.isCollection) {
         state = state.copyWith(error: 'Collection not found');
         return null;
       }
 
-      final sourceItems =
-          await tagRepository.getCollectionItems(collectionId);
+      final sourceItems = await tagRepository.getCollectionItems(collectionId);
       if (sourceItems.isEmpty) {
         state = state.copyWith(error: 'Collection is empty');
         return null;
@@ -62,8 +64,10 @@ mixin NavigationMixin on Notifier<TagState> {
         await tagRepository.setCollectionLock(group.id, true);
       }
 
-      final copiedCount =
-          await tagRepository.deepCopyCollection(collectionId, group.id);
+      final copiedCount = await tagRepository.deepCopyCollection(
+        collectionId,
+        group.id,
+      );
 
       if (copiedCount == 0) {
         await tagRepository.deleteTag(group.id);
@@ -77,10 +81,8 @@ mixin NavigationMixin on Notifier<TagState> {
       final metadata = aq!.metadata!;
       final nextOrder = metadata.items.isEmpty
           ? 0
-          : metadata.items
-                  .map((i) => i.order)
-                  .reduce((a, b) => a > b ? a : b) +
-              1;
+          : metadata.items.map((i) => i.order).reduce((a, b) => a > b ? a : b) +
+                1;
 
       final groupRef = TagItem(
         id: uuid.v4(),
@@ -90,8 +92,7 @@ mixin NavigationMixin on Notifier<TagState> {
         inheritLock: true,
       );
 
-      await tagRepository.addItemToCollection(
-          state.activeQueueId, groupRef);
+      await tagRepository.addItemToCollection(state.activeQueueId, groupRef);
 
       await loadCurrentQueueSongs();
       await updateCachedValues();
@@ -107,7 +108,8 @@ mixin NavigationMixin on Notifier<TagState> {
     try {
       state = state.copyWith(error: null);
       final addedCount = await tagRepository.deepCopyCollection(
-        collectionId, state.activeQueueId,
+        collectionId,
+        state.activeQueueId,
       );
 
       if (addedCount == 0) {
@@ -136,17 +138,19 @@ mixin NavigationMixin on Notifier<TagState> {
       state = state.copyWith(error: null);
       suppressEvents = true;
 
-      final actualParentId =
-          await resolveParentForGroup(parentCollectionId, groupId);
+      final actualParentId = await resolveParentForGroup(
+        parentCollectionId,
+        groupId,
+      );
       if (actualParentId == null) {
         state = state.copyWith(
-            error: 'Group reference not found in any parent');
+          error: 'Group reference not found in any parent',
+        );
         suppressEvents = false;
         return;
       }
 
-      final parent =
-          await tagRepository.getCollectionTag(actualParentId);
+      final parent = await tagRepository.getCollectionTag(actualParentId);
       if (parent == null || !parent.isCollection) {
         suppressEvents = false;
         return;
@@ -154,17 +158,16 @@ mixin NavigationMixin on Notifier<TagState> {
 
       final parentMeta = parent.metadata!;
       final refItem = parentMeta.items.firstWhere(
-        (i) =>
-            i.itemType == TagItemType.tagReference &&
-            i.targetId == groupId,
+        (i) => i.itemType == TagItemType.tagReference && i.targetId == groupId,
         orElse: () => throw StateError('Group reference not found'),
       );
 
-      await tagRepository.removeItemFromCollection(
-          actualParentId, refItem.id);
+      await tagRepository.removeItemFromCollection(actualParentId, refItem.id);
 
-      if (!await isReferencedByOtherCollections(groupId,
-          excludeCollectionId: actualParentId)) {
+      if (!await isReferencedByOtherCollections(
+        groupId,
+        excludeCollectionId: actualParentId,
+      )) {
         await tagRepository.deleteTag(groupId);
       }
 
@@ -183,26 +186,23 @@ mixin NavigationMixin on Notifier<TagState> {
     String parentCollectionId,
     String groupId,
   ) async {
-    final parent =
-        await tagRepository.getCollectionTag(parentCollectionId);
+    final parent = await tagRepository.getCollectionTag(parentCollectionId);
     if (parent != null && parent.metadata != null) {
       final hasRef = parent.metadata!.items.any(
-        (i) =>
-            i.itemType == TagItemType.tagReference &&
-            i.targetId == groupId,
+        (i) => i.itemType == TagItemType.tagReference && i.targetId == groupId,
       );
       if (hasRef) return parentCollectionId;
     }
 
     final groupTag = await tagRepository.getCollectionTag(groupId);
     if (groupTag?.parentId != null) {
-      final realParent =
-          await tagRepository.getCollectionTag(groupTag!.parentId!);
+      final realParent = await tagRepository.getCollectionTag(
+        groupTag!.parentId!,
+      );
       if (realParent != null && realParent.metadata != null) {
         final hasRef = realParent.metadata!.items.any(
           (i) =>
-              i.itemType == TagItemType.tagReference &&
-              i.targetId == groupId,
+              i.itemType == TagItemType.tagReference && i.targetId == groupId,
         );
         if (hasRef) return groupTag.parentId;
       }
@@ -215,10 +215,7 @@ mixin NavigationMixin on Notifier<TagState> {
   // Find Helpers
   // ---------------------------------------------------------------------------
 
-  Future<TagItem?> findTagItem(
-    String collectionId,
-    String itemId,
-  ) async {
+  Future<TagItem?> findTagItem(String collectionId, String itemId) async {
     final tag = await tagRepository.getCollectionTag(collectionId);
     if (tag == null || !tag.isCollection) return null;
     final items = tag.metadata?.items ?? [];
@@ -235,18 +232,15 @@ mixin NavigationMixin on Notifier<TagState> {
     int depth = 0,
   }) async {
     if (depth > 10) return null;
-    final parentItem =
-        await findTagItem(parentCollectionId, itemId);
+    final parentItem = await findTagItem(parentCollectionId, itemId);
     if (parentItem != null) return parentCollectionId;
 
-    final parentTag =
-        await tagRepository.getCollectionTag(parentCollectionId);
+    final parentTag = await tagRepository.getCollectionTag(parentCollectionId);
     if (parentTag == null || !parentTag.isCollection) return null;
     final items = parentTag.metadata?.items ?? [];
     for (final item in items) {
       if (item.itemType == TagItemType.tagReference) {
-        final refTag =
-            await tagRepository.getCollectionTag(item.targetId);
+        final refTag = await tagRepository.getCollectionTag(item.targetId);
         if (refTag != null && refTag.isGroup) {
           final found = await findContainingCollection(
             item.targetId,
@@ -266,8 +260,7 @@ mixin NavigationMixin on Notifier<TagState> {
     int depth = 0,
   }) async {
     if (depth > 10) return null;
-    final parentTag =
-        await tagRepository.getCollectionTag(parentCollectionId);
+    final parentTag = await tagRepository.getCollectionTag(parentCollectionId);
     if (parentTag == null || !parentTag.isCollection) return null;
     final parentItems = parentTag.metadata?.items ?? [];
 
@@ -280,8 +273,7 @@ mixin NavigationMixin on Notifier<TagState> {
 
     for (final pi in parentItems) {
       if (pi.itemType == TagItemType.tagReference) {
-        final groupTag =
-            await tagRepository.getCollectionTag(pi.targetId);
+        final groupTag = await tagRepository.getCollectionTag(pi.targetId);
         if (groupTag != null && groupTag.isGroup) {
           final result = await findTagItemByTargetId(
             pi.targetId,
@@ -310,14 +302,12 @@ mixin NavigationMixin on Notifier<TagState> {
       state = state.copyWith(error: null);
       suppressEvents = true;
 
-      final result = await findTagItemByTargetId(
-        collectionId,
-        songUnitItemId,
-      );
+      final result = await findTagItemByTargetId(collectionId, songUnitItemId);
 
       if (result == null) {
         debugPrint(
-            'moveSongUnitToGroup: song "$songUnitItemId" not found in "$collectionId"');
+          'moveSongUnitToGroup: song "$songUnitItemId" not found in "$collectionId"',
+        );
         state = state.copyWith(error: 'Item not found in collection');
         suppressEvents = false;
         return;
@@ -333,8 +323,7 @@ mixin NavigationMixin on Notifier<TagState> {
         actualItemId,
       );
 
-      final groupTag =
-          await tagRepository.getCollectionTag(targetGroupId);
+      final groupTag = await tagRepository.getCollectionTag(targetGroupId);
       final groupItems = groupTag?.metadata?.items ?? [];
       int order;
       if (insertIndex != null &&
@@ -356,12 +345,10 @@ mixin NavigationMixin on Notifier<TagState> {
         ),
       );
 
-      final freshGroup =
-          await tagRepository.getCollectionTag(targetGroupId);
+      final freshGroup = await tagRepository.getCollectionTag(targetGroupId);
       if (freshGroup?.metadata != null &&
           order < (freshGroup!.metadata!.items.length - 1)) {
-        final freshItems =
-            List<TagItem>.from(freshGroup.metadata!.items);
+        final freshItems = List<TagItem>.from(freshGroup.metadata!.items);
         if (freshItems.isNotEmpty) {
           final newItem = freshItems.removeLast();
           final clampedIdx = order.clamp(0, freshItems.length);
@@ -399,15 +386,15 @@ mixin NavigationMixin on Notifier<TagState> {
       state = state.copyWith(error: null);
       suppressEvents = true;
 
-      final result =
-          await findTagItemByTargetId(groupId, songUnitItemId);
-      final resolved = result ??
-          await findTagItemByTargetId(
-              parentCollectionId, songUnitItemId);
+      final result = await findTagItemByTargetId(groupId, songUnitItemId);
+      final resolved =
+          result ??
+          await findTagItemByTargetId(parentCollectionId, songUnitItemId);
 
       if (resolved == null) {
         state = state.copyWith(
-            error: 'Item not found in group or not a song unit');
+          error: 'Item not found in group or not a song unit',
+        );
         suppressEvents = false;
         return;
       }
@@ -417,10 +404,7 @@ mixin NavigationMixin on Notifier<TagState> {
       final targetId = item.targetId;
       final actualItemId = item.id;
 
-      await tagRepository.removeItemFromCollection(
-        actualGroupId,
-        actualItemId,
-      );
+      await tagRepository.removeItemFromCollection(actualGroupId, actualItemId);
 
       await tagRepository.addItemToCollection(
         parentCollectionId,
@@ -433,11 +417,11 @@ mixin NavigationMixin on Notifier<TagState> {
         ),
       );
 
-      final freshParent =
-          await tagRepository.getCollectionTag(parentCollectionId);
+      final freshParent = await tagRepository.getCollectionTag(
+        parentCollectionId,
+      );
       if (freshParent?.metadata != null) {
-        final freshItems =
-            List<TagItem>.from(freshParent!.metadata!.items);
+        final freshItems = List<TagItem>.from(freshParent!.metadata!.items);
         if (freshItems.isNotEmpty) {
           final newItem = freshItems.removeLast();
           final clampedIdx = insertIndex.clamp(0, freshItems.length);
@@ -483,14 +467,12 @@ mixin NavigationMixin on Notifier<TagState> {
         groupItemId,
       );
       if (actualParentId == null) {
-        state = state.copyWith(
-            error: 'Group item not found in collection');
+        state = state.copyWith(error: 'Group item not found in collection');
         suppressEvents = false;
         return;
       }
 
-      final collection =
-          await tagRepository.getCollectionTag(actualParentId);
+      final collection = await tagRepository.getCollectionTag(actualParentId);
 
       if (collection == null || !collection.isCollection) {
         state = state.copyWith(error: 'Collection not found');
@@ -501,11 +483,9 @@ mixin NavigationMixin on Notifier<TagState> {
       final metadata = collection.metadata!;
       final items = List<TagItem>.from(metadata.items);
 
-      final currentIndex =
-          items.indexWhere((i) => i.id == groupItemId);
+      final currentIndex = items.indexWhere((i) => i.id == groupItemId);
       if (currentIndex == -1) {
-        state = state.copyWith(
-            error: 'Group item not found in collection');
+        state = state.copyWith(error: 'Group item not found in collection');
         suppressEvents = false;
         return;
       }
@@ -520,8 +500,7 @@ mixin NavigationMixin on Notifier<TagState> {
       items.insert(clampedIndex, item);
 
       final reorderedIds = items.map((i) => i.id).toList();
-      await tagRepository.reorderCollectionItems(
-          actualParentId, reorderedIds);
+      await tagRepository.reorderCollectionItems(actualParentId, reorderedIds);
 
       await loadTagsSilent();
 
@@ -557,10 +536,8 @@ mixin NavigationMixin on Notifier<TagState> {
         return;
       }
 
-      final item =
-          await findTagItem(sourceParentId, groupItemId);
-      if (item == null ||
-          item.itemType != TagItemType.tagReference) {
+      final item = await findTagItem(sourceParentId, groupItemId);
+      if (item == null || item.itemType != TagItemType.tagReference) {
         state = state.copyWith(error: 'Group reference not found');
         suppressEvents = false;
         return;
@@ -569,11 +546,9 @@ mixin NavigationMixin on Notifier<TagState> {
       final groupId = item.targetId;
       if (groupId == targetGroupId) return;
 
-      await tagRepository.removeItemFromCollection(
-          sourceParentId, item.id);
+      await tagRepository.removeItemFromCollection(sourceParentId, item.id);
 
-      final targetTag =
-          await tagRepository.getCollectionTag(targetGroupId);
+      final targetTag = await tagRepository.getCollectionTag(targetGroupId);
       final targetItems = targetTag?.metadata?.items ?? [];
       await tagRepository.addItemToCollection(
         targetGroupId,
@@ -629,10 +604,8 @@ mixin NavigationMixin on Notifier<TagState> {
         return;
       }
 
-      final item =
-          await findTagItem(sourceParentId, groupItemId);
-      if (item == null ||
-          item.itemType != TagItemType.tagReference) {
+      final item = await findTagItem(sourceParentId, groupItemId);
+      if (item == null || item.itemType != TagItemType.tagReference) {
         state = state.copyWith(error: 'Group reference not found');
         suppressEvents = false;
         return;
@@ -640,8 +613,7 @@ mixin NavigationMixin on Notifier<TagState> {
 
       final groupId = item.targetId;
 
-      await tagRepository.removeItemFromCollection(
-          sourceParentId, item.id);
+      await tagRepository.removeItemFromCollection(sourceParentId, item.id);
 
       await tagRepository.addItemToCollection(
         targetCollectionId,

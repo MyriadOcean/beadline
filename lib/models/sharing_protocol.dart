@@ -4,9 +4,7 @@ import 'sharing_session.dart';
 int _hashJsonList(List<Map<String, dynamic>> list) {
   return Object.hashAll(
     list.map(
-      (m) => Object.hashAll(
-        m.entries.map((e) => Object.hash(e.key, e.value)),
-      ),
+      (m) => Object.hashAll(m.entries.map((e) => Object.hash(e.key, e.value))),
     ),
   );
 }
@@ -60,12 +58,10 @@ sealed class SharingMessage {
         return HeartbeatAck.fromJson(json);
       case SessionModeChange.messageType:
         return SessionModeChange.fromJson(json);
-      case PeerCatalogOffer.messageType:
-        return PeerCatalogOffer.fromJson(json);
-      case UnionLibraryUpdate.messageType:
-        return UnionLibraryUpdate.fromJson(json);
       case RoomSettingsBroadcast.messageType:
         return RoomSettingsBroadcast.fromJson(json);
+      case SettingsChange.messageType:
+        return SettingsChange.fromJson(json);
       case PermissionsUpdate.messageType:
         return PermissionsUpdate.fromJson(json);
       case PlaybackRoutingUpdate.messageType:
@@ -117,11 +113,11 @@ class HandshakeRequest extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'version': version,
-        'deviceName': deviceName,
-        'deviceId': deviceId,
-      };
+    'type': messageType,
+    'version': version,
+    'deviceName': deviceName,
+    'deviceId': deviceId,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -136,7 +132,8 @@ class HandshakeRequest extends SharingMessage {
   int get hashCode => Object.hash(version, deviceName, deviceId);
 
   @override
-  String toString() => 'HandshakeRequest('
+  String toString() =>
+      'HandshakeRequest('
       'version: $version, '
       'deviceName: $deviceName, '
       'deviceId: $deviceId)';
@@ -149,12 +146,14 @@ class HandshakeAck extends SharingMessage {
   const HandshakeAck({
     required this.version,
     required this.sessionToken,
+    this.hostName = '',
   });
 
   factory HandshakeAck.fromJson(Map<String, dynamic> json) {
     return HandshakeAck(
       version: json['version'] as String,
       sessionToken: json['sessionToken'] as String,
+      hostName: json['hostName'] as String? ?? '',
     );
   }
 
@@ -166,15 +165,18 @@ class HandshakeAck extends SharingMessage {
   /// Session token assigned by the server for this connection.
   final String sessionToken;
 
+  /// Host's device name.
+  final String hostName;
+
   @override
   String get type => messageType;
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'version': version,
-        'sessionToken': sessionToken,
-      };
+    'type': messageType,
+    'version': version,
+    'sessionToken': sessionToken,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -188,21 +190,18 @@ class HandshakeAck extends SharingMessage {
   int get hashCode => Object.hash(version, sessionToken);
 
   @override
-  String toString() => 'HandshakeAck('
+  String toString() =>
+      'HandshakeAck('
       'version: $version, '
       'sessionToken: $sessionToken)';
 }
 
 /// Sent by the server when a connection is denied.
 class ConnectionDenied extends SharingMessage {
-  const ConnectionDenied({
-    required this.reason,
-  });
+  const ConnectionDenied({required this.reason});
 
   factory ConnectionDenied.fromJson(Map<String, dynamic> json) {
-    return ConnectionDenied(
-      reason: json['reason'] as String,
-    );
+    return ConnectionDenied(reason: json['reason'] as String);
   }
 
   static const messageType = 'connection_denied';
@@ -215,10 +214,7 @@ class ConnectionDenied extends SharingMessage {
   String get type => messageType;
 
   @override
-  Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'reason': reason,
-      };
+  Map<String, dynamic> toJson() => {'type': messageType, 'reason': reason};
 
   @override
   bool operator ==(Object other) =>
@@ -249,9 +245,7 @@ class CatalogRequest extends SharingMessage {
   String get type => messageType;
 
   @override
-  Map<String, dynamic> toJson() => {
-        'type': messageType,
-      };
+  Map<String, dynamic> toJson() => {'type': messageType};
 
   @override
   bool operator ==(Object other) =>
@@ -269,9 +263,7 @@ class CatalogRequest extends SharingMessage {
 ///
 /// Contains the list of shared Song Units as JSON maps.
 class CatalogResponse extends SharingMessage {
-  const CatalogResponse({
-    required this.songUnits,
-  });
+  const CatalogResponse({required this.songUnits});
 
   factory CatalogResponse.fromJson(Map<String, dynamic> json) {
     return CatalogResponse(
@@ -291,9 +283,9 @@ class CatalogResponse extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'songUnits': songUnits,
-      };
+    'type': messageType,
+    'songUnits': songUnits,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -331,9 +323,7 @@ class CatalogResponse extends SharingMessage {
 
 /// Sent by the server when the shared catalog changes (e.g. permission update).
 class CatalogUpdate extends SharingMessage {
-  const CatalogUpdate({
-    required this.songUnits,
-  });
+  const CatalogUpdate({required this.songUnits});
 
   factory CatalogUpdate.fromJson(Map<String, dynamic> json) {
     return CatalogUpdate(
@@ -353,9 +343,9 @@ class CatalogUpdate extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'songUnits': songUnits,
-      };
+    'type': messageType,
+    'songUnits': songUnits,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -368,16 +358,11 @@ class CatalogUpdate extends SharingMessage {
   int get hashCode => _hashJsonList(songUnits);
 
   @override
-  String toString() =>
-      'CatalogUpdate(songUnits: [${songUnits.length} items])';
+  String toString() => 'CatalogUpdate(songUnits: [${songUnits.length} items])';
 }
 
 /// The kind of queue modification.
-enum QueueChangeAction {
-  add,
-  remove,
-  reorder,
-}
+enum QueueChangeAction { add, remove, reorder }
 
 /// Sent when a shared queue is modified (add, remove, reorder).
 class QueueChange extends SharingMessage {
@@ -418,12 +403,12 @@ class QueueChange extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'queueId': queueId,
-        'action': action.name,
-        'entries': entries,
-        'timestamp': timestamp,
-      };
+    'type': messageType,
+    'queueId': queueId,
+    'action': action.name,
+    'entries': entries,
+    'timestamp': timestamp,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -436,15 +421,12 @@ class QueueChange extends SharingMessage {
           timestamp == other.timestamp;
 
   @override
-  int get hashCode => Object.hash(
-        queueId,
-        action,
-        _hashJsonList(entries),
-        timestamp,
-      );
+  int get hashCode =>
+      Object.hash(queueId, action, _hashJsonList(entries), timestamp);
 
   @override
-  String toString() => 'QueueChange('
+  String toString() =>
+      'QueueChange('
       'queueId: $queueId, '
       'action: $action, '
       'entries: [${entries.length} items], '
@@ -453,10 +435,7 @@ class QueueChange extends SharingMessage {
 
 /// Sent by the server to synchronize the full queue state.
 class QueueSync extends SharingMessage {
-  const QueueSync({
-    required this.queueId,
-    required this.entries,
-  });
+  const QueueSync({required this.queueId, required this.entries});
 
   factory QueueSync.fromJson(Map<String, dynamic> json) {
     return QueueSync(
@@ -480,10 +459,10 @@ class QueueSync extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'queueId': queueId,
-        'entries': entries,
-      };
+    'type': messageType,
+    'queueId': queueId,
+    'entries': entries,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -548,14 +527,14 @@ class PlaybackSync extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'songUnitId': songUnitId,
-        'positionMs': positionMs,
-        'durationMs': durationMs,
-        'isPlaying': isPlaying,
-        'queueIndex': queueIndex,
-        'timestamp': timestamp,
-      };
+    'type': messageType,
+    'songUnitId': songUnitId,
+    'positionMs': positionMs,
+    'durationMs': durationMs,
+    'isPlaying': isPlaying,
+    'queueIndex': queueIndex,
+    'timestamp': timestamp,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -570,11 +549,11 @@ class PlaybackSync extends SharingMessage {
           timestamp == other.timestamp;
 
   @override
-  int get hashCode =>
-      Object.hash(songUnitId, positionMs, isPlaying, timestamp);
+  int get hashCode => Object.hash(songUnitId, positionMs, isPlaying, timestamp);
 
   @override
-  String toString() => 'PlaybackSync('
+  String toString() =>
+      'PlaybackSync('
       'songUnitId: $songUnitId, '
       'positionMs: $positionMs, '
       'isPlaying: $isPlaying, '
@@ -582,13 +561,7 @@ class PlaybackSync extends SharingMessage {
 }
 
 /// The kind of playback action a participant can trigger.
-enum PlaybackActionType {
-  play,
-  pause,
-  seek,
-  next,
-  previous,
-}
+enum PlaybackActionType { play, pause, seek, next, previous }
 
 /// Sent by a participant to trigger a playback action.
 class PlaybackAction extends SharingMessage {
@@ -596,6 +569,7 @@ class PlaybackAction extends SharingMessage {
     required this.action,
     this.positionMs,
     this.songUnitId,
+    this.queueIndex,
   });
 
   factory PlaybackAction.fromJson(Map<String, dynamic> json) {
@@ -603,6 +577,7 @@ class PlaybackAction extends SharingMessage {
       action: PlaybackActionType.values.byName(json['action'] as String),
       positionMs: json['positionMs'] as int?,
       songUnitId: json['songUnitId'] as String?,
+      queueIndex: json['queueIndex'] as int?,
     );
   }
 
@@ -617,16 +592,20 @@ class PlaybackAction extends SharingMessage {
   /// Song unit ID (used for [PlaybackActionType.play] to identify which song).
   final String? songUnitId;
 
+  /// Exact queue index (used for [PlaybackActionType.play] to resolve duplicate songs).
+  final int? queueIndex;
+
   @override
   String get type => messageType;
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'action': action.name,
-        if (positionMs != null) 'positionMs': positionMs,
-        if (songUnitId != null) 'songUnitId': songUnitId,
-      };
+    'type': messageType,
+    'action': action.name,
+    if (positionMs != null) 'positionMs': positionMs,
+    if (songUnitId != null) 'songUnitId': songUnitId,
+    if (queueIndex != null) 'queueIndex': queueIndex,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -641,7 +620,8 @@ class PlaybackAction extends SharingMessage {
   int get hashCode => Object.hash(action, positionMs, songUnitId);
 
   @override
-  String toString() => 'PlaybackAction('
+  String toString() =>
+      'PlaybackAction('
       'action: $action, '
       'positionMs: $positionMs, '
       'songUnitId: $songUnitId)';
@@ -649,14 +629,10 @@ class PlaybackAction extends SharingMessage {
 
 /// Sent periodically by the server to detect stale connections.
 class Heartbeat extends SharingMessage {
-  const Heartbeat({
-    required this.timestamp,
-  });
+  const Heartbeat({required this.timestamp});
 
   factory Heartbeat.fromJson(Map<String, dynamic> json) {
-    return Heartbeat(
-      timestamp: json['timestamp'] as String,
-    );
+    return Heartbeat(timestamp: json['timestamp'] as String);
   }
 
   static const messageType = 'heartbeat';
@@ -669,9 +645,9 @@ class Heartbeat extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'timestamp': timestamp,
-      };
+    'type': messageType,
+    'timestamp': timestamp,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -689,14 +665,10 @@ class Heartbeat extends SharingMessage {
 
 /// Sent by a client in response to a [Heartbeat].
 class HeartbeatAck extends SharingMessage {
-  const HeartbeatAck({
-    required this.timestamp,
-  });
+  const HeartbeatAck({required this.timestamp});
 
   factory HeartbeatAck.fromJson(Map<String, dynamic> json) {
-    return HeartbeatAck(
-      timestamp: json['timestamp'] as String,
-    );
+    return HeartbeatAck(timestamp: json['timestamp'] as String);
   }
 
   static const messageType = 'heartbeat_ack';
@@ -709,9 +681,9 @@ class HeartbeatAck extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'timestamp': timestamp,
-      };
+    'type': messageType,
+    'timestamp': timestamp,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -729,9 +701,7 @@ class HeartbeatAck extends SharingMessage {
 
 /// Sent by the server when the session mode changes.
 class SessionModeChange extends SharingMessage {
-  const SessionModeChange({
-    required this.mode,
-  });
+  const SessionModeChange({required this.mode});
 
   factory SessionModeChange.fromJson(Map<String, dynamic> json) {
     return SessionModeChange(
@@ -748,10 +718,7 @@ class SessionModeChange extends SharingMessage {
   String get type => messageType;
 
   @override
-  Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'mode': mode.name,
-      };
+  Map<String, dynamic> toJson() => {'type': messageType, 'mode': mode.name};
 
   @override
   bool operator ==(Object other) =>
@@ -765,101 +732,6 @@ class SessionModeChange extends SharingMessage {
 
   @override
   String toString() => 'SessionModeChange(mode: $mode)';
-}
-
-/// Sent by a client to offer its catalog to the union library.
-class PeerCatalogOffer extends SharingMessage {
-  const PeerCatalogOffer({
-    required this.peerId,
-    required this.songUnits,
-  });
-
-  factory PeerCatalogOffer.fromJson(Map<String, dynamic> json) {
-    return PeerCatalogOffer(
-      peerId: json['peerId'] as String,
-      songUnits: (json['songUnits'] as List<dynamic>)
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-    );
-  }
-
-  static const messageType = 'peer_catalog_offer';
-
-  /// The peer's unique identifier.
-  final String peerId;
-
-  /// The peer's shared Song Units as JSON maps.
-  final List<Map<String, dynamic>> songUnits;
-
-  @override
-  String get type => messageType;
-
-  @override
-  Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'peerId': peerId,
-        'songUnits': songUnits,
-      };
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PeerCatalogOffer &&
-          runtimeType == other.runtimeType &&
-          peerId == other.peerId &&
-          CatalogResponse._listOfMapsEquals(songUnits, other.songUnits);
-
-  @override
-  int get hashCode => Object.hash(peerId, _hashJsonList(songUnits));
-
-  @override
-  String toString() => 'PeerCatalogOffer('
-      'peerId: $peerId, '
-      'songUnits: [${songUnits.length} items])';
-}
-
-/// Sent by the server when the union library changes
-/// (peer connected/disconnected or permissions changed).
-class UnionLibraryUpdate extends SharingMessage {
-  const UnionLibraryUpdate({
-    required this.songUnits,
-  });
-
-  factory UnionLibraryUpdate.fromJson(Map<String, dynamic> json) {
-    return UnionLibraryUpdate(
-      songUnits: (json['songUnits'] as List<dynamic>)
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-    );
-  }
-
-  static const messageType = 'union_library_update';
-
-  /// The complete union library as JSON maps.
-  final List<Map<String, dynamic>> songUnits;
-
-  @override
-  String get type => messageType;
-
-  @override
-  Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'songUnits': songUnits,
-      };
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is UnionLibraryUpdate &&
-          runtimeType == other.runtimeType &&
-          CatalogResponse._listOfMapsEquals(songUnits, other.songUnits);
-
-  @override
-  int get hashCode => _hashJsonList(songUnits);
-
-  @override
-  String toString() =>
-      'UnionLibraryUpdate(songUnits: [${songUnits.length} items])';
 }
 
 // =============================================================================
@@ -885,21 +757,54 @@ class RoomSettingsBroadcast extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'settings': settingsJson,
-      };
+    'type': messageType,
+    'settings': settingsJson,
+  };
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is RoomSettingsBroadcast &&
-          runtimeType == other.runtimeType;
+      other is RoomSettingsBroadcast && runtimeType == other.runtimeType;
 
   @override
   int get hashCode => type.hashCode;
 
   @override
   String toString() => 'RoomSettingsBroadcast()';
+}
+
+/// Sent by the host to update a participant's permissions.
+class SettingsChange extends SharingMessage {
+  const SettingsChange({required this.settingsJson});
+
+  factory SettingsChange.fromJson(Map<String, dynamic> json) {
+    return SettingsChange(
+      settingsJson: json['settings'] as Map<String, dynamic>,
+    );
+  }
+
+  static const messageType = 'settings_change';
+
+  final Map<String, dynamic> settingsJson;
+
+  @override
+  String get type => messageType;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': messageType,
+    'settings': settingsJson,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is SettingsChange;
+
+  @override
+  int get hashCode => type.hashCode;
+
+  @override
+  String toString() => 'SettingsChange()';
 }
 
 /// Sent by the host to update a participant's permissions.
@@ -926,10 +831,10 @@ class PermissionsUpdate extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'deviceId': deviceId,
-        'permissions': permissionsJson,
-      };
+    'type': messageType,
+    'deviceId': deviceId,
+    'permissions': permissionsJson,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -964,9 +869,9 @@ class PlaybackRoutingUpdate extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'routing': routingJson,
-      };
+    'type': messageType,
+    'routing': routingJson,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -982,10 +887,7 @@ class PlaybackRoutingUpdate extends SharingMessage {
 
 /// Sent to all participants when someone joins.
 class ParticipantJoined extends SharingMessage {
-  const ParticipantJoined({
-    required this.deviceId,
-    required this.deviceName,
-  });
+  const ParticipantJoined({required this.deviceId, required this.deviceName});
 
   factory ParticipantJoined.fromJson(Map<String, dynamic> json) {
     return ParticipantJoined(
@@ -1004,10 +906,10 @@ class ParticipantJoined extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'deviceId': deviceId,
-        'deviceName': deviceName,
-      };
+    'type': messageType,
+    'deviceId': deviceId,
+    'deviceName': deviceName,
+  };
 
   @override
   bool operator ==(Object other) =>
@@ -1040,10 +942,7 @@ class ParticipantLeft extends SharingMessage {
   String get type => messageType;
 
   @override
-  Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'deviceId': deviceId,
-      };
+  Map<String, dynamic> toJson() => {'type': messageType, 'deviceId': deviceId};
 
   @override
   bool operator ==(Object other) =>
@@ -1065,10 +964,9 @@ class ParticipantList extends SharingMessage {
 
   factory ParticipantList.fromJson(Map<String, dynamic> json) {
     return ParticipantList(
-      participantsJson:
-          (json['participants'] as List<dynamic>)
-              .map((e) => Map<String, dynamic>.from(e as Map))
-              .toList(),
+      participantsJson: (json['participants'] as List<dynamic>)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
     );
   }
 
@@ -1081,9 +979,9 @@ class ParticipantList extends SharingMessage {
 
   @override
   Map<String, dynamic> toJson() => {
-        'type': messageType,
-        'participants': participantsJson,
-      };
+    'type': messageType,
+    'participants': participantsJson,
+  };
 
   @override
   bool operator ==(Object other) =>

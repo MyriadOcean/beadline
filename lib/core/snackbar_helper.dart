@@ -40,11 +40,7 @@ class SnackBarHelper {
         behavior: SnackBarBehavior.floating,
         showCloseIcon: true,
         backgroundColor: Colors.red.shade700,
-        margin: const EdgeInsets.only(
-          bottom: 80,
-          right: 20,
-          left: 20,
-        ),
+        margin: const EdgeInsets.only(bottom: 80, right: 20, left: 20),
       ),
     );
   }

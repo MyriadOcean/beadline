@@ -155,7 +155,9 @@ class LibraryToolbar extends ConsumerWidget implements PreferredSizeWidget {
         IconButton(
           icon: Icon(isGridView ? Icons.list : Icons.grid_view),
           onPressed: onToggleGridView,
-          tooltip: isGridView ? context.t.library.listView : context.t.library.gridView,
+          tooltip: isGridView
+              ? context.t.library.listView
+              : context.t.library.gridView,
         ),
         IconButton(
           icon: const Icon(Icons.file_upload),
@@ -224,7 +226,9 @@ class LibraryToolbar extends ConsumerWidget implements PreferredSizeWidget {
   }
 
   void _showLibraryLocationFilterDialog(BuildContext context) {
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         title: Text(context.t.library.filterByLocation),
         content: SizedBox(
           width: 300,
@@ -235,8 +239,9 @@ class LibraryToolbar extends ConsumerWidget implements PreferredSizeWidget {
                 leading: const Icon(Icons.folder_open),
                 title: Text(context.t.library.allLocations),
                 selected: libraryLocationFilter == null,
-                trailing:
-                    libraryLocationFilter == null ? const Icon(Icons.check) : null,
+                trailing: libraryLocationFilter == null
+                    ? const Icon(Icons.check)
+                    : null,
                 onTap: () {
                   onFilterChanged(null);
                   Navigator.of(dialogContext).pop();

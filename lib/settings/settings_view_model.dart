@@ -6,9 +6,8 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../app/providers.dart';
 import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
-import '../models/display_mode.dart';
-import '../models/lyrics_mode.dart';
 import '../models/online_provider_config.dart';
+import '../src/rust/api/sharing_api.dart';
 import '../sharing/online_source_provider.dart';
 import '../sharing/room_view_model.dart';
 import 'settings_repository.dart';
@@ -38,14 +37,13 @@ abstract class SettingsState with _$SettingsState {
   String? get languageCode => settings?.languageCode;
   String get username => settings?.username ?? 'User';
   int? get primaryColorSeed => settings?.primaryColorSeed;
-  ConfigurationMode get configMode => settings?.configMode ?? ConfigurationMode.centralized;
+  ConfigurationMode get configMode =>
+      settings?.configMode ?? ConfigurationMode.centralized;
   bool get isConfigured => settings?.isConfigured ?? false;
 }
 
 class SettingsNotifier extends Notifier<SettingsState> {
-
-  SettingsNotifier()
-      : _onlineProviderRegistry = null;
+  SettingsNotifier() : _onlineProviderRegistry = null;
   late final SettingsRepository _repo;
   late final RoomNotifier _roomNotifier;
   final OnlineSourceProviderRegistry? _onlineProviderRegistry;
@@ -59,7 +57,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
     _repo = ref.watch(settingsRepositoryProvider);
     _roomNotifier = ref.watch(roomViewModelProvider.notifier);
 
-    _eventSub = _repo.events.listen(_onSettingsEvent, onError: _onSettingsError);
+    _eventSub = _repo.events.listen(
+      _onSettingsEvent,
+      onError: _onSettingsError,
+    );
     _roomNotifier.state;
     ref.onDispose(() => _eventSub?.cancel());
 
@@ -72,7 +73,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
       final s = await _repo.loadSettings();
       state = state.copyWith(settings: s, isLoading: false);
     } catch (_) {
-      state = state.copyWith(settings: AppSettings.defaults(), isLoading: false);
+      state = state.copyWith(
+        settings: AppSettings.defaults(),
+        isLoading: false,
+      );
     }
   }
 
@@ -91,28 +95,36 @@ class SettingsNotifier extends Notifier<SettingsState> {
   }
 
   // --- Callbacks ---
-  void setAutoDiscoverCallback(Future<void> Function() cb) => _onAutoDiscoverEnabled = cb;
-  void setAutoDiscoverDisabledCallback(Future<void> Function() cb) => _onAutoDiscoverDisabled = cb;
+  void setAutoDiscoverCallback(Future<void> Function() cb) =>
+      _onAutoDiscoverEnabled = cb;
+  void setAutoDiscoverDisabledCallback(Future<void> Function() cb) =>
+      _onAutoDiscoverDisabled = cb;
 
   // --- Getters ---
   AppSettings? get settings => state.settings;
   String get libraryPath => state.settings?.libraryPath ?? '';
   bool get metadataWriteBack => state.settings?.metadataWriteBack ?? false;
-  bool get autoDiscoverAudioFiles => state.settings?.autoDiscoverAudioFiles ?? false;
+  bool get autoDiscoverAudioFiles =>
+      state.settings?.autoDiscoverAudioFiles ?? false;
   LyricsMode get lyricsMode => _roomNotifier.lyricsMode;
   DisplayMode get displayMode => _roomNotifier.displayMode;
   bool get enableLyricsProgress => _roomNotifier.enableLyricsProgress;
-  double get countdownDotSize => _roomNotifier.effectiveSettings.countdownDotSize;
-  int get countdownThreshold => _roomNotifier.effectiveSettings.countdownThreshold;
-  int get countdownDisplaySeconds => _roomNotifier.effectiveSettings.countdownDisplaySeconds;
-  int get nextLyricPreviewThreshold => _roomNotifier.effectiveSettings.nextLyricPreviewThreshold;
+  double get countdownDotSize =>
+      _roomNotifier.effectiveSettings.countdownDotSize;
+  int get countdownThreshold =>
+      _roomNotifier.effectiveSettings.countdownThreshold;
+  int get countdownDisplaySeconds =>
+      _roomNotifier.effectiveSettings.countdownDisplaySeconds;
+  int get nextLyricPreviewThreshold =>
+      _roomNotifier.effectiveSettings.nextLyricPreviewThreshold;
   int get lyricFadeDelay => _roomNotifier.effectiveSettings.lyricFadeDelay;
 
   String get themeMode => state.settings?.themeMode ?? 'system';
   String? get languageCode => state.settings?.languageCode;
   String get username => state.settings?.username ?? 'User';
   int? get primaryColorSeed => state.settings?.primaryColorSeed;
-  ConfigurationMode get configMode => state.settings?.configMode ?? ConfigurationMode.centralized;
+  ConfigurationMode get configMode =>
+      state.settings?.configMode ?? ConfigurationMode.centralized;
   bool get isConfigured => state.settings?.isConfigured ?? false;
   bool get isLoading => state.isLoading;
   bool get isMigrating => state.isMigrating;
@@ -155,7 +167,9 @@ class SettingsNotifier extends Notifier<SettingsState> {
     try {
       state = state.copyWith();
       final current = await _repo.loadSettings();
-      await _repo.saveSettings(current.copyWith(autoDiscoverAudioFiles: enabled));
+      await _repo.saveSettings(
+        current.copyWith(autoDiscoverAudioFiles: enabled),
+      );
       if (enabled) {
         await _onAutoDiscoverEnabled?.call();
       } else {
@@ -169,6 +183,8 @@ class SettingsNotifier extends Notifier<SettingsState> {
   Future<void> setLyricsMode(LyricsMode mode) async {
     try {
       state = state.copyWith();
+      // Lyrics mode is a room setting — Rust-side persistence handles
+      // surviving app restarts.
       await _roomNotifier.setLyricsMode(mode);
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -178,6 +194,8 @@ class SettingsNotifier extends Notifier<SettingsState> {
   Future<void> setDisplayMode(DisplayMode mode) async {
     try {
       state = state.copyWith();
+      // Display mode is a room setting — Rust-side persistence handles
+      // surviving app restarts.
       await _roomNotifier.setDisplayMode(mode);
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -193,8 +211,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
   }
 
-
-
   Future<void> setThemeMode(String mode) async {
     try {
       state = state.copyWith();
@@ -209,7 +225,9 @@ class SettingsNotifier extends Notifier<SettingsState> {
       state = state.copyWith();
       await _repo.setLanguageCode(code);
       if (state.settings != null) {
-        state = state.copyWith(settings: state.settings!.copyWith(languageCode: code));
+        state = state.copyWith(
+          settings: state.settings!.copyWith(languageCode: code),
+        );
       }
     } catch (e) {
       state = state.copyWith(error: e.toString());
@@ -238,7 +256,9 @@ class SettingsNotifier extends Notifier<SettingsState> {
     try {
       state = state.copyWith(isLoading: true);
       final c = await _repo.loadSettings();
-      await _repo.saveSettings(c.copyWith(configMode: mode, isConfigured: true));
+      await _repo.saveSettings(
+        c.copyWith(configMode: mode, isConfigured: true),
+      );
       state = state.copyWith(isLoading: false);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
@@ -255,10 +275,17 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
   }
 
-  Future<bool> changeConfigurationModeWithMigration(ConfigurationMode newMode) async {
+  Future<bool> changeConfigurationModeWithMigration(
+    ConfigurationMode newMode,
+  ) async {
     final ms = ref.read(configurationMigrationServiceProvider);
     try {
-      state = state.copyWith(isMigrating: true, migrationProgress: 'Starting...', migrationCurrent: 0, migrationTotal: 0);
+      state = state.copyWith(
+        isMigrating: true,
+        migrationProgress: 'Starting...',
+        migrationCurrent: 0,
+        migrationTotal: 0,
+      );
       _repo.clearCache();
       final c = await _repo.loadSettings();
       if (c.configMode == newMode) {
@@ -271,7 +298,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
         toMode: newMode,
         libraryLocations: c.libraryLocations,
         onProgress: (cur, total, msg) {
-          state = state.copyWith(migrationCurrent: cur, migrationTotal: total, migrationProgress: msg);
+          state = state.copyWith(
+            migrationCurrent: cur,
+            migrationTotal: total,
+            migrationProgress: msg,
+          );
         },
       );
 
@@ -282,7 +313,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
       final ns = c.copyWith(configMode: newMode);
       await _repo.saveSettings(ns);
-      state = state.copyWith(settings: ns, isMigrating: false, migrationProgress: '');
+      state = state.copyWith(
+        settings: ns,
+        isMigrating: false,
+        migrationProgress: '',
+      );
       return true;
     } catch (e) {
       state = state.copyWith(error: e.toString(), isMigrating: false);
@@ -318,7 +353,14 @@ class SettingsNotifier extends Notifier<SettingsState> {
       state = state.copyWith(isLoading: true);
       await _repo.removeOnlineProvider(providerId);
       final s = await _repo.loadSettings();
-      _onlineProviderRegistry?.updateProvider(OnlineProviderConfig(providerId: providerId, displayName: '', baseUrl: '', enabled: false));
+      _onlineProviderRegistry?.updateProvider(
+        OnlineProviderConfig(
+          providerId: providerId,
+          displayName: '',
+          baseUrl: '',
+          enabled: false,
+        ),
+      );
       state = state.copyWith(settings: s, isLoading: false);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
@@ -332,7 +374,12 @@ class SettingsNotifier extends Notifier<SettingsState> {
       final providers = await _repo.getOnlineProviders();
       final p = providers.firstWhere(
         (x) => x.providerId == providerId,
-        orElse: () => OnlineProviderConfig(providerId: providerId, displayName: '', baseUrl: '', enabled: false),
+        orElse: () => OnlineProviderConfig(
+          providerId: providerId,
+          displayName: '',
+          baseUrl: '',
+          enabled: false,
+        ),
       );
       _onlineProviderRegistry?.updateProvider(p);
       state = state.copyWith(settings: s);
@@ -357,7 +404,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
     try {
       state = state.copyWith(isLoading: true);
       await _repo.resetToFactory();
-      state = state.copyWith(settings: AppSettings.defaults(), isLoading: false);
+      state = state.copyWith(
+        settings: AppSettings.defaults(),
+        isLoading: false,
+      );
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
     }

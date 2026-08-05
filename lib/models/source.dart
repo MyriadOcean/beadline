@@ -1,4 +1,4 @@
-﻿import 'package:json_annotation/json_annotation.dart';
+import 'package:json_annotation/json_annotation.dart';
 import 'source_origin.dart';
 
 part 'source.g.dart';
@@ -347,4 +347,3 @@ class HoverSource extends Source {
   @override
   int get hashCode => super.hashCode ^ format.hashCode ^ offset.hashCode;
 }
-

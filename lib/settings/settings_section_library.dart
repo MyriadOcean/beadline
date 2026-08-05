@@ -56,8 +56,9 @@ class SettingsSectionLibrary extends ConsumerWidget {
           title: Text(context.t.settings.metadataWriteback),
           subtitle: Text(context.t.settings.metadataWritebackHint),
           value: viewModel.metadataWriteBack,
-          onChanged: (value) =>
-              ref.read(settingsViewModelProvider.notifier).setMetadataWriteBack(value),
+          onChanged: (value) => ref
+              .read(settingsViewModelProvider.notifier)
+              .setMetadataWriteBack(value),
         ),
         SwitchListTile(
           secondary: const Icon(Icons.library_music),
@@ -65,7 +66,9 @@ class SettingsSectionLibrary extends ConsumerWidget {
           subtitle: Text(context.t.settings.autoDiscoverAudioHint),
           value: viewModel.autoDiscoverAudioFiles,
           onChanged: (value) async {
-            await ref.read(settingsViewModelProvider.notifier).setAutoDiscoverAudioFiles(value);
+            await ref
+                .read(settingsViewModelProvider.notifier)
+                .setAutoDiscoverAudioFiles(value);
           },
         ),
       ],
@@ -138,7 +141,10 @@ class SettingsSectionLibrary extends ConsumerWidget {
     if (confirmed != true || !context.mounted) return;
 
     try {
-      showDialog<bool?>(context: context, barrierDismissible: false, builder: (dialogContext) => _RescanProgressDialog(),
+      showDialog<bool?>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => _RescanProgressDialog(),
       );
 
       final libraryRepo = ref.read(libraryRepositoryProvider);
@@ -159,7 +165,9 @@ class SettingsSectionLibrary extends ConsumerWidget {
         debugPrint('AudioDiscovery: Context is mounted, popping dialog');
         Navigator.of(context, rootNavigator: true).pop();
 
-        debugPrint('AudioDiscovery: Dialog closed, starting background refresh');
+        debugPrint(
+          'AudioDiscovery: Dialog closed, starting background refresh',
+        );
 
         final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
         libraryViewModel
@@ -167,7 +175,8 @@ class SettingsSectionLibrary extends ConsumerWidget {
             .then((_) {
               debugPrint('AudioDiscovery: Background refresh completed');
               if (context.mounted) {
-                safeSnackBar(context, 
+                safeSnackBar(
+                  context,
                   SnackBar(
                     content: Text(context.t.settings.audioRescanSuccess),
                     duration: const Duration(seconds: 2),
@@ -184,9 +193,15 @@ class SettingsSectionLibrary extends ConsumerWidget {
     } catch (e) {
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
-            content: Text(context.t.settings.errorRescanning.replaceAll('{error}', e.toString())),
+            content: Text(
+              context.t.settings.errorRescanning.replaceAll(
+                '{error}',
+                e.toString(),
+              ),
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -195,7 +210,9 @@ class SettingsSectionLibrary extends ConsumerWidget {
   }
 
   void _showConfigModeDialog(BuildContext context, WidgetRef ref) {
-    showDialog<bool?>(context: context, builder: (dialogContext) {
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) {
         final vm = ref.watch(settingsViewModelProvider);
         return AlertDialog(
           title: Text(context.t.settings.configMode),
@@ -274,19 +291,22 @@ class SettingsSectionLibrary extends ConsumerWidget {
     );
 
     if (confirmed == true && context.mounted) {
-      final success =
-          await notifier.changeConfigurationModeWithMigration(newMode);
+      final success = await notifier.changeConfigurationModeWithMigration(
+        newMode,
+      );
 
       if (context.mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text(
               success
                   ? 'Configuration mode changed to ${_getConfigModeLabel(context, newMode)}'
                   : 'Failed to change configuration mode: ${notifier.error ?? "Unknown error"}',
             ),
-            backgroundColor:
-                success ? null : Theme.of(context).colorScheme.error,
+            backgroundColor: success
+                ? null
+                : Theme.of(context).colorScheme.error,
           ),
         );
       }

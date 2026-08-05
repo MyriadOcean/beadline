@@ -35,7 +35,9 @@ Future<VideoRemovalAction> showVideoRemovalPrompt(
     builder: (dialogContext) => AlertDialog(
       title: Text(context.t.videoRemoval.title),
       content: Text(
-        context.t.videoRemoval.message.replaceAll('{videoName}', videoName).replaceAll('{audioName}', audioName),
+        context.t.videoRemoval.message
+            .replaceAll('{videoName}', videoName)
+            .replaceAll('{audioName}', audioName),
       ),
       actions: [
         TextButton(

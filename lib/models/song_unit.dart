@@ -56,10 +56,7 @@ class SongUnit with _$SongUnit {
   final bool isTemporary;
 
   /// When this Song Unit was discovered (only set for temporary Song Units).
-  @JsonKey(
-    fromJson: _dateTimeFromMillisOrNull,
-    toJson: _dateTimeToMillisOrNull,
-  )
+  @JsonKey(fromJson: _dateTimeFromMillisOrNull, toJson: _dateTimeToMillisOrNull)
   @override
   final DateTime? discoveredAt;
 
@@ -69,8 +66,7 @@ class SongUnit with _$SongUnit {
   final String? originalFilePath;
 
   /// Whether this Song Unit originated from a remote room.
-  bool get isRemote =>
-      libraryLocationId?.startsWith('remote:') ?? false;
+  bool get isRemote => libraryLocationId?.startsWith('remote:') ?? false;
 
   static DateTime? _dateTimeFromMillisOrNull(int? millis) =>
       millis != null ? DateTime.fromMillisecondsSinceEpoch(millis) : null;

@@ -1,6 +1,4 @@
-
 import 'package:json_annotation/json_annotation.dart';
-
 
 /// Display mode for video/image sources
 @JsonEnum()

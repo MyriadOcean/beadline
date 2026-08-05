@@ -3,14 +3,12 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import 'configuration_mode.dart';
 import 'library_location.dart';
 import 'online_provider_config.dart';
-import 'room/room.dart';
 
 part 'app_settings.freezed.dart';
 part 'app_settings.g.dart';
 
 @freezed
 abstract class AppSettings with _$AppSettings {
-
   @JsonSerializable(explicitToJson: true)
   const factory AppSettings({
     required String libraryPath,
@@ -25,7 +23,6 @@ abstract class AppSettings with _$AppSettings {
     @Default([]) List<OnlineProviderConfig> onlineProviders,
     @Default(false) bool autoDiscoverAudioFiles,
     @Default(true) bool nameAutoSearch,
-    @Default([]) List<Room> rooms,
     String? activeRoomId,
   }) = _AppSettings;
   const AppSettings._();

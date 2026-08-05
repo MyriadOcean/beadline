@@ -37,28 +37,38 @@ class ScreenLyricsWidget extends StatelessWidget {
 
     final currentIsLeft = currentIndex.isOdd;
 
-    final adjustedPosition = position + (lyrics?.metadata.offset ?? Duration.zero);
-    final timeUntilNext = nextLine != null ? nextLine.start - adjustedPosition : Duration.zero;
+    final adjustedPosition =
+        position + (lyrics?.metadata.offset ?? Duration.zero);
+    final timeUntilNext = nextLine != null
+        ? nextLine.start - adjustedPosition
+        : Duration.zero;
     final totalInterval = nextLine != null
         ? nextLine.start - (currentLine?.start ?? Duration.zero)
         : Duration.zero;
 
     // Lyric fade delay: hide completed line after it finishes + delay seconds
     final lineEnd = currentLine != null
-        ? currentLine.start + (currentLine.duration ?? const Duration(seconds: 5))
+        ? currentLine.start +
+              (currentLine.duration ?? const Duration(seconds: 5))
         : Duration.zero;
     final lineFinished = currentLine != null && adjustedPosition > lineEnd;
-    final fadeExpired = lineFinished &&
+    final fadeExpired =
+        lineFinished &&
         (adjustedPosition - lineEnd).inSeconds >= lyricFadeDelay;
     final effectiveCurrentLine = fadeExpired ? null : currentLine;
 
     // Show next lyric as preview when remaining time is within threshold.
-    final showNextPreview = nextLine != null &&
+    final showNextPreview =
+        nextLine != null &&
         timeUntilNext > Duration.zero &&
         timeUntilNext.inSeconds <= nextLyricPreviewThreshold;
 
-    final leftLine = currentIsLeft ? effectiveCurrentLine : (showNextPreview ? nextLine : null);
-    final rightLine = currentIsLeft ? (showNextPreview ? nextLine : null) : effectiveCurrentLine;
+    final leftLine = currentIsLeft
+        ? effectiveCurrentLine
+        : (showNextPreview ? nextLine : null);
+    final rightLine = currentIsLeft
+        ? (showNextPreview ? nextLine : null)
+        : effectiveCurrentLine;
     final leftIsCurrent = currentIsLeft;
 
     // Compute progress
@@ -67,17 +77,20 @@ class ScreenLyricsWidget extends StatelessWidget {
     final adj = position + (lyrics?.metadata.offset ?? Duration.zero);
     final activeLine = leftIsCurrent ? leftLine : rightLine;
     final activeNext = leftIsCurrent ? rightLine : leftLine;
-    final hasTiming = activeLine?.duration != null ||
+    final hasTiming =
+        activeLine?.duration != null ||
         (activeLine?.words.any((w) => w.duration > Duration.zero) ?? false);
     final hasWords = activeLine?.words.isNotEmpty ?? false;
     final shouldProgress = hasTiming || (enableProgress && hasWords);
     if (shouldProgress && activeLine != null) {
-      final total = activeLine.duration ??
+      final total =
+          activeLine.duration ??
           (activeNext != null
               ? activeNext.start - activeLine.start
               : const Duration(seconds: 5));
       if (total > Duration.zero) {
-        final p = (adj - activeLine.start).inMicroseconds / total.inMicroseconds;
+        final p =
+            (adj - activeLine.start).inMicroseconds / total.inMicroseconds;
         if (leftIsCurrent) {
           leftProgress = p.clamp(0.0, 1.0);
         } else {
@@ -110,7 +123,9 @@ class ScreenLyricsWidget extends StatelessWidget {
 
     // When next line is not shown as preview, place dots below the current line
     // aligned to the side where the next line would appear.
-    final currentLineSide = currentIsLeft ? Alignment.centerLeft : Alignment.centerRight;
+    final currentLineSide = currentIsLeft
+        ? Alignment.centerLeft
+        : Alignment.centerRight;
 
     return Container(
       width: double.infinity,
@@ -134,7 +149,9 @@ class ScreenLyricsWidget extends StatelessWidget {
             doneColor: leftIsCurrent ? activeColor : nextPendingCol,
             pendingCol: leftIsCurrent ? currentPendingCol : nextPendingCol,
             fontSize: fontSize,
-            countdown: (showNextPreview && nextLineIsLeft) ? countdownWidget : null,
+            countdown: (showNextPreview && nextLineIsLeft)
+                ? countdownWidget
+                : null,
             simulateProgress: enableProgress,
           ),
           const SizedBox(height: 4),
@@ -147,7 +164,9 @@ class ScreenLyricsWidget extends StatelessWidget {
             doneColor: !leftIsCurrent ? activeColor : nextPendingCol,
             pendingCol: !leftIsCurrent ? currentPendingCol : nextPendingCol,
             fontSize: fontSize,
-            countdown: (showNextPreview && !nextLineIsLeft) ? countdownWidget : null,
+            countdown: (showNextPreview && !nextLineIsLeft)
+                ? countdownWidget
+                : null,
             simulateProgress: enableProgress,
           ),
           // Dots below when next line preview is not shown
@@ -158,7 +177,9 @@ class ScreenLyricsWidget extends StatelessWidget {
                 right: currentIsLeft ? 48 : 0,
               ),
               child: Align(
-                alignment: currentIsLeft ? Alignment.centerLeft : Alignment.centerRight,
+                alignment: currentIsLeft
+                    ? Alignment.centerLeft
+                    : Alignment.centerRight,
                 child: countdownWidget,
               ),
             ),
@@ -182,17 +203,25 @@ class ScreenLyricsWidget extends StatelessWidget {
     final isLeft = alignment == Alignment.centerLeft;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: isLeft ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+      crossAxisAlignment: isLeft
+          ? CrossAxisAlignment.start
+          : CrossAxisAlignment.end,
       children: [
         if (countdown != null && !isCurrent) ...[
           Padding(
-            padding: EdgeInsets.only(left: isLeft ? 0 : 48, right: isLeft ? 48 : 0),
+            padding: EdgeInsets.only(
+              left: isLeft ? 0 : 48,
+              right: isLeft ? 48 : 0,
+            ),
             child: countdown,
           ),
           const SizedBox(height: 4),
         ],
         Padding(
-          padding: EdgeInsets.only(left: isLeft ? 0 : 48, right: isLeft ? 48 : 0),
+          padding: EdgeInsets.only(
+            left: isLeft ? 0 : 48,
+            right: isLeft ? 48 : 0,
+          ),
           child: LyricLineWidget(
             text: line?.text ?? '',
             line: line,
@@ -271,11 +300,13 @@ class _CountdownIndicator extends StatelessWidget {
                         shape: BoxShape.circle,
                         color: Colors.yellow,
                         boxShadow: fillFraction > 0
-                            ? [BoxShadow(
-                                color: Colors.yellow.withValues(alpha: 0.8),
-                                blurRadius: 8,
-                                spreadRadius: 2,
-                              )]
+                            ? [
+                                BoxShadow(
+                                  color: Colors.yellow.withValues(alpha: 0.8),
+                                  blurRadius: 8,
+                                  spreadRadius: 2,
+                                ),
+                              ]
                             : null,
                       ),
                     ),

@@ -38,7 +38,8 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
-            onPressed: () => ref.read(tagViewModelProvider.notifier).loadAllTags(),
+            onPressed: () =>
+                ref.read(tagViewModelProvider.notifier).loadAllTags(),
             tooltip: context.t.common.refresh,
           ),
         ],
@@ -417,7 +418,9 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
 
     if (!mounted) return;
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         title: Text('${context.t.tags.viewSongUnits}: "${tag.name}"'),
         content: SizedBox(
           width: 400,
@@ -452,11 +455,10 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
                             _showTaggedSongUnitsDialog(context, tag);
                           }
                           if (context.mounted) {
-                            safeSnackBar(context, 
+                            safeSnackBar(
+                              context,
                               SnackBar(
-                                content: Text(
-                                  context.t.tags.removeFromSong,
-                                ),
+                                content: Text(context.t.tags.removeFromSong),
                               ),
                             );
                           }
@@ -480,12 +482,15 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
                     ),
                     actions: [
                       TextButton(
-                        onPressed: () => Navigator.of(confirmContext).pop(false),
+                        onPressed: () =>
+                            Navigator.of(confirmContext).pop(false),
                         child: Text(context.t.common.cancel),
                       ),
                       TextButton(
                         onPressed: () => Navigator.of(confirmContext).pop(true),
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Colors.red,
+                        ),
                         child: Text(context.t.tags.removeAll),
                       ),
                     ],
@@ -496,12 +501,15 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
                     final updatedTagIds = songUnit.tagIds
                         .where((id) => id != tag.id)
                         .toList();
-                    final updatedSongUnit = songUnit.copyWith(tagIds: updatedTagIds);
+                    final updatedSongUnit = songUnit.copyWith(
+                      tagIds: updatedTagIds,
+                    );
                     await libraryViewModel.updateSongUnit(updatedSongUnit);
                   }
                   if (dialogContext.mounted) Navigator.of(dialogContext).pop();
                   if (context.mounted) {
-                    safeSnackBar(context, 
+                    safeSnackBar(
+                      context,
                       SnackBar(content: Text(context.t.tags.removeAll)),
                     );
                   }
@@ -522,8 +530,14 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
   void _showCreateTagDialog(BuildContext context, {String? parentId}) {
     final controller = TextEditingController();
 
-    showDialog<bool?>(context: context, builder: (context) => AlertDialog(
-        title: Text(parentId != null ? context.t.tags.createChildTag : context.t.tags.createTag),
+    showDialog<bool?>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(
+          parentId != null
+              ? context.t.tags.createChildTag
+              : context.t.tags.createTag,
+        ),
         content: TextField(
           controller: controller,
           decoration: InputDecoration(
@@ -540,10 +554,9 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
           FilledButton(
             onPressed: () {
               if (controller.text.isNotEmpty) {
-                ref.read(tagViewModelProvider.notifier).createTag(
-                  controller.text,
-                  parentId: parentId,
-                );
+                ref
+                    .read(tagViewModelProvider.notifier)
+                    .createTag(controller.text, parentId: parentId);
                 Navigator.of(context).pop();
               }
             },
@@ -557,7 +570,9 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
   void _showAddAliasDialog(BuildContext context, Tag tag) {
     final controller = TextEditingController();
 
-    showDialog<bool?>(context: context, builder: (context) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (context) => AlertDialog(
         title: Text('${context.t.tags.addAliasFor} "${tag.name}"'),
         content: TextField(
           controller: controller,
@@ -575,7 +590,9 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
           FilledButton(
             onPressed: () {
               if (controller.text.isNotEmpty) {
-                ref.read(tagViewModelProvider.notifier).addAlias(tag.id, controller.text);
+                ref
+                    .read(tagViewModelProvider.notifier)
+                    .addAlias(tag.id, controller.text);
                 Navigator.of(context).pop();
               }
             },
@@ -590,8 +607,12 @@ class _TagManagementViewState extends ConsumerState<TagManagementView> {
     final viewModel = ref.read(tagViewModelProvider.notifier);
     final hasChildren = viewModel.getChildTags(tag.id).isNotEmpty;
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
-        title: Text('${context.t.tags.deleteTagTitle.replaceAll('?', '')} "${tag.name}"?'),
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(
+          '${context.t.tags.deleteTagTitle.replaceAll('?', '')} "${tag.name}"?',
+        ),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

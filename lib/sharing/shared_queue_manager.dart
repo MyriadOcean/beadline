@@ -1,162 +1,94 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
-import 'package:uuid/uuid.dart';
 
-import '../models/shared_queue_entry.dart';
 import '../models/sharing_protocol.dart';
+import '../src/rust/api/sharing_api.dart';
+import '../room/room_extensions.dart';
 
-/// Immutable snapshot of the shared queue state.
+/// Thin Dart wrapper around the Rust-side SharedQueueManager.
 ///
-/// Holds the ordered list of [SharedQueueEntry] items and the server-assigned
-/// timestamp of the last applied change (used for last-write-wins conflict
-/// resolution).
-class SharedQueueState {
-  const SharedQueueState({
-    this.entries = const [],
-    this.lastTimestamp = '',
-  });
-
-  /// The ordered list of queue entries.
-  final List<SharedQueueEntry> entries;
-
-  /// The server-assigned timestamp (ISO 8601) of the last applied change.
-  ///
-  /// Empty string when no changes have been applied yet.
-  final String lastTimestamp;
-
-  SharedQueueState copyWith({
-    List<SharedQueueEntry>? entries,
-    String? lastTimestamp,
-  }) {
-    return SharedQueueState(
-      entries: entries ?? this.entries,
-      lastTimestamp: lastTimestamp ?? this.lastTimestamp,
-    );
+/// All state lives in Rust. This class provides a ValueNotifier
+/// for UI reactivity and delegates operations to Rust FFI.
+class SharedQueueManager {
+  SharedQueueManager() {
+    _syncState();
   }
 
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is SharedQueueState &&
-          runtimeType == other.runtimeType &&
-          listEquals(entries, other.entries) &&
-          lastTimestamp == other.lastTimestamp;
-
-  @override
-  int get hashCode => Object.hash(Object.hashAll(entries), lastTimestamp);
-
-  @override
-  String toString() => 'SharedQueueState('
-      'entries: [${entries.length} items], '
-      'lastTimestamp: $lastTimestamp)';
-}
-
-/// Manages the shared queue state with real-time collaboration support.
-///
-/// Responsibilities:
-/// - Add, remove, and reorder entries in the shared queue.
-/// - Apply remote changes broadcast from the server.
-/// - Resolve conflicts using last-write-wins with server-assigned timestamps.
-/// - Track attribution (who added each entry).
-///
-/// The manager exposes its state via a [ValueNotifier] so that UI layers can
-/// listen for changes reactively.
-class SharedQueueManager {
-  SharedQueueManager({
-    String deviceName = 'Unknown Device',
-    Uuid? uuid,
-  })  : _deviceName = deviceName,
-        _uuid = uuid ?? const Uuid();
-
-  final String _deviceName;
-  final Uuid _uuid;
-
-  // ---------------------------------------------------------------------------
-  // State
-  // ---------------------------------------------------------------------------
-
-  final ValueNotifier<SharedQueueState> _state =
-      ValueNotifier(const SharedQueueState());
+  final ValueNotifier<SharedQueueState> _state = ValueNotifier(
+    const SharedQueueState(entries: [], lastTimestamp: ''),
+  );
 
   /// The current shared queue state.
   ValueNotifier<SharedQueueState> get state => _state;
 
-  // ---------------------------------------------------------------------------
-  // Queue operations
-  // ---------------------------------------------------------------------------
-
-  /// Safely create a [SharedQueueEntry] from potentially incomplete JSON.
-  SharedQueueEntry _entryFromJson(Map<String, dynamic> json, {int fallbackOrder = 0}) {
-    return SharedQueueEntry(
-      id: json['id'] as String? ?? '',
-      songUnitId: json['songUnitId'] as String? ?? '',
-      addedByUserId: json['addedByUserId'] as String? ?? 'host',
-      addedByDeviceName: json['addedByDeviceName'] as String? ?? 'Host',
-      addedAt: json['addedAt'] != null
-          ? (DateTime.tryParse(json['addedAt'] as String) ?? DateTime.now())
-          : DateTime.now(),
-      order: json['order'] as int? ?? fallbackOrder,
-      originServerUrl: json['originServerUrl'] as String?,
-    );
+  void _syncState() async {
+    try {
+      final json = await getQueueStateJson();
+      if (json.isEmpty) return;
+      final map = jsonDecode(json) as Map<String, dynamic>;
+      final entries = (map['entries'] as List<dynamic>? ?? [])
+          .map((e) => _entryFromJson(Map<String, dynamic>.from(e as Map)))
+          .toList();
+      final lastTimestamp = map['last_timestamp'] as String? ?? '';
+      _state.value = SharedQueueState(
+        entries: entries,
+        lastTimestamp: lastTimestamp,
+      );
+    } catch (_) {}
   }
 
   /// Clear all entries from the shared queue.
   void clear() {
-    _state.value = const SharedQueueState();
+    clearQueue();
+    _state.value = const SharedQueueState(entries: [], lastTimestamp: '');
   }
 
-  /// Add a single entry from JSON (used for QueueSync).
+  /// Add an entry from JSON (used for QueueSync).
   void addEntryFromJson(Map<String, dynamic> json) {
     final current = _state.value;
     final entry = _entryFromJson(json, fallbackOrder: current.entries.length);
-    _state.value = current.copyWith(
-      entries: [...current.entries, entry],
-    );
+    _state.value = current.copyWith(entries: [...current.entries, entry]);
   }
 
   /// Add a Song Unit to the shared queue with attribution.
-  ///
-  /// Creates a [SharedQueueEntry] with a generated UUID, the given
-  /// [songUnitId] and [addedByUserId], the configured device name, the
-  /// current time, and the next order number.
   Future<void> addToQueue(String songUnitId, String addedByUserId) async {
     final current = _state.value;
     final nextOrder = current.entries.isEmpty
         ? 0
-        : current.entries
-                .map((e) => e.order)
-                .reduce((a, b) => a > b ? a : b) +
-            1;
+        : current.entries.map((e) => e.order).reduce((a, b) => a > b ? a : b) +
+              1;
+    final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
-    final entry = SharedQueueEntry(
-      id: _uuid.v4(),
+    await addToSharedQueue(
       songUnitId: songUnitId,
       addedByUserId: addedByUserId,
-      addedByDeviceName: _deviceName,
-      addedAt: DateTime.now().toUtc(),
+      id: id,
+    );
+
+    final entry = SharedQueueEntry(
+      id: id,
+      songUnitId: songUnitId,
+      addedByUserId: addedByUserId,
+      addedByDeviceName: '',
+      addedAt: DateTime.now().toUtc().toIso8601String(),
       order: nextOrder,
     );
 
-    _state.value = current.copyWith(
-      entries: [...current.entries, entry],
-    );
+    _state.value = current.copyWith(entries: [...current.entries, entry]);
   }
 
   /// Remove an entry from the shared queue by its [entryId].
-  ///
-  /// No-op if the entry is not found.
   Future<void> removeFromQueue(String entryId) async {
     final current = _state.value;
     final updated = current.entries.where((e) => e.id != entryId).toList();
     if (updated.length != current.entries.length) {
+      await removeFromSharedQueue(entryId: entryId);
       _state.value = current.copyWith(entries: updated);
     }
   }
 
   /// Reorder the shared queue to match the given [entryIds] order.
-  ///
-  /// Entries whose IDs appear in [entryIds] are reordered to match the list
-  /// order, with their `order` field reassigned sequentially starting from 0.
-  /// Entries not in [entryIds] are dropped from the queue.
   Future<void> reorder(List<String> entryIds) async {
     final current = _state.value;
     final entryMap = {for (final e in current.entries) e.id: e};
@@ -169,24 +101,15 @@ class SharedQueueManager {
       }
     }
 
+    await reorderSharedQueue(entryIds: entryIds);
     _state.value = current.copyWith(entries: reordered);
   }
 
-  // ---------------------------------------------------------------------------
-  // Remote change application
-  // ---------------------------------------------------------------------------
-
   /// Apply a remote queue change broadcast from the server.
-  ///
-  /// Uses last-write-wins conflict resolution: the change is only applied if
-  /// its [QueueChange.timestamp] is newer than (or equal to) the current
-  /// [SharedQueueState.lastTimestamp]. If the change's timestamp is older,
-  /// it is silently ignored.
   void applyRemoteChange(QueueChange change) {
     final current = _state.value;
 
-    // Last-write-wins: ignore changes with timestamps older than the last
-    // applied change.
+    // Last-write-wins
     if (current.lastTimestamp.isNotEmpty &&
         change.timestamp.compareTo(current.lastTimestamp) < 0) {
       return;
@@ -207,7 +130,12 @@ class SharedQueueManager {
     final newEntries = <SharedQueueEntry>[];
 
     for (final entryJson in change.entries) {
-      newEntries.add(_entryFromJson(entryJson, fallbackOrder: current.entries.length + newEntries.length));
+      newEntries.add(
+        _entryFromJson(
+          entryJson,
+          fallbackOrder: current.entries.length + newEntries.length,
+        ),
+      );
     }
 
     _state.value = SharedQueueState(
@@ -227,8 +155,9 @@ class SharedQueueManager {
       }
     }
 
-    final updated =
-        current.entries.where((e) => !idsToRemove.contains(e.id)).toList();
+    final updated = current.entries
+        .where((e) => !idsToRemove.contains(e.id))
+        .toList();
 
     _state.value = SharedQueueState(
       entries: updated,
@@ -257,9 +186,22 @@ class SharedQueueManager {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Disposal
-  // ---------------------------------------------------------------------------
+  SharedQueueEntry _entryFromJson(
+    Map<String, dynamic> json, {
+    int fallbackOrder = 0,
+  }) {
+    return SharedQueueEntry(
+      id: json['id'] as String? ?? '',
+      songUnitId: json['songUnitId'] as String? ?? '',
+      addedByUserId: json['addedByUserId'] as String? ?? 'host',
+      addedByDeviceName: json['addedByDeviceName'] as String? ?? 'Host',
+      addedAt:
+          json['addedAt'] as String? ??
+          DateTime.now().toUtc().toIso8601String(),
+      order: json['order'] as int? ?? fallbackOrder,
+      originServerUrl: json['originServerUrl'] as String?,
+    );
+  }
 
   /// Release resources.
   void dispose() {

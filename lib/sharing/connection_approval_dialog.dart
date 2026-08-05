@@ -32,18 +32,15 @@ class ConnectionApprovalDialog extends StatelessWidget {
           const SizedBox(height: 12),
           Text(deviceName, style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 4),
-          Text('Device ID: $deviceId', style: Theme.of(context).textTheme.bodySmall),
+          Text(
+            'Device ID: $deviceId',
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
       actions: [
-        TextButton(
-          onPressed: onDeny,
-          child: const Text('Deny'),
-        ),
-        TextButton(
-          onPressed: onAllowOnce,
-          child: const Text('Allow Once'),
-        ),
+        TextButton(onPressed: onDeny, child: const Text('Deny')),
+        TextButton(onPressed: onAllowOnce, child: const Text('Allow Once')),
         FilledButton(
           onPressed: onAlwaysAllow,
           child: const Text('Always Allow'),

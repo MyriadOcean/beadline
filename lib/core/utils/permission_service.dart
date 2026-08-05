@@ -69,7 +69,9 @@ class PermissionService {
     try {
       final status = await Permission.manageExternalStorage.status;
       if (status.isGranted) {
-        debugPrint('PermissionService: MANAGE_EXTERNAL_STORAGE already granted');
+        debugPrint(
+          'PermissionService: MANAGE_EXTERNAL_STORAGE already granted',
+        );
         return true;
       }
 

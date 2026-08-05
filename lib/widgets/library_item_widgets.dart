@@ -9,7 +9,6 @@ import 'cached_thumbnail.dart';
 
 /// Thumbnail widget for library items
 class LibraryItemThumbnail extends StatelessWidget {
-
   const LibraryItemThumbnail({
     required this.songUnit,
     required this.size,
@@ -21,7 +20,7 @@ class LibraryItemThumbnail extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     // Collect audio/accompaniment source IDs as fallback cache keys.
     // The editor caches thumbnails by source ID, so this picks them up
     // even if metadata.thumbnailSourceId is null or stale.
@@ -44,11 +43,7 @@ class LibraryItemThumbnail extends StatelessWidget {
 
 /// Library location chip widget
 class LibraryLocationChip extends StatelessWidget {
-
-  const LibraryLocationChip({
-    required this.locationName,
-    super.key,
-  });
+  const LibraryLocationChip({required this.locationName, super.key});
   final String locationName;
 
   @override
@@ -84,13 +79,12 @@ class LibraryLocationChip extends StatelessWidget {
 
 /// Remote badge widget for items from remote libraries
 class RemoteBadge extends StatelessWidget {
-
   const RemoteBadge({super.key});
-  
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
@@ -121,7 +115,6 @@ class RemoteBadge extends StatelessWidget {
 
 /// Tag chips row widget with optional max tags limit
 class TagChipsRow extends StatelessWidget {
-
   const TagChipsRow({
     required this.tagIds,
     required this.tagViewModel,
@@ -232,7 +225,6 @@ class TagChipsRow extends StatelessWidget {
 
 /// Compact tag chips widget for list view (shows all tags)
 class CompactTagChips extends StatelessWidget {
-
   const CompactTagChips({
     required this.tagIds,
     required this.tagViewModel,
@@ -318,7 +310,6 @@ class CompactTagChips extends StatelessWidget {
 
 /// List item widget for displaying a Song Unit in list view
 class LibraryListItem extends ConsumerWidget {
-
   const LibraryListItem({
     required this.songUnit,
     required this.index,
@@ -343,166 +334,166 @@ class LibraryListItem extends ConsumerWidget {
     final tagViewModel = ref.watch(tagViewModelProvider);
 
     return Row(
-        children: [
-          // Index number on the left
-          SizedBox(
-            width: 40,
-            child: Text(
-              '${index + 1}',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
+      children: [
+        // Index number on the left
+        SizedBox(
+          width: 40,
+          child: Text(
+            '${index + 1}',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
             ),
+            textAlign: TextAlign.center,
           ),
-          Expanded(
-            child: ListTile(
-              dense: true,
-              visualDensity: VisualDensity.compact,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 4,
-              ),
-              leading: isSelectionMode
-                  ? Checkbox(
-                      value: isSelected,
-                      onChanged: (_) => onTap(),
-                    )
-                  : LibraryItemThumbnail(
-                      songUnit: songUnit,
-                      size: 40,
-                    ),
-              title: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      songUnit.displayName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium,
-                    ),
-                  ),
-                  if (songUnit.isRemote) ...[
-                    const SizedBox(width: 4),
-                    const RemoteBadge(),
-                  ],
-                  if (songUnit.isTemporary) ...[
-                    const SizedBox(width: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 6,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.tertiaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        context.t.library.audioOnly,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onTertiaryContainer,
-                          fontSize: 10,
-                        ),
-                      ),
-                    ),
-                  ],
-                  const SizedBox(width: 8),
-                  Text(
-                    _formatDuration(_getAudioDuration(songUnit)),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              subtitle: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    songUnit.metadata.artistDisplay,
+        ),
+        Expanded(
+          child: ListTile(
+            dense: true,
+            visualDensity: VisualDensity.compact,
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 4,
+            ),
+            leading: isSelectionMode
+                ? Checkbox(value: isSelected, onChanged: (_) => onTap())
+                : LibraryItemThumbnail(songUnit: songUnit, size: 40),
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    songUnit.displayName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
+                    style: theme.textTheme.bodyMedium,
                   ),
-                  if (songUnit.tagIds.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    CompactTagChips(
-                      tagIds: songUnit.tagIds,
-                      tagViewModel: tagViewModel,
-                    ),
-                  ],
+                ),
+                if (songUnit.isRemote) ...[
+                  const SizedBox(width: 4),
+                  const RemoteBadge(),
                 ],
-              ),
-              trailing: isSelectionMode
-                  ? null
-                  : PopupMenuButton<String>(
-                      onSelected: onMenuAction,
-                      itemBuilder: (context) => [
-                        PopupMenuItem(
-                          value: 'add_to_queue',
-                          child: ListTile(
-                            leading: const Icon(Icons.queue),
-                            title: Text(context.t.library.actions.addToQueue),
-                            dense: true,
-                          ),
-                        ),
-                        if (!songUnit.isTemporary)
-                          PopupMenuItem(
-                            value: 'edit',
-                            child: ListTile(
-                              leading: const Icon(Icons.edit),
-                              title: Text(context.t.common.edit),
-                              dense: true,
-                            ),
-                          ),
-                        if (songUnit.isTemporary)
-                          PopupMenuItem(
-                            value: 'promote',
-                            child: ListTile(
-                              leading: const Icon(Icons.upgrade),
-                              title: Text(context.t.library.actions.convertToSongUnit),
-                              dense: true,
-                            ),
-                          ),
-                        if (!songUnit.isTemporary)
-                          PopupMenuItem(
-                            value: 'add_to_playlist',
-                            child: ListTile(
-                              leading: const Icon(Icons.playlist_add),
-                              title: Text(context.t.library.actions.addToPlaylist),
-                              dense: true,
-                            ),
-                          ),
-                        if (!songUnit.isTemporary)
-                          PopupMenuItem(
-                            value: 'export',
-                            child: ListTile(
-                              leading: const Icon(Icons.file_download),
-                              title: Text(context.t.library.actions.exportSelected),
-                              dense: true,
-                            ),
-                          ),
-                        PopupMenuItem(
-                          value: 'delete',
-                          child: ListTile(
-                            leading: const Icon(Icons.delete, color: Colors.red),
-                            title: Text(
-                              context.t.common.delete,
-                              style: const TextStyle(color: Colors.red),
-                            ),
-                            dense: true,
-                          ),
-                        ),
-                      ],
+                if (songUnit.isTemporary) ...[
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
                     ),
-              selected: isSelected,
-              onTap: onTap,
-              onLongPress: onLongPress,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      context.t.library.audioOnly,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onTertiaryContainer,
+                        fontSize: 10,
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(width: 8),
+                Text(
+                  _formatDuration(_getAudioDuration(songUnit)),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ),
+            subtitle: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  songUnit.metadata.artistDisplay,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall,
+                ),
+                if (songUnit.tagIds.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  CompactTagChips(
+                    tagIds: songUnit.tagIds,
+                    tagViewModel: tagViewModel,
+                  ),
+                ],
+              ],
+            ),
+            trailing: isSelectionMode
+                ? null
+                : PopupMenuButton<String>(
+                    onSelected: onMenuAction,
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'add_to_queue',
+                        child: ListTile(
+                          leading: const Icon(Icons.queue),
+                          title: Text(context.t.library.actions.addToQueue),
+                          dense: true,
+                        ),
+                      ),
+                      if (!songUnit.isTemporary)
+                        PopupMenuItem(
+                          value: 'edit',
+                          child: ListTile(
+                            leading: const Icon(Icons.edit),
+                            title: Text(context.t.common.edit),
+                            dense: true,
+                          ),
+                        ),
+                      if (songUnit.isTemporary)
+                        PopupMenuItem(
+                          value: 'promote',
+                          child: ListTile(
+                            leading: const Icon(Icons.upgrade),
+                            title: Text(
+                              context.t.library.actions.convertToSongUnit,
+                            ),
+                            dense: true,
+                          ),
+                        ),
+                      if (!songUnit.isTemporary)
+                        PopupMenuItem(
+                          value: 'add_to_playlist',
+                          child: ListTile(
+                            leading: const Icon(Icons.playlist_add),
+                            title: Text(
+                              context.t.library.actions.addToPlaylist,
+                            ),
+                            dense: true,
+                          ),
+                        ),
+                      if (!songUnit.isTemporary)
+                        PopupMenuItem(
+                          value: 'export',
+                          child: ListTile(
+                            leading: const Icon(Icons.file_download),
+                            title: Text(
+                              context.t.library.actions.exportSelected,
+                            ),
+                            dense: true,
+                          ),
+                        ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: ListTile(
+                          leading: const Icon(Icons.delete, color: Colors.red),
+                          title: Text(
+                            context.t.common.delete,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                          dense: true,
+                        ),
+                      ),
+                    ],
+                  ),
+            selected: isSelected,
+            onTap: onTap,
+            onLongPress: onLongPress,
           ),
-        ],
-      );
+        ),
+      ],
+    );
   }
 
   String _formatDuration(Duration duration) {
@@ -537,7 +528,6 @@ class LibraryListItem extends ConsumerWidget {
 
 /// Grid item widget for displaying a Song Unit in grid view
 class LibraryGridItem extends ConsumerWidget {
-
   const LibraryGridItem({
     required this.songUnit,
     required this.isSelected,
@@ -651,10 +641,7 @@ class LibraryGridItem extends ConsumerWidget {
               Positioned(
                 top: 4,
                 right: 4,
-                child: Checkbox(
-                  value: isSelected,
-                  onChanged: (_) => onTap(),
-                ),
+                child: Checkbox(value: isSelected, onChanged: (_) => onTap()),
               ),
           ],
         ),
@@ -662,4 +649,3 @@ class LibraryGridItem extends ConsumerWidget {
     );
   }
 }
-

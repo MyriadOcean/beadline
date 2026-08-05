@@ -64,8 +64,10 @@ class SearchNotifier extends Notifier<SearchState> {
   }
 
   // --- Getters (on state) ---
-  bool get hasMoreSongUnits => (state.currentPage + 1) * _pageSize < state.totalSongUnitCount;
-  bool get hasMoreSources => (state.currentPage + 1) * _pageSize < state.totalSourceCount;
+  bool get hasMoreSongUnits =>
+      (state.currentPage + 1) * _pageSize < state.totalSongUnitCount;
+  bool get hasMoreSources =>
+      (state.currentPage + 1) * _pageSize < state.totalSourceCount;
 
   // --- History ---
   Future<void> _loadHistory() async {
@@ -107,13 +109,19 @@ class SearchNotifier extends Notifier<SearchState> {
   Future<void> _parseQueryAsync(String text) async {
     final nameAutoSearch = await _getNameAutoSearch();
     try {
-      final q = await rust_parser.parseQuery(input: text, nameAutoSearch: nameAutoSearch);
+      final q = await rust_parser.parseQuery(
+        input: text,
+        nameAutoSearch: nameAutoSearch,
+      );
       state = state.copyWith(currentQuery: q);
     } catch (e) {
       state = state.copyWith(parseError: e.toString());
     }
     try {
-      final chips = await rust_parser.parseToDartChips(input: text, nameAutoSearch: nameAutoSearch);
+      final chips = await rust_parser.parseToDartChips(
+        input: text,
+        nameAutoSearch: nameAutoSearch,
+      );
       state = state.copyWith(chips: chips);
     } catch (_) {
       state = state.copyWith(chips: []);
@@ -130,7 +138,9 @@ class SearchNotifier extends Notifier<SearchState> {
     }
   }
 
-  Future<void> buildQueryFromExpression(rust_evaluator.QueryExpression expr) async {
+  Future<void> buildQueryFromExpression(
+    rust_evaluator.QueryExpression expr,
+  ) async {
     try {
       final text = await rust_parser.serializeQuery(expr: expr);
       state = state.copyWith(currentQuery: expr, queryText: text);
@@ -142,7 +152,10 @@ class SearchNotifier extends Notifier<SearchState> {
   // --- Suggestions ---
   void _scheduleSuggestions(String text) {
     _suggestionDebounce?.cancel();
-    _suggestionDebounce = Timer(const Duration(milliseconds: _suggestionDebounceMs), () => _fetchSuggestions(text));
+    _suggestionDebounce = Timer(
+      const Duration(milliseconds: _suggestionDebounceMs),
+      () => _fetchSuggestions(text),
+    );
   }
 
   void clearSuggestions() {
@@ -153,17 +166,32 @@ class SearchNotifier extends Notifier<SearchState> {
   Future<void> _fetchSuggestions(String text) async {
     try {
       final fragment = _extractCurrentFragment(text);
-      final rustSugs = await rust_suggestion.getDartSuggestions(fragment: fragment, maxResults: _maxSuggestions);
+      final rustSugs = await rust_suggestion.getDartSuggestions(
+        fragment: fragment,
+        maxResults: _maxSuggestions,
+      );
       final sugs = <DartSuggestion>[];
       if (text.isEmpty || fragment.isEmpty) {
         for (final r in state.recentSearches) {
           if (sugs.length >= _maxSuggestions) break;
-          sugs.add(DartSuggestion(displayText: r, insertText: r, suggestionType: 'history'));
+          sugs.add(
+            DartSuggestion(
+              displayText: r,
+              insertText: r,
+              suggestionType: 'history',
+            ),
+          );
         }
       }
       for (final s in rustSugs) {
         if (sugs.length >= _maxSuggestions) break;
-        sugs.add(DartSuggestion(displayText: s.displayText, insertText: s.insertText, suggestionType: s.suggestionType));
+        sugs.add(
+          DartSuggestion(
+            displayText: s.displayText,
+            insertText: s.insertText,
+            suggestionType: s.suggestionType,
+          ),
+        );
       }
       if (fragment.contains(':')) {
         final colon = fragment.indexOf(':');
@@ -176,13 +204,25 @@ class SearchNotifier extends Notifier<SearchState> {
       state = state.copyWith(suggestions: sugs);
     } catch (e) {
       debugPrint('Suggestion error: $e');
-      final fallback = state.recentSearches.take(_maxSuggestions)
-          .map((r) => DartSuggestion(displayText: r, insertText: r, suggestionType: 'history')).toList();
+      final fallback = state.recentSearches
+          .take(_maxSuggestions)
+          .map(
+            (r) => DartSuggestion(
+              displayText: r,
+              insertText: r,
+              suggestionType: 'history',
+            ),
+          )
+          .toList();
       state = state.copyWith(suggestions: fallback);
     }
   }
 
-  Future<void> _addMetadataSuggestions(String key, String partial, List<DartSuggestion> sugs) async {
+  Future<void> _addMetadataSuggestions(
+    String key,
+    String partial,
+    List<DartSuggestion> sugs,
+  ) async {
     try {
       final units = await _repo.getAllSongUnitsForSuggestions();
       final seen = sugs.map((s) => s.displayText.toLowerCase()).toSet();
@@ -190,20 +230,29 @@ class SearchNotifier extends Notifier<SearchState> {
         if (sugs.length >= _maxSuggestions) break;
         final String val;
         switch (key) {
-          case 'name': val = su.metadata.title; break;
-          case 'artist': val = su.metadata.artistDisplay; break;
-          case 'album': val = su.metadata.album; break;
-          default: continue;
+          case 'name':
+            val = su.metadata.title;
+            break;
+          case 'artist':
+            val = su.metadata.artistDisplay;
+            break;
+          case 'album':
+            val = su.metadata.album;
+            break;
+          default:
+            continue;
         }
         if (val.isEmpty) continue;
         final vl = val.toLowerCase();
         if (seen.contains(vl) || !vl.contains(partial.toLowerCase())) continue;
         seen.add(vl);
-        sugs.add(DartSuggestion(
-          displayText: val,
-          insertText: val.contains(' ') ? '$key:"$val"' : '$key:$val',
-          suggestionType: 'named_tag_value',
-        ));
+        sugs.add(
+          DartSuggestion(
+            displayText: val,
+            insertText: val.contains(' ') ? '$key:"$val"' : '$key:$val',
+            suggestionType: 'named_tag_value',
+          ),
+        );
       }
     } catch (e) {
       debugPrint('Metadata suggestion error: $e');
@@ -218,7 +267,11 @@ class SearchNotifier extends Notifier<SearchState> {
     var inQ = false;
     while (i >= 0) {
       final ch = t[i];
-      if (ch == '"') { inQ = !inQ; } else if (ch == ' ' && !inQ) { break; }
+      if (ch == '"') {
+        inQ = !inQ;
+      } else if (ch == ' ' && !inQ) {
+        break;
+      }
       i--;
     }
     return t.substring(i + 1);
@@ -232,7 +285,9 @@ class SearchNotifier extends Notifier<SearchState> {
       q = s.insertText + (isKey ? '' : ' ');
     } else {
       final idx = q.lastIndexOf(frag);
-      q = idx >= 0 ? '${q.substring(0, idx)}${s.insertText}${isKey ? '' : ' '}' : s.insertText + (isKey ? '' : ' ');
+      q = idx >= 0
+          ? '${q.substring(0, idx)}${s.insertText}${isKey ? '' : ' '}'
+          : s.insertText + (isKey ? '' : ' ');
     }
     _suggestionDebounce?.cancel();
     if (isKey) {
@@ -240,7 +295,10 @@ class SearchNotifier extends Notifier<SearchState> {
     } else {
       _parseQueryAsync(q.trimRight());
     }
-    state = state.copyWith(queryText: q, suggestions: isKey ? state.suggestions : []);
+    state = state.copyWith(
+      queryText: q,
+      suggestions: isKey ? state.suggestions : [],
+    );
     return q;
   }
 
@@ -248,14 +306,23 @@ class SearchNotifier extends Notifier<SearchState> {
   Future<void> executeSearch() async {
     final q = state.queryText.trim();
     if (q.isEmpty) {
-      state = state.copyWith(songUnitResults: [], matchingIds: [], totalSongUnitCount: 0, currentPage: 0);
+      state = state.copyWith(
+        songUnitResults: [],
+        matchingIds: [],
+        totalSongUnitCount: 0,
+        currentPage: 0,
+      );
       return;
     }
     await addToHistory(state.queryText);
     try {
       state = state.copyWith(isSearching: true, currentPage: 0);
       final r = await _repo.searchSongUnitsByText(q);
-      state = state.copyWith(songUnitResults: r.items, totalSongUnitCount: r.totalCount, isSearching: false);
+      state = state.copyWith(
+        songUnitResults: r.items,
+        totalSongUnitCount: r.totalCount,
+        isSearching: false,
+      );
     } catch (e) {
       state = state.copyWith(error: e.toString(), isSearching: false);
     }
@@ -278,23 +345,47 @@ class SearchNotifier extends Notifier<SearchState> {
   }
 
   // --- Source search ---
-  Future<void> searchSources(String query, {SourceType? type, String? directoryPath}) async {
-    if (query.isEmpty) { state = state.copyWith(sourceResults: [], totalSourceCount: 0); return; }
+  Future<void> searchSources(
+    String query, {
+    SourceType? type,
+    String? directoryPath,
+  }) async {
+    if (query.isEmpty) {
+      state = state.copyWith(sourceResults: [], totalSourceCount: 0);
+      return;
+    }
     try {
       state = state.copyWith(isSearching: true);
-      final r = await _repo.searchSources(query, type: type, directoryPath: directoryPath);
-      state = state.copyWith(sourceResults: r.items, totalSourceCount: r.totalCount, isSearching: false);
+      final r = await _repo.searchSources(
+        query,
+        type: type,
+        directoryPath: directoryPath,
+      );
+      state = state.copyWith(
+        sourceResults: r.items,
+        totalSourceCount: r.totalCount,
+        isSearching: false,
+      );
     } catch (e) {
       state = state.copyWith(error: e.toString(), isSearching: false);
     }
   }
 
-  Future<void> loadMoreSources(String query, {SourceType? type, String? directoryPath}) async {
+  Future<void> loadMoreSources(
+    String query, {
+    SourceType? type,
+    String? directoryPath,
+  }) async {
     if (!hasMoreSources || state.isSearching) return;
     try {
       state = state.copyWith(isSearching: true);
       final np = state.currentPage + 1;
-      final r = await _repo.searchSources(query, type: type, directoryPath: directoryPath, page: np);
+      final r = await _repo.searchSources(
+        query,
+        type: type,
+        directoryPath: directoryPath,
+        page: np,
+      );
       state = state.copyWith(
         sourceResults: [...state.sourceResults, ...r.items],
         currentPage: np,
@@ -305,23 +396,58 @@ class SearchNotifier extends Notifier<SearchState> {
     }
   }
 
-  Future<void> searchOnlineSources(String query, {SourceType? type, String? providerName}) async {
-    if (query.isEmpty) { state = state.copyWith(sourceResults: [], totalSourceCount: 0); return; }
+  Future<void> searchOnlineSources(
+    String query, {
+    SourceType? type,
+    String? providerName,
+  }) async {
+    if (query.isEmpty) {
+      state = state.copyWith(sourceResults: [], totalSourceCount: 0);
+      return;
+    }
     try {
       state = state.copyWith(isSearching: true);
-      final r = await _repo.searchOnlineSources(query, type: type, providerName: providerName, pageSize: _pageSize);
-      state = state.copyWith(sourceResults: r.items, totalSourceCount: r.totalCount, isSearching: false);
+      final r = await _repo.searchOnlineSources(
+        query,
+        type: type,
+        providerName: providerName,
+        pageSize: _pageSize,
+      );
+      state = state.copyWith(
+        sourceResults: r.items,
+        totalSourceCount: r.totalCount,
+        isSearching: false,
+      );
     } catch (e) {
       state = state.copyWith(error: e.toString(), isSearching: false);
     }
   }
 
-  Future<void> searchAllSources(String query, {SourceType? type, String? directoryPath, bool includeLocal = true, bool includeOnline = true}) async {
-    if (query.isEmpty) { state = state.copyWith(sourceResults: [], totalSourceCount: 0); return; }
+  Future<void> searchAllSources(
+    String query, {
+    SourceType? type,
+    String? directoryPath,
+    bool includeLocal = true,
+    bool includeOnline = true,
+  }) async {
+    if (query.isEmpty) {
+      state = state.copyWith(sourceResults: [], totalSourceCount: 0);
+      return;
+    }
     try {
       state = state.copyWith(isSearching: true);
-      final r = await _repo.searchAllSources(query, type: type, directoryPath: directoryPath, includeLocal: includeLocal, includeOnline: includeOnline);
-      state = state.copyWith(sourceResults: r.items, totalSourceCount: r.totalCount, isSearching: false);
+      final r = await _repo.searchAllSources(
+        query,
+        type: type,
+        directoryPath: directoryPath,
+        includeLocal: includeLocal,
+        includeOnline: includeOnline,
+      );
+      state = state.copyWith(
+        sourceResults: r.items,
+        totalSourceCount: r.totalCount,
+        isSearching: false,
+      );
     } catch (e) {
       state = state.copyWith(error: e.toString(), isSearching: false);
     }
@@ -353,7 +479,10 @@ class SearchNotifier extends Notifier<SearchState> {
     final chip = chips[chipIndex];
     final s = chip.start.toInt();
     final e = chip.end.toInt();
-    final t = state.queryText.substring(0, s) + newChipText + state.queryText.substring(e);
+    final t =
+        state.queryText.substring(0, s) +
+        newChipText +
+        state.queryText.substring(e);
     state = state.copyWith(queryText: t);
     await _parseQueryAsync(t);
   }
@@ -375,5 +504,6 @@ class SearchNotifier extends Notifier<SearchState> {
   }
 }
 
-final searchViewModelProvider =
-    NotifierProvider<SearchNotifier, SearchState>(SearchNotifier.new);
+final searchViewModelProvider = NotifierProvider<SearchNotifier, SearchState>(
+  SearchNotifier.new,
+);

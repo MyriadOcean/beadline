@@ -100,7 +100,8 @@ class ErrorSnackBar {
     VoidCallback? onRetry,
     Duration duration = const Duration(seconds: 4),
   }) {
-    safeSnackBar(context, 
+    safeSnackBar(
+      context,
       SnackBar(
         content: Text(message),
         duration: duration,
@@ -118,7 +119,8 @@ class ErrorSnackBar {
     Duration duration = const Duration(seconds: 2),
   }) {
     final theme = Theme.of(context);
-    safeSnackBar(context, 
+    safeSnackBar(
+      context,
       SnackBar(
         content: Row(
           children: [

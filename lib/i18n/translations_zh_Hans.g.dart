@@ -666,6 +666,7 @@ class Translations$display$zh_Hans extends Translations$display$en {
 
 	// Translations
 	@override String get noSource => '无画面源';
+	@override String get imageOnlyMode => '仅图像模式 — 视频已隐藏';
 	@override String get loading => '加载中：{name}';
 	@override String get failedToLoad => '加载失败：{name}';
 }
@@ -918,6 +919,16 @@ class Translations$room$zh_Hans extends Translations$room$en {
 	@override String get nextLyricPreviewThresholdDesc => '歌词间隔超过此值时显示下一句歌词预览（秒）';
 	@override String get lyricFadeDelay => '歌词淡出延迟';
 	@override String get lyricFadeDelayDesc => '已完成的歌词行保持可见的秒数';
+	@override String get skipIntro => '跳过前奏';
+	@override String get skipIntroDesc => '播放时跳过前奏间奏';
+	@override String get skipBridge => '跳过间奏';
+	@override String get skipBridgeDesc => '播放时跳过间奏部分';
+	@override String get skipOutro => '跳过尾奏';
+	@override String get skipOutroDesc => '播放时跳过尾奏间奏';
+	@override String get breakKeepBeginning => '间奏保留开头';
+	@override String get breakKeepBeginningDesc => '间奏跳转前播放的秒数';
+	@override String get breakKeepEnd => '间奏保留结尾';
+	@override String get breakKeepEndDesc => '跳转到间奏结束前的秒数';
 	@override String get deviceRouting => '设备播放路由';
 	@override String get playbackOn => '播放设备';
 	@override String get routingHostOnly => '仅主机';
@@ -956,16 +967,6 @@ class Translations$room$zh_Hans extends Translations$room$en {
 	@override String get addDisabled => '主机已禁用添加歌曲到队列。';
 	@override String get playlistsRestricted => '主机已限制播放列表访问。';
 	@override String get openLocation => '打开位置';
-	@override String get skipIntro => '跳过前奏';
-	@override String get skipIntroDesc => '播放时跳过前奏间奏';
-	@override String get skipBridge => '跳过间奏';
-	@override String get skipBridgeDesc => '播放时跳过间奏部分';
-	@override String get skipOutro => '跳过尾奏';
-	@override String get skipOutroDesc => '播放时跳过尾奏间奏';
-	@override String get breakKeepBeginning => '间奏保留开头';
-	@override String get breakKeepBeginningDesc => '间奏跳转前播放的秒数';
-	@override String get breakKeepEnd => '间奏保留结尾';
-	@override String get breakKeepEndDesc => '跳转到间奏结束前的秒数';
 }
 
 // Path: library.actions
@@ -1569,6 +1570,7 @@ extension on TranslationsZhHans {
 			'onlineProviders.timeoutDefault' => '10',
 			'onlineProviders.timeoutError' => '超时必须为正数',
 			'display.noSource' => '无画面源',
+			'display.imageOnlyMode' => '仅图像模式 — 视频已隐藏',
 			'display.loading' => '加载中：{name}',
 			'display.failedToLoad' => '加载失败：{name}',
 			'lyrics.noLyrics' => '暂无歌词',
@@ -1604,9 +1606,9 @@ extension on TranslationsZhHans {
 			'dialogs.removeGroup' => '移除分组',
 			'dialogs.removeGroupQuestion' => '如何移除 "{groupName}"？',
 			'dialogs.ungroupKeepSongs' => '取消分组（保留歌曲）',
-			'dialogs.removeAll' => '全部移除',
 			_ => null,
 		} ?? switch (path) {
+			'dialogs.removeAll' => '全部移除',
 			'dialogs.renameGroup' => '重命名分组',
 			'dialogs.createNestedGroup' => '创建嵌套分组',
 			'dialogs.createGroup' => '创建分组',
@@ -1711,6 +1713,16 @@ extension on TranslationsZhHans {
 			'room.nextLyricPreviewThresholdDesc' => '歌词间隔超过此值时显示下一句歌词预览（秒）',
 			'room.lyricFadeDelay' => '歌词淡出延迟',
 			'room.lyricFadeDelayDesc' => '已完成的歌词行保持可见的秒数',
+			'room.skipIntro' => '跳过前奏',
+			'room.skipIntroDesc' => '播放时跳过前奏间奏',
+			'room.skipBridge' => '跳过间奏',
+			'room.skipBridgeDesc' => '播放时跳过间奏部分',
+			'room.skipOutro' => '跳过尾奏',
+			'room.skipOutroDesc' => '播放时跳过尾奏间奏',
+			'room.breakKeepBeginning' => '间奏保留开头',
+			'room.breakKeepBeginningDesc' => '间奏跳转前播放的秒数',
+			'room.breakKeepEnd' => '间奏保留结尾',
+			'room.breakKeepEndDesc' => '跳转到间奏结束前的秒数',
 			'room.deviceRouting' => '设备播放路由',
 			'room.playbackOn' => '播放设备',
 			'room.routingHostOnly' => '仅主机',
@@ -1749,16 +1761,6 @@ extension on TranslationsZhHans {
 			'room.addDisabled' => '主机已禁用添加歌曲到队列。',
 			'room.playlistsRestricted' => '主机已限制播放列表访问。',
 			'room.openLocation' => '打开位置',
-			'room.skipIntro' => '跳过前奏',
-			'room.skipIntroDesc' => '播放时跳过前奏间奏',
-			'room.skipBridge' => '跳过间奏',
-			'room.skipBridgeDesc' => '播放时跳过间奏部分',
-			'room.skipOutro' => '跳过尾奏',
-			'room.skipOutroDesc' => '播放时跳过尾奏间奏',
-			'room.breakKeepBeginning' => '间奏保留开头',
-			'room.breakKeepBeginningDesc' => '间奏跳转前播放的秒数',
-			'room.breakKeepEnd' => '间奏保留结尾',
-			'room.breakKeepEndDesc' => '跳转到间奏结束前的秒数',
 			_ => null,
 		};
 	}

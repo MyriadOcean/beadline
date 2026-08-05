@@ -12,7 +12,7 @@ import '../models/library_location.dart';
 import '../models/remote_library_location.dart';
 import '../models/sharing_session.dart' as sharing;
 import '../sharing/file_explorer_service.dart';
-import '../sharing/sharing_view_model.dart';
+import '../app/providers.dart';
 import 'configuration_migration_service.dart';
 import 'discovery_service.dart';
 import 'library_location_manager.dart';
@@ -68,8 +68,10 @@ class _LibraryLocationsSettingsPageState
     });
 
     try {
-      final locations = await widget.libraryLocationManager.refreshAccessibility();
-      final remoteLocations = await widget.libraryLocationManager.getRemoteLocations();
+      final locations = await widget.libraryLocationManager
+          .refreshAccessibility();
+      final remoteLocations = await widget.libraryLocationManager
+          .getRemoteLocations();
       setState(() {
         _locations = locations;
         _remoteLocations = remoteLocations;
@@ -112,14 +114,15 @@ class _LibraryLocationsSettingsPageState
       widget.onLocationAdded?.call(location);
 
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.t.libraryLocations.locationAdded)));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.t.libraryLocations.locationAdded)),
+        );
       }
     } on LibraryLocationException catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text(e.message),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -160,7 +163,10 @@ class _LibraryLocationsSettingsPageState
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             onPressed: () => Navigator.pop(ctx, {
               'url': urlController.text,
@@ -172,14 +178,18 @@ class _LibraryLocationsSettingsPageState
       ),
     );
 
-    if (result == null || result['url'] == null || result['url']!.isEmpty) return;
-    final name = result['name']?.isNotEmpty == true ? result['name']! : result['url']!;
+    if (result == null || result['url'] == null || result['url']!.isEmpty)
+      return;
+    final name = result['name']?.isNotEmpty == true
+        ? result['name']!
+        : result['url']!;
 
     try {
       final beadlineUrl = BeadlineUrl.parse(result['url']!);
       await widget.libraryLocationManager.addRemoteLocation(beadlineUrl, name);
       await _loadLocations();
-      if (mounted) safeSnackBar(context, SnackBar(content: Text('Added: $name')));
+      if (mounted)
+        safeSnackBar(context, SnackBar(content: Text('Added: $name')));
     } catch (e) {
       if (mounted) safeSnackBar(context, SnackBar(content: Text('Failed: $e')));
     }
@@ -206,10 +216,14 @@ class _LibraryLocationsSettingsPageState
       });
 
       if (mounted && imported.isNotEmpty) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text(
-              context.t.libraryLocations.discoveredImported.replaceAll('{count}', imported.length.toString()),
+              context.t.libraryLocations.discoveredImported.replaceAll(
+                '{count}',
+                imported.length.toString(),
+              ),
             ),
           ),
         );
@@ -225,8 +239,7 @@ class _LibraryLocationsSettingsPageState
   Future<void> _toggleLocationConfigMode(LibraryLocation location) async {
     if (widget.migrationService == null) return;
 
-    final effectiveMode =
-        location.configMode ?? widget.globalConfigMode;
+    final effectiveMode = location.configMode ?? widget.globalConfigMode;
     final newMode = effectiveMode == ConfigurationMode.inPlace
         ? ConfigurationMode.centralized
         : ConfigurationMode.inPlace;
@@ -234,13 +247,21 @@ class _LibraryLocationsSettingsPageState
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(newMode == ConfigurationMode.inPlace
-            ? context.t.libraryLocations.switchToInPlace
-            : context.t.libraryLocations.switchToCentralized),
+        title: Text(
+          newMode == ConfigurationMode.inPlace
+              ? context.t.libraryLocations.switchToInPlace
+              : context.t.libraryLocations.switchToCentralized,
+        ),
         content: Text(
           newMode == ConfigurationMode.inPlace
-              ? context.t.libraryLocations.migrateToInPlaceBody.replaceAll('{path}', location.name)
-              : context.t.libraryLocations.migrateToCentralizedBody.replaceAll('{path}', location.name),
+              ? context.t.libraryLocations.migrateToInPlaceBody.replaceAll(
+                  '{path}',
+                  location.name,
+                )
+              : context.t.libraryLocations.migrateToCentralizedBody.replaceAll(
+                  '{path}',
+                  location.name,
+                ),
         ),
         actions: [
           TextButton(
@@ -274,22 +295,26 @@ class _LibraryLocationsSettingsPageState
       await _loadLocations();
 
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text(
               success
                   ? (newMode == ConfigurationMode.inPlace
-                      ? context.t.libraryLocations.switchedToInPlace
-                      : context.t.libraryLocations.switchedToCentralized)
+                        ? context.t.libraryLocations.switchedToInPlace
+                        : context.t.libraryLocations.switchedToCentralized)
                   : context.t.libraryLocations.migrationFailed,
             ),
-            backgroundColor: success ? null : Theme.of(context).colorScheme.error,
+            backgroundColor: success
+                ? null
+                : Theme.of(context).colorScheme.error,
           ),
         );
       }
     } catch (e) {
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text('${context.t.libraryLocations.migrationError}: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -354,7 +379,9 @@ class _LibraryLocationsSettingsPageState
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('${context.t.libraryLocations.removeLocationConfirm} "${location.name}"?'),
+            Text(
+              '${context.t.libraryLocations.removeLocationConfirm} "${location.name}"?',
+            ),
             const SizedBox(height: 8),
             Text(
               context.t.libraryLocations.removeLocationNote,
@@ -388,7 +415,9 @@ class _LibraryLocationsSettingsPageState
       // Remove all song units and temporary entries from this location
       try {
         final libraryViewModel = ref.read(libraryViewModelProvider.notifier);
-        debugPrint('LibraryLocationsSettingsPage: Removing entries for location ${location.id}');
+        debugPrint(
+          'LibraryLocationsSettingsPage: Removing entries for location ${location.id}',
+        );
         await libraryViewModel.removeLocationEntries(location.id);
         debugPrint('LibraryLocationsSettingsPage: Entries removed');
       } catch (e) {
@@ -398,14 +427,19 @@ class _LibraryLocationsSettingsPageState
       await widget.libraryLocationManager.removeLocation(location.id);
       await _loadLocations();
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('${context.t.libraryLocations.removed} "${location.name}"')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              '${context.t.libraryLocations.removed} "${location.name}"',
+            ),
+          ),
+        );
       }
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text('${context.t.libraryLocations.failedToRemove}: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -424,16 +458,24 @@ class _LibraryLocationsSettingsPageState
       await widget.libraryLocationManager.setDefaultLocation(location.id);
       await _loadLocations();
       if (mounted) {
-        safeSnackBar(context, 
-          SnackBar(content: Text('"${location.name}" ${context.t.libraryLocations.isNowDefault}')),
+        safeSnackBar(
+          context,
+          SnackBar(
+            content: Text(
+              '"${location.name}" ${context.t.libraryLocations.isNowDefault}',
+            ),
+          ),
         );
       }
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
-            content: Text('${context.t.libraryLocations.failedToSetDefault}: $e'),
+            content: Text(
+              '${context.t.libraryLocations.failedToSetDefault}: $e',
+            ),
             backgroundColor: Theme.of(context).colorScheme.error,
           ),
         );
@@ -450,7 +492,9 @@ class _LibraryLocationsSettingsPageState
         title: Text(context.t.libraryLocations.renameLocation),
         content: TextField(
           controller: controller,
-          decoration: InputDecoration(labelText: context.t.libraryLocations.nameLabel),
+          decoration: InputDecoration(
+            labelText: context.t.libraryLocations.nameLabel,
+          ),
           autofocus: true,
         ),
         actions: [
@@ -479,7 +523,8 @@ class _LibraryLocationsSettingsPageState
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text('Failed to rename: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
@@ -541,17 +586,27 @@ class _LibraryLocationsSettingsPageState
       children: [
         ListView.builder(
           padding: const EdgeInsets.only(bottom: 80),
-          itemCount: _locations.length + (_remoteLocations.isEmpty ? 0 : _remoteLocations.length + 1), // +1 for header
+          itemCount:
+              _locations.length +
+              (_remoteLocations.isEmpty
+                  ? 0
+                  : _remoteLocations.length + 1), // +1 for header
           itemBuilder: (context, index) {
             if (_remoteLocations.isNotEmpty && index == _locations.length) {
               return Padding(
                 padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),
-                child: Text('Remote Libraries (URL)', style: Theme.of(context).textTheme.titleSmall),
+                child: Text(
+                  'Remote Libraries (URL)',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
               );
             }
             if (_remoteLocations.isNotEmpty && index > _locations.length) {
               final remoteIdx = index - _locations.length - 1;
-              return _buildRemoteLocationTile(context, _remoteLocations[remoteIdx]);
+              return _buildRemoteLocationTile(
+                context,
+                _remoteLocations[remoteIdx],
+              );
             }
             return _buildLocationTile(context, _locations[index]);
           },
@@ -592,7 +647,10 @@ class _LibraryLocationsSettingsPageState
         children: [
           Icon(Icons.error_outline, size: 64, color: theme.colorScheme.error),
           const SizedBox(height: 16),
-          Text(context.t.dialogs.libraryLocationsError.errorLoading, style: theme.textTheme.titleMedium),
+          Text(
+            context.t.dialogs.libraryLocationsError.errorLoading,
+            style: theme.textTheme.titleMedium,
+          ),
           const SizedBox(height: 8),
           Text(
             _error ?? 'Unknown error',
@@ -703,17 +761,18 @@ class _LibraryLocationsSettingsPageState
               itemBuilder: (context) {
                 final effectiveMode =
                     location.configMode ?? widget.globalConfigMode;
-                final isInPlace =
-                    effectiveMode == ConfigurationMode.inPlace;
+                final isInPlace = effectiveMode == ConfigurationMode.inPlace;
 
                 return [
                   PopupMenuItem(
                     value: 'reveal',
                     child: ListTile(
                       leading: const Icon(Icons.folder_open),
-                      title: Text(Platform.isWindows
-                          ? 'Reveal in Explorer'
-                          : 'Reveal in Finder'),
+                      title: Text(
+                        Platform.isWindows
+                            ? 'Reveal in Explorer'
+                            : 'Reveal in Finder',
+                      ),
                       dense: true,
                     ),
                   ),
@@ -768,40 +827,65 @@ class _LibraryLocationsSettingsPageState
     );
   }
 
-  Widget _buildRemoteLocationTile(BuildContext context, RemoteLibraryLocation location) {
+  Widget _buildRemoteLocationTile(
+    BuildContext context,
+    RemoteLibraryLocation location,
+  ) {
     final theme = Theme.of(context);
     // Check sharing state for this remote location
-    final sharingVM = ref.read(sharingViewModelProvider.notifier);
-    final isConnected = sharingVM.connectionState == sharing.ConnectionState.connected &&
-        sharingVM.connectedServerUrl == location.beadlineUrl.toUrlString();
-    final itemCount = isConnected ? sharingVM.remoteCatalog.length : 0;
+    final sharingClient = ref.read(sharingClientProvider);
+    final isConnected =
+        sharingClient.connectionState.value ==
+            sharing.ConnectionState.connected &&
+        sharingClient.connectedServerUrl == location.beadlineUrl.toUrlString();
+    final itemCount = isConnected
+        ? sharingClient.remoteCatalog.value.length
+        : 0;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: isConnected ? Colors.green : theme.colorScheme.tertiaryContainer,
-          child: Icon(Icons.language, color: isConnected ? Colors.white : theme.colorScheme.tertiary),
+          backgroundColor: isConnected
+              ? Colors.green
+              : theme.colorScheme.tertiaryContainer,
+          child: Icon(
+            Icons.language,
+            color: isConnected ? Colors.white : theme.colorScheme.tertiary,
+          ),
         ),
         title: Text(location.name),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(location.beadlineUrl.toUrlString(), style: theme.textTheme.bodySmall),
+            Text(
+              location.beadlineUrl.toUrlString(),
+              style: theme.textTheme.bodySmall,
+            ),
             if (isConnected)
-              Text('Connected · $itemCount songs available',
-                style: theme.textTheme.bodySmall?.copyWith(color: Colors.green)),
+              Text(
+                'Connected · $itemCount songs available',
+                style: theme.textTheme.bodySmall?.copyWith(color: Colors.green),
+              ),
             if (!isConnected)
-              Text('Disconnected', style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.error)),
+              Text(
+                'Disconnected',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.error,
+                ),
+              ),
           ],
         ),
         trailing: PopupMenuButton<String>(
           onSelected: (value) async {
             if (value == 'remove') {
-              await widget.libraryLocationManager.removeRemoteLocation(location.id);
+              await widget.libraryLocationManager.removeRemoteLocation(
+                location.id,
+              );
               await _loadLocations();
             } else if (value == 'connect') {
-              sharingVM.connectToServer(location.beadlineUrl.toUrlString());
+              final client = ref.read(sharingClientProvider);
+              client.connect(location.beadlineUrl.toUrlString());
             }
           },
           itemBuilder: (context) => [
@@ -818,7 +902,10 @@ class _LibraryLocationsSettingsPageState
               value: 'remove',
               child: ListTile(
                 leading: const Icon(Icons.delete, color: Colors.red),
-                title: Text(context.t.common.remove, style: const TextStyle(color: Colors.red)),
+                title: Text(
+                  context.t.common.remove,
+                  style: const TextStyle(color: Colors.red),
+                ),
                 dense: true,
               ),
             ),
@@ -906,7 +993,9 @@ class _LibraryLocationsSettingsPageState
         ),
         const SizedBox(width: 4),
         Text(
-          isInPlace ? context.t.libraryLocations.inPlace : context.t.libraryLocations.centralized,
+          isInPlace
+              ? context.t.libraryLocations.inPlace
+              : context.t.libraryLocations.centralized,
           style: theme.textTheme.labelSmall?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,
           ),

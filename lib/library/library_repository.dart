@@ -226,10 +226,8 @@ class LibraryRepository {
 
   /// Convert an FFI Song Unit to a domain SongUnit
   SongUnit _songUnitFromFfi(song_unit_api.FfiSongUnit ffi) {
-    final metadataJson =
-        jsonDecode(ffi.metadataJson) as Map<String, dynamic>;
-    final sourcesJson =
-        jsonDecode(ffi.sourcesJson) as Map<String, dynamic>;
+    final metadataJson = jsonDecode(ffi.metadataJson) as Map<String, dynamic>;
+    final sourcesJson = jsonDecode(ffi.sourcesJson) as Map<String, dynamic>;
     final preferencesJson =
         jsonDecode(ffi.preferencesJson) as Map<String, dynamic>;
 

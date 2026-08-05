@@ -15,20 +15,18 @@ import '../library/library_repository.dart';
 import '../library/path_resolver.dart';
 import '../library/remote_song_download_service.dart';
 import '../library/video_audio_extraction_service.dart';
-import '../models/room/room.dart';
+import '../room/room_state.dart';
+import '../src/rust/api/sharing_api.dart';
 import '../player/notification_service.dart';
 import '../player/platform_media_player.dart';
 import '../player/player_engine.dart';
 import '../search/search_repository.dart';
 import '../settings/settings_repository.dart';
-import '../sharing/connection_manager.dart';
+import '../sharing/sharing_layer.dart';
 import '../sharing/online_source_provider.dart';
 import '../sharing/playback_sync_manager.dart';
 import '../sharing/room_service.dart';
 import '../sharing/shared_queue_manager.dart';
-import '../sharing/sharing_client.dart';
-import '../sharing/sharing_discovery_service.dart';
-import '../sharing/sharing_server.dart';
 import '../sharing/sharing_settings_manager.dart';
 import '../sharing/union_library_aggregator.dart';
 import '../tags/tag_repository.dart';
@@ -51,16 +49,14 @@ final playbackStateStorageProvider = Provider<PlaybackStateStorage>(
 // Repositories
 // =============================================================================
 
-final tagRepositoryProvider = Provider<TagRepository>(
-  (ref) => TagRepository(),
-);
+final tagRepositoryProvider = Provider<TagRepository>((ref) => TagRepository());
 final libraryRepositoryProvider = Provider<LibraryRepository>(
   (ref) => LibraryRepository(),
 );
 final onlineSourceProviderRegistryProvider =
     Provider<OnlineSourceProviderRegistry>(
-  (ref) => OnlineSourceProviderRegistry(),
-);
+      (ref) => OnlineSourceProviderRegistry(),
+    );
 final searchRepositoryProvider = Provider<SearchRepository>((ref) {
   return SearchRepository(
     ref.watch(libraryRepositoryProvider),
@@ -101,9 +97,7 @@ final importExportServiceProvider = Provider<ImportExportService>((ref) {
 final libraryLocationManagerProvider = Provider<LibraryLocationManager>((ref) {
   return LibraryLocationManager(ref.watch(settingsStorageProvider));
 });
-final pathResolverProvider = Provider<PathResolver>(
-  (ref) => PathResolver([]),
-);
+final pathResolverProvider = Provider<PathResolver>((ref) => PathResolver([]));
 final entryPointFileServiceProvider = Provider<EntryPointFileService>((ref) {
   return EntryPointFileService(ref.watch(pathResolverProvider));
 });
@@ -117,12 +111,12 @@ final discoveryServiceProvider = Provider<DiscoveryService>((ref) {
 });
 final configurationMigrationServiceProvider =
     Provider<ConfigurationMigrationService>((ref) {
-  return ConfigurationMigrationService(
-    ref.watch(libraryRepositoryProvider),
-    ref.watch(entryPointFileServiceProvider),
-    tagRepository: ref.watch(tagRepositoryProvider),
-  );
-});
+      return ConfigurationMigrationService(
+        ref.watch(libraryRepositoryProvider),
+        ref.watch(entryPointFileServiceProvider),
+        tagRepository: ref.watch(tagRepositoryProvider),
+      );
+    });
 final fileSystemWatcherProvider = Provider<FileSystemWatcher>((ref) {
   return FileSystemWatcher(ref.watch(libraryLocationManagerProvider));
 });
@@ -136,10 +130,11 @@ final audioDiscoveryServiceProvider = Provider<AudioDiscoveryService>((ref) {
 });
 final videoAudioExtractionServiceProvider =
     Provider<VideoAudioExtractionService>(
-  (ref) => VideoAudioExtractionService(),
-);
-final remoteSongDownloadServiceProvider =
-    Provider<RemoteSongDownloadService>((ref) {
+      (ref) => VideoAudioExtractionService(),
+    );
+final remoteSongDownloadServiceProvider = Provider<RemoteSongDownloadService>((
+  ref,
+) {
   return RemoteSongDownloadService(
     libraryRepository: ref.watch(libraryRepositoryProvider),
   );
@@ -172,9 +167,7 @@ final sharingServerProvider = Provider<SharingServer>((ref) {
   );
 });
 final sharingClientProvider = Provider<SharingClient>((ref) {
-  return SharingClient(
-    connectionManager: ref.watch(connectionManagerProvider),
-  );
+  return SharingClient(connectionManager: ref.watch(connectionManagerProvider));
 });
 final sharedQueueManagerProvider = Provider<SharedQueueManager>(
   (ref) => SharedQueueManager(),
@@ -197,16 +190,7 @@ final roomServiceProvider = Provider<RoomService>((ref) {
     discoveryService: ref.watch(sharingDiscoveryServiceProvider),
   );
   service.onRoomChanged = (room) async {
-    final repo = ref.watch(settingsRepositoryProvider);
-    final settings = await repo.loadSettings();
-    final rooms = List<Room>.of(settings.rooms);
-    final idx = rooms.indexWhere((r) => r.id == room.id);
-    if (idx >= 0) {
-      rooms[idx] = room;
-    } else {
-      rooms.add(room);
-    }
-    await repo.saveSettings(settings.copyWith(rooms: rooms));
+    // Room state now lives in Rust — no need to persist to settings
   };
   ref.onDispose(service.dispose);
   return service;

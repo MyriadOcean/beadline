@@ -23,31 +23,15 @@ GoRouter createAppRouter(ProviderContainer container) {
   return GoRouter(
     initialLocation: '/',
     routes: [
-      GoRoute(
-        path: '/',
-        builder: (_, _) => const HomePage(),
-      ),
-      GoRoute(
-        path: '/library',
-        builder: (_, _) => const LibraryView(),
-      ),
-      GoRoute(
-        path: '/search',
-        builder: (_, _) => const SearchView(),
-      ),
-      GoRoute(
-        path: '/tags',
-        builder: (_, _) => const TagManagementView(),
-      ),
-      GoRoute(
-        path: '/settings',
-        builder: (_, _) => const SettingsView(),
-      ),
+      GoRoute(path: '/', builder: (_, _) => const HomePage()),
+      GoRoute(path: '/library', builder: (_, _) => const LibraryView()),
+      GoRoute(path: '/search', builder: (_, _) => const SearchView()),
+      GoRoute(path: '/tags', builder: (_, _) => const TagManagementView()),
+      GoRoute(path: '/settings', builder: (_, _) => const SettingsView()),
       GoRoute(
         path: '/song-unit-editor',
-        builder: (_, state) => SongUnitEditor(
-          songUnitId: state.extra as String?,
-        ),
+        builder: (_, state) =>
+            SongUnitEditor(songUnitId: state.extra as String?),
       ),
       GoRoute(
         path: '/library-locations',
@@ -58,13 +42,14 @@ GoRouter createAppRouter(ProviderContainer container) {
             builder: (context, snapshot) {
               final configMode = snapshot.data?.configMode;
               return LibraryLocationsSettingsPage(
-                libraryLocationManager:
-                    container.read(libraryLocationManagerProvider),
+                libraryLocationManager: container.read(
+                  libraryLocationManagerProvider,
+                ),
                 discoveryService: container.read(discoveryServiceProvider),
-                migrationService:
-                    container.read(configurationMigrationServiceProvider),
-                globalConfigMode:
-                    configMode ?? ConfigurationMode.centralized,
+                migrationService: container.read(
+                  configurationMigrationServiceProvider,
+                ),
+                globalConfigMode: configMode ?? ConfigurationMode.centralized,
                 onLocationAdded: (location) async {
                   try {
                     final fsw = container.read(fileSystemWatcherProvider);
@@ -75,18 +60,19 @@ GoRouter createAppRouter(ProviderContainer container) {
                     final sr = container.read(settingsRepositoryProvider);
                     final settings = await sr.loadSettings();
                     if (settings.autoDiscoverAudioFiles) {
-                      final ads =
-                          container.read(audioDiscoveryServiceProvider);
+                      final ads = container.read(audioDiscoveryServiceProvider);
                       await ads.discoverAudioFiles([location]);
-                      final libraryVM =
-                          container.read(libraryViewModelProvider.notifier);
+                      final libraryVM = container.read(
+                        libraryViewModelProvider.notifier,
+                      );
                       await libraryVM.refreshAudioEntries();
                     }
                   } catch (_) {}
 
                   try {
-                    final libraryVM =
-                        container.read(libraryViewModelProvider.notifier);
+                    final libraryVM = container.read(
+                      libraryViewModelProvider.notifier,
+                    );
                     await libraryVM.syncLibrary();
                     await libraryVM.loadAndSync();
                   } catch (_) {}
@@ -108,10 +94,7 @@ GoRouter createAppRouter(ProviderContainer container) {
         path: '/room-settings',
         builder: (_, _) => const RoomSettingsView(),
       ),
-      GoRoute(
-        path: '/room-join',
-        builder: (_, _) => const RoomJoinView(),
-      ),
+      GoRoute(path: '/room-join', builder: (_, _) => const RoomJoinView()),
       GoRoute(
         path: '/room-participants',
         builder: (_, _) => const ParticipantListView(),

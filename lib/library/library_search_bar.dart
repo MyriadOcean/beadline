@@ -218,9 +218,7 @@ class LibrarySearchBarState extends ConsumerState<LibrarySearchBar> {
                 },
                 onDismiss: () {
                   setState(() => _showSuggestions = false);
-                  ref
-                      .read(searchViewModelProvider.notifier)
-                      .clearSuggestions();
+                  ref.read(searchViewModelProvider.notifier).clearSuggestions();
                 },
               ),
             ),

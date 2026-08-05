@@ -35,7 +35,7 @@ class CollectionListConfig {
   final void Function(SongUnit songUnit, int flatIndex)? onSongTap;
   final void Function(String songUnitId, String? groupId)? onSongRemove;
   final void Function(SongUnit songUnit, Offset position, String? groupId)?
-      onSongContextMenu;
+  onSongContextMenu;
   final bool Function(String playlistItemId)? isSelected;
   final void Function(String playlistItemId)? onToggleSelect;
   final List<PopupMenuEntry<String>>? extraGroupMenuItems;
@@ -64,6 +64,7 @@ class CollectionListView extends StatefulWidget {
   final TagNotifier tagViewModel;
   final CollectionListConfig config;
   final SongUnit? Function(String songUnitId) resolveSongUnit;
+
   /// Optional external scroll controller. If null, an internal one is created.
   final ScrollController? scrollController;
 
@@ -110,10 +111,11 @@ class _CollectionListViewState extends State<CollectionListView> {
     // If the scroll extent is known, use it; otherwise fall back to a guess.
     final maxExtent = _scrollController.hasClients
         ? _scrollController.position.maxScrollExtent +
-            _scrollController.position.viewportDimension
+              _scrollController.position.viewportDimension
         : itemCount * 60.0; // rough fallback
-    final estimatedItemHeight =
-        itemCount > 0 ? (maxExtent - 80) / itemCount : 60.0; // subtract bottom padding
+    final estimatedItemHeight = itemCount > 0
+        ? (maxExtent - 80) / itemCount
+        : 60.0; // subtract bottom padding
     final idx = (absoluteY / estimatedItemHeight).round();
     return idx.clamp(0, itemCount);
   }
@@ -129,14 +131,28 @@ class _CollectionListViewState extends State<CollectionListView> {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onSecondaryTapUp: (details) {
-        final idx = _estimateInsertIndex(details.globalPosition, topLevel.length);
+        final idx = _estimateInsertIndex(
+          details.globalPosition,
+          topLevel.length,
+        );
         _showCreateGroupMenu(
-            context, details.globalPosition, widget.collectionId, idx);
+          context,
+          details.globalPosition,
+          widget.collectionId,
+          idx,
+        );
       },
       onLongPressStart: (details) {
-        final idx = _estimateInsertIndex(details.globalPosition, topLevel.length);
+        final idx = _estimateInsertIndex(
+          details.globalPosition,
+          topLevel.length,
+        );
         _showCreateGroupMenu(
-            context, details.globalPosition, widget.collectionId, idx);
+          context,
+          details.globalPosition,
+          widget.collectionId,
+          idx,
+        );
       },
       child: ListView.builder(
         controller: _scrollController,
@@ -150,7 +166,8 @@ class _CollectionListViewState extends State<CollectionListView> {
 
           return _DragTargetItem(
             key: ValueKey(
-                'cl_${item.isGroup ? item.groupId : item.songUnit?.id}'),
+              'cl_${item.isGroup ? item.groupId : item.songUnit?.id}',
+            ),
             index: index,
             hoverIndex: _hoverIndex,
             hoverAbove: _hoverAbove,
@@ -185,8 +202,12 @@ class _CollectionListViewState extends State<CollectionListView> {
   // ---------------------------------------------------------------------------
 
   /// Handle a drop at root level.
-  void _handleRootDrop(CollectionDragData data, int insertIdx,
-      List<QueueDisplayItem> topLevel, TagNotifier tagVM) {
+  void _handleRootDrop(
+    CollectionDragData data,
+    int insertIdx,
+    List<QueueDisplayItem> topLevel,
+    TagNotifier tagVM,
+  ) {
     if (widget.config.onReorder != null) {
       final oldIdx = topLevel.indexWhere((e) {
         if (data.isSong) return e.isSong && e.songUnit?.id == data.songUnitId;
@@ -194,66 +215,76 @@ class _CollectionListViewState extends State<CollectionListView> {
         return false;
       });
       if (oldIdx >= 0 && oldIdx != insertIdx) {
-        widget.config.onReorder!(oldIdx, insertIdx > oldIdx ? insertIdx - 1 : insertIdx);
+        widget.config.onReorder!(
+          oldIdx,
+          insertIdx > oldIdx ? insertIdx - 1 : insertIdx,
+        );
       }
       return;
     }
 
     if (data.isSong && data.songUnitId != null) {
       if (data.sourceGroupId != null) {
-        unawaited(tagVM.moveSongUnitOutOfGroup(
-          data.sourceGroupId!,
-          data.songUnitId!,
-          widget.collectionId,
-          insertIndex: insertIdx,
-        ));
+        unawaited(
+          tagVM.moveSongUnitOutOfGroup(
+            data.sourceGroupId!,
+            data.songUnitId!,
+            widget.collectionId,
+            insertIndex: insertIdx,
+          ),
+        );
       } else {
-        unawaited(tagVM.reorderWithinCollection(
-          widget.collectionId,
-          data.songUnitId!,
-          insertIdx,
-        ));
+        unawaited(
+          tagVM.reorderWithinCollection(
+            widget.collectionId,
+            data.songUnitId!,
+            insertIdx,
+          ),
+        );
       }
     } else if (data.isGroup && data.groupId != null) {
       // Group reorder at root level
-      final oldIdx =
-          topLevel.indexWhere((e) => e.isGroup && e.groupId == data.groupId);
+      final oldIdx = topLevel.indexWhere(
+        (e) => e.isGroup && e.groupId == data.groupId,
+      );
       if (oldIdx >= 0 && oldIdx != insertIdx) {
-        unawaited(tagVM.reorderCollection(
-          widget.collectionId,
-          oldIdx,
-          insertIdx,
-        ));
+        unawaited(
+          tagVM.reorderCollection(widget.collectionId, oldIdx, insertIdx),
+        );
       }
     }
   }
 
   /// Handle a drop inside a group card (songs or groups moving in/reordering).
   void _handleGroupDrop(
-      CollectionDragData data, int insertIndex, String groupId) {
+    CollectionDragData data,
+    int insertIndex,
+    String groupId,
+  ) {
     final tagVM = widget.tagViewModel;
     if (data.isSong && data.songUnitId != null) {
       if (data.sourceGroupId == groupId) {
         // Reorder within the same group
         unawaited(
-            tagVM.reorderWithinCollection(groupId, data.songUnitId!, insertIndex));
+          tagVM.reorderWithinCollection(groupId, data.songUnitId!, insertIndex),
+        );
       } else {
         // Move song into this group from outside
-        unawaited(tagVM.moveSongUnitToGroup(
-          widget.collectionId,
-          data.songUnitId!,
-          groupId,
-          insertIndex: insertIndex,
-        ));
+        unawaited(
+          tagVM.moveSongUnitToGroup(
+            widget.collectionId,
+            data.songUnitId!,
+            groupId,
+            insertIndex: insertIndex,
+          ),
+        );
       }
     } else if (data.isGroup && data.groupId != null) {
       if (data.groupId == groupId) return; // Can't drop group into itself
       // Move a group into this group
-      unawaited(tagVM.moveGroupIntoGroup(
-        widget.collectionId,
-        data.groupId!,
-        groupId,
-      ));
+      unawaited(
+        tagVM.moveGroupIntoGroup(widget.collectionId, data.groupId!, groupId),
+      );
     }
   }
 
@@ -261,8 +292,11 @@ class _CollectionListViewState extends State<CollectionListView> {
   // Song tile
   // ---------------------------------------------------------------------------
 
-  Widget _buildSongTile(BuildContext context, QueueDisplayItem item,
-      {String? groupId}) {
+  Widget _buildSongTile(
+    BuildContext context,
+    QueueDisplayItem item, {
+    String? groupId,
+  }) {
     final config = widget.config;
     final song = item.songUnit!;
     final isPlaying = item.flatIndex == config.currentPlayingIndex;
@@ -295,8 +329,8 @@ class _CollectionListViewState extends State<CollectionListView> {
           : null,
       onToggleSelect:
           config.onToggleSelect != null && item.playlistItemId != null
-              ? () => config.onToggleSelect!(item.playlistItemId!)
-              : null,
+          ? () => config.onToggleSelect!(item.playlistItemId!)
+          : null,
     );
   }
 
@@ -336,8 +370,13 @@ class _CollectionListViewState extends State<CollectionListView> {
         return const SizedBox.shrink();
       },
       onReorder: (songUnitId, newIndex) {
-        unawaited(tagVM.reorderWithinCollection(
-            groupItem.groupId!, songUnitId, newIndex));
+        unawaited(
+          tagVM.reorderWithinCollection(
+            groupItem.groupId!,
+            songUnitId,
+            newIndex,
+          ),
+        );
       },
       onMoveIn: (data, insertIndex) {
         _handleGroupDrop(data, insertIndex, groupItem.groupId!);
@@ -346,8 +385,7 @@ class _CollectionListViewState extends State<CollectionListView> {
       onToggleLock: () => unawaited(tagVM.toggleLock(groupTag.id)),
       onCreateNestedGroup: (parentId) =>
           _showCreateGroupDialog(context, parentId, null),
-      onRemoveGroup: () =>
-          _showRemoveGroupDialog(context, groupTag, groupItem),
+      onRemoveGroup: () => _showRemoveGroupDialog(context, groupTag, groupItem),
       onEmptySpaceRightClick: (position, groupId, insertIndex) =>
           _showCreateGroupMenu(context, position, groupId, insertIndex),
       extraMenuItems: config.extraGroupMenuItems,
@@ -359,11 +397,19 @@ class _CollectionListViewState extends State<CollectionListView> {
   // ---------------------------------------------------------------------------
 
   void _showCreateGroupMenu(
-      BuildContext context, Offset position, String parentId, int? insertIndex) {
+    BuildContext context,
+    Offset position,
+    String parentId,
+    int? insertIndex,
+  ) {
     showMenu<String>(
       context: context,
       position: RelativeRect.fromLTRB(
-          position.dx, position.dy, position.dx, position.dy),
+        position.dx,
+        position.dy,
+        position.dx,
+        position.dy,
+      ),
       items: [
         PopupMenuItem(
           value: 'create_group',
@@ -382,9 +428,15 @@ class _CollectionListViewState extends State<CollectionListView> {
     });
   }
 
-  void _showCreateGroupDialog(BuildContext context, String parentId, int? insertIndex) {
+  void _showCreateGroupDialog(
+    BuildContext context,
+    String parentId,
+    int? insertIndex,
+  ) {
     final ctrl = TextEditingController();
-    showDialog<bool?>(context: context, builder: (dc) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dc) => AlertDialog(
         title: Text(context.t.playlists.createGroupTitle),
         content: TextField(
           controller: ctrl,
@@ -396,7 +448,11 @@ class _CollectionListViewState extends State<CollectionListView> {
           onSubmitted: (_) async {
             final n = ctrl.text.trim();
             if (n.isNotEmpty) {
-              await widget.tagViewModel.createNestedGroup(parentId, n, insertIndex: insertIndex);
+              await widget.tagViewModel.createNestedGroup(
+                parentId,
+                n,
+                insertIndex: insertIndex,
+              );
               if (dc.mounted) Navigator.of(dc).pop();
             }
           },
@@ -410,7 +466,11 @@ class _CollectionListViewState extends State<CollectionListView> {
             onPressed: () async {
               final n = ctrl.text.trim();
               if (n.isNotEmpty) {
-                await widget.tagViewModel.createNestedGroup(parentId, n, insertIndex: insertIndex);
+                await widget.tagViewModel.createNestedGroup(
+                  parentId,
+                  n,
+                  insertIndex: insertIndex,
+                );
                 if (dc.mounted) Navigator.of(dc).pop();
               }
             },
@@ -423,13 +483,14 @@ class _CollectionListViewState extends State<CollectionListView> {
 
   void _showRenameDialog(BuildContext context, Tag groupTag) {
     final ctrl = TextEditingController(text: groupTag.name);
-    showDialog<bool?>(context: context, builder: (dc) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dc) => AlertDialog(
         title: Text(context.t.common.rename),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration:
-              InputDecoration(labelText: context.t.playlists.groupName),
+          decoration: InputDecoration(labelText: context.t.playlists.groupName),
           onSubmitted: (_) async {
             final n = ctrl.text.trim();
             if (n.isNotEmpty) {
@@ -459,11 +520,20 @@ class _CollectionListViewState extends State<CollectionListView> {
   }
 
   void _showRemoveGroupDialog(
-      BuildContext context, Tag groupTag, QueueDisplayItem groupItem) {
-    showDialog<bool?>(context: context, builder: (dc) => AlertDialog(
+    BuildContext context,
+    Tag groupTag,
+    QueueDisplayItem groupItem,
+  ) {
+    showDialog<bool?>(
+      context: context,
+      builder: (dc) => AlertDialog(
         title: Text(context.t.common.remove),
-        content: Text(context.t.dialogs.home.removeGroupQuestion
-            .replaceAll('{groupName}', groupTag.name)),
+        content: Text(
+          context.t.dialogs.home.removeGroupQuestion.replaceAll(
+            '{groupName}',
+            groupTag.name,
+          ),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dc).pop(),
@@ -471,8 +541,10 @@ class _CollectionListViewState extends State<CollectionListView> {
           ),
           TextButton(
             onPressed: () async {
-              await widget.tagViewModel
-                  .removeGroupFromQueue(widget.collectionId, groupTag.id);
+              await widget.tagViewModel.removeGroupFromQueue(
+                widget.collectionId,
+                groupTag.id,
+              );
               if (dc.mounted) Navigator.of(dc).pop();
             },
             style: TextButton.styleFrom(foregroundColor: Colors.red),
@@ -501,7 +573,7 @@ class _DragTargetItem extends StatelessWidget {
   final int index;
   final Widget child;
   final bool Function(CollectionDragData data, {required bool above})
-      onWillAccept;
+  onWillAccept;
   final VoidCallback onLeave;
   final void Function(CollectionDragData data) onAccept;
   final Color indicatorColor;
@@ -527,11 +599,7 @@ class _DragTargetItem extends StatelessWidget {
       builder: (context, candidateData, rejectedData) {
         return Column(
           mainAxisSize: MainAxisSize.min,
-          children: [
-            _indicator(showAbove),
-            child,
-            _indicator(showBelow),
-          ],
+          children: [_indicator(showAbove), child, _indicator(showBelow)],
         );
       },
     );

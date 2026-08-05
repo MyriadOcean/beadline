@@ -17,6 +17,7 @@ import 'api/evaluator_api.dart';
 import 'api/lyrics_api.dart';
 import 'api/media_api.dart';
 import 'api/parser_api.dart';
+import 'api/sharing_api.dart';
 import 'api/simple.dart';
 import 'api/song_unit_api.dart';
 import 'api/suggestion_api.dart';
@@ -50,6 +51,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
       .rust_arc_decrement_strong_count_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerSuggestion;
 
   @protected
+  AnyhowException dco_decode_AnyhowException(dynamic raw);
+
+  @protected
   QueryChip
   dco_decode_Auto_Owned_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerQueryChip(
     dynamic raw,
@@ -80,6 +84,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateTime dco_decode_Chrono_Utc(dynamic raw);
 
   @protected
+  Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
+
+  @protected
   QueryChip
   dco_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerQueryChip(
     dynamic raw,
@@ -104,13 +111,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<String> dco_decode_StreamSink_String_Sse(dynamic raw);
+
+  @protected
   String dco_decode_String(dynamic raw);
+
+  @protected
+  ActiveRoomState dco_decode_active_room_state(dynamic raw);
 
   @protected
   bool dco_decode_bool(dynamic raw);
 
   @protected
   Duration dco_decode_box_autoadd_Chrono_Duration(dynamic raw);
+
+  @protected
+  DiscoveredServerInfo dco_decode_box_autoadd_discovered_server_info(
+    dynamic raw,
+  );
 
   @protected
   FfiSongUnit dco_decode_box_autoadd_ffi_song_unit(dynamic raw);
@@ -128,10 +146,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LyricsMetadata dco_decode_box_autoadd_lyrics_metadata(dynamic raw);
 
   @protected
+  ParticipantPermissions dco_decode_box_autoadd_participant_permissions(
+    dynamic raw,
+  );
+
+  @protected
+  Room dco_decode_box_autoadd_room(dynamic raw);
+
+  @protected
+  RoomSettings dco_decode_box_autoadd_room_settings(dynamic raw);
+
+  @protected
   Tag dco_decode_box_autoadd_tag(dynamic raw);
 
   @protected
   TagMetadata dco_decode_box_autoadd_tag_metadata(dynamic raw);
+
+  @protected
+  int dco_decode_box_autoadd_u_16(dynamic raw);
 
   @protected
   int dco_decode_box_autoadd_u_32(dynamic raw);
@@ -150,6 +182,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DartSuggestion dco_decode_dart_suggestion(dynamic raw);
+
+  @protected
+  DiscoveredServerInfo dco_decode_discovered_server_info(dynamic raw);
+
+  @protected
+  DisplayMode dco_decode_display_mode(dynamic raw);
+
+  @protected
+  double dco_decode_f_64(dynamic raw);
 
   @protected
   FfiSongUnit dco_decode_ffi_song_unit(dynamic raw);
@@ -209,6 +250,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List dco_decode_list_prim_u_8_strict(dynamic raw);
 
   @protected
+  List<(String, String)> dco_decode_list_record_string_string(dynamic raw);
+
+  @protected
+  List<RoomParticipant> dco_decode_list_room_participant(dynamic raw);
+
+  @protected
+  List<SharedQueueEntry> dco_decode_list_shared_queue_entry(dynamic raw);
+
+  @protected
   List<Tag> dco_decode_list_tag(dynamic raw);
 
   @protected
@@ -228,6 +278,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LyricsMetadata dco_decode_lyrics_metadata(dynamic raw);
+
+  @protected
+  LyricsMode dco_decode_lyrics_mode(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
@@ -251,10 +304,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TagMetadata? dco_decode_opt_box_autoadd_tag_metadata(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_u_32(dynamic raw);
 
   @protected
+  ParticipantPermissions dco_decode_participant_permissions(dynamic raw);
+
+  @protected
+  PlaybackDeviceRouting dco_decode_playback_device_routing(dynamic raw);
+
+  @protected
+  PlaybackRoutingMode dco_decode_playback_routing_mode(dynamic raw);
+
+  @protected
+  (String, String) dco_decode_record_string_string(dynamic raw);
+
+  @protected
+  Room dco_decode_room(dynamic raw);
+
+  @protected
+  RoomParticipant dco_decode_room_participant(dynamic raw);
+
+  @protected
+  RoomRole dco_decode_room_role(dynamic raw);
+
+  @protected
+  RoomSettings dco_decode_room_settings(dynamic raw);
+
+  @protected
   RustCacheStats dco_decode_rust_cache_stats(dynamic raw);
+
+  @protected
+  SharedQueueEntry dco_decode_shared_queue_entry(dynamic raw);
+
+  @protected
+  SharedQueueState dco_decode_shared_queue_state(dynamic raw);
 
   @protected
   Tag dco_decode_tag(dynamic raw);
@@ -272,6 +358,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TagType dco_decode_tag_type(dynamic raw);
 
   @protected
+  int dco_decode_u_16(dynamic raw);
+
+  @protected
   int dco_decode_u_32(dynamic raw);
 
   @protected
@@ -285,6 +374,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt dco_decode_usize(dynamic raw);
+
+  @protected
+  AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
 
   @protected
   QueryChip
@@ -317,6 +409,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   DateTime sse_decode_Chrono_Utc(SseDeserializer deserializer);
 
   @protected
+  Map<String, String> sse_decode_Map_String_String_None(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   QueryChip
   sse_decode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerQueryChip(
     SseDeserializer deserializer,
@@ -341,13 +438,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  RustStreamSink<String> sse_decode_StreamSink_String_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
+
+  @protected
+  ActiveRoomState sse_decode_active_room_state(SseDeserializer deserializer);
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
   Duration sse_decode_box_autoadd_Chrono_Duration(SseDeserializer deserializer);
+
+  @protected
+  DiscoveredServerInfo sse_decode_box_autoadd_discovered_server_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   FfiSongUnit sse_decode_box_autoadd_ffi_song_unit(
@@ -373,10 +483,26 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  ParticipantPermissions sse_decode_box_autoadd_participant_permissions(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Room sse_decode_box_autoadd_room(SseDeserializer deserializer);
+
+  @protected
+  RoomSettings sse_decode_box_autoadd_room_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Tag sse_decode_box_autoadd_tag(SseDeserializer deserializer);
 
   @protected
   TagMetadata sse_decode_box_autoadd_tag_metadata(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
 
   @protected
   int sse_decode_box_autoadd_u_32(SseDeserializer deserializer);
@@ -395,6 +521,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   DartSuggestion sse_decode_dart_suggestion(SseDeserializer deserializer);
+
+  @protected
+  DiscoveredServerInfo sse_decode_discovered_server_info(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  DisplayMode sse_decode_display_mode(SseDeserializer deserializer);
+
+  @protected
+  double sse_decode_f_64(SseDeserializer deserializer);
 
   @protected
   FfiSongUnit sse_decode_ffi_song_unit(SseDeserializer deserializer);
@@ -460,6 +597,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Uint8List sse_decode_list_prim_u_8_strict(SseDeserializer deserializer);
 
   @protected
+  List<(String, String)> sse_decode_list_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<RoomParticipant> sse_decode_list_room_participant(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SharedQueueEntry> sse_decode_list_shared_queue_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<Tag> sse_decode_list_tag(SseDeserializer deserializer);
 
   @protected
@@ -479,6 +631,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   LyricsMetadata sse_decode_lyrics_metadata(SseDeserializer deserializer);
+
+  @protected
+  LyricsMode sse_decode_lyrics_mode(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
@@ -510,10 +665,51 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
+
+  @protected
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
+  ParticipantPermissions sse_decode_participant_permissions(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PlaybackDeviceRouting sse_decode_playback_device_routing(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  PlaybackRoutingMode sse_decode_playback_routing_mode(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  (String, String) sse_decode_record_string_string(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Room sse_decode_room(SseDeserializer deserializer);
+
+  @protected
+  RoomParticipant sse_decode_room_participant(SseDeserializer deserializer);
+
+  @protected
+  RoomRole sse_decode_room_role(SseDeserializer deserializer);
+
+  @protected
+  RoomSettings sse_decode_room_settings(SseDeserializer deserializer);
+
+  @protected
   RustCacheStats sse_decode_rust_cache_stats(SseDeserializer deserializer);
+
+  @protected
+  SharedQueueEntry sse_decode_shared_queue_entry(SseDeserializer deserializer);
+
+  @protected
+  SharedQueueState sse_decode_shared_queue_state(SseDeserializer deserializer);
 
   @protected
   Tag sse_decode_tag(SseDeserializer deserializer);
@@ -531,6 +727,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   TagType sse_decode_tag_type(SseDeserializer deserializer);
 
   @protected
+  int sse_decode_u_16(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
@@ -544,6 +743,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BigInt sse_decode_usize(SseDeserializer deserializer);
+
+  @protected
+  void sse_encode_AnyhowException(
+    AnyhowException self,
+    SseSerializer serializer,
+  );
 
   @protected
   void
@@ -580,6 +785,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_Chrono_Utc(DateTime self, SseSerializer serializer);
 
   @protected
+  void sse_encode_Map_String_String_None(
+    Map<String, String> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void
   sse_encode_RustOpaque_flutter_rust_bridgefor_generatedRustAutoOpaqueInnerQueryChip(
     QueryChip self,
@@ -608,7 +819,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_StreamSink_String_Sse(
+    RustStreamSink<String> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_active_room_state(
+    ActiveRoomState self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
@@ -616,6 +839,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_box_autoadd_Chrono_Duration(
     Duration self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_discovered_server_info(
+    DiscoveredServerInfo self,
     SseSerializer serializer,
   );
 
@@ -650,6 +879,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_participant_permissions(
+    ParticipantPermissions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_room(Room self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_room_settings(
+    RoomSettings self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_tag(Tag self, SseSerializer serializer);
 
   @protected
@@ -657,6 +901,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     TagMetadata self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
@@ -678,6 +925,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     DartSuggestion self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_discovered_server_info(
+    DiscoveredServerInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_display_mode(DisplayMode self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_f_64(double self, SseSerializer serializer);
 
   @protected
   void sse_encode_ffi_song_unit(FfiSongUnit self, SseSerializer serializer);
@@ -764,6 +1023,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_record_string_string(
+    List<(String, String)> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_room_participant(
+    List<RoomParticipant> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_shared_queue_entry(
+    List<SharedQueueEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_tag(List<Tag> self, SseSerializer serializer);
 
   @protected
@@ -789,6 +1066,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
     LyricsMetadata self,
     SseSerializer serializer,
   );
+
+  @protected
+  void sse_encode_lyrics_mode(LyricsMode self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
@@ -827,11 +1107,65 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_participant_permissions(
+    ParticipantPermissions self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_playback_device_routing(
+    PlaybackDeviceRouting self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_playback_routing_mode(
+    PlaybackRoutingMode self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_record_string_string(
+    (String, String) self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_room(Room self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_room_participant(
+    RoomParticipant self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_room_role(RoomRole self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_room_settings(RoomSettings self, SseSerializer serializer);
 
   @protected
   void sse_encode_rust_cache_stats(
     RustCacheStats self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_shared_queue_entry(
+    SharedQueueEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_shared_queue_state(
+    SharedQueueState self,
     SseSerializer serializer,
   );
 
@@ -849,6 +1183,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_tag_type(TagType self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_16(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_32(int self, SseSerializer serializer);

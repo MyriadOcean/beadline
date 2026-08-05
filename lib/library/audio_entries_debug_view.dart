@@ -12,7 +12,8 @@ class AudioEntriesDebugView extends ConsumerStatefulWidget {
   const AudioEntriesDebugView({super.key});
 
   @override
-  ConsumerState<AudioEntriesDebugView> createState() => _AudioEntriesDebugViewState();
+  ConsumerState<AudioEntriesDebugView> createState() =>
+      _AudioEntriesDebugViewState();
 }
 
 class _AudioEntriesDebugViewState extends ConsumerState<AudioEntriesDebugView> {
@@ -54,7 +55,10 @@ class _AudioEntriesDebugViewState extends ConsumerState<AudioEntriesDebugView> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    context.t.debug.temporarySongUnitsFound.replaceAll('{count}', _count.toString()),
+                    context.t.debug.temporarySongUnitsFound.replaceAll(
+                      '{count}',
+                      _count.toString(),
+                    ),
                     style: Theme.of(context).textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 16),
@@ -67,7 +71,9 @@ class _AudioEntriesDebugViewState extends ConsumerState<AudioEntriesDebugView> {
                     onPressed: () async {
                       if (context.mounted) {
                         unawaited(
-                          showDialog<bool?>(context: context, builder: (context) => AlertDialog(
+                          showDialog<bool?>(
+                            context: context,
+                            builder: (context) => AlertDialog(
                               title: Text(context.t.debug.temporarySongUnits),
                               content: SizedBox(
                                 width: double.maxFinite,
@@ -77,7 +83,8 @@ class _AudioEntriesDebugViewState extends ConsumerState<AudioEntriesDebugView> {
                                   itemBuilder: (context, index) {
                                     final unit = _tempUnits[index];
                                     final duration = unit.metadata.duration;
-                                    final durationText = duration != Duration.zero
+                                    final durationText =
+                                        duration != Duration.zero
                                         ? '${duration.inMinutes}:${(duration.inSeconds % 60).toString().padLeft(2, '0')}'
                                         : 'No duration';
                                     return ListTile(
@@ -86,10 +93,16 @@ class _AudioEntriesDebugViewState extends ConsumerState<AudioEntriesDebugView> {
                                         '${unit.metadata.artistDisplay} - $durationText',
                                       ),
                                       trailing: Text(
-                                        unit.originalFilePath?.split('\\').last ??
-                                            unit.originalFilePath?.split('/').last ??
+                                        unit.originalFilePath
+                                                ?.split('\\')
+                                                .last ??
+                                            unit.originalFilePath
+                                                ?.split('/')
+                                                .last ??
                                             '',
-                                        style: Theme.of(context).textTheme.bodySmall,
+                                        style: Theme.of(
+                                          context,
+                                        ).textTheme.bodySmall,
                                       ),
                                     );
                                   },

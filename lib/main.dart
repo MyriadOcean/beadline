@@ -20,14 +20,18 @@ import 'library/file_system_watcher.dart';
 import 'library/library_location_setup_dialog.dart';
 import 'library/library_view_model.dart';
 import 'models/app_settings.dart';
+import 'models/display_mode.dart' as app_display;
 import 'player/desktop_window_manager.dart' as desktop;
+import 'player/player_engine.dart' show AudioMode;
 import 'player/player_view_model.dart';
 import 'player/thumbnail_cache.dart';
 import 'settings/configuration_mode_selector.dart';
 import 'settings/language_selector.dart';
 import 'settings/settings_view_model.dart';
 import 'sharing/room_view_model.dart';
+import 'room/room_extensions.dart';
 import 'src/rust/api/database_api.dart' as rust_db;
+import 'src/rust/api/sharing_api.dart';
 import 'src/rust/frb_generated.dart';
 import 'tags/tag_view_model.dart';
 
@@ -40,11 +44,15 @@ void main(List<String> args) async {
   try {
     final s = await SettingsStorage().loadSettings();
     final lang = s.languageCode;
-    if (lang != null && lang.isNotEmpty) await LocaleSettings.setLocaleRaw(lang);
+    if (lang != null && lang.isNotEmpty)
+      await LocaleSettings.setLocaleRaw(lang);
   } catch (_) {}
 
   final sub = desktop.handleSubWindowArgs(args);
-  if (sub != null) { runApp(sub); return; }
+  if (sub != null) {
+    runApp(sub);
+    return;
+  }
 
   await desktop.initDesktopWindow();
   await RustLib.init();
@@ -52,7 +60,13 @@ void main(List<String> args) async {
   try {
     final d = await getApplicationDocumentsDirectory();
     await rust_db.initDatabase(dbPath: p.join(d.path, 'beadline_tags.db'));
-  } catch (e) { debugPrint('Rust DB init failed: $e'); }
+    // Persist the room (and with it its settings) in the app documents
+    // directory so display mode, lyrics mode, audio mode, etc. survive
+    // app restarts. Must run before the room is initialized.
+    await setRoomPersistDir(dir: d.path);
+  } catch (e) {
+    debugPrint('Rust DB init failed: $e');
+  }
 
   await ThumbnailCache.instance.initialize();
 
@@ -63,11 +77,13 @@ void main(List<String> args) async {
 
   // Room
   try {
-    final repo = c.read(settingsRepositoryProvider);
-    final settings = await repo.loadSettings();
-    await c.read(roomViewModelProvider.notifier).initialize(rooms: settings.rooms, defaultName: t.room.myRoom);
+    await c
+        .read(roomViewModelProvider.notifier)
+        .initialize(defaultName: t.room.myRoom);
   } catch (_) {
-    try { await c.read(roomViewModelProvider.notifier).initialize(); } catch (_) {}
+    try {
+      await c.read(roomViewModelProvider.notifier).initialize();
+    } catch (_) {}
   }
 
   await _ensureDefaultQueue(c);
@@ -75,7 +91,11 @@ void main(List<String> args) async {
   ThumbnailCache.instance.registerHashesProvider(() async {
     final r = c.read(libraryRepositoryProvider);
     final units = await r.getAllSongUnits();
-    return units.map((u) => u.metadata.thumbnailSourceId).whereType<String>().where((id) => id.length == 64).toSet();
+    return units
+        .map((u) => u.metadata.thumbnailSourceId)
+        .whereType<String>()
+        .where((id) => id.length == 64)
+        .toSet();
   });
 
   final ns = c.read(notificationServiceProvider);
@@ -89,11 +109,15 @@ void main(List<String> args) async {
 
   DateTime? lastPrev, lastNext;
   const debounce = Duration(milliseconds: 500);
-  ns.onPlayPause = () async => engine.currentState.isPlaying ? await engine.pause() : await engine.resume();
+  ns.onPlayPause = () async => engine.currentState.isPlaying
+      ? await engine.pause()
+      : await engine.resume();
   ns.onPlay = () async => engine.resume();
   ns.onPause = () async => engine.pause();
   ns.onStop = () async => engine.stop();
-  ns.onSeek = (ms) async => engine.seekTo(Duration(milliseconds: ms)).timeout(const Duration(seconds: 2));
+  ns.onSeek = (ms) async => engine
+      .seekTo(Duration(milliseconds: ms))
+      .timeout(const Duration(seconds: 2));
   ns.onPrevious = () async {
     final n = DateTime.now();
     if (lastPrev != null && n.difference(lastPrev!) < debounce) return;
@@ -108,15 +132,21 @@ void main(List<String> args) async {
   };
 
   if (Platform.isAndroid) {
-    try { await c.read(permissionServiceProvider).requestNotificationPermission(); } catch (_) {}
+    try {
+      await c.read(permissionServiceProvider).requestNotificationPermission();
+    } catch (_) {}
   }
 
   await _initOnlineProviders(c);
 
-  runApp(UncontrolledProviderScope(
-    container: c,
-    child: TranslationProvider(child: const RestartWidget(child: BeadlineApp())),
-  ));
+  runApp(
+    UncontrolledProviderScope(
+      container: c,
+      child: TranslationProvider(
+        child: const RestartWidget(child: BeadlineApp()),
+      ),
+    ),
+  );
 }
 
 // --- Helpers ---
@@ -125,18 +155,56 @@ Future<void> _ensureDefaultQueue(ProviderContainer c) async {
   final tr = c.read(tagRepositoryProvider);
   final rn = c.read(roomViewModelProvider.notifier);
   final sr = c.read(settingsRepositoryProvider);
-  final aq = rn.effectiveSettings.activeQueueId;
-  if (aq == null) {
+
+  // Check persisted settings first (survives app restarts), then fall back to
+  // the room settings (which Rust restores from its own persistence).
+  final persistedId = await sr.getActiveQueueId();
+  final aq = persistedId.isNotEmpty
+      ? persistedId
+      : rn.effectiveSettings.activeQueueId;
+
+  if (aq == null || aq.isEmpty) {
     final dq = await tr.createCollection(t.queue.title, isQueue: true);
-    await rn.updateRoomSettings(rn.effectiveSettings.copyWith(activeQueueId: dq.id));
+    await rn.updateRoomSettings(
+      rn.effectiveSettings.copyWith(activeQueueId: dq.id),
+    );
     await sr.setActiveQueueId(dq.id);
   } else {
+    // Sync the persisted ID back into room settings (restored from disk,
+    // but keep them in lock-step with the settings mirror)
+    if (rn.effectiveSettings.activeQueueId != aq) {
+      await rn.updateRoomSettings(
+        rn.effectiveSettings.copyWith(activeQueueId: aq),
+      );
+    }
+    // Verify the queue tag still exists
     final active = await tr.getTag(aq);
     if (active == null) {
       final dq = await tr.createCollection(t.queue.title, isQueue: true);
-      await rn.updateRoomSettings(rn.effectiveSettings.copyWith(activeQueueId: dq.id));
+      await rn.updateRoomSettings(
+        rn.effectiveSettings.copyWith(activeQueueId: dq.id),
+      );
       await sr.setActiveQueueId(dq.id);
     }
+  }
+
+  // The room — including lyrics/display/audio mode settings — is restored
+  // from Rust-side persistence when the room initializes. Apply the
+  // restored playback preferences to the player engine so songs started in
+  // this session honor them (the engine itself is per-session state).
+  try {
+    final engine = c.read(playerEngineProvider);
+    final settings = rn.effectiveSettings;
+    engine.setPreferredAudioMode(
+      settings.audioMode == 'accompaniment'
+          ? AudioMode.accompaniment
+          : AudioMode.original,
+    );
+    engine.setDisplayMode(
+      app_display.DisplayMode.values.byName(settings.displayMode.name),
+    );
+  } catch (e) {
+    debugPrint('Failed to apply restored room settings to engine: $e');
   }
 }
 
@@ -144,7 +212,9 @@ Future<void> _initOnlineProviders(ProviderContainer c) async {
   try {
     final sr = c.read(settingsRepositoryProvider);
     final reg = c.read(onlineSourceProviderRegistryProvider);
-    for (final p in await sr.getOnlineProviders()) { reg.updateProvider(p); }
+    for (final p in await sr.getOnlineProviders()) {
+      reg.updateProvider(p);
+    }
   } catch (_) {}
 }
 
@@ -153,38 +223,58 @@ Future<void> _initOnlineProviders(ProviderContainer c) async {
 class RestartWidget extends StatefulWidget {
   const RestartWidget({super.key, required this.child});
   final Widget child;
-  static void restartApp(BuildContext context) => context.findAncestorStateOfType<_RestartWidgetState>()?.restartApp();
-  @override State<RestartWidget> createState() => _RestartWidgetState();
+  static void restartApp(BuildContext context) =>
+      context.findAncestorStateOfType<_RestartWidgetState>()?.restartApp();
+  @override
+  State<RestartWidget> createState() => _RestartWidgetState();
 }
 
 class _RestartWidgetState extends State<RestartWidget> {
   Key _key = UniqueKey();
   void restartApp() => setState(() => _key = UniqueKey());
-  @override Widget build(BuildContext c) => KeyedSubtree(key: _key, child: widget.child);
+  @override
+  Widget build(BuildContext c) => KeyedSubtree(key: _key, child: widget.child);
 }
 
 class BeadlineApp extends ConsumerStatefulWidget {
   const BeadlineApp({super.key});
-  @override ConsumerState<BeadlineApp> createState() => _BeadlineAppState();
+  @override
+  ConsumerState<BeadlineApp> createState() => _BeadlineAppState();
 }
 
-class _BeadlineAppState extends ConsumerState<BeadlineApp> with WidgetsBindingObserver {
+class _BeadlineAppState extends ConsumerState<BeadlineApp>
+    with WidgetsBindingObserver {
   final _setupKey = UniqueKey();
 
-  @override void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
-  @override void dispose() { WidgetsBinding.instance.removeObserver(this); super.dispose(); }
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
-  @override void didChangeAppLifecycleState(AppLifecycleState s) {
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState s) {
     super.didChangeAppLifecycleState(s);
     if (s == AppLifecycleState.resumed) {
-      try { ref.read(notificationServiceProvider).requestAudioFocus(); } catch (_) {}
+      try {
+        ref.read(notificationServiceProvider).requestAudioFocus();
+      } catch (_) {}
     }
     if (s == AppLifecycleState.paused || s == AppLifecycleState.detached) {
-      try { ref.read(playerViewModelProvider.notifier).savePlaybackStateNow(); } catch (_) {}
+      try {
+        ref.read(playerViewModelProvider.notifier).savePlaybackStateNow();
+      } catch (_) {}
     }
   }
 
-  @override Widget build(BuildContext c) {
+  @override
+  Widget build(BuildContext c) {
     final ss = ref.watch(settingsViewModelProvider);
     final lang = ss.settings?.languageCode;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -195,10 +285,12 @@ class _BeadlineAppState extends ConsumerState<BeadlineApp> with WidgetsBindingOb
       }
     });
     return MaterialApp(
-      title: 'Beadline', debugShowCheckedModeBanner: false,
+      title: 'Beadline',
+      debugShowCheckedModeBanner: false,
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       supportedLocales: AppLocaleUtils.supportedLocales,
-      theme: AppTheme.light, darkTheme: AppTheme.dark,
+      theme: AppTheme.light,
+      darkTheme: AppTheme.dark,
       themeMode: AppTheme.getThemeMode(ss.settings?.themeMode ?? 'system'),
       home: _SetupOrApp(key: _setupKey),
     );
@@ -207,7 +299,8 @@ class _BeadlineAppState extends ConsumerState<BeadlineApp> with WidgetsBindingOb
 
 class _SetupOrApp extends ConsumerStatefulWidget {
   const _SetupOrApp({super.key});
-  @override ConsumerState<_SetupOrApp> createState() => _SetupOrAppState();
+  @override
+  ConsumerState<_SetupOrApp> createState() => _SetupOrAppState();
 }
 
 class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
@@ -219,7 +312,8 @@ class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
     return _router!;
   }
 
-  @override void initState() {
+  @override
+  void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) => _initLibrary());
     final sn = ref.read(settingsViewModelProvider.notifier);
@@ -237,46 +331,78 @@ class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
 
       if (Platform.isAndroid) {
         final ps = ref.read(permissionServiceProvider);
-        if (!await ps.hasManageExternalStorage()) await ps.requestManageExternalStorage();
+        if (!await ps.hasManageExternalStorage())
+          await ps.requestManageExternalStorage();
       }
 
       fsw.events.listen((ev) async {
         final ext = p.extension(ev.path).toLowerCase();
-        const aexts = ['.mp3','.flac','.wav','.aac','.ogg','.m4a'];
+        const aexts = ['.mp3', '.flac', '.wav', '.aac', '.ogg', '.m4a'];
         final isAudio = aexts.contains(ext);
-        final isEpf = ext == '.json' && (p.basename(ev.path).startsWith('beadline-') || p.basename(ev.path).startsWith('.beadline-'));
+        final isEpf =
+            ext == '.json' &&
+            (p.basename(ev.path).startsWith('beadline-') ||
+                p.basename(ev.path).startsWith('.beadline-'));
         final cur = await sr.loadSettings();
-        if (cur.autoDiscoverAudioFiles && isAudio && ev.libraryLocationId != null) {
-          if (ev.type == FileChangeType.created || ev.type == FileChangeType.modified) {
-            if (File(ev.path).existsSync()) { if (await ads.processAudioFile(ev.path, ev.libraryLocationId!)) await ln.refreshAudioEntries(); }
+        if (cur.autoDiscoverAudioFiles &&
+            isAudio &&
+            ev.libraryLocationId != null) {
+          if (ev.type == FileChangeType.created ||
+              ev.type == FileChangeType.modified) {
+            if (File(ev.path).existsSync()) {
+              if (await ads.processAudioFile(ev.path, ev.libraryLocationId!))
+                await ln.refreshAudioEntries();
+            }
           } else if (ev.type == FileChangeType.deleted) {
-            await ads.removeAudioFile(ev.path); await ln.refreshAudioEntries();
+            await ads.removeAudioFile(ev.path);
+            await ln.refreshAudioEntries();
           }
         }
         if (isEpf) await ln.syncLibrary();
       });
 
       final locs = await llm.getLocations();
-      if (locs.isEmpty) { if (mounted) { FlutterNativeSplash.remove(); setState(() => _libReady = true); } return; }
+      if (locs.isEmpty) {
+        if (mounted) {
+          FlutterNativeSplash.remove();
+          setState(() => _libReady = true);
+        }
+        return;
+      }
 
       final settings = await sr.loadSettings();
       if (settings.autoDiscoverAudioFiles) {
         final lr = ref.read(libraryRepositoryProvider);
         for (final u in await lr.getTemporarySongUnits()) {
-          if (u.originalFilePath != null && !File(u.originalFilePath!).existsSync()) { await lr.deleteSongUnit(u.id); }
+          if (u.originalFilePath != null &&
+              !File(u.originalFilePath!).existsSync()) {
+            await lr.deleteSongUnit(u.id);
+          }
         }
         await ln.refreshAudioEntries();
       }
       await fsw.startWatching();
-      if (mounted) { FlutterNativeSplash.remove(); setState(() => _libReady = true); }
+      if (mounted) {
+        FlutterNativeSplash.remove();
+        setState(() => _libReady = true);
+      }
       unawaited(_runBgSync(ln, settings));
     } catch (e) {
-      if (mounted) { FlutterNativeSplash.remove(); setState(() => _libReady = true); }
+      if (mounted) {
+        FlutterNativeSplash.remove();
+        setState(() => _libReady = true);
+      }
     }
   }
 
   Future<void> _runBgSync(LibraryNotifier ln, AppSettings settings) async {
-    try { await ln.loadAndSync(); if (settings.autoDiscoverAudioFiles) { await _runDiscovery(); await ln.cleanupTemporaryEntries(); } } catch (_) {}
+    try {
+      await ln.loadAndSync();
+      if (settings.autoDiscoverAudioFiles) {
+        await _runDiscovery();
+        await ln.cleanupTemporaryEntries();
+      }
+    } catch (_) {}
   }
 
   Future<void> _runDiscovery() async {
@@ -285,7 +411,10 @@ class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
       final sr = ref.read(settingsRepositoryProvider);
       final ln = ref.read(libraryViewModelProvider.notifier);
       final s = await sr.loadSettings();
-      if (s.libraryLocations.isNotEmpty) { await ads.discoverAudioFiles(s.libraryLocations); await ln.loadAndSync(); }
+      if (s.libraryLocations.isNotEmpty) {
+        await ads.discoverAudioFiles(s.libraryLocations);
+        await ln.loadAndSync();
+      }
     } catch (_) {}
   }
 
@@ -302,35 +431,55 @@ class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
     await Future.delayed(const Duration(milliseconds: 300));
     if (!mounted) return;
     final llm = ref.read(libraryLocationManagerProvider)..clearCache();
-    final res = await showDialog<bool>(context: context, barrierDismissible: false, builder: (c) => LibraryLocationSetupDialog(
-      libraryLocationManager: llm, permissionService: ref.read(permissionServiceProvider),
-      onComplete: () async { final w = ref.read(fileSystemWatcherProvider); await w.startWatching(); await w.refreshWatchers(); },
-    ));
+    final res = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (c) => LibraryLocationSetupDialog(
+        libraryLocationManager: llm,
+        permissionService: ref.read(permissionServiceProvider),
+        onComplete: () async {
+          final w = ref.read(fileSystemWatcherProvider);
+          await w.startWatching();
+          await w.refreshWatchers();
+        },
+      ),
+    );
     if (mounted) setState(() => _showingSetup = false);
     if (res == true) {
       ref.read(settingsRepositoryProvider).clearCache();
       await ref.read(settingsViewModelProvider.notifier).loadSettings();
-      final w = ref.read(fileSystemWatcherProvider); await w.startWatching();
-      final ln = ref.read(libraryViewModelProvider.notifier); await ln.syncLibrary(); await ln.loadAndSync();
+      final w = ref.read(fileSystemWatcherProvider);
+      await w.startWatching();
+      final ln = ref.read(libraryViewModelProvider.notifier);
+      await ln.syncLibrary();
+      await ln.loadAndSync();
     }
   }
 
-  @override Widget build(BuildContext c) {
+  @override
+  Widget build(BuildContext c) {
     final ss = ref.watch(settingsViewModelProvider);
-    if (ss.isLoading) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (ss.isLoading)
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
     if (!(ss.settings?.isConfigured ?? false) && !_langSelected) {
-      return LanguageSelector(onLanguageSelected: (code) async {
-        await LocaleSettings.setLocaleRaw(code);
-        await ref.read(settingsViewModelProvider.notifier).setLanguageCode(code);
-        await _ensureDefaultQueue(ref.container);
-        await ref.read(tagViewModelProvider.notifier).reloadActiveQueue();
-        setState(() => _langSelected = true);
-      });
+      return LanguageSelector(
+        onLanguageSelected: (code) async {
+          await LocaleSettings.setLocaleRaw(code);
+          await ref
+              .read(settingsViewModelProvider.notifier)
+              .setLanguageCode(code);
+          await _ensureDefaultQueue(ref.container);
+          await ref.read(tagViewModelProvider.notifier).reloadActiveQueue();
+          setState(() => _langSelected = true);
+        },
+      );
     }
     if (!(ss.settings?.isConfigured ?? false)) {
       return ConfigurationModeSelector(
         onModeSelected: (m) async {
-          await ref.read(settingsViewModelProvider.notifier).completeInitialConfiguration(m);
+          await ref
+              .read(settingsViewModelProvider.notifier)
+              .completeInitialConfiguration(m);
           WidgetsBinding.instance.addPostFrameCallback((_) => _showSetup());
         },
         onSetupLibraryLocations: _showSetup,
@@ -342,10 +491,12 @@ class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
     return _AppShortcuts(
       router: router,
       child: MaterialApp.router(
-        title: 'Beadline', debugShowCheckedModeBanner: false,
+        title: 'Beadline',
+        debugShowCheckedModeBanner: false,
         localizationsDelegates: GlobalMaterialLocalizations.delegates,
         supportedLocales: AppLocaleUtils.supportedLocales,
-        theme: AppTheme.light, darkTheme: AppTheme.dark,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
         themeMode: themeMode,
         routerConfig: router,
       ),
@@ -357,18 +508,28 @@ class _AppShortcuts extends ConsumerWidget {
   const _AppShortcuts({required this.router, required this.child});
   final GoRouter router;
   final Widget child;
-  @override Widget build(BuildContext c, WidgetRef ref) {
+  @override
+  Widget build(BuildContext c, WidgetRef ref) {
     return KeyboardShortcutsWrapper(
-      onPlayPause: () => ref.read(playerViewModelProvider.notifier).togglePlayPause(),
+      onPlayPause: () =>
+          ref.read(playerViewModelProvider.notifier).togglePlayPause(),
       onNext: () async {
         final tn = ref.read(tagViewModelProvider.notifier);
         final pn = ref.read(playerViewModelProvider.notifier);
-        if (tn.hasNext) { await tn.next(); final su = tn.currentSongUnit; if (su != null) await pn.play(su); }
+        if (tn.hasNext) {
+          await tn.next();
+          final su = tn.currentSongUnit;
+          if (su != null) await pn.play(su);
+        }
       },
       onPrevious: () async {
         final tn = ref.read(tagViewModelProvider.notifier);
         final pn = ref.read(playerViewModelProvider.notifier);
-        if (tn.hasPrevious) { await tn.previous(); final su = tn.currentSongUnit; if (su != null) await pn.play(su); }
+        if (tn.hasPrevious) {
+          await tn.previous();
+          final su = tn.currentSongUnit;
+          if (su != null) await pn.play(su);
+        }
       },
       onSearch: () => router.push('/search'),
       child: child,

@@ -10,16 +10,15 @@ import '../app/providers.dart';
 import '../i18n/translations.g.dart';
 import '../library/library_view.dart';
 import '../library/library_view_model.dart';
-import '../models/display_mode.dart';
 import '../models/lyrics_extensions.dart';
-import '../models/lyrics_mode.dart';
 import '../models/sharing_protocol.dart';
 import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../player/desktop_window_manager.dart' as desktop;
 import '../player/display_screen.dart';
-import '../room/remote_room.dart';
-import '../room/room_provider.dart';
+import '../room/room_state.dart';
+import '../room/room_extensions.dart';
+import '../src/rust/api/sharing_api.dart';
 import '../player/floating_lyrics_window.dart';
 import '../player/player_control_panel.dart';
 import '../player/player_view_model.dart';
@@ -34,7 +33,6 @@ import '../widgets/queue_view.dart';
 
 /// Navigation destination for the side panel
 enum NavDestination { home, library, playlists, tags, settings }
-
 
 /// Main home page with side navigation, main content area, and bottom control panel
 class HomePage extends ConsumerStatefulWidget {
@@ -63,7 +61,6 @@ class HomePageState extends ConsumerState<HomePage> {
 
   // Room sync timer (broadcasts queue/playback to guests)
   Timer? _roomSyncTimer;
-
 
   /// Public method to show queue (called from queue button)
   void showQueue() {
@@ -112,11 +109,7 @@ class HomePageState extends ConsumerState<HomePage> {
         if (!roomVM.isHosting) return;
         final server = ref.read(sharingServerProvider);
         if (!server.isRunning) return;
-        _broadcastQueueToGuests();
-        final playerVM = ref.read(playerViewModelProvider.notifier);
-        if (playerVM.isPlaying) {
-          _broadcastPlaybackToGuests();
-        }
+        _broadcastPlaybackToGuests();
       } catch (_) {}
     });
   }
@@ -391,8 +384,7 @@ class HomePageState extends ConsumerState<HomePage> {
     // 2. There are valid lyrics to display (not null and not empty)
     final hasValidLyrics = lyrics != null && lyrics.isNotEmpty;
     final shouldShow =
-        settingsNotifier.lyricsMode == LyricsMode.floating &&
-        hasValidLyrics;
+        settingsNotifier.lyricsMode == LyricsMode.floating && hasValidLyrics;
 
     // Use in-app overlay for all platforms (desktop_multi_window breaks playback)
     if (!shouldShow) {
@@ -600,8 +592,7 @@ class HomePageState extends ConsumerState<HomePage> {
     final isMobile = MediaQuery.of(context).size.width < 600;
 
     final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
-    final hideDisplay =
-        settingsNotifier.displayMode == DisplayMode.hidden;
+    final hideDisplay = settingsNotifier.displayMode == DisplayMode.disabled;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -710,12 +701,16 @@ class HomePageState extends ConsumerState<HomePage> {
   void _handleGuestRemove(String songUnitId, String? groupId) {
     try {
       final client = ref.read(sharingClientProvider);
-      client.send(QueueChange(
-        queueId: 'shared-queue',
-        action: QueueChangeAction.remove,
-        entries: [{'songUnitId': songUnitId}],
-        timestamp: DateTime.now().toUtc().toIso8601String(),
-      ));
+      client.send(
+        QueueChange(
+          queueId: 'shared-queue',
+          action: QueueChangeAction.remove,
+          entries: [
+            {'songUnitId': songUnitId},
+          ],
+          timestamp: DateTime.now().toUtc().toIso8601String(),
+        ),
+      );
     } catch (_) {}
   }
 
@@ -727,7 +722,11 @@ class HomePageState extends ConsumerState<HomePage> {
           .map((e) => e.toJson())
           .toList();
       final queue = List<SongUnit>.from(tagVM.queue);
-      if (oldIndex < 0 || newIndex < 0 || oldIndex >= queue.length || newIndex >= queue.length) return;
+      if (oldIndex < 0 ||
+          newIndex < 0 ||
+          oldIndex >= queue.length ||
+          newIndex >= queue.length)
+        return;
 
       final currentSongId = tagVM.currentSongUnit?.id;
       final moved = queue.removeAt(oldIndex);
@@ -741,17 +740,15 @@ class HomePageState extends ConsumerState<HomePage> {
 
       // Reorder entry metadata to match new queue order, preserving UUIDs
       final reorderedEntries = <Map<String, dynamic>>[];
-      if (oldIndex < existingEntries.length && newIndex < existingEntries.length) {
+      if (oldIndex < existingEntries.length &&
+          newIndex < existingEntries.length) {
         final movedEntry = existingEntries.removeAt(oldIndex);
         existingEntries.insert(newIndex, movedEntry);
         reorderedEntries.addAll(existingEntries);
       } else {
         // Fallback: rebuild with new UUIDs
         for (final s in queue) {
-          reorderedEntries.add({
-            'id': const Uuid().v7(),
-            'songUnitId': s.id,
-          });
+          reorderedEntries.add({'id': const Uuid().v7(), 'songUnitId': s.id});
         }
       }
 
@@ -764,13 +761,15 @@ class HomePageState extends ConsumerState<HomePage> {
 
       final items = <QueueDisplayItem>[];
       for (var i = 0; i < queue.length; i++) {
-        items.add(QueueDisplayItem.song(
-          songUnit: queue[i],
-          flatIndex: i,
-          playlistItemId: i < reorderedEntries.length
-              ? reorderedEntries[i]['id'] as String?
-              : null,
-        ));
+        items.add(
+          QueueDisplayItem.song(
+            songUnit: queue[i],
+            flatIndex: i,
+            playlistItemId: i < reorderedEntries.length
+                ? reorderedEntries[i]['id'] as String?
+                : null,
+          ),
+        );
       }
       tagVM.setGuestQueue(
         queueSongs: queue,
@@ -780,17 +779,19 @@ class HomePageState extends ConsumerState<HomePage> {
 
       // Send reorder to host with preserved entry IDs
       final client = ref.read(sharingClientProvider);
-      client.send(QueueChange(
-        queueId: 'shared-queue',
-        action: QueueChangeAction.reorder,
-        entries: reorderedEntries,
-        timestamp: DateTime.now().toUtc().toIso8601String(),
-      ));
+      client.send(
+        QueueChange(
+          queueId: 'shared-queue',
+          action: QueueChangeAction.reorder,
+          entries: reorderedEntries,
+          timestamp: DateTime.now().toUtc().toIso8601String(),
+        ),
+      );
     } catch (_) {}
   }
 
   Widget _buildBottomControlPanel(BuildContext context) {
-    final isGuest = ref.watch(roomProvider) is RemoteRoom;
+    final isGuest = activeRoomState.isGuest;
     final panel = Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
@@ -883,7 +884,6 @@ class HomePageState extends ConsumerState<HomePage> {
     );
   }
 
-
   Widget _buildErrorBanner(BuildContext context) {
     final playerVM = ref.watch(playerViewModelProvider);
     final libraryVM = ref.watch(libraryViewModelProvider);
@@ -918,7 +918,7 @@ class HomePageState extends ConsumerState<HomePage> {
       for (var i = 0; i < queue.length; i++) {
         final song = queue[i];
         entries.add({
-          'id': const Uuid().v7(),
+          'id': 'queue-entry-${song.id}',
           'songUnitId': song.id,
           'order': i,
           'addedByUserId': 'host',
@@ -926,10 +926,7 @@ class HomePageState extends ConsumerState<HomePage> {
           'addedAt': now,
         });
       }
-      server.broadcast(QueueSync(
-        queueId: 'shared-queue',
-        entries: entries,
-      ));
+      server.broadcast(QueueSync(queueId: 'shared-queue', entries: entries));
     } catch (_) {}
   }
 
@@ -941,14 +938,16 @@ class HomePageState extends ConsumerState<HomePage> {
       final tagVM = ref.read(tagViewModelProvider.notifier);
       final currentSong = tagVM.currentSongUnit;
       final songId = currentSong?.id ?? '';
-      server.broadcast(PlaybackSync(
-        songUnitId: songId,
-        positionMs: playerVM.position.inMilliseconds,
-        durationMs: playerVM.duration.inMilliseconds,
-        isPlaying: playerVM.isPlaying,
-        queueIndex: tagVM.currentIndex,
-        timestamp: DateTime.now().toUtc().toIso8601String(),
-      ));
+      server.broadcast(
+        PlaybackSync(
+          songUnitId: songId,
+          positionMs: playerVM.position.inMilliseconds,
+          durationMs: playerVM.duration.inMilliseconds,
+          isPlaying: playerVM.isPlaying,
+          queueIndex: tagVM.currentIndex,
+          timestamp: DateTime.now().toUtc().toIso8601String(),
+        ),
+      );
     } catch (_) {}
   }
 }

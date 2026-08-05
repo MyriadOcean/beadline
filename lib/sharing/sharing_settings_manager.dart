@@ -20,20 +20,21 @@ class _SharingSettingsData {
     SharingPermissions? permissions,
     List<AllowedDevice>? allowedDevices,
     int? port,
-  })  : permissions = permissions ?? const SharingPermissions(),
-        allowedDevices = allowedDevices ?? const [],
-        port = port ?? defaultSharingPort;
+  }) : permissions = permissions ?? const SharingPermissions(),
+       allowedDevices = allowedDevices ?? const [],
+       port = port ?? defaultSharingPort;
 
   factory _SharingSettingsData.fromJson(Map<String, dynamic> json) {
     return _SharingSettingsData(
       permissions: json.containsKey('permissions')
           ? SharingPermissions.fromJson(
-              json['permissions'] as Map<String, dynamic>)
+              json['permissions'] as Map<String, dynamic>,
+            )
           : null,
       allowedDevices: json.containsKey('allowedDevices')
           ? (json['allowedDevices'] as List<dynamic>)
-              .map((e) => AllowedDevice.fromJson(e as Map<String, dynamic>))
-              .toList()
+                .map((e) => AllowedDevice.fromJson(e as Map<String, dynamic>))
+                .toList()
           : null,
       port: json['port'] as int?,
     );
@@ -44,10 +45,10 @@ class _SharingSettingsData {
   final int port;
 
   Map<String, dynamic> toJson() => {
-        'permissions': permissions.toJson(),
-        'allowedDevices': allowedDevices.map((d) => d.toJson()).toList(),
-        'port': port,
-      };
+    'permissions': permissions.toJson(),
+    'allowedDevices': allowedDevices.map((d) => d.toJson()).toList(),
+    'port': port,
+  };
 
   _SharingSettingsData copyWith({
     SharingPermissions? permissions,
@@ -155,8 +156,9 @@ class SharingSettingsManager {
     final data = await _load();
     final now = DateTime.now().toUtc();
 
-    final existingIndex =
-        data.allowedDevices.indexWhere((d) => d.deviceId == deviceId);
+    final existingIndex = data.allowedDevices.indexWhere(
+      (d) => d.deviceId == deviceId,
+    );
 
     List<AllowedDevice> updated;
     if (existingIndex >= 0) {
@@ -186,8 +188,9 @@ class SharingSettingsManager {
   /// No-op if the device is not in the list.
   Future<void> revokeDevice(String deviceId) async {
     final data = await _load();
-    final updated =
-        data.allowedDevices.where((d) => d.deviceId != deviceId).toList();
+    final updated = data.allowedDevices
+        .where((d) => d.deviceId != deviceId)
+        .toList();
     await _save(data.copyWith(allowedDevices: updated));
   }
 
@@ -236,8 +239,9 @@ class SharingSettingsManager {
     final filePath = await _filePath();
     final file = File(filePath);
     await file.parent.create(recursive: true);
-    final jsonString =
-        const JsonEncoder.withIndent('  ').convert(data.toJson());
+    final jsonString = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(data.toJson());
     await file.writeAsString(jsonString);
   }
 

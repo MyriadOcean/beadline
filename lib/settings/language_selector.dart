@@ -4,10 +4,7 @@ import '../i18n/translations.g.dart';
 /// Widget for selecting app language on first launch.
 /// Displays a dropdown of available languages.
 class LanguageSelector extends StatefulWidget {
-  const LanguageSelector({
-    super.key,
-    required this.onLanguageSelected,
-  });
+  const LanguageSelector({super.key, required this.onLanguageSelected});
 
   final void Function(String languageCode) onLanguageSelected;
 
@@ -32,7 +29,8 @@ class _LanguageSelectorState extends State<LanguageSelector> {
     if (_languages.any((l) => l.code == tag)) {
       _selectedCode = tag;
     } else if (tag.startsWith('zh')) {
-      _selectedCode = tag.contains('Hant') || tag.contains('TW') || tag.contains('HK')
+      _selectedCode =
+          tag.contains('Hant') || tag.contains('TW') || tag.contains('HK')
           ? 'zh-Hant'
           : 'zh-Hans';
     }
@@ -59,11 +57,17 @@ class _LanguageSelectorState extends State<LanguageSelector> {
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Icon(Icons.language, size: 64, color: theme.colorScheme.primary),
+                  Icon(
+                    Icons.language,
+                    size: 64,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(height: 24),
                   Text(
                     context.t.settings.languageSelectorTitle,
-                    style: theme.textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+                    style: theme.textTheme.headlineMedium?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 8),
@@ -82,7 +86,12 @@ class _LanguageSelectorState extends State<LanguageSelector> {
                       labelText: context.t.settings.language,
                     ),
                     items: _languages
-                        .map((l) => DropdownMenuItem(value: l.code, child: Text(l.label)))
+                        .map(
+                          (l) => DropdownMenuItem(
+                            value: l.code,
+                            child: Text(l.label),
+                          ),
+                        )
                         .toList(),
                     onChanged: _onChanged,
                   ),

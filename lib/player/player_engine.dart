@@ -63,6 +63,28 @@ class PlaybackState {
       errorMessage: errorMessage ?? this.errorMessage,
     );
   }
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlaybackState &&
+          runtimeType == other.runtimeType &&
+          currentUnit?.id == other.currentUnit?.id &&
+          isPlaying == other.isPlaying &&
+          position == other.position &&
+          duration == other.duration &&
+          audioMode == other.audioMode &&
+          status == other.status;
+
+  @override
+  int get hashCode => Object.hash(
+    currentUnit?.id,
+    isPlaying,
+    position,
+    duration,
+    audioMode,
+    status,
+  );
 }
 
 /// Player Engine - manages playback of Song Units
@@ -117,16 +139,18 @@ class PlayerEngine {
   /// Current display mode for filtering display sources
   DisplayMode _displayMode = DisplayMode.enabled;
 
+  /// Audio mode to use when a new song unit starts playing. Seeded from the
+  /// room's persisted settings at startup and updated whenever the user
+  /// switches mode, so the choice survives song changes and app restarts.
+  AudioMode _preferredAudioMode = AudioMode.original;
+
   /// Current audio source offset (for accompaniment offset handling)
   /// This is used to convert between file position and logical timeline position
   Duration _currentAudioOffset = Duration.zero;
 
-  /// Flag to ignore position updates during audio source transitions
-  /// This prevents the UI from showing incorrect positions during the switch
-  bool _isTransitioningAudioSource = false;
-
-  /// The target logical position during audio source transition
-  Duration? _transitionTargetPosition;
+  /// When true, suppress position/playing state updates from audio player.
+  /// Used during mode/source switches to prevent the seek bar from blinking to 0.
+  bool _suppressingStateUpdates = false;
 
   /// Separate throttle for notification updates (independent of position updates).
   DateTime _lastNotificationUpdate = DateTime(2000);
@@ -156,18 +180,18 @@ class PlayerEngine {
         activeDisplay.displayType == DisplayType.video &&
         activeAudio.linkedVideoSourceId != null &&
         activeAudio.linkedVideoSourceId == activeDisplay.id) {
-      // Video's own audio is selected — unmute video, suppress audio player
+      // Video's own audio is selected - unmute video, suppress audio player
       await _videoPlayer.setVolume(1);
       await _audioPlayer.setVolume(0);
       _isVideoAudioActive = true;
     } else if (activeAudio == null &&
         activeDisplay is DisplaySource &&
         activeDisplay.displayType == DisplayType.video) {
-      // No separate audio source — video handles its own audio
+      // No separate audio source - video handles its own audio
       await _videoPlayer.setVolume(1);
       _isVideoAudioActive = false;
     } else {
-      // Different audio source — mute video, play audio normally
+      // Different audio source - mute video, play audio normally
       await _videoPlayer.setVolume(0);
       await _audioPlayer.setVolume(1);
       _isVideoAudioActive = false;
@@ -180,40 +204,16 @@ class PlayerEngine {
   }
 
   void _onAudioStateChanged(MediaPlayerState state) {
-    // When the video player handles audio (linked track), the video player's
-    // state stream drives position/status/duration. Skip audio updates to
-    // prevent the stopped audio player from overwriting the video's playing state.
     if (_isVideoAudioActive && state.status != PlaybackStatus.error) return;
+    if (_suppressingStateUpdates) return;
 
-    // Audio source is authoritative for position
-    // Only update duration if the audio player has a valid duration
-    // (not the default fallback), otherwise keep the resolved duration
     final newDuration =
         (state.duration != Duration.zero &&
             state.duration != const Duration(minutes: 3))
         ? state.duration
         : _currentState.duration;
 
-    // During audio source transitions, use the target position instead of
-    // converting the file position (which might be from the old source)
-    Duration logicalPosition;
-    if (_isTransitioningAudioSource && _transitionTargetPosition != null) {
-      logicalPosition = _transitionTargetPosition!;
-
-      // Check if the transition is complete (player is playing and position is reasonable)
-      if (state.status == PlaybackStatus.playing) {
-        // End the transition once playback starts
-        _isTransitioningAudioSource = false;
-        _transitionTargetPosition = null;
-        // Now use the actual converted position
-        logicalPosition = state.position + _currentAudioOffset;
-      }
-    } else {
-      // Convert file position to logical timeline position by adding offset
-      // File position = logical position - offset
-      // Therefore: logical position = file position + offset
-      logicalPosition = state.position + _currentAudioOffset;
-    }
+    final logicalPosition = state.position + _currentAudioOffset;
 
     _updateState(
       _currentState.copyWith(
@@ -229,7 +229,7 @@ class PlayerEngine {
   void _onVideoStateChanged(MediaPlayerState state) {
     // When video is the sole audio source (linked audio track), the video
     // player's state is authoritative for position, playing status, duration,
-    // completion, and errors — because the audio player is muted and idle.
+    // completion, and errors - because the audio player is muted and idle.
     if (_isVideoAudioActive) {
       final now = DateTime.now();
 
@@ -258,7 +258,7 @@ class PlayerEngine {
     }
 
     // When audio and video are separate, the audio player is authoritative.
-    // Video state is only used for display rendering — continuous seeking
+    // Video state is only used for display rendering - continuous seeking
     // on every state change would cause lag, so sync-seeking is handled
     // explicitly in seekTo(), play(), and _reloadDisplaySource().
   }
@@ -382,20 +382,72 @@ class PlayerEngine {
     await _videoPlayer.play();
   }
 
+  /// Re-open the currently open video so its frames render into the
+  /// `VideoController` that is currently attached to the native player.
+  ///
+  /// media_kit only routes decoded frames to a video output that was
+  /// registered when the media was opened. If a `VideoController` is
+  /// attached AFTER the media was already opened (app-launch restore that
+  /// completes before the display widget builds, or switching back from
+  /// image-only mode), no frames reach the Flutter texture and the screen
+  /// stays black. Re-opening the media at the correct sync position
+  /// re-attaches the output and makes the video visible.
+  ///
+  /// No-op when no media is open yet: the pending open will pick up the
+  /// currently attached `VideoController` on its own.
+  Future<void> refreshDisplaySurface() async {
+    if (_currentUnit == null) return;
+
+    final vp = _videoPlayer;
+    if (vp is! MediaKitPlayer) return;
+    // Nothing is open yet — the upcoming open() will route to the output
+    // registered by the VideoController that was just attached.
+    if (vp.nativePlayer.state.duration == Duration.zero) return;
+
+    final wasPlaying = vp.isPlaying || _audioPlayer.isPlaying;
+
+    try {
+      await vp.stop();
+
+      final displaySource = await _tryLoadDisplaySourceWithFallback(
+        _currentUnit!.sources,
+        _currentUnit!.preferences.preferredDisplaySourceId,
+      );
+      if (displaySource == null) return;
+
+      // Seek the video to sync with the audio position BEFORE opening,
+      // mirroring `_reloadDisplaySource()`.
+      final currentPosition = _audioPlayer.isPlaying
+          ? _audioPlayer.currentState.position
+          : _currentState.position;
+      final videoOffset = displaySource.offset;
+      var videoPosition = currentPosition - videoOffset;
+      if (videoPosition < Duration.zero) videoPosition = Duration.zero;
+
+      await vp.openPaused(seekPosition: videoPosition);
+
+      if (wasPlaying) await vp.play();
+    } catch (e) {
+      debugPrint('PlayerEngine: refreshDisplaySurface failed: $e');
+    }
+  }
+
   /// Play a Song Unit
   /// Selects sources based on priority and user preferences
   /// If a source fails to load, tries the next available source by priority
   Future<void> play(SongUnit unit) async {
     debugPrint('PlayerEngine: play() called for song: ${unit.metadata.title}');
-    
+
     // Stop any currently playing media before starting new song
     // This ensures clean state transition and prevents audio overlap
     if (_currentUnit != null) {
-      debugPrint('PlayerEngine: Stopping previous playback before switching songs');
+      debugPrint(
+        'PlayerEngine: Stopping previous playback before switching songs',
+      );
       await _audioPlayer.stop();
       await _videoPlayer.stop();
     }
-    
+
     _currentUnit = unit;
 
     // Reset audio offset when starting a new song
@@ -408,13 +460,30 @@ class PlayerEngine {
       unit.preferences.preferredHoverSourceId,
     );
 
-    // Try to load audio source with fallback
-    // This will set _currentAudioOffset based on the selected source
-    final audioSource = await _tryLoadAudioSourceWithFallback(
-      unit.sources,
-      AudioMode.original,
-      unit.preferences.preferredAudioSourceId,
-    );
+    // Try to load audio source with fallback.
+    // This will set _currentAudioOffset based on the selected source.
+    // Honors the preferred audio mode (from the room's persisted settings);
+    // falls back to the original audio when the preferred mode's source
+    // is unavailable.
+    var audioMode = _preferredAudioMode;
+    var audioSource = audioMode == AudioMode.accompaniment
+        ? await _tryLoadAccompanimentSourceWithFallback(
+            unit.sources,
+            unit.preferences.preferredAccompanimentSourceId,
+          )
+        : await _tryLoadAudioSourceWithFallback(
+            unit.sources,
+            AudioMode.original,
+            unit.preferences.preferredAudioSourceId,
+          );
+    if (audioSource == null && audioMode == AudioMode.accompaniment) {
+      audioMode = AudioMode.original;
+      audioSource = await _tryLoadAudioSourceWithFallback(
+        unit.sources,
+        AudioMode.original,
+        unit.preferences.preferredAudioSourceId,
+      );
+    }
 
     // Try to load display source with fallback
     final displaySource = await _tryLoadDisplaySourceWithFallback(
@@ -448,6 +517,7 @@ class PlayerEngine {
         activeDisplaySource: displaySource,
         activeAudioSource: audioSource,
         activeHoverSource: hoverSource,
+        audioMode: audioMode,
         duration: duration,
         status: PlaybackStatus.loading,
       ),
@@ -458,7 +528,7 @@ class PlayerEngine {
     // handle audio and suppress the separate audio player entirely.
     await _updateVideoMuteState();
 
-    // Play audio source — but only if it's not the video's linked track
+    // Play audio source - but only if it's not the video's linked track
     // (in that case the video player handles audio)
     if (audioSource != null && !_isVideoAudioActive) {
       debugPrint('PlayerEngine: Starting audio playback');
@@ -488,7 +558,9 @@ class PlayerEngine {
   /// If [seekPosition] is provided, seeks both players to the correct position.
   /// Use this for restoring state on app startup so no audio is emitted.
   Future<void> loadOnly(SongUnit unit, {Duration? seekPosition}) async {
-    debugPrint('PlayerEngine: loadOnly() called for song: ${unit.metadata.title}');
+    debugPrint(
+      'PlayerEngine: loadOnly() called for song: ${unit.metadata.title}',
+    );
     _currentUnit = unit;
     _currentAudioOffset = Duration.zero;
 
@@ -547,7 +619,9 @@ class PlayerEngine {
 
     // Open media in players without starting playback, with seek positions
     final audioPlayer = _audioPlayer;
-    if (audioSource != null && !_isVideoAudioActive && audioPlayer is MediaKitPlayer) {
+    if (audioSource != null &&
+        !_isVideoAudioActive &&
+        audioPlayer is MediaKitPlayer) {
       await audioPlayer.openPaused(seekPosition: audioSeek);
     }
 
@@ -673,7 +747,7 @@ class PlayerEngine {
           .toList();
       if (availableSources.isEmpty) return null;
     } else if (_displayMode == DisplayMode.disabled ||
-               _displayMode == DisplayMode.hidden) {
+        _displayMode == DisplayMode.hidden) {
       // In disabled or hidden mode, return null (no display source)
       return null;
     }
@@ -784,287 +858,182 @@ class PlayerEngine {
     );
   }
 
-  /// Switch to accompaniment audio
-  /// Maintains playback position during switch with smooth transition
-  /// Falls back to next available accompaniment source if the preferred one fails
-  Future<void> switchToAccompaniment() async {
+  /// Set the audio mode to use when the next song unit starts playing.
+  ///
+  /// Seeded from the room's persisted settings at startup so the user's
+  /// original/accompaniment choice survives app restarts.
+  void setPreferredAudioMode(AudioMode mode) => _preferredAudioMode = mode;
+
+  /// Set the audio mode (original or accompaniment).
+  /// Stops, loads the appropriate source, seeks to current position, and resumes if was playing.
+  Future<void> setAudioMode(AudioMode targetMode) async {
     if (_currentUnit == null) return;
-
-    // Get the current logical position (timeline position)
-    final currentLogicalPosition = _currentState.position;
-    final wasPlaying = _audioPlayer.isPlaying || _isVideoAudioActive;
-
-    // Try to load accompaniment source with fallback
-    final accompanimentSource = await _tryLoadAccompanimentSourceWithFallback(
-      _currentUnit!.sources,
-      _currentUnit!.preferences.preferredAccompanimentSourceId,
-    );
-    if (accompanimentSource == null) {
-      _updateState(
-        _currentState.copyWith(
-          status: PlaybackStatus.error,
-          errorMessage: 'No valid accompaniment source available',
-        ),
-      );
+    if (_currentState.audioMode == targetMode &&
+        _currentState.activeAudioSource != null)
       return;
-    }
 
-    // Clear any previous error since we're successfully switching
-    _updateState(_currentState.copyWith());
+    final unit = _currentUnit!;
+    final savedPosition = _currentState.position;
+    final wasPlaying = _currentState.isPlaying;
+    final savedDisplaySource = _currentState.activeDisplaySource;
+    final savedHoverSource = _currentState.activeHoverSource;
+    final savedDuration = _currentState.duration;
 
-    // Get the accompaniment offset
-    final accompanimentOffset = accompanimentSource.offset;
-
-    // Start transition - ignore position updates until playback resumes
-    _isTransitioningAudioSource = true;
-    _transitionTargetPosition = currentLogicalPosition;
-
-    // Update state immediately to prevent UI blink - preserve position
-    _updateState(
-      _currentState.copyWith(
-        activeAudioSource: accompanimentSource,
-        audioMode: AudioMode.accompaniment,
-        position: currentLogicalPosition, // Preserve position during transition
-      ),
-      skipNotificationUpdate: false,
-    );
-
-    // Set the current audio offset for position conversion
-    _currentAudioOffset = accompanimentOffset;
-
-    // Calculate file position from logical position
-    // File position = logical position - offset
-    // e.g., if offset = -7000ms and logical position is 5000ms,
-    // file position should be 5000 - (-7000) = 12000ms
-    final filePosition = currentLogicalPosition - accompanimentOffset;
-    if (filePosition >= Duration.zero) {
-      await _audioPlayer.seekTo(filePosition);
-    } else {
-      await _audioPlayer.seekTo(Duration.zero);
-    }
-
-    // Update video mute state (accompaniment is never linked to video)
-    await _updateVideoMuteState();
-
-    // Resume if was playing
-    if (wasPlaying) {
-      await _audioPlayer.play();
-    } else {
-      // If not playing, end transition immediately
-      _isTransitioningAudioSource = false;
-      _transitionTargetPosition = null;
-    }
-  }
-
-  /// Switch to original audio
-  /// Maintains playback position during switch with smooth transition
-  /// Falls back to next available audio source if the preferred one fails
-  Future<void> switchToOriginal() async {
-    if (_currentUnit == null) return;
-
-    // Get the current logical position (timeline position)
-    final currentLogicalPosition = _currentState.position;
-    final wasPlaying = _audioPlayer.isPlaying || _isVideoAudioActive;
-
-    // Try to load audio source with fallback
-    final audioSource = await _tryLoadAudioSourceWithFallback(
-      _currentUnit!.sources,
-      AudioMode.original,
-      _currentUnit!.preferences.preferredAudioSourceId,
-    );
-    if (audioSource == null) {
-      _updateState(
-        _currentState.copyWith(
-          status: PlaybackStatus.error,
-          errorMessage: 'No valid audio source available',
-        ),
-      );
-      return;
-    }
-
-    // Clear any previous error since we're successfully switching
-    _updateState(_currentState.copyWith());
-
-    // Start transition - ignore position updates until playback resumes
-    _isTransitioningAudioSource = true;
-    _transitionTargetPosition = currentLogicalPosition;
-
-    // Update state immediately to prevent UI blink - preserve position
-    _updateState(
-      _currentState.copyWith(
-        activeAudioSource: audioSource,
-        audioMode: AudioMode.original,
-        position: currentLogicalPosition, // Preserve position during transition
-      ),
-      skipNotificationUpdate: false,
-    );
-
-    // Set audio offset from the selected source
-    // _currentAudioOffset was already set in _tryLoadAudioSourceWithFallback
-
-    // Calculate file position from logical position
-    // File position = logical position - offset
-    final filePosition = currentLogicalPosition - _currentAudioOffset;
-    if (filePosition >= Duration.zero) {
-      await _audioPlayer.seekTo(filePosition);
-    } else {
-      await _audioPlayer.seekTo(Duration.zero);
-    }
-
-    // Update video mute state based on new active audio source
-    await _updateVideoMuteState();
-
-    if (_isVideoAudioActive) {
-      // The selected original audio is the video's linked track:
-      // Stop the separate audio player — video handles audio now.
+    _suppressingStateUpdates = true;
+    try {
+      // Stop current audio (suppressed from propagating to UI)
       await _audioPlayer.stop();
-      _isTransitioningAudioSource = false;
-      _transitionTargetPosition = null;
-    } else {
-      // Resume if was playing
-      if (wasPlaying) {
-        await _audioPlayer.play();
-      } else {
-        _isTransitioningAudioSource = false;
-        _transitionTargetPosition = null;
+
+      // Load the appropriate source
+      final Source? source = targetMode == AudioMode.accompaniment
+          ? await _tryLoadAccompanimentSourceWithFallback(
+              unit.sources,
+              unit.preferences.preferredAccompanimentSourceId,
+            )
+          : await _tryLoadAudioSourceWithFallback(
+              unit.sources,
+              AudioMode.original,
+              unit.preferences.preferredAudioSourceId,
+            );
+
+      if (source == null) {
+        _updateState(
+          _currentState.copyWith(
+            status: PlaybackStatus.error,
+            errorMessage: 'No ${targetMode.name} source available',
+          ),
+        );
+        return;
       }
-    }
-  }
 
-  /// Switch to a specific accompaniment source during playback
-  /// Maintains playback position during switch with smooth transition
-  Future<void> switchAccompanimentSource(AccompanimentSource source) async {
-    if (_currentUnit == null) return;
+      // Emit state with target mode and preserved position (no blink)
+      _updateState(
+        _currentState.copyWith(
+          activeAudioSource: source,
+          audioMode: targetMode,
+          activeDisplaySource: savedDisplaySource,
+          activeHoverSource: savedHoverSource,
+          duration: savedDuration,
+          position: savedPosition,
+          isPlaying: wasPlaying,
+          status: wasPlaying ? PlaybackStatus.playing : PlaybackStatus.paused,
+        ),
+      );
 
-    // Get the current logical position (timeline position)
-    final currentLogicalPosition = _currentState.position;
-    final wasPlaying = _audioPlayer.isPlaying || _isVideoAudioActive;
+      // Remember the choice for subsequently started songs.
+      _preferredAudioMode = targetMode;
 
-    // Start transition - ignore position updates until playback resumes
-    _isTransitioningAudioSource = true;
-    _transitionTargetPosition = currentLogicalPosition;
+      await _updateVideoMuteState();
 
-    // Update state immediately to prevent UI blink - preserve position
-    _updateState(
-      _currentState.copyWith(
-        activeAudioSource: source,
-        audioMode: AudioMode.accompaniment,
-        position: currentLogicalPosition, // Preserve position during transition
-      ),
-      skipNotificationUpdate: false,
-    );
+      final filePos = savedPosition - _currentAudioOffset;
+      final seekTarget = filePos >= Duration.zero ? filePos : Duration.zero;
 
-    // Pause instead of stop for smoother transition
-    if (wasPlaying) {
-      await _audioPlayer.pause();
-    }
-
-    // Load the new accompaniment source
-    await _audioPlayer.load(source);
-
-    // Get the accompaniment offset
-    final accompanimentOffset = source.offset;
-
-    // Set the current audio offset for position conversion
-    _currentAudioOffset = accompanimentOffset;
-
-    // Calculate file position from logical position
-    // File position = logical position - offset
-    final filePosition = currentLogicalPosition - accompanimentOffset;
-    if (filePosition >= Duration.zero) {
-      await _audioPlayer.seekTo(filePosition);
-    } else {
-      await _audioPlayer.seekTo(Duration.zero);
-    }
-
-    // Resume if was playing
-    if (wasPlaying) {
-      await _audioPlayer.play();
-    } else {
-      // If not playing, end transition immediately
-      _isTransitioningAudioSource = false;
-      _transitionTargetPosition = null;
-    }
-  }
-
-  /// Switch to a specific audio source during playback
-  /// Maintains playback position during switch with smooth transition
-  Future<void> switchAudioSource(AudioSource source) async {
-    if (_currentUnit == null) return;
-
-    // Get the current logical position (timeline position)
-    final currentLogicalPosition = _currentState.position;
-    final wasPlaying = _audioPlayer.isPlaying || _isVideoAudioActive;
-
-    // Start transition - ignore position updates until playback resumes
-    _isTransitioningAudioSource = true;
-    _transitionTargetPosition = currentLogicalPosition;
-
-    // Update state immediately to prevent UI blink - preserve position
-    _updateState(
-      _currentState.copyWith(
-        activeAudioSource: source,
-        audioMode: AudioMode.original,
-        position: currentLogicalPosition, // Preserve position during transition
-      ),
-      skipNotificationUpdate: false,
-    );
-
-    // Update video mute state based on new active audio source
-    await _updateVideoMuteState();
-
-    if (_isVideoAudioActive) {
-      // Switching TO the video's linked audio track:
-      // Stop the separate audio player — video handles audio now.
-      await _audioPlayer.stop();
-
-      // Seek video to correct position
-      final displaySource = _currentState.activeDisplaySource;
-      if (displaySource != null && displaySource is DisplaySource) {
-        final videoOffset = displaySource.offset;
-        final videoPosition = currentLogicalPosition - videoOffset;
-        if (videoPosition >= Duration.zero) {
-          await _videoPlayer.seekTo(videoPosition);
+      final ap = _audioPlayer;
+      if (ap is MediaKitPlayer) {
+        if (wasPlaying && !_isVideoAudioActive) {
+          await ap.openPaused(seekPosition: seekTarget);
+          await ap.play();
+        } else {
+          await ap.openPaused(seekPosition: seekTarget);
+        }
+      } else {
+        await ap.play();
+        if (seekTarget > Duration.zero) {
+          await ap.seekTo(seekTarget);
+        }
+        if (!wasPlaying) {
+          await ap.stop();
         }
       }
-
-      // End transition immediately — video is already playing
-      _isTransitioningAudioSource = false;
-      _transitionTargetPosition = null;
-    } else {
-      // Switching TO a separate audio source:
-      // Pause audio player for smoother transition
-      if (_audioPlayer.isPlaying) {
-        await _audioPlayer.pause();
-      }
-
-      // Load the new audio source
-      await _audioPlayer.load(source);
-
-      // Set the audio offset for this source
-      _currentAudioOffset = source.offset;
-
-      // Calculate file position from logical position
-      final filePosition = currentLogicalPosition - _currentAudioOffset;
-      if (filePosition >= Duration.zero) {
-        await _audioPlayer.seekTo(filePosition);
-      } else {
-        await _audioPlayer.seekTo(Duration.zero);
-      }
-
-      // Resume if was playing
-      if (wasPlaying) {
-        await _audioPlayer.play();
-      } else {
-        _isTransitioningAudioSource = false;
-        _transitionTargetPosition = null;
-      }
+    } finally {
+      _suppressingStateUpdates = false;
     }
   }
 
-  /// Switch hover source (lyrics) during playback
+  /// Switch to accompaniment audio (delegates to setAudioMode).
+  Future<void> switchToAccompaniment() async =>
+      setAudioMode(AudioMode.accompaniment);
+
+  /// Switch to original audio (delegates to setAudioMode).
+  Future<void> switchToOriginal() async => setAudioMode(AudioMode.original);
+
+  /// Switch to a specific accompaniment source during playback.
+  Future<void> switchAccompanimentSource(AccompanimentSource source) async {
+    await _reloadActiveSource(source, AudioMode.accompaniment);
+  }
+
+  /// Switch to a specific audio source during playback.
+  Future<void> switchAudioSource(AudioSource source) async {
+    await _reloadActiveSource(source, AudioMode.original);
+  }
+
+  /// Switch to a specific hover (lyrics) source.
   Future<void> switchHoverSource(HoverSource source) async {
     _updateState(_currentState.copyWith(activeHoverSource: source));
+  }
+
+  /// Reload the active audio source preserving position and playback state.
+  Future<void> _reloadActiveSource(Source source, AudioMode mode) async {
+    if (_currentUnit == null) return;
+
+    final savedPosition = _currentState.position;
+    final wasPlaying = _currentState.isPlaying;
+    final savedDuration = _currentState.duration;
+
+    _suppressingStateUpdates = true;
+    try {
+      await _audioPlayer.stop();
+      await _audioPlayer.load(source);
+      if (_audioPlayer.currentState.status == PlaybackStatus.error) {
+        _updateState(
+          _currentState.copyWith(
+            status: PlaybackStatus.error,
+            errorMessage: 'Failed to load source',
+          ),
+        );
+        return;
+      }
+
+      _currentAudioOffset = (source is AudioSource)
+          ? source.offset
+          : Duration.zero;
+
+      _updateState(
+        _currentState.copyWith(
+          activeAudioSource: source,
+          audioMode: mode,
+          duration: savedDuration,
+          position: savedPosition,
+          isPlaying: wasPlaying,
+          status: wasPlaying ? PlaybackStatus.playing : PlaybackStatus.paused,
+        ),
+      );
+
+      await _updateVideoMuteState();
+
+      final filePos = savedPosition - _currentAudioOffset;
+      final seekTarget = filePos >= Duration.zero ? filePos : Duration.zero;
+
+      final ap = _audioPlayer;
+      if (ap is MediaKitPlayer) {
+        if (wasPlaying && !_isVideoAudioActive) {
+          await ap.openPaused(seekPosition: seekTarget);
+          await ap.play();
+        } else {
+          await ap.openPaused(seekPosition: seekTarget);
+        }
+      } else {
+        await ap.play();
+        if (seekTarget > Duration.zero) {
+          await ap.seekTo(seekTarget);
+        }
+        if (!wasPlaying) {
+          await ap.stop();
+        }
+      }
+    } finally {
+      _suppressingStateUpdates = false;
+    }
   }
 
   /// Update the current song unit reference without reloading playback
@@ -1133,7 +1102,7 @@ class PlayerEngine {
           .toList();
       if (availableSources.isEmpty) return null;
     } else if (_displayMode == DisplayMode.disabled ||
-               _displayMode == DisplayMode.hidden) {
+        _displayMode == DisplayMode.hidden) {
       // In disabled or hidden mode, do not load any display source.
       return null;
     }

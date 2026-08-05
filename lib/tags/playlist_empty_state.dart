@@ -136,7 +136,9 @@ void _showCreateDialog(BuildContext context, WidgetRef ref, Offset position) {
   ).then((value) {
     if (value == null || !context.mounted) return;
     if (value == 'create_playlist') {
-      showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+      showDialog<bool?>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
           title: Text(context.t.playlists.createPlaylist),
           content: TextField(
             controller: nameController,

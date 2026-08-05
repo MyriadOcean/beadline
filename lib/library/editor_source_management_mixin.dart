@@ -11,7 +11,11 @@ import '../settings/settings_view_model.dart';
 import 'library_view_model.dart';
 import 'song_unit_editor/source_with_validation.dart';
 import 'song_unit_editor_view_model.dart'
-    show SongUnitEditorState, EditorMessage, VideoRemovalQuery, VideoRemovalChoice;
+    show
+        SongUnitEditorState,
+        EditorMessage,
+        VideoRemovalQuery,
+        VideoRemovalChoice;
 import 'source_auto_matcher.dart';
 import 'video_audio_extraction_service.dart';
 
@@ -108,7 +112,9 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
       case VideoRemovalChoice.removeBoth:
         query.sources.removeAt(query.index);
         updateSourcePriorities(query.sources, query.type);
-        final updatedAudio = List<SourceWithValidation>.from(state.audioSources);
+        final updatedAudio = List<SourceWithValidation>.from(
+          state.audioSources,
+        );
         updatedAudio.removeAt(query.linkedAudioIndex);
         updateSourcePriorities(updatedAudio, SourceType.audio);
         state = state.copyWith(
@@ -128,7 +134,9 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
           duration: la.duration,
           offset: la.offset,
         );
-        final updatedAudio = List<SourceWithValidation>.from(state.audioSources);
+        final updatedAudio = List<SourceWithValidation>.from(
+          state.audioSources,
+        );
         updatedAudio[query.linkedAudioIndex] = SourceWithValidation(
           updated,
           state.audioSources[query.linkedAudioIndex].error,
@@ -156,8 +164,7 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
       case SourceType.audio:
         updated = (item.source as AudioSource).copyWith(offset: offset);
       case SourceType.accompaniment:
-        updated =
-            (item.source as AccompanimentSource).copyWith(offset: offset);
+        updated = (item.source as AccompanimentSource).copyWith(offset: offset);
       case SourceType.hover:
         updated = (item.source as HoverSource).copyWith(offset: offset);
     }
@@ -176,18 +183,21 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
     Source updated;
     switch (type) {
       case SourceType.display:
-        updated =
-            (item.source as DisplaySource).copyWith(displayName: displayName);
+        updated = (item.source as DisplaySource).copyWith(
+          displayName: displayName,
+        );
       case SourceType.audio:
-        updated =
-            (item.source as AudioSource).copyWith(displayName: displayName);
+        updated = (item.source as AudioSource).copyWith(
+          displayName: displayName,
+        );
       case SourceType.accompaniment:
         updated = (item.source as AccompanimentSource).copyWith(
           displayName: displayName,
         );
       case SourceType.hover:
-        updated =
-            (item.source as HoverSource).copyWith(displayName: displayName);
+        updated = (item.source as HoverSource).copyWith(
+          displayName: displayName,
+        );
     }
     mutable[index] = SourceWithValidation(updated, item.error);
     emitSourceState(type, mutable);
@@ -268,35 +278,55 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
       final uri = Uri.tryParse(origin.url);
       if (uri != null) {
         final path = uri.path.toLowerCase();
-        final hasMediaExtension = path.endsWith('.mp3') ||
-            path.endsWith('.m4a') || path.endsWith('.aac') ||
-            path.endsWith('.wav') || path.endsWith('.flac') ||
-            path.endsWith('.ogg') || path.endsWith('.mp4') ||
-            path.endsWith('.mkv') || path.endsWith('.webm') ||
-            path.endsWith('.avi') || path.endsWith('.mov');
+        final hasMediaExtension =
+            path.endsWith('.mp3') ||
+            path.endsWith('.m4a') ||
+            path.endsWith('.aac') ||
+            path.endsWith('.wav') ||
+            path.endsWith('.flac') ||
+            path.endsWith('.ogg') ||
+            path.endsWith('.mp4') ||
+            path.endsWith('.mkv') ||
+            path.endsWith('.webm') ||
+            path.endsWith('.avi') ||
+            path.endsWith('.mov');
         if (!hasMediaExtension) urlWarning = true;
       }
     }
     switch (type) {
       case SourceType.display:
         source = DisplaySource(
-          id: id, origin: origin, priority: state.displaySources.length,
-          displayType: isVideoOrigin(origin) ? DisplayType.video : DisplayType.image,
+          id: id,
+          origin: origin,
+          priority: state.displaySources.length,
+          displayType: isVideoOrigin(origin)
+              ? DisplayType.video
+              : DisplayType.image,
         );
         state = state.copyWith(
-          displaySources: [...state.displaySources, SourceWithValidation(source, null)],
+          displaySources: [
+            ...state.displaySources,
+            SourceWithValidation(source, null),
+          ],
         );
       case SourceType.audio:
         source = AudioSource(
-          id: id, origin: origin, priority: state.audioSources.length,
+          id: id,
+          origin: origin,
+          priority: state.audioSources.length,
           format: getAudioFormat(origin),
         );
         state = state.copyWith(
-          audioSources: [...state.audioSources, SourceWithValidation(source, null)],
+          audioSources: [
+            ...state.audioSources,
+            SourceWithValidation(source, null),
+          ],
         );
       case SourceType.accompaniment:
         source = AccompanimentSource(
-          id: id, origin: origin, priority: state.accompanimentSources.length,
+          id: id,
+          origin: origin,
+          priority: state.accompanimentSources.length,
           format: getAudioFormat(origin),
         );
         state = state.copyWith(
@@ -307,11 +337,16 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
         );
       case SourceType.hover:
         source = HoverSource(
-          id: id, origin: origin, priority: state.hoverSources.length,
+          id: id,
+          origin: origin,
+          priority: state.hoverSources.length,
           format: LyricsFormat.lrc,
         );
         state = state.copyWith(
-          hoverSources: [...state.hoverSources, SourceWithValidation(source, null)],
+          hoverSources: [
+            ...state.hoverSources,
+            SourceWithValidation(source, null),
+          ],
         );
     }
     if (type == SourceType.audio ||
@@ -328,8 +363,9 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
               updatedSource = (sourceList[idx].source as DisplaySource)
                   .copyWith(duration: duration);
             case SourceType.audio:
-              updatedSource = (sourceList[idx].source as AudioSource)
-                  .copyWith(duration: duration);
+              updatedSource = (sourceList[idx].source as AudioSource).copyWith(
+                duration: duration,
+              );
             case SourceType.accompaniment:
               updatedSource = (sourceList[idx].source as AccompanimentSource)
                   .copyWith(duration: duration);
@@ -341,9 +377,7 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
         }
       }
       if (duration == null && origin is UrlOrigin) {
-        state = state.copyWith(
-          message: const EditorMessage.failedToLoadUrl(),
-        );
+        state = state.copyWith(message: const EditorMessage.failedToLoadUrl());
       }
     }
     if (type == SourceType.audio) {
@@ -381,31 +415,44 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
   void addOnlineSource(OnlineSourceResult result, SourceType sourceType) {
     Source source;
     final origin = UrlOrigin(result.url);
-    final duration =
-        result.duration != null ? Duration(seconds: result.duration!) : null;
+    final duration = result.duration != null
+        ? Duration(seconds: result.duration!)
+        : null;
     switch (sourceType) {
       case SourceType.display:
         source = DisplaySource(
-          id: uuid.v4(), origin: origin, priority: 0,
-          displayName: result.title, displayType: DisplayType.video,
+          id: uuid.v4(),
+          origin: origin,
+          priority: 0,
+          displayName: result.title,
+          displayType: DisplayType.video,
           duration: duration,
         );
       case SourceType.audio:
         source = AudioSource(
-          id: uuid.v4(), origin: origin, priority: 0,
-          displayName: result.title, format: AudioFormat.other,
+          id: uuid.v4(),
+          origin: origin,
+          priority: 0,
+          displayName: result.title,
+          format: AudioFormat.other,
           duration: duration,
         );
       case SourceType.accompaniment:
         source = AccompanimentSource(
-          id: uuid.v4(), origin: origin, priority: 0,
-          displayName: result.title, format: AudioFormat.other,
+          id: uuid.v4(),
+          origin: origin,
+          priority: 0,
+          displayName: result.title,
+          format: AudioFormat.other,
           duration: duration,
         );
       case SourceType.hover:
         source = HoverSource(
-          id: uuid.v4(), origin: origin, priority: 0,
-          displayName: result.title, format: LyricsFormat.lrc,
+          id: uuid.v4(),
+          origin: origin,
+          priority: 0,
+          displayName: result.title,
+          format: LyricsFormat.lrc,
         );
     }
     final sv = SourceWithValidation(source, null);
@@ -416,7 +463,8 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
         state = state.copyWith(audioSources: [...state.audioSources, sv]);
       case SourceType.accompaniment:
         state = state.copyWith(
-            accompanimentSources: [...state.accompanimentSources, sv]);
+          accompanimentSources: [...state.accompanimentSources, sv],
+        );
       case SourceType.hover:
         state = state.copyWith(hoverSources: [...state.hoverSources, sv]);
     }
@@ -507,25 +555,49 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
 
   Future<void> autoDiscoverRelatedSources(String filePath) async {
     try {
-      final discovered =
-          await sourceAutoMatcher.discoverAndCreateSources(filePath);
+      final discovered = await sourceAutoMatcher.discoverAndCreateSources(
+        filePath,
+      );
       if (!discovered.hasAnySources) return;
       final addedTypes = <String>[];
-      final updatedDisplay = List<SourceWithValidation>.from(state.displaySources);
+      final updatedDisplay = List<SourceWithValidation>.from(
+        state.displaySources,
+      );
       final updatedAudio = List<SourceWithValidation>.from(state.audioSources);
-      final updatedAccomp =
-          List<SourceWithValidation>.from(state.accompanimentSources);
+      final updatedAccomp = List<SourceWithValidation>.from(
+        state.accompanimentSources,
+      );
       final updatedHover = List<SourceWithValidation>.from(state.hoverSources);
       addDiscoveredToList(
-          discovered.audioSources, updatedAudio, 'audio', addedTypes);
+        discovered.audioSources,
+        updatedAudio,
+        'audio',
+        addedTypes,
+      );
       addDiscoveredToList(
-          discovered.videoSources, updatedDisplay, 'video', addedTypes);
+        discovered.videoSources,
+        updatedDisplay,
+        'video',
+        addedTypes,
+      );
       addDiscoveredToList(
-          discovered.imageSources, updatedDisplay, 'image', addedTypes);
+        discovered.imageSources,
+        updatedDisplay,
+        'image',
+        addedTypes,
+      );
       addDiscoveredToList(
-          discovered.lyricsSources, updatedHover, 'lyrics', addedTypes);
-      addDiscoveredToList(discovered.accompanimentSources, updatedAccomp,
-          'accompaniment', addedTypes);
+        discovered.lyricsSources,
+        updatedHover,
+        'lyrics',
+        addedTypes,
+      );
+      addDiscoveredToList(
+        discovered.accompanimentSources,
+        updatedAccomp,
+        'accompaniment',
+        addedTypes,
+      );
       EditorMessage? msg;
       if (addedTypes.isNotEmpty) {
         msg = EditorMessage.autoDiscovered(types: addedTypes.join(', '));
@@ -549,12 +621,14 @@ mixin EditorSourceManagementMixin on Notifier<SongUnitEditorState> {
         if (source.origin is LocalFileOrigin) {
           final dur = await extractDuration(source.origin);
           if (dur != null) {
-            final idx =
-                state.displaySources.indexWhere((s) => s.source.id == source.id);
+            final idx = state.displaySources.indexWhere(
+              (s) => s.source.id == source.id,
+            );
             if (idx != -1) {
               final updated = source.copyWith(duration: dur);
-              final updatedDisplay2 =
-                  List<SourceWithValidation>.from(state.displaySources);
+              final updatedDisplay2 = List<SourceWithValidation>.from(
+                state.displaySources,
+              );
               updatedDisplay2[idx] = SourceWithValidation(updated, null);
               state = state.copyWith(displaySources: updatedDisplay2);
             }

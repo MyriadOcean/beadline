@@ -13,7 +13,7 @@ import '../library/library_repository.dart';
 import '../models/display_mode.dart';
 import '../models/lyrics_extensions.dart';
 import '../models/song_unit.dart';
-import '../room/room_provider.dart';
+import '../room/room_state.dart';
 import '../sharing/room_view_model.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
@@ -65,8 +65,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _repo = ref.watch(libraryRepositoryProvider);
     _storage = ref.watch(playbackStateStorageProvider);
 
-    _stateSub = _engine.stateStream.listen(_onPlaybackStateChanged, onError: _onPlaybackError);
-    _librarySub = _repo.events.listen(_onLibraryEvent, onError: _onLibraryError);
+    _stateSub = _engine.stateStream.listen(
+      _onPlaybackStateChanged,
+      onError: _onPlaybackError,
+    );
+    _librarySub = _repo.events.listen(
+      _onLibraryEvent,
+      onError: _onLibraryError,
+    );
     ref.onDispose(() {
       _stateSub?.cancel();
       _librarySub?.cancel();
@@ -101,7 +107,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final hoverChanged = ps.activeHoverSource?.id != prevHover?.id;
       final unitChanged = ps.currentUnit?.id != prevUnit?.id;
 
-      state = state.copyWith(currentState: ps, isLoading: ps.status == PlaybackStatus.loading, error: ps.errorMessage);
+      state = state.copyWith(
+        currentState: ps,
+        isLoading: ps.status == PlaybackStatus.loading,
+        error: ps.errorMessage,
+      );
 
       if (hoverChanged || unitChanged) _loadLyrics(ps.activeHoverSource);
 
@@ -110,7 +120,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
         _checkAndSkipBreaks(ps.position);
       }
 
-      if (prevStatus != PlaybackStatus.completed && ps.status == PlaybackStatus.completed) {
+      if (prevStatus != PlaybackStatus.completed &&
+          ps.status == PlaybackStatus.completed) {
         onPlaybackCompleted?.call();
       }
     } catch (e, stackTrace) {
@@ -127,7 +138,9 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final lyrics = state.currentLyrics;
     if (lyrics == null || lyrics.breaks.isEmpty) return;
 
-    final roomSettings = ref.read(roomViewModelProvider.notifier).effectiveSettings;
+    final roomSettings = ref
+        .read(roomViewModelProvider.notifier)
+        .effectiveSettings;
     final shouldSkipIntro = roomSettings.skipIntro;
     final shouldSkipBridge = roomSettings.skipBridge;
     final shouldSkipOutro = roomSettings.skipOutro;
@@ -165,17 +178,21 @@ class PlayerNotifier extends Notifier<PlayerState> {
   void _onLibraryEvent(LibraryEvent event) {
     switch (event) {
       case SongUnitUpdated(songUnit: final u):
-        if (state.currentState.currentUnit?.id == u.id) _handleCurrentSongUpdated(u);
+        if (state.currentState.currentUnit?.id == u.id)
+          _handleCurrentSongUpdated(u);
       case SongUnitDeleted(songUnitId: final id):
         if (state.currentState.currentUnit?.id == id) stop();
       case SongUnitMoved(songUnit: final u):
-        if (state.currentState.currentUnit?.id == u.id) _handleCurrentSongUpdated(u);
-      default: break;
+        if (state.currentState.currentUnit?.id == u.id)
+          _handleCurrentSongUpdated(u);
+      default:
+        break;
     }
   }
 
   void _onLibraryError(Object e) => debugPrint('Library error in Player: $e');
-  void _onPlaybackError(Object e) => state = state.copyWith(error: e.toString(), isLoading: false);
+  void _onPlaybackError(Object e) =>
+      state = state.copyWith(error: e.toString(), isLoading: false);
 
   Future<void> _handleCurrentSongUpdated(SongUnit updated) async {
     final cur = state.currentState;
@@ -186,7 +203,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
     }
     final pos = cur.position;
     final wasPlaying = cur.isPlaying;
-    if (updated.sources.audioSources.isEmpty && updated.sources.displaySources.isEmpty) {
+    if (updated.sources.audioSources.isEmpty &&
+        updated.sources.displaySources.isEmpty) {
       await stop();
       state = state.copyWith(error: 'Song sources were removed');
       return;
@@ -202,13 +220,33 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   bool _needsPlaybackReload(SongUnit cur, SongUnit up) {
     if (cur.sources == up.sources) return false;
-    return _sourceMissing(cur.sources.displaySources, up.sources.displaySources, state.currentState.activeDisplaySource) ||
-        _sourceMissing(cur.sources.audioSources, up.sources.audioSources, state.currentState.activeAudioSource) ||
-        _sourceMissing(cur.sources.accompanimentSources, up.sources.accompanimentSources, state.currentState.activeAudioSource) ||
-        _sourceMissing(cur.sources.hoverSources, up.sources.hoverSources, state.currentState.activeHoverSource);
+    return _sourceMissing(
+          cur.sources.displaySources,
+          up.sources.displaySources,
+          state.currentState.activeDisplaySource,
+        ) ||
+        _sourceMissing(
+          cur.sources.audioSources,
+          up.sources.audioSources,
+          state.currentState.activeAudioSource,
+        ) ||
+        _sourceMissing(
+          cur.sources.accompanimentSources,
+          up.sources.accompanimentSources,
+          state.currentState.activeAudioSource,
+        ) ||
+        _sourceMissing(
+          cur.sources.hoverSources,
+          up.sources.hoverSources,
+          state.currentState.activeHoverSource,
+        );
   }
 
-  bool _sourceMissing(List<Source> oldList, List<Source> newList, Source? active) {
+  bool _sourceMissing(
+    List<Source> oldList,
+    List<Source> newList,
+    Source? active,
+  ) {
     if (oldList == newList) return false;
     if (active == null) return false;
     return !newList.any((s) => s.id == active.id);
@@ -216,11 +254,19 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   // --- Lyrics ---
   Future<void> _loadLyrics(Source? source) async {
-    if (source == null) { state = state.copyWith(currentLyrics: null); return; }
+    if (source == null) {
+      state = state.copyWith(currentLyrics: null);
+      return;
+    }
     try {
       final content = await _loadLyricsContent(source);
-      if (content == null) { state = state.copyWith(currentLyrics: null); return; }
-      final fmt = (source is HoverSource && source.format == LyricsFormat.blrc) ? 'blrc' : null;
+      if (content == null) {
+        state = state.copyWith(currentLyrics: null);
+        return;
+      }
+      final fmt = (source is HoverSource && source.format == LyricsFormat.blrc)
+          ? 'blrc'
+          : null;
       final doc = await parseLyrics(content: content, formatHint: fmt);
       state = state.copyWith(currentLyrics: doc);
     } catch (e) {
@@ -232,7 +278,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<String?> _loadLyricsContent(Source source) async {
     final origin = source.origin;
     return switch (origin) {
-      LocalFileOrigin(path: final p) => File(p).existsSync() ? File(p).readAsString() : null,
+      LocalFileOrigin(path: final p) =>
+        File(p).existsSync() ? File(p).readAsString() : null,
       UrlOrigin(url: final u) => await _fetchUrl(u),
       RemoteSourceOrigin(proxyUrl: final u) => await _fetchUrl(u),
       _ => null,
@@ -243,51 +290,151 @@ class PlayerNotifier extends Notifier<PlayerState> {
     try {
       final r = await http.get(Uri.parse(url));
       return r.statusCode == 200 ? r.body : null;
-    } catch (e) { return null; }
+    } catch (e) {
+      return null;
+    }
   }
 
   // --- Playback actions ---
   Future<void> playSongUnit(String id) async {
     state = state.copyWith(isLoading: true, error: null);
     final su = await _repo.getSongUnit(id);
-    if (su == null) { state = state.copyWith(error: 'Song Unit not found', isLoading: false); return; }
-    try { await _engine.play(su); } catch (e) { state = state.copyWith(error: e.toString(), isLoading: false); }
+    if (su == null) {
+      state = state.copyWith(error: 'Song Unit not found', isLoading: false);
+      return;
+    }
+    try {
+      await _engine.play(su);
+    } catch (e) {
+      state = state.copyWith(error: e.toString(), isLoading: false);
+    }
   }
 
   Future<void> play(SongUnit su) async {
+    // Safety: guests should never play locally — only the host plays.
+    try {
+      final roomVM = ref.read(roomViewModelProvider.notifier);
+      if (roomVM.isGuest) {
+        debugPrint(
+          '[PlayerViewModel] play() blocked: guest cannot play locally',
+        );
+        debugPrint('[PlayerViewModel] Stack: ${StackTrace.current}');
+        return;
+      }
+    } catch (_) {}
     state = state.copyWith(isLoading: true, error: null);
-    try { await _engine.play(su); } catch (e) { state = state.copyWith(error: e.toString(), isLoading: false); }
+    try {
+      await _engine.play(su);
+    } catch (e) {
+      state = state.copyWith(error: e.toString(), isLoading: false);
+    }
   }
 
-  Future<void> pause() async { try { await _engine.pause(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> resume() async { try { await _engine.resume(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> stop() async { try { await _engine.stop(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> seekTo(Duration p) async { try { await _engine.seekTo(p); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> pause() async {
+    try {
+      await _engine.pause();
+      state = state.copyWith(error: null);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> resume() async {
+    try {
+      await _engine.resume();
+      state = state.copyWith(error: null);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> stop() async {
+    try {
+      await _engine.stop();
+      state = state.copyWith(error: null);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> seekTo(Duration p) async {
+    try {
+      await _engine.seekTo(p);
+      state = state.copyWith(error: null);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
 
   Future<void> togglePlayPause({SongUnit? songUnit}) async {
-    if (isPlaying) { await pause(); }
-    else if (currentSongUnit != null) { if (status == PlaybackStatus.completed) {
-      await play(currentSongUnit!);
-    } else {
-      await resume();
-    } }
-    else if (songUnit != null) { await play(songUnit); }
+    if (isPlaying) {
+      await pause();
+    } else if (currentSongUnit != null) {
+      if (status == PlaybackStatus.completed) {
+        await play(currentSongUnit!);
+      } else {
+        await resume();
+      }
+    } else if (songUnit != null) {
+      await play(songUnit);
+    }
   }
 
-  Future<void> switchToAccompaniment() async { try { await _engine.switchToAccompaniment(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> switchToOriginal() async { try { await _engine.switchToOriginal(); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
-  Future<void> toggleAudioMode() async => audioMode == AudioMode.original ? await switchToAccompaniment() : await switchToOriginal();
-  Future<void> switchDisplaySource(DisplaySource s) async { try { await _engine.switchDisplaySource(s); state = state.copyWith(error: null); } catch (e) { state = state.copyWith(error: e.toString()); } }
+  Future<void> setAudioMode(AudioMode mode) async {
+    try {
+      await _engine.setAudioMode(mode);
+      state = state.copyWith(error: null, currentState: _engine.currentState);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
 
-  List<Source> getDisplaySources() => _engine.getSourcesByPriority(SourceType.display);
-  List<Source> getAudioSources() => _engine.getSourcesByPriority(SourceType.audio);
-  List<Source> getAccompanimentSources() => _engine.getSourcesByPriority(SourceType.accompaniment);
-  List<Source> getHoverSources() => _engine.getSourcesByPriority(SourceType.hover);
+  Future<void> switchToAccompaniment() async =>
+      setAudioMode(AudioMode.accompaniment);
+  Future<void> switchToOriginal() async => setAudioMode(AudioMode.original);
+  Future<void> toggleAudioMode() async => audioMode == AudioMode.original
+      ? await switchToAccompaniment()
+      : await switchToOriginal();
+  Future<void> switchDisplaySource(DisplaySource s) async {
+    try {
+      await _engine.switchDisplaySource(s);
+      state = state.copyWith(error: null);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// Re-open the currently open video so frames render into the video
+  /// surface. Used when a [VideoController] is attached after the media
+  /// was already opened (app-launch restore or switching back from
+  /// image-only mode). See [PlayerEngine.refreshDisplaySurface].
+  Future<void> refreshDisplaySurface() async {
+    try {
+      await _engine.refreshDisplaySurface();
+      state = state.copyWith(error: null);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  List<Source> getDisplaySources() =>
+      _engine.getSourcesByPriority(SourceType.display);
+  List<Source> getAudioSources() =>
+      _engine.getSourcesByPriority(SourceType.audio);
+  List<Source> getAccompanimentSources() =>
+      _engine.getSourcesByPriority(SourceType.accompaniment);
+  List<Source> getHoverSources() =>
+      _engine.getSourcesByPriority(SourceType.hover);
 
   void clearError() => state = state.copyWith(error: null);
   void setDisplayMode(DisplayMode m) => _engine.setDisplayMode(m);
 
-  Future<void> updateSourceSelection({String? audioSourceId, String? accompanimentSourceId, String? hoverSourceId, String? displaySourceId}) async {
+  Future<void> updateSourceSelection({
+    String? audioSourceId,
+    String? accompanimentSourceId,
+    String? hoverSourceId,
+    String? displaySourceId,
+  }) async {
     final su = state.currentState.currentUnit;
     if (su == null) return;
     try {
@@ -299,25 +446,49 @@ class PlayerNotifier extends Notifier<PlayerState> {
         preferredDisplaySourceId: displaySourceId,
       );
       final us = su.copyWith(preferences: up);
-      if (accompanimentSourceId != null && accompanimentSourceId != su.preferences.preferredAccompanimentSourceId) {
-        final src = us.sources.accompanimentSources.where((s) => s.id == accompanimentSourceId).firstOrNull;
-        if (src != null && state.currentState.audioMode == AudioMode.accompaniment) await _engine.switchAccompanimentSource(src);
+      if (accompanimentSourceId != null &&
+          accompanimentSourceId !=
+              su.preferences.preferredAccompanimentSourceId) {
+        final src = us.sources.accompanimentSources
+            .where((s) => s.id == accompanimentSourceId)
+            .firstOrNull;
+        if (src != null &&
+            state.currentState.audioMode == AudioMode.accompaniment)
+          await _engine.switchAccompanimentSource(src);
       }
-      if (audioSourceId != null && audioSourceId != su.preferences.preferredAudioSourceId) {
-        final src = us.sources.audioSources.where((s) => s.id == audioSourceId).firstOrNull;
-        if (src != null && state.currentState.audioMode == AudioMode.original) await _engine.switchAudioSource(src);
+      if (audioSourceId != null &&
+          audioSourceId != su.preferences.preferredAudioSourceId) {
+        final src = us.sources.audioSources
+            .where((s) => s.id == audioSourceId)
+            .firstOrNull;
+        if (src != null && state.currentState.audioMode == AudioMode.original)
+          await _engine.switchAudioSource(src);
       }
-      if (displaySourceId != null && displaySourceId != su.preferences.preferredDisplaySourceId) {
-        final src = us.sources.displaySources.where((s) => s.id == displaySourceId).firstOrNull;
+      if (displaySourceId != null &&
+          displaySourceId != su.preferences.preferredDisplaySourceId) {
+        final src = us.sources.displaySources
+            .where((s) => s.id == displaySourceId)
+            .firstOrNull;
         if (src != null) await _engine.switchDisplaySource(src);
       }
-      if (hoverSourceId != null && hoverSourceId != su.preferences.preferredHoverSourceId) {
-        final src = us.sources.hoverSources.where((s) => s.id == hoverSourceId).firstOrNull;
-        if (src != null) { await _engine.switchHoverSource(src); await _loadLyrics(src); }
+      if (hoverSourceId != null &&
+          hoverSourceId != su.preferences.preferredHoverSourceId) {
+        final src = us.sources.hoverSources
+            .where((s) => s.id == hoverSourceId)
+            .firstOrNull;
+        if (src != null) {
+          await _engine.switchHoverSource(src);
+          await _loadLyrics(src);
+        }
       }
       _engine.updateCurrentUnit(us);
-      await _repo.updateSongUnit(us);
-    } catch (e) { state = state.copyWith(error: e.toString()); }
+      // Skip DB update for remote songs (from host catalog, not in local DB)
+      if (!us.id.startsWith('remote:')) {
+        await _repo.updateSongUnit(us);
+      }
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
   }
 
   void _savePlaybackState() {
@@ -327,9 +498,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
         currentSongId: su.id,
         currentPositionMs: state.currentState.position.inMilliseconds,
         isPlaying: state.currentState.isPlaying,
-        audioMode: state.currentState.audioMode == AudioMode.original ? 'original' : 'accompaniment',
+        audioMode: state.currentState.audioMode == AudioMode.original
+            ? 'original'
+            : 'accompaniment',
       );
-    } else { _storage.clearPlaybackState(); }
+    } else {
+      _storage.clearPlaybackState();
+    }
   }
 
   /// Throttled version of [_savePlaybackState] for automatic periodic saves.
@@ -351,14 +526,20 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final posMs = s['currentPositionMs'] as int? ?? 0;
       final modeStr = s['audioMode'] as String? ?? 'original';
       final su = await _repo.getSongUnit(songId);
-      if (su == null) { await _storage.clearPlaybackState(); return null; }
+      if (su == null) {
+        await _storage.clearPlaybackState();
+        return null;
+      }
       state = state.copyWith(isLoading: true, error: null);
       final seekPos = posMs > 0 ? Duration(milliseconds: posMs) : null;
       await _engine.loadOnly(su, seekPosition: seekPos);
       state = state.copyWith(isLoading: false);
-      if (modeStr == 'accompaniment' && audioMode == AudioMode.original) await switchToAccompaniment();
+      if (modeStr == 'accompaniment' && audioMode == AudioMode.original)
+        await switchToAccompaniment();
       return songId;
-    } catch (e) { return null; }
+    } catch (e) {
+      return null;
+    }
   }
 
   /// Update the player state from remote room playback data (guest mode).
@@ -382,5 +563,6 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 }
 
-final playerViewModelProvider =
-    NotifierProvider<PlayerNotifier, PlayerState>(PlayerNotifier.new);
+final playerViewModelProvider = NotifierProvider<PlayerNotifier, PlayerState>(
+  PlayerNotifier.new,
+);

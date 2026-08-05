@@ -40,9 +40,8 @@ class DownloadProgress {
 /// When the download completes, the song unit is added to that queue.
 /// If the queue no longer exists, the song unit is added to the library only.
 class RemoteSongDownloadService {
-  RemoteSongDownloadService({
-    required LibraryRepository libraryRepository,
-  }) : _libraryRepository = libraryRepository;
+  RemoteSongDownloadService({required LibraryRepository libraryRepository})
+    : _libraryRepository = libraryRepository;
 
   final LibraryRepository _libraryRepository;
 
@@ -125,13 +124,15 @@ class RemoteSongDownloadService {
         currentIndex++;
         if (controller.isClosed) return;
 
-        controller.add(DownloadProgress(
-          songUnitId: remote.id,
-          currentSource: currentIndex,
-          totalSources: totalSources,
-          bytesDownloaded: 0,
-          totalBytes: 1,
-        ));
+        controller.add(
+          DownloadProgress(
+            songUnitId: remote.id,
+            currentSource: currentIndex,
+            totalSources: totalSources,
+            bytesDownloaded: 0,
+            totalBytes: 1,
+          ),
+        );
 
         if (source.origin is RemoteSourceOrigin) {
           // Download via proxy
@@ -174,25 +175,29 @@ class RemoteSongDownloadService {
       await _libraryRepository.addSongUnit(songUnit);
 
       if (!controller.isClosed) {
-        controller.add(DownloadProgress(
-          songUnitId: remote.id,
-          currentSource: totalSources,
-          totalSources: totalSources,
-          bytesDownloaded: 1,
-          totalBytes: 1,
-        ));
+        controller.add(
+          DownloadProgress(
+            songUnitId: remote.id,
+            currentSource: totalSources,
+            totalSources: totalSources,
+            bytesDownloaded: 1,
+            totalBytes: 1,
+          ),
+        );
         controller.close();
       }
     } catch (e) {
       if (!controller.isClosed) {
-        controller.add(DownloadProgress(
-          songUnitId: remote.id,
-          currentSource: 0,
-          totalSources: 0,
-          bytesDownloaded: 0,
-          totalBytes: 0,
-          error: e.toString(),
-        ));
+        controller.add(
+          DownloadProgress(
+            songUnitId: remote.id,
+            currentSource: 0,
+            totalSources: 0,
+            bytesDownloaded: 0,
+            totalBytes: 0,
+            error: e.toString(),
+          ),
+        );
         controller.close();
       }
     } finally {
@@ -241,45 +246,53 @@ class RemoteSongDownloadService {
       final origin = entry['origin'] as SourceOrigin;
 
       if (source is AudioSource) {
-        audioSources.add(AudioSource(
-          id: source.id,
-          origin: origin,
-          priority: source.priority,
-          displayName: source.displayName,
-          format: source.format,
-          duration: source.duration,
-          offset: source.offset,
-          linkedVideoSourceId: source.linkedVideoSourceId,
-        ));
+        audioSources.add(
+          AudioSource(
+            id: source.id,
+            origin: origin,
+            priority: source.priority,
+            displayName: source.displayName,
+            format: source.format,
+            duration: source.duration,
+            offset: source.offset,
+            linkedVideoSourceId: source.linkedVideoSourceId,
+          ),
+        );
       } else if (source is AccompanimentSource) {
-        accompanimentSources.add(AccompanimentSource(
-          id: source.id,
-          origin: origin,
-          priority: source.priority,
-          displayName: source.displayName,
-          format: source.format,
-          duration: source.duration,
-          offset: source.offset,
-        ));
+        accompanimentSources.add(
+          AccompanimentSource(
+            id: source.id,
+            origin: origin,
+            priority: source.priority,
+            displayName: source.displayName,
+            format: source.format,
+            duration: source.duration,
+            offset: source.offset,
+          ),
+        );
       } else if (source is DisplaySource) {
-        displaySources.add(DisplaySource(
-          id: source.id,
-          origin: origin,
-          priority: source.priority,
-          displayName: source.displayName,
-          displayType: source.displayType,
-          duration: source.duration,
-          offset: source.offset,
-        ));
+        displaySources.add(
+          DisplaySource(
+            id: source.id,
+            origin: origin,
+            priority: source.priority,
+            displayName: source.displayName,
+            displayType: source.displayType,
+            duration: source.duration,
+            offset: source.offset,
+          ),
+        );
       } else if (source is HoverSource) {
-        hoverSources.add(HoverSource(
-          id: source.id,
-          origin: origin,
-          priority: source.priority,
-          displayName: source.displayName,
-          format: source.format,
-          offset: source.offset,
-        ));
+        hoverSources.add(
+          HoverSource(
+            id: source.id,
+            origin: origin,
+            priority: source.priority,
+            displayName: source.displayName,
+            format: source.format,
+            offset: source.offset,
+          ),
+        );
       }
     }
 
@@ -306,7 +319,9 @@ class RemoteSongDownloadService {
 
       _performDownload(remote, subController);
 
-      await subController.stream.lastWhere((p) => p.isComplete || p.error != null);
+      await subController.stream.lastWhere(
+        (p) => p.isComplete || p.error != null,
+      );
 
       await sub.cancel();
     }

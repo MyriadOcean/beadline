@@ -101,13 +101,13 @@ class SettingsSectionAppearance extends ConsumerWidget {
     final notifier = ref.read(settingsViewModelProvider.notifier);
     final controller = TextEditingController(text: state.username);
 
-    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
         title: Text(context.t.settings.username),
         content: TextField(
           controller: controller,
-          decoration: InputDecoration(
-            labelText: context.t.settings.username,
-          ),
+          decoration: InputDecoration(labelText: context.t.settings.username),
           autofocus: true,
         ),
         actions: [
@@ -132,17 +132,37 @@ class SettingsSectionAppearance extends ConsumerWidget {
   void _showThemeModeDialog(BuildContext context, WidgetRef ref) {
     final state = ref.watch(settingsViewModelProvider);
     final notifier = ref.read(settingsViewModelProvider.notifier);
-    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
         title: Text(context.t.settings.theme),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildThemeOption(ctx, state.themeMode == 'system', 'system',
-                ctx.t.settings.themeSystem, Icons.brightness_auto, notifier),
-            _buildThemeOption(ctx, state.themeMode == 'light', 'light',
-                ctx.t.settings.themeLight, Icons.light_mode, notifier),
-            _buildThemeOption(ctx, state.themeMode == 'dark', 'dark',
-                ctx.t.settings.themeDark, Icons.dark_mode, notifier),
+            _buildThemeOption(
+              ctx,
+              state.themeMode == 'system',
+              'system',
+              ctx.t.settings.themeSystem,
+              Icons.brightness_auto,
+              notifier,
+            ),
+            _buildThemeOption(
+              ctx,
+              state.themeMode == 'light',
+              'light',
+              ctx.t.settings.themeLight,
+              Icons.light_mode,
+              notifier,
+            ),
+            _buildThemeOption(
+              ctx,
+              state.themeMode == 'dark',
+              'dark',
+              ctx.t.settings.themeDark,
+              Icons.dark_mode,
+              notifier,
+            ),
           ],
         ),
       ),
@@ -173,11 +193,21 @@ class SettingsSectionAppearance extends ConsumerWidget {
     final state = ref.watch(settingsViewModelProvider);
     final notifier = ref.read(settingsViewModelProvider.notifier);
     final colors = [
-      Colors.blue, Colors.indigo, Colors.purple, Colors.pink, Colors.red,
-      Colors.orange, Colors.amber, Colors.green, Colors.teal, Colors.cyan,
+      Colors.blue,
+      Colors.indigo,
+      Colors.purple,
+      Colors.pink,
+      Colors.red,
+      Colors.orange,
+      Colors.amber,
+      Colors.green,
+      Colors.teal,
+      Colors.cyan,
     ];
 
-    showDialog<bool?>(context: context, builder: (ctx) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
         title: Text(context.t.settings.accentColor),
         content: Wrap(
           spacing: 8,
@@ -238,7 +268,9 @@ class SettingsSectionAppearance extends ConsumerWidget {
   void _showLanguageDialog(BuildContext context, WidgetRef ref) {
     final state = ref.watch(settingsViewModelProvider);
     final notifier = ref.read(settingsViewModelProvider.notifier);
-    showDialog<bool?>(context: context, builder: (dialogContext) => StatefulBuilder(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
         builder: (ctx, setDialogState) {
           final current = state.languageCode;
           final languages = [

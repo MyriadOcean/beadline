@@ -57,6 +57,8 @@
 		<string>Beadline needs access to your photo library to display album artwork and video thumbnails for your music collection.</string>
 		<key>NSAppleMusicUsageDescription</key>
 		<string>Beadline needs access to your music library to play and manage your music files.</string>
+		<key>NSLocalNetworkUsageDescription</key>
+		<string>Beadline uses your local network to discover and connect to nearby Beadline servers for collaborative music playback and library sharing.</string>
 		<key>UILaunchStoryboardName</key>
 		<string>LaunchScreen</string>
 		<key>UIMainStoryboardFile</key>

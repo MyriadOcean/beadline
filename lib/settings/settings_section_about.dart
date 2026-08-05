@@ -79,7 +79,9 @@ class SettingsSectionAbout extends ConsumerWidget {
   ) {
     final errorColor = Theme.of(context).colorScheme.error;
 
-    showDialog<bool?>(context: context, builder: (dialogContext) => AlertDialog(
+    showDialog<bool?>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
         icon: Icon(Icons.warning_amber_rounded, color: errorColor, size: 48),
         title: Text(context.t.settings.resetFactoryTitle),
         content: Text(
@@ -141,7 +143,8 @@ class SettingsSectionAbout extends ConsumerWidget {
       exit(0);
     } catch (e) {
       if (context.mounted) {
-        safeSnackBar(context, 
+        safeSnackBar(
+          context,
           SnackBar(
             content: Text(
               context.t.dialogs.resetFailed.replaceAll('{error}', e.toString()),

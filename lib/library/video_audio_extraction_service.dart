@@ -45,6 +45,7 @@ class AudioTrackInfo {
 /// and creating linked AudioSources.
 class VideoAudioExtractionService {
   static const _uuid = Uuid();
+
   /// Probe a video source's origin to detect audio tracks.
   ///
   /// - For [LocalFileOrigin]: uses media_kit Player to open and inspect track list.
@@ -87,7 +88,8 @@ class VideoAudioExtractionService {
         onTimeout: () => player.state.tracks,
       );
 
-      final hasAudio = audioTracks.audio.length > 1 ||
+      final hasAudio =
+          audioTracks.audio.length > 1 ||
           (audioTracks.audio.isNotEmpty &&
               audioTracks.audio.any((t) => t.id != 'auto'));
 
@@ -122,7 +124,8 @@ class VideoAudioExtractionService {
   /// sharing the same origin with [linkedVideoSourceId] pointing back to the
   /// video. Returns `null` if no audio track is detected.
   Future<AudioSource?> createLinkedAudioSource(
-      DisplaySource videoSource) async {
+    DisplaySource videoSource,
+  ) async {
     final probeResult = await probeForAudioTrack(videoSource.origin);
 
     if (!probeResult.hasAudioTrack) {
@@ -173,8 +176,9 @@ class VideoAudioExtractionService {
     DisplaySource updatedVideoSource,
     SourceCollection collection,
   ) async {
-    final existingLinkedAudio =
-        collection.getLinkedAudioSource(updatedVideoSource.id);
+    final existingLinkedAudio = collection.getLinkedAudioSource(
+      updatedVideoSource.id,
+    );
     final probeResult = await probeForAudioTrack(updatedVideoSource.origin);
 
     if (probeResult.hasAudioTrack && existingLinkedAudio != null) {
