@@ -1,6 +1,8 @@
 use std::sync::Arc;
 use std::sync::OnceLock;
 
+use beadline_sharing::access_code::AccessCodeHash;
+use beadline_sharing::protocol::{RoomSettingsBroadcast, SharingMessage};
 use beadline_sharing::queue_manager::SharedQueueManager;
 use beadline_sharing::server::http_server::{self, HttpState};
 use tokio::sync::broadcast;
@@ -118,6 +120,8 @@ pub struct _RoomSettings {
     pub audio_mode: String,
     pub playback_mode: String,
     pub source_selection: std::collections::HashMap<String, String>,
+    pub volume: f64,
+    pub muted: bool,
 }
 
 #[flutter_rust_bridge::frb(mirror(RoomParticipant))]
@@ -180,7 +184,22 @@ pub enum ApprovalResult {
 // Global server handle — same pattern as database_api.rs
 // ---------------------------------------------------------------------------
 
-static SERVER_STATE: OnceLock<Arc<HttpState>> = OnceLock::new();
+static SERVER_STATE: OnceLock<Mutex<Option<Arc<HttpState>>>> = OnceLock::new();
+
+/// Join handles of the server's spawned tasks (accept loop + heartbeat).
+/// `stop_sharing_server` aborts them; the next `start_sharing_server` awaits
+/// them so the port is released before binding again.
+static SERVER_TASKS: OnceLock<Mutex<Vec<tokio::task::JoinHandle<()>>>> = OnceLock::new();
+
+/// The currently running server's state, if any. The Arc clone keeps the
+/// state alive for the duration of the call; the slot itself is replaced on
+/// restart.
+fn server_state() -> Option<Arc<HttpState>> {
+    SERVER_STATE
+        .get()
+        .and_then(|slot| slot.lock().ok())
+        .and_then(|guard| guard.clone())
+}
 
 // ---------------------------------------------------------------------------
 // Server API
@@ -194,25 +213,86 @@ pub async fn start_sharing_server(
     device_name: String,
     thumbnail_dir: Option<String>,
 ) -> Result<String, String> {
-    let (state, addr) = http_server::start_server(port, device_name, thumbnail_dir)
-        .await
-        .map_err(|e| e.to_string())?;
+    // A rapid stop→start used to fail with "address already in use": the
+    // previous accept task was never cancelled, so the old listener kept the
+    // port bound. Await the previous server tasks (aborted by stop) so their
+    // listeners are dropped before we bind again.
+    if let Some(slot) = SERVER_TASKS.get() {
+        let old = std::mem::take(&mut *slot.lock().unwrap());
+        for handle in old {
+            let _ = handle.await;
+        }
+    }
 
-    let _ = SERVER_STATE.set(state.clone());
+    // Guest settings changes are applied by the host and broadcast back to
+    // guests as `room_settings`. The closure captures nothing (static state).
+    let settings_handler = Some(Arc::new(|settings_json: String| {
+        update_room_settings_json(settings_json);
+        broadcast_room_settings_to_guests();
+    }) as Arc<dyn Fn(String) + Send + Sync>);
+
+    let (state, addr, serve_task) = http_server::start_server(
+        port,
+        device_name,
+        thumbnail_dir,
+        settings_handler,
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+
+    // Restore persisted room security state into the live server.
+    *state.access_code_hash.write().await = load_persisted_access_code();
+    *state.default_permissions.write().await = get_room()
+        .settings
+        .default_participant_permissions;
+
+    let slot = SERVER_STATE.get_or_init(|| Mutex::new(None));
+    *slot.lock().unwrap() = Some(state.clone());
+
+    // Heartbeat + stale-session janitor (prunes guests that stop acking).
+    let heartbeat = tokio::spawn(beadline_sharing::server::heartbeat::run_heartbeat(
+        state.clone(),
+    ));
+    SERVER_TASKS
+        .get_or_init(|| Mutex::new(Vec::new()))
+        .lock()
+        .unwrap()
+        .extend([serve_task, heartbeat]);
 
     Ok(format!("beadline://{}:{}", addr.ip(), addr.port()))
 }
 
-/// Stop the sharing server.
+/// Broadcast the current room settings to all connected guests.
+fn broadcast_room_settings_to_guests() {
+    let Some(state) = server_state() else {
+        return;
+    };
+    let settings_json = serde_json::to_value(get_room().settings)
+        .unwrap_or_else(|_| serde_json::json!({}));
+    let msg = SharingMessage::RoomSettingsBroadcast(RoomSettingsBroadcast { settings_json });
+    let json = msg.to_json_string();
+    let state = state.clone();
+    tokio::spawn(async move {
+        http_server::broadcast_to_all(&state, &json).await;
+    });
+}
+
+/// Stop the sharing server: abort the accept loop and the heartbeat janitor
+/// so the port is released. The next [start_sharing_server] awaits the
+/// aborted tasks before binding again — this is what makes rapid
+/// stop→start cycles safe.
 pub fn stop_sharing_server() -> Result<(), String> {
-    // OnceLock doesn't support clearing, but we can set it to a dummy.
-    // In practice, the server shutdown is handled by dropping the Arc.
+    if let Some(slot) = SERVER_TASKS.get() {
+        for handle in slot.lock().unwrap().iter() {
+            handle.abort();
+        }
+    }
     Ok(())
 }
 
 /// Get the beadline:// URL of the running server.
 pub fn get_server_url() -> Option<String> {
-    SERVER_STATE.get().map(|s| {
+    server_state().map(|s| {
         // The URL is constructed at startup; we store it in state
         // For now, return the bound address
         format!("beadline://127.0.0.1:{}", s.port)
@@ -221,8 +301,8 @@ pub fn get_server_url() -> Option<String> {
 
 /// Broadcast a JSON message to all connected clients.
 pub async fn broadcast_to_clients(message_json: String) -> Result<(), String> {
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
-    http_server::broadcast_to_all(state, &message_json).await;
+    let state = server_state().ok_or("Server not running")?;
+    http_server::broadcast_to_all(&state, &message_json).await;
     Ok(())
 }
 
@@ -231,38 +311,76 @@ pub async fn broadcast_except_client(
     exclude_token: String,
     message_json: String,
 ) -> Result<(), String> {
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
-    http_server::broadcast_except(state, &exclude_token, &message_json).await;
+    let state = server_state().ok_or("Server not running")?;
+    http_server::broadcast_except(&state, &exclude_token, &message_json).await;
     Ok(())
 }
 
-/// Update the queue state JSON (sent to new clients on connect).
+/// Update the queue state JSON: store it as the canonical snapshot **and**
+/// broadcast it to all connected guests (event-driven push on mutation).
 pub async fn update_server_queue_json(queue_json: String) -> Result<(), String> {
-    log::info!("[FFI] update_server_queue_json: {} bytes", queue_json.len());
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
-    *state.queue_json.write().await = Some(queue_json);
+    tracing::info!("[FFI] update_server_queue_json: {} bytes", queue_json.len());
+    let state = server_state().ok_or("Server not running")?;
+    http_server::update_queue_json(&state, &queue_json).await;
+    http_server::broadcast_to_all(&state, &queue_json).await;
     Ok(())
 }
 
-/// Update the playback state JSON (sent to new clients on connect).
+/// Update the playback state JSON: store it as the canonical snapshot **and**
+/// broadcast it to all connected guests (event-driven push on playback
+/// events + the 10s truth tick).
 pub async fn update_server_playback_json(playback_json: String) -> Result<(), String> {
-    log::info!(
+    tracing::info!(
         "[FFI] update_server_playback_json: {} bytes",
         playback_json.len()
     );
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
-    *state.playback_json.write().await = Some(playback_json);
+    let state = server_state().ok_or("Server not running")?;
+    *state.playback_json.write().await = Some(playback_json.clone());
+    http_server::broadcast_to_all(&state, &playback_json).await;
     Ok(())
 }
 
-/// Update the catalog JSON (sent to new clients on connect).
+/// Update the catalog JSON: store it as the canonical snapshot **and**
+/// broadcast it to all connected guests (event-driven push on mutation).
 pub async fn update_server_catalog_json(catalog_json: String) -> Result<(), String> {
-    log::info!(
+    tracing::info!(
         "[FFI] update_server_catalog_json: {} bytes",
         catalog_json.len()
     );
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
-    *state.catalog_json.write().await = Some(catalog_json);
+    let state = server_state().ok_or("Server not running")?;
+    *state.catalog_json.write().await = Some(catalog_json.clone());
+    http_server::broadcast_to_all(&state, &catalog_json).await;
+    Ok(())
+}
+
+/// Push the host's permission map into server state for enforcement.
+///
+/// `permissions_json` shape:
+/// `{"default": {...}, "overrides": {"<deviceId>": {...}}}` — each value a
+/// `ParticipantPermissions` object. Devices without an override fall back to
+/// `default` (the room's default participant permissions).
+pub async fn update_server_permissions(permissions_json: String) -> Result<(), String> {
+    let state = server_state().ok_or("Server not running")?;
+    let value: serde_json::Value =
+        serde_json::from_str(&permissions_json).map_err(|e| e.to_string())?;
+
+    if let Some(def) = value.get("default") {
+        if let Ok(p) = serde_json::from_value::<ParticipantPermissions>(def.clone()) {
+            *state.default_permissions.write().await = p;
+        }
+    }
+    if let Some(overrides) = value.get("overrides").and_then(|v| v.as_object()) {
+        let mut map = state.permissions.write().await;
+        map.clear();
+        for (device_id, perms) in overrides {
+            if let Ok(p) = serde_json::from_value::<ParticipantPermissions>(perms.clone()) {
+                map.insert(device_id.clone(), p);
+            }
+        }
+    }
+    // Permission grants changed: push the refreshed roster (with effective
+    // permissions) so connected guests re-resolve their capabilities.
+    http_server::broadcast_participant_list(&state).await;
     Ok(())
 }
 
@@ -271,22 +389,22 @@ pub async fn approve_pending_connection(
     pending_token: String,
     allow_always: bool,
 ) -> Result<(), String> {
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
+    let state = server_state().ok_or("Server not running")?;
     let result = if allow_always {
         beadline_sharing::server::session::ApprovalResult::AlwaysAllow
     } else {
         beadline_sharing::server::session::ApprovalResult::AllowOnce
     };
-    http_server::approve_connection(state, &pending_token, result)
+    http_server::approve_connection(&state, &pending_token, result)
         .await
         .map_err(|e| e.to_string())
 }
 
 /// Deny a pending connection.
 pub async fn deny_pending_connection(pending_token: String, _reason: String) -> Result<(), String> {
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
+    let state = server_state().ok_or("Server not running")?;
     http_server::approve_connection(
-        state,
+        &state,
         &pending_token,
         beadline_sharing::server::session::ApprovalResult::Deny,
     )
@@ -296,15 +414,15 @@ pub async fn deny_pending_connection(pending_token: String, _reason: String) -> 
 
 /// Get info about all active sessions.
 pub async fn get_active_sessions_json() -> Result<String, String> {
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
-    let sessions = http_server::get_sessions(state).await;
+    let state = server_state().ok_or("Server not running")?;
+    let sessions = http_server::get_sessions(&state).await;
     serde_json::to_string(&sessions).map_err(|e| e.to_string())
 }
 
 /// Poll the next incoming message from a client.
 /// Returns the raw JSON string, or empty if none available.
 pub async fn poll_server_message() -> String {
-    let result = SERVER_STATE.get().and_then(|state| {
+    let result = server_state().and_then(|state| {
         state
             .message_rx
             .try_lock()
@@ -320,9 +438,8 @@ pub async fn poll_server_message() -> String {
 /// Watch incoming client messages as an FRB stream.
 /// Each item is a raw JSON string from a connected client.
 pub async fn watch_server_messages(sink: StreamSink<String>) {
-    let state = match SERVER_STATE.get() {
-        Some(s) => s.clone(),
-        None => return,
+    let Some(state) = server_state() else {
+        return;
     };
     let mut rx = state.message_broadcast.subscribe();
     tokio::spawn(async move {
@@ -351,6 +468,13 @@ pub async fn watch_client_messages(sink: StreamSink<String>) {
     };
     let mut rx = client.subscribe_messages();
     tokio::spawn(async move {
+        // The server sends the join snapshot (catalog + queue + playback)
+        // during the handshake — before this bridge subscribed — so replay
+        // the client's inbound cache first, then follow the live channel.
+        // A broadcast receiver created after those sends cannot see them.
+        for msg in client.replay_messages().await {
+            let _ = sink.add(msg);
+        }
         loop {
             match rx.recv().await {
                 Ok(msg) => {
@@ -372,7 +496,7 @@ pub async fn generate_proxy_url(
     file_path: String,
     session_token: String,
 ) -> Result<String, String> {
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
+    let state = server_state().ok_or("Server not running")?;
     let token = state
         .source_proxy
         .generate_proxy_url(&file_path, &session_token)
@@ -383,7 +507,7 @@ pub async fn generate_proxy_url(
 
 /// Revoke all proxy tokens for a session.
 pub async fn revoke_session_tokens(session_token: String) -> Result<(), String> {
-    let state = SERVER_STATE.get().ok_or("Server not running")?;
+    let state = server_state().ok_or("Server not running")?;
     state.source_proxy.revoke_session(&session_token).await;
     Ok(())
 }
@@ -398,14 +522,19 @@ use std::sync::Mutex;
 static CLIENT: OnceLock<Mutex<Option<Arc<WsClient>>>> = OnceLock::new();
 
 /// Connect to a remote sharing server.
+///
+/// `access_code` is the room credential — sent once during the handshake;
+/// the server only ever stores/compares its salted hash.
 pub async fn connect_to_sharing_server(
     url: String,
     device_name: String,
     device_id: String,
+    access_code: Option<String>,
 ) -> Result<(), String> {
     let config = ClientConfig {
         device_name,
         device_id,
+        access_code,
     };
     let client = WsClient::connect(config, url)
         .await
@@ -459,7 +588,7 @@ pub fn poll_client_message() -> String {
         .and_then(|client| client.try_recv_message());
     match &result {
         Some(msg) if !msg.is_empty() => {
-            log::debug!("[FFI] poll_client_message: got {} bytes", msg.len());
+            tracing::debug!("[FFI] poll_client_message: got {} bytes", msg.len());
         }
         _ => {}
     }
@@ -644,7 +773,9 @@ pub fn apply_remote_queue_change(change_json: String) {
 // Room State API — ALL room logic lives here
 // ---------------------------------------------------------------------------
 
-static ROOM: OnceLock<Mutex<Option<Room>>> = OnceLock::new();
+use beadline_sharing::room::RoomRegistry;
+
+static ROOM_REGISTRY: OnceLock<Mutex<RoomRegistry>> = OnceLock::new();
 static ROOM_BROADCAST: OnceLock<broadcast::Sender<Room>> = OnceLock::new();
 static ROOM_PERSIST_DIR: OnceLock<String> = OnceLock::new();
 
@@ -654,82 +785,107 @@ fn broadcast_room(room: &Room) {
     }
 }
 
-/// Configure the directory where the room is persisted so room settings
+/// Configure the directory where rooms are persisted so room settings
 /// survive app restarts. Called once at startup before the room is
-/// initialized. When unset, the room stays in-memory only.
+/// initialized. When unset, rooms stay in-memory only.
 pub fn set_room_persist_dir(dir: String) {
     let _ = ROOM_PERSIST_DIR.set(dir);
 }
 
-fn room_persist_path() -> Option<std::path::PathBuf> {
+/// The multi-room store path and the legacy single-room file (if any).
+fn room_paths() -> Option<(std::path::PathBuf, std::path::PathBuf)> {
     let dir = ROOM_PERSIST_DIR.get()?;
-    Some(std::path::Path::new(dir).join("room.json"))
+    let base = std::path::Path::new(dir);
+    Some((base.join("rooms.json"), base.join("room.json")))
 }
 
-/// Load the room persisted by a previous session, if any.
-fn load_persisted_room() -> Option<Room> {
-    let path = room_persist_path()?;
-    let raw = std::fs::read_to_string(path).ok()?;
-    serde_json::from_str(&raw).ok()
-}
-
-/// Persist the current room so settings survive restarts.
-fn save_room(room: &Room) {
-    if let Some(dir) = ROOM_PERSIST_DIR.get() {
-        let path = std::path::Path::new(dir).join("room.json");
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
+/// Load the room registry, migrating the legacy single-room `room.json`
+/// on the first run after an upgrade.
+fn load_registry() -> RoomRegistry {
+    let Some((rooms_path, legacy_path)) = room_paths() else {
+        return RoomRegistry::default();
+    };
+    if let Ok(raw) = std::fs::read_to_string(&rooms_path) {
+        if let Ok(reg) = serde_json::from_str::<RoomRegistry>(&raw) {
+            return reg;
         }
-        if let Ok(json) = serde_json::to_string(room) {
-            let _ = std::fs::write(path, json);
+    }
+    // Legacy layout: one `room.json` from previous versions.
+    if let Ok(raw) = std::fs::read_to_string(&legacy_path) {
+        if let Ok(room) = serde_json::from_str::<Room>(&raw) {
+            let id = room.id.clone();
+            let mut reg = RoomRegistry::default();
+            reg.rooms.insert(id.clone(), room);
+            reg.current_room_id = Some(id);
+            return reg;
+        }
+    }
+    RoomRegistry::default()
+}
+
+/// Persist the whole registry to `rooms.json`; the legacy single-room file
+/// is removed once the new store is in place.
+fn save_registry(registry: &RoomRegistry) {
+    let Some((rooms_path, legacy_path)) = room_paths() else {
+        return;
+    };
+    if let Some(parent) = rooms_path.parent() {
+        let _ = std::fs::create_dir_all(parent);
+    }
+    if let Ok(json) = serde_json::to_string(registry) {
+        if std::fs::write(&rooms_path, json).is_ok() {
+            let _ = std::fs::remove_file(legacy_path);
         }
     }
 }
 
-/// Initialize the room state.
-pub fn init_room(id: String, name: String) {
-    // Restore the persisted room (settings survive restarts), but always
-    // start a fresh session: new id/name, not sharing, no port.
-    let room = match load_persisted_room() {
-        Some(mut persisted) => {
-            persisted.id = id;
-            persisted.name = name;
-            persisted.is_shared = false;
-            persisted.port = None;
-            persisted
+/// Apply `f` to the current room, then persist it and mirror it into the
+/// active room state (server-side truth).
+fn update_current_room(f: impl FnOnce(&mut Room)) {
+    if let Some(slot) = ROOM_REGISTRY.get() {
+        if let Ok(mut guard) = slot.lock() {
+            if let Some(room) = guard.current_room_mut() {
+                f(room);
+                let room = room.clone();
+                broadcast_room(&room);
+                update_active_room(room);
+                save_registry(&guard);
+            }
         }
-        None => Room {
-            id,
-            name,
-            ..Default::default()
-        },
-    };
-    let slot = ROOM.get_or_init(|| Mutex::new(None));
-    *slot.lock().unwrap() = Some(room.clone());
+    }
+}
+
+/// Initialize the room state. The registry is loaded from disk (migrating
+/// the legacy single-room layout), then `id` is activated as the current
+/// room: created with `name` when unknown, or reused as-is — its settings
+/// and user-chosen name are preserved, so renames survive restarts. A
+/// fresh session always starts unshared with no port.
+pub fn init_room(id: String, name: String) {
+    let mut registry = load_registry();
+    {
+        let room = registry.activate(id, name);
+        room.is_shared = false;
+        room.port = None;
+    }
+    let room = registry.current_room().cloned().unwrap_or_default();
+    let slot = ROOM_REGISTRY.get_or_init(|| Mutex::new(RoomRegistry::default()));
+    *slot.lock().unwrap() = registry.clone();
     broadcast_room(&room);
-    save_room(&room);
+    save_registry(&registry);
 }
 
 /// Get the current room.
 pub fn get_room() -> Room {
-    ROOM.get()
+    ROOM_REGISTRY
+        .get()
         .and_then(|slot| slot.lock().ok())
-        .and_then(|guard| guard.clone())
+        .and_then(|guard| guard.current_room().cloned())
         .unwrap_or_default()
 }
 
 /// Update the room settings.
 pub fn update_room_settings(settings: RoomSettings) {
-    if let Some(slot) = ROOM.get() {
-        if let Ok(mut guard) = slot.lock() {
-            if let Some(room) = guard.as_mut() {
-                room.settings = settings;
-                broadcast_room(room);
-                update_active_room(room.clone());
-                save_room(room);
-            }
-        }
-    }
+    update_current_room(|room| room.settings = settings);
 }
 
 /// Update room settings from JSON.
@@ -746,44 +902,17 @@ pub fn get_room_json() -> String {
 
 /// Update room name.
 pub fn update_room_name(name: String) {
-    if let Some(slot) = ROOM.get() {
-        if let Ok(mut guard) = slot.lock() {
-            if let Some(room) = guard.as_mut() {
-                room.name = name;
-                broadcast_room(room);
-                update_active_room(room.clone());
-                save_room(room);
-            }
-        }
-    }
+    update_current_room(|room| room.name = name);
 }
 
 /// Set room shared state.
 pub fn set_room_shared(is_shared: bool) {
-    if let Some(slot) = ROOM.get() {
-        if let Ok(mut guard) = slot.lock() {
-            if let Some(room) = guard.as_mut() {
-                room.is_shared = is_shared;
-                broadcast_room(room);
-                update_active_room(room.clone());
-                save_room(room);
-            }
-        }
-    }
+    update_current_room(|room| room.is_shared = is_shared);
 }
 
 /// Set room port.
 pub fn set_room_port(port: Option<u16>) {
-    if let Some(slot) = ROOM.get() {
-        if let Ok(mut guard) = slot.lock() {
-            if let Some(room) = guard.as_mut() {
-                room.port = port;
-                broadcast_room(room);
-                update_active_room(room.clone());
-                save_room(room);
-            }
-        }
-    }
+    update_current_room(|room| room.port = port);
 }
 
 // ---------------------------------------------------------------------------
@@ -795,16 +924,7 @@ pub fn set_room_port(port: Option<u16>) {
 macro_rules! set_room_setting {
     ($setter:ident, $field:ident, $type:ty) => {
         pub fn $setter(value: $type) {
-            if let Some(slot) = ROOM.get() {
-                if let Ok(mut guard) = slot.lock() {
-                    if let Some(room) = guard.as_mut() {
-                        room.settings.$field = value;
-                        broadcast_room(room);
-                        update_active_room(room.clone());
-                        save_room(room);
-                    }
-                }
-            }
+            update_current_room(|room| room.settings.$field = value);
         }
     };
 }
@@ -835,33 +955,17 @@ set_room_setting!(set_playback_mode, playback_mode, String);
 
 /// Set playback device routing.
 pub fn set_playback_device_routing(mode: PlaybackRoutingMode, custom_device_ids: Vec<String>) {
-    if let Some(slot) = ROOM.get() {
-        if let Ok(mut guard) = slot.lock() {
-            if let Some(room) = guard.as_mut() {
-                room.settings.playback_device_routing = PlaybackDeviceRouting {
-                    mode,
-                    custom_device_ids,
-                };
-                broadcast_room(room);
-                update_active_room(room.clone());
-                save_room(room);
-            }
-        }
-    }
+    update_current_room(|room| {
+        room.settings.playback_device_routing = PlaybackDeviceRouting {
+            mode,
+            custom_device_ids,
+        };
+    });
 }
 
 /// Set default participant permissions.
 pub fn set_default_participant_permissions(permissions: ParticipantPermissions) {
-    if let Some(slot) = ROOM.get() {
-        if let Ok(mut guard) = slot.lock() {
-            if let Some(room) = guard.as_mut() {
-                room.settings.default_participant_permissions = permissions;
-                broadcast_room(room);
-                update_active_room(room.clone());
-                save_room(room);
-            }
-        }
-    }
+    update_current_room(|room| room.settings.default_participant_permissions = permissions);
 }
 
 // ---------------------------------------------------------------------------
@@ -982,10 +1086,157 @@ pub fn clear_active_remote_state() {
 }
 
 // ---------------------------------------------------------------------------
+// Guest playback clock — Rust-side prediction/correction
+// ---------------------------------------------------------------------------
+//
+// Guests never poll the host: a `PlaybackSync` event updates the clock, the
+// UI predicts the position locally between events, and the 10s truth push
+// corrects drift (snap > 1s, ease ≤ 50ms/s).
+
+use beadline_sharing::playback_clock::PlaybackClock;
+use std::sync::Mutex as StdMutexClock;
+
+static PLAYBACK_CLOCK: OnceLock<StdMutexClock<Option<PlaybackClock>>> = OnceLock::new();
+
+fn playback_clock_slot() -> &'static StdMutexClock<Option<PlaybackClock>> {
+    PLAYBACK_CLOCK.get_or_init(|| StdMutexClock::new(None))
+}
+
+/// Update the guest playback clock from a raw `PlaybackSync` wire message.
+/// Returns false if the JSON is not a valid PlaybackSync.
+pub fn playback_clock_update(sync_json: String, received_at_ms: i64) -> bool {
+    let Ok(sync) = serde_json::from_str::<beadline_sharing::protocol::PlaybackSync>(&sync_json)
+    else {
+        return false;
+    };
+    let mut slot = playback_clock_slot().lock().unwrap();
+    let clock = slot.get_or_insert_with(|| PlaybackClock::from_sync(&sync, received_at_ms));
+    clock.update(&sync, received_at_ms);
+    true
+}
+
+/// Predicted playback position at local time `now_ms` (ms epoch).
+/// Returns 0 when no sync has arrived yet.
+pub fn playback_clock_predict_position_ms(now_ms: i64) -> i64 {
+    let slot = playback_clock_slot().lock().unwrap();
+    slot.as_ref()
+        .map(|c| c.predict_position_ms(now_ms))
+        .unwrap_or(0)
+}
+
+/// Corrected display position toward a fresh truth sync: snap on big drift,
+/// ease toward truth otherwise. Call right after `playback_clock_update`.
+pub fn playback_clock_corrected_position_ms(
+    sync_json: String,
+    now_ms: i64,
+    truth_arrived_at_ms: i64,
+) -> i64 {
+    let Ok(sync) = serde_json::from_str::<beadline_sharing::protocol::PlaybackSync>(&sync_json)
+    else {
+        return 0;
+    };
+    let slot = playback_clock_slot().lock().unwrap();
+    match slot.as_ref() {
+        Some(clock) => clock.corrected_position_ms(&sync, now_ms, truth_arrived_at_ms),
+        None => sync.position_ms.max(0),
+    }
+}
+
+/// Whether the tracked playback is playing.
+pub fn playback_clock_is_playing() -> bool {
+    let slot = playback_clock_slot().lock().unwrap();
+    slot.as_ref().map(|c| c.is_playing()).unwrap_or(false)
+}
+
+/// The song unit id the clock is tracking ("" when no sync).
+pub fn playback_clock_song_unit_id() -> String {
+    let slot = playback_clock_slot().lock().unwrap();
+    slot.as_ref()
+        .map(|c| c.song_unit_id().to_string())
+        .unwrap_or_default()
+}
+
+/// The queue index the clock is tracking (-1 when no sync).
+pub fn playback_clock_queue_index() -> i32 {
+    let slot = playback_clock_slot().lock().unwrap();
+    slot.as_ref().map(|c| c.queue_index()).unwrap_or(-1)
+}
+
+/// Clear the clock (guest disconnect / room leave).
+pub fn playback_clock_clear() {
+    *playback_clock_slot().lock().unwrap() = None;
+}
+
+// ---------------------------------------------------------------------------
+// Room Access Code API — the code is a credential
+// ---------------------------------------------------------------------------
+//
+// The plaintext code never persists and never reaches server state: only the
+// salted SHA-256 hash does. It is stored in a separate file
+// (`access_code.json` next to `room.json`) so the hash can never leak into a
+// `Room` snapshot, a broadcast, or the FRB `Room` mirror.
+
+fn access_code_persist_path() -> Option<std::path::PathBuf> {
+    let dir = ROOM_PERSIST_DIR.get()?;
+    Some(std::path::Path::new(dir).join("access_code.json"))
+}
+
+fn load_persisted_access_code() -> Option<AccessCodeHash> {
+    let path = access_code_persist_path()?;
+    let raw = std::fs::read_to_string(path).ok()?;
+    serde_json::from_str(&raw).ok()
+}
+
+fn save_access_code(hash: &AccessCodeHash) {
+    if let Some(dir) = ROOM_PERSIST_DIR.get() {
+        let path = std::path::Path::new(dir).join("access_code.json");
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        if let Ok(json) = serde_json::to_string(hash) {
+            let _ = std::fs::write(path, json);
+        }
+    }
+}
+
+fn remove_persisted_access_code() {
+    if let Some(path) = access_code_persist_path() {
+        let _ = std::fs::remove_file(path);
+    }
+}
+
+/// Set the room access code (hashed before storage; the plaintext is never
+/// kept). An empty string clears the code.
+pub async fn set_room_access_code(code: String) {
+    if code.is_empty() {
+        clear_room_access_code().await;
+        return;
+    }
+    let hash = AccessCodeHash::from_code(&code);
+    save_access_code(&hash);
+    if let Some(state) = server_state() {
+        *state.access_code_hash.write().await = Some(hash);
+    }
+}
+
+/// Clear the room access code (the room becomes open).
+pub async fn clear_room_access_code() {
+    remove_persisted_access_code();
+    if let Some(state) = server_state() {
+        *state.access_code_hash.write().await = None;
+    }
+}
+
+/// Whether the room currently requires an access code.
+pub fn has_room_access_code() -> bool {
+    load_persisted_access_code().is_some()
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-fn resolve_local_ip() -> String {
+pub(crate) fn resolve_local_ip() -> String {
     if let Ok(ip) = local_ip_address::local_ip() {
         return ip.to_string();
     }
@@ -996,43 +1247,86 @@ fn resolve_local_ip() -> String {
 mod tests {
     use super::*;
 
+    /// Both tests below mutate process-global persistence statics
+    /// (`set_room_persist_dir`, the room registry), so they must not run
+    /// concurrently with each other.
+    static PERSIST_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
-    fn room_settings_are_persisted_across_restart() {
+    fn room_registry_persists_across_restart_and_migrates_legacy() {
+        let _guard = PERSIST_LOCK.lock().unwrap();
         // Isolate this test's persistence to a unique temp directory.
         let dir = std::env::temp_dir().join(format!(
             "beadline_room_persist_test_{}",
             std::process::id()
         ));
-        let path = dir.join("room.json");
-        if path.exists() {
-            let _ = std::fs::remove_file(&path);
+        let rooms_path = dir.join("rooms.json");
+        let legacy_path = dir.join("room.json");
+        let _ = std::fs::create_dir_all(&dir);
+        if rooms_path.exists() {
+            let _ = std::fs::remove_file(&rooms_path);
         }
+        if legacy_path.exists() {
+            let _ = std::fs::remove_file(&legacy_path);
+        }
+
+        // Upgrade path: a legacy single-room `room.json` from a previous
+        // version is migrated into the registry on first init.
+        let legacy = Room {
+            id: "room-a".into(),
+            name: "Legacy Room".into(),
+            is_shared: true,
+            settings: RoomSettings {
+                lyrics_mode: LyricsMode::Screen,
+                ..Default::default()
+            },
+            port: Some(18520),
+        };
+        std::fs::write(&legacy_path, serde_json::to_string(&legacy).unwrap()).unwrap();
         set_room_persist_dir(dir.to_string_lossy().into_owned());
 
-        // First "session": join a room, then change the room-wide settings.
-        init_room("room-a".into(), "Session A".into());
+        // "Session" one: migration restores the legacy room; a rename and a
+        // settings change are applied afterwards.
+        init_room("room-a".into(), "Ignored".into());
+        let restored = get_room();
+        assert_eq!(restored.id, "room-a");
+        assert_eq!(restored.name, "Legacy Room", "legacy name preserved");
+        assert_eq!(
+            restored.settings.lyrics_mode,
+            LyricsMode::Screen,
+            "legacy settings preserved"
+        );
+        assert!(!restored.is_shared, "sharing state resets every session");
+        assert!(restored.port.is_none(), "port resets every session");
+        assert!(rooms_path.exists(), "registry persisted after migration");
+        assert!(
+            !legacy_path.exists(),
+            "legacy file removed once migrated"
+        );
+        update_room_name("Karaoke Night".into());
         update_room_settings(RoomSettings {
             lyrics_mode: LyricsMode::Screen,
             display_mode: DisplayMode::ImageOnly,
             audio_mode: "accompaniment".into(),
             ..Default::default()
         });
-        assert!(path.exists(), "room.json should be written after settings change");
 
-        // Second "session": fresh process-equivalent — new id/name, but the
-        // persisted settings must survive.
-        init_room("room-b".into(), "Session B".into());
+        // "Session" two: restart-equivalent — the SAME room id is
+        // reactivated; its user-chosen name and settings must survive.
+        init_room("room-a".into(), "Session A again".into());
         let restored = get_room();
-        assert_eq!(restored.id, "room-b", "room id resets every session");
-        assert_eq!(restored.name, "Session B");
+        assert_eq!(restored.id, "room-a", "stable id survives restarts");
+        assert_eq!(restored.name, "Karaoke Night", "rename survives restarts");
         assert!(!restored.is_shared, "sharing state resets every session");
         assert!(restored.port.is_none(), "port resets every session");
         assert_eq!(
-            restored.settings.lyrics_mode, LyricsMode::Screen,
+            restored.settings.lyrics_mode,
+            LyricsMode::Screen,
             "lyrics mode must persist across restart"
         );
         assert_eq!(
-            restored.settings.display_mode, DisplayMode::ImageOnly,
+            restored.settings.display_mode,
+            DisplayMode::ImageOnly,
             "display mode must persist across restart"
         );
         assert_eq!(
@@ -1040,7 +1334,53 @@ mod tests {
             "audio mode must persist across restart"
         );
 
-        let _ = std::fs::remove_file(&path);
+        // The store supports multiple rooms: another id is a separate room,
+        // and the first room keeps its data when reactivated.
+        init_room("room-b".into(), "Session B".into());
+        assert_eq!(get_room().id, "room-b");
+        init_room("room-a".into(), "ignored".into());
+        assert_eq!(get_room().name, "Karaoke Night");
+        let _ = std::fs::remove_file(&rooms_path);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn server_restarts_and_releases_port() {
+        // Regression test: `stop_sharing_server` used to be a no-op, so the
+        // accept loop kept the port bound and a rapid restart failed with
+        // "Only one usage of each socket address ... (os error 10048)".
+        let _guard = PERSIST_LOCK.lock().unwrap();
+        let dir = std::env::temp_dir().join(format!(
+            "beadline_server_restart_test_{}",
+            std::process::id()
+        ));
+        let rooms_path = dir.join("rooms.json");
+        let _ = std::fs::create_dir_all(&dir);
+        if rooms_path.exists() {
+            let _ = std::fs::remove_file(&rooms_path);
+        }
+        set_room_persist_dir(dir.to_string_lossy().into_owned());
+        init_room("room-restart-test".into(), "Restart Room".into());
+
+        // Pin a concrete port so a lingering listener is guaranteed to clash.
+        let probe = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = probe.local_addr().unwrap().port();
+        drop(probe);
+
+        let url1 = start_sharing_server(port, "test".into(), None)
+            .await
+            .expect("first start");
+        assert!(!url1.is_empty());
+        stop_sharing_server().expect("stop");
+
+        // The exact failing scenario: immediately re-start on the same port.
+        let url2 = start_sharing_server(port, "test".into(), None)
+            .await
+            .expect("restart on the same port must succeed");
+        assert!(!url2.is_empty());
+        stop_sharing_server().expect("stop");
+
+        let _ = std::fs::remove_file(&rooms_path);
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

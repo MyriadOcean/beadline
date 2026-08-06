@@ -1,4 +1,4 @@
-﻿use beadline_lyrics::model::LyricsDocument;
+use beadline_lyrics::model::LyricsDocument;
 
 /// Parse lyrics content. Auto-detects format if `format_hint` is None.
 pub fn parse_lyrics(
@@ -22,6 +22,14 @@ pub fn detect_lyrics_format(content: String) -> Option<String> {
 /// Convert a parsed LyricsDocument to BLRC format text.
 pub fn serialize_to_blrc(doc: LyricsDocument) -> String {
     beadline_lyrics::serialize::serialize(&doc)
+}
+
+/// Convert lyrics text (LRC/BLRC auto-detected) to an ASS karaoke script
+/// with `video_offset_ms` applied to the cue timings, for burning into
+/// transcoded video frames (Android FFmpegKit path). Returns `None` when
+/// the lyrics contain no timed lines.
+pub fn lyrics_to_ass(content: String, video_offset_ms: i64) -> Result<Option<String>, String> {
+    beadline_cast::lyrics::lyrics_to_ass(&content, video_offset_ms).map_err(|e| e.to_string())
 }
 
 #[cfg(test)]
@@ -48,8 +56,13 @@ mod tests {
 
     #[test]
     fn detect_format_test() {
-        assert_eq!(detect_lyrics_format("[00:01.00]Line".to_string()), Some("lrc".to_string()));
-        assert_eq!(detect_lyrics_format("###\n[meta]\n###".to_string()), Some("blrc".to_string()));
+        assert_eq!(
+            detect_lyrics_format("[00:01.00]Line".to_string()),
+            Some("lrc".to_string())
+        );
+        assert_eq!(
+            detect_lyrics_format("###\n[meta]\n###".to_string()),
+            Some("blrc".to_string())
+        );
     }
 }
-

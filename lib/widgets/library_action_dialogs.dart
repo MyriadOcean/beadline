@@ -1,13 +1,12 @@
 import 'package:flutter/material.dart';
-import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
+import '../library/import_export_service.dart';
 import '../library/library_view_model.dart';
 import '../models/song_unit.dart';
 import '../settings/settings_view_model.dart';
 import '../tags/tag_view_model.dart';
-import 'error_display.dart';
 
 /// Dialog for adding a song unit to a playlist
 class AddToPlaylistDialog extends ConsumerWidget {
@@ -307,7 +306,7 @@ class BulkDeleteDialog extends StatelessWidget {
 /// Dialog showing import results
 class ImportResultDialog extends StatelessWidget {
   const ImportResultDialog({required this.importResult, super.key});
-  final dynamic importResult;
+  final ImportResult importResult;
 
   @override
   Widget build(BuildContext context) {

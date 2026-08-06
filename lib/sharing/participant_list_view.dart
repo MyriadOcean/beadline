@@ -12,6 +12,11 @@ class ParticipantListView extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // Watch the room VM state: permission edits and roster changes bump it,
+    // and this list must rebuild on those bumps to reflect the (already
+    // fresh) active-room cache. The notifier instance never changes, so
+    // reading it alone would leave the switches stale after a click.
+    ref.watch(roomViewModelProvider);
     final roomNotifier = ref.read(roomViewModelProvider.notifier);
     final participants = roomNotifier.activeRoom.participants;
     final isHost = roomNotifier.role == RoomRole.host;
@@ -46,9 +51,9 @@ class _ParticipantTile extends StatelessWidget {
     required this.onPermissionsChanged,
   });
 
-  final dynamic participant;
+  final RoomParticipant participant;
   final bool isHost;
-  final void Function(dynamic) onPermissionsChanged;
+  final void Function(ParticipantPermissions) onPermissionsChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +77,7 @@ class _ParticipantTile extends StatelessWidget {
         ),
         title: Row(
           children: [
-            Text(participant.deviceName ?? 'Unknown'),
+            Text(participant.deviceName),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -222,7 +227,7 @@ class _ParticipantTile extends StatelessWidget {
     );
   }
 
-  void _updatePermissions(dynamic newPerms) {
+  void _updatePermissions(ParticipantPermissions newPerms) {
     onPermissionsChanged(newPerms);
   }
 }

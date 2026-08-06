@@ -14,10 +14,11 @@ import '../models/display_mode.dart';
 import '../models/lyrics_extensions.dart';
 import '../models/song_unit.dart';
 import '../room/room_state.dart';
-import '../sharing/room_view_model.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
+import '../src/rust/api/cast_api.dart';
 import '../src/rust/api/lyrics_api.dart';
+import 'cast_view_model.dart';
 import 'platform_media_player.dart';
 import 'player_engine.dart';
 
@@ -40,6 +41,7 @@ abstract class PlayerState with _$PlayerState {
   Duration get position => currentState.position;
   Duration get duration => currentState.duration;
   AudioMode get audioMode => currentState.audioMode;
+  AudioMode get preferredAudioMode => currentState.preferredAudioMode;
   PlaybackStatus get status => currentState.status;
   Source? get activeDisplaySource => currentState.activeDisplaySource;
   Source? get activeAudioSource => currentState.activeAudioSource;
@@ -52,6 +54,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   late final PlaybackStateStorage _storage;
   StreamSubscription<PlaybackState>? _stateSub;
   StreamSubscription<LibraryEvent>? _librarySub;
+  bool _initialized = false;
 
   /// Timestamp of the last playback state save (for rate-limiting I/O).
   DateTime _lastSaveTime = DateTime(2000);
@@ -61,23 +64,46 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   @override
   PlayerState build() {
-    _engine = ref.watch(playerEngineProvider);
-    _repo = ref.watch(libraryRepositoryProvider);
-    _storage = ref.watch(playbackStateStorageProvider);
+    // Init once: Riverpod can re-run build() on the same notifier instance
+    // (hot reload, invalidate while listened); re-initializing `late final`
+    // fields would throw LateInitializationError.
+    if (!_initialized) {
+      _engine = ref.watch(playerEngineProvider);
+      _repo = ref.watch(libraryRepositoryProvider);
+      _storage = ref.watch(playbackStateStorageProvider);
 
-    _stateSub = _engine.stateStream.listen(
-      _onPlaybackStateChanged,
-      onError: _onPlaybackError,
-    );
-    _librarySub = _repo.events.listen(
-      _onLibraryEvent,
-      onError: _onLibraryError,
-    );
-    ref.onDispose(() {
-      _stateSub?.cancel();
-      _librarySub?.cancel();
-    });
+      _stateSub = _engine.stateStream.listen(
+        _onPlaybackStateChanged,
+        onError: _onPlaybackError,
+      );
+      _librarySub = _repo.events.listen(
+        _onLibraryEvent,
+        onError: _onLibraryError,
+      );
+      ref.onDispose(() {
+        _stateSub?.cancel();
+        _librarySub?.cancel();
+      });
+      // Restore the persisted user volume/mute so it survives app restarts
+      // (independent of any saved song).
+      unawaited(_restoreVolumeState());
+      _initialized = true;
+    }
     return const PlayerState();
+  }
+
+  /// Applies the persisted user volume/mute to the engine. Fired once at
+  /// startup; defaults apply when nothing was ever saved.
+  Future<void> _restoreVolumeState() async {
+    try {
+      final s = await _storage.getPlaybackState();
+      final volume = s['volume'] as double? ?? 1.0;
+      final muted = s['muted'] as bool? ?? false;
+      await _engine.setVolume(volume);
+      if (muted) await _engine.setMuted(true);
+    } catch (e) {
+      debugPrint('PlayerNotifier: failed to restore volume state: $e');
+    }
   }
 
   // --- Accessors ---
@@ -87,6 +113,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Duration get position => state.currentState.position;
   Duration get duration => state.currentState.duration;
   AudioMode get audioMode => state.currentState.audioMode;
+  AudioMode get preferredAudioMode => state.currentState.preferredAudioMode;
   PlaybackStatus get status => state.currentState.status;
   Source? get activeDisplaySource => state.currentState.activeDisplaySource;
   Source? get activeAudioSource => state.currentState.activeAudioSource;
@@ -95,6 +122,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
   String? get error => state.error;
   bool get isLoading => state.isLoading;
   LyricsDocument? get currentLyrics => state.currentLyrics;
+  double get volume => state.currentState.volume;
+  bool get muted => state.currentState.muted;
+
+  /// Sets the user volume (shared across local playback and casting).
+  Future<void> setVolume(double volume) => _engine.setVolume(volume);
+
+  /// Mutes/unmutes output (shared across local playback and casting).
+  Future<void> setMuted(bool muted) => _engine.setMuted(muted);
 
   // --- State handling ---
   void _onPlaybackStateChanged(PlaybackState ps) {
@@ -138,9 +173,12 @@ class PlayerNotifier extends Notifier<PlayerState> {
     final lyrics = state.currentLyrics;
     if (lyrics == null || lyrics.breaks.isEmpty) return;
 
-    final roomSettings = ref
-        .read(roomViewModelProvider.notifier)
-        .effectiveSettings;
+    // Read room settings from the Rust cache (synchronously), NOT via
+    // `ref.read(roomViewModelProvider.notifier)`: RoomNotifier listens to
+    // this notifier in its build, so an event-time read here would make
+    // the player depend on a provider that depends on it — Riverpod's
+    // debug cycle detection throws CircularDependencyError.
+    final roomSettings = getRoomSync().settings;
     final shouldSkipIntro = roomSettings.skipIntro;
     final shouldSkipBridge = roomSettings.skipBridge;
     final shouldSkipOutro = roomSettings.skipOutro;
@@ -304,7 +342,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       return;
     }
     try {
-      await _engine.play(su);
+      await _playWithCastRouting(su);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
     }
@@ -312,25 +350,43 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   Future<void> play(SongUnit su) async {
     // Safety: guests should never play locally — only the host plays.
-    try {
-      final roomVM = ref.read(roomViewModelProvider.notifier);
-      if (roomVM.isGuest) {
-        debugPrint(
-          '[PlayerViewModel] play() blocked: guest cannot play locally',
-        );
-        debugPrint('[PlayerViewModel] Stack: ${StackTrace.current}');
-        return;
-      }
-    } catch (_) {}
+    // `isGuest` comes from the synchronous Rust room cache (room_state.dart):
+    // reading `roomViewModelProvider` here would trip Riverpod's debug
+    // cycle detection (RoomNotifier listens to this notifier in its build).
+    if (isGuest) {
+      debugPrint(
+        '[PlayerViewModel] play() blocked: guest cannot play locally',
+      );
+      debugPrint('[PlayerViewModel] Stack: ${StackTrace.current}');
+      return;
+    }
     state = state.copyWith(isLoading: true, error: null);
     try {
-      await _engine.play(su);
+      await _playWithCastRouting(su);
     } catch (e) {
       state = state.copyWith(error: e.toString(), isLoading: false);
     }
   }
 
+  /// Shared play entry. During an active cast session the TV is the display:
+  /// the new unit is loaded into the engine paused (no local audio) and
+  /// handed to the cast session instead of being played locally.
+  Future<void> _playWithCastRouting(SongUnit su) async {
+    final cast = ref.read(castViewModelProvider);
+    if (cast.isActive) {
+      await _engine.loadOnly(su);
+      await ref.read(castViewModelProvider.notifier).switchMedia();
+      state = state.copyWith(isLoading: false);
+      return;
+    }
+    await _engine.play(su);
+  }
+
   Future<void> pause() async {
+    if (_routeToCast()) {
+      await ref.read(castViewModelProvider.notifier).pause();
+      return;
+    }
     try {
       await _engine.pause();
       state = state.copyWith(error: null);
@@ -340,6 +396,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> resume() async {
+    if (_routeToCast()) {
+      await ref.read(castViewModelProvider.notifier).play();
+      return;
+    }
     try {
       await _engine.resume();
       state = state.copyWith(error: null);
@@ -358,6 +418,10 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> seekTo(Duration p) async {
+    if (_routeToCast()) {
+      await ref.read(castViewModelProvider.notifier).seek(p.inMilliseconds);
+      return;
+    }
     try {
       await _engine.seekTo(p);
       state = state.copyWith(error: null);
@@ -367,6 +431,20 @@ class PlayerNotifier extends Notifier<PlayerState> {
   }
 
   Future<void> togglePlayPause({SongUnit? songUnit}) async {
+    // During an active cast session the TV is the playback surface: the
+    // toggle drives the receiver, not the local players.
+    if (_routeToCast()) {
+      final cast = ref.read(castViewModelProvider);
+      final isTvPlaying =
+          cast.phase == CastPhase.playing ||
+          cast.snapshot?.playerState == CastPlayerState.playing;
+      if (isTvPlaying) {
+        await ref.read(castViewModelProvider.notifier).pause();
+      } else {
+        await ref.read(castViewModelProvider.notifier).play();
+      }
+      return;
+    }
     if (isPlaying) {
       await pause();
     } else if (currentSongUnit != null) {
@@ -378,6 +456,18 @@ class PlayerNotifier extends Notifier<PlayerState> {
     } else if (songUnit != null) {
       await play(songUnit);
     }
+  }
+
+  /// Whether local controls should drive the TV instead of the local
+  /// players (media actually handed off: playing/paused/buffering).
+  /// During connecting/loading the local players are already paused and
+  /// stray commands are ignored.
+  bool _routeToCast() {
+    final cast = ref.read(castViewModelProvider);
+    final phase = cast.phase;
+    return phase == CastPhase.playing ||
+        phase == CastPhase.paused ||
+        phase == CastPhase.buffering;
   }
 
   Future<void> setAudioMode(AudioMode mode) async {
@@ -426,14 +516,28 @@ class PlayerNotifier extends Notifier<PlayerState> {
   List<Source> getHoverSources() =>
       _engine.getSourcesByPriority(SourceType.hover);
 
-  void clearError() => state = state.copyWith(error: null);
+  void clearError() {
+    // Clear the source of truth (engine + underlying players), not just the
+    // derived view state: `error` is re-derived from the engine on every
+    // state tick, so a view-only clear would resurrect the banner on the
+    // next emit.
+    _engine.clearError();
+    state = state.copyWith(error: null);
+  }
   void setDisplayMode(DisplayMode m) => _engine.setDisplayMode(m);
+
+  /// Seeds the audio mode preference for subsequently started songs
+  /// (original/accompaniment). Mirrored from the room's persisted settings;
+  /// see [PlayerEngine.setPreferredAudioMode].
+  void setPreferredAudioMode(AudioMode m) => _engine.setPreferredAudioMode(m);
 
   Future<void> updateSourceSelection({
     String? audioSourceId,
     String? accompanimentSourceId,
     String? hoverSourceId,
     String? displaySourceId,
+    bool persist = true,
+    bool mirrorOnly = false,
   }) async {
     final su = state.currentState.currentUnit;
     if (su == null) return;
@@ -446,6 +550,16 @@ class PlayerNotifier extends Notifier<PlayerState> {
         preferredDisplaySourceId: displaySourceId,
       );
       final us = su.copyWith(preferences: up);
+      if (mirrorOnly) {
+        // Guest mirror: publish the selection into state without touching
+        // the engine. Source switches stop/reload media and would reset the
+        // mirrored position/playing (blink); the host's PlaybackSync
+        // re-publishes the authoritative playback state.
+        state = state.copyWith(
+          currentState: state.currentState.copyWith(currentUnit: us),
+        );
+        return;
+      }
       if (accompanimentSourceId != null &&
           accompanimentSourceId !=
               su.preferences.preferredAccompanimentSourceId) {
@@ -482,8 +596,11 @@ class PlayerNotifier extends Notifier<PlayerState> {
         }
       }
       _engine.updateCurrentUnit(us);
-      // Skip DB update for remote songs (from host catalog, not in local DB)
-      if (!us.id.startsWith('remote:')) {
+      // Skip DB update for remote/mirrored songs: host-catalog songs carry
+      // the host's UUID (no `remote:` prefix) and have no row in this
+      // device's DB — persisting errors with "None of the records are
+      // updated". Mirror applications pass persist: false.
+      if (persist && !us.id.startsWith('remote:')) {
         await _repo.updateSongUnit(us);
       }
     } catch (e) {
@@ -498,9 +615,13 @@ class PlayerNotifier extends Notifier<PlayerState> {
         currentSongId: su.id,
         currentPositionMs: state.currentState.position.inMilliseconds,
         isPlaying: state.currentState.isPlaying,
-        audioMode: state.currentState.audioMode == AudioMode.original
+        // Persist the user's preference (priority), not the effective mode:
+        // a fallback to the other mode must not silently reset the choice.
+        audioMode: state.currentState.preferredAudioMode == AudioMode.original
             ? 'original'
             : 'accompaniment',
+        volume: state.currentState.volume,
+        muted: state.currentState.muted,
       );
     } else {
       _storage.clearPlaybackState();
@@ -509,7 +630,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
 
   /// Throttled version of [_savePlaybackState] for automatic periodic saves.
   /// Prevents excessive SharedPreferences I/O during rapid position updates.
+  ///
+  /// Never clears persisted state: engine events arrive before the song
+  /// restore runs (e.g. the volume restore in build() emits an engine state
+  /// while no unit is loaded yet), and an auto-save with a null unit would
+  /// wipe the saved song for the next launch. Clearing is explicit only
+  /// (savePlaybackStateNow at exit, or when the saved song no longer exists).
   void _savePlaybackStateThrottled() {
+    if (state.currentState.currentUnit == null) return;
     final now = DateTime.now();
     if (now.difference(_lastSaveTime) < _saveThrottleDuration) return;
     _lastSaveTime = now;
@@ -524,9 +652,14 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final songId = s['currentSongId'] as String?;
       if (songId == null) return null;
       final posMs = s['currentPositionMs'] as int? ?? 0;
+      final wasPlaying = s['isPlaying'] as bool? ?? false;
       final modeStr = s['audioMode'] as String? ?? 'original';
       final su = await _repo.getSongUnit(songId);
       if (su == null) {
+        debugPrint(
+          'PlayerNotifier: restore: saved song "$songId" not in library, '
+          'clearing persisted playback state',
+        );
         await _storage.clearPlaybackState();
         return null;
       }
@@ -534,10 +667,24 @@ class PlayerNotifier extends Notifier<PlayerState> {
       final seekPos = posMs > 0 ? Duration(milliseconds: posMs) : null;
       await _engine.loadOnly(su, seekPosition: seekPos);
       state = state.copyWith(isLoading: false);
-      if (modeStr == 'accompaniment' && audioMode == AudioMode.original)
+      // Re-apply the persisted preference. switchToAccompaniment also falls
+      // back gracefully when the accompaniment is unavailable, and always
+      // refreshes the preference itself.
+      if (modeStr == 'accompaniment') {
         await switchToAccompaniment();
+      }
+      // Resume where the previous session left off. A source must be loaded
+      // for resume to be meaningful/legal (media players throw without an
+      // opened media).
+      if (wasPlaying &&
+          (state.currentState.activeAudioSource != null ||
+              state.currentState.activeDisplaySource != null)) {
+        await _engine.resume();
+      }
       return songId;
-    } catch (e) {
+    } catch (e, stackTrace) {
+      debugPrint('PlayerNotifier: restorePlaybackState failed: $e');
+      debugPrint('PlayerNotifier: $stackTrace');
       return null;
     }
   }
@@ -550,14 +697,46 @@ class PlayerNotifier extends Notifier<PlayerState> {
     required Duration duration,
     required bool isPlaying,
   }) {
+    // Preserve the mirrored audio mode: PlaybackSync does not carry it, and
+    // resetting to the constructor default would flip the guest's audio-mode
+    // UI back to "original" on every sync.
+    final prev = state.currentState;
+    final prevUnit = prev.currentUnit;
+    // Preserve the mirrored source selection for the same song: the
+    // `room_settings` broadcast is the authoritative source of preferences
+    // (the host applies participant changes in real time), while the
+    // queue/catalog mirror this unit comes from lags until the host's next
+    // catalog push. Without this, every PlaybackSync would revert the
+    // selector to the host's previously saved prefs.
+    final SongUnit? unit;
+    if (songUnit != null && prevUnit != null && prevUnit.id == songUnit.id) {
+      unit = songUnit.copyWith(preferences: prevUnit.preferences);
+    } else {
+      unit = songUnit;
+    }
     state = state.copyWith(
       error: null,
       currentState: PlaybackState(
-        currentUnit: songUnit,
+        currentUnit: unit,
         position: position,
         duration: duration,
         isPlaying: isPlaying,
         status: isPlaying ? PlaybackStatus.playing : PlaybackStatus.paused,
+        audioMode: prev.audioMode,
+        preferredAudioMode: prev.preferredAudioMode,
+      ),
+    );
+  }
+
+  /// Mirror the room's audio mode into state without engine/media ops.
+  /// Guests have no local playback session; an engine switch would restart
+  /// the (mirrored) session and reset position/playing until the next
+  /// PlaybackSync (blink).
+  void setMirroredAudioMode(AudioMode mode) {
+    state = state.copyWith(
+      currentState: state.currentState.copyWith(
+        audioMode: mode,
+        preferredAudioMode: mode,
       ),
     );
   }

@@ -134,7 +134,7 @@ class DesktopFloatingLyricsHandle {
 
         // Now try to set frame and title after the window is visible
         // Wait a bit for the window to be fully initialized
-        await Future.delayed(const Duration(milliseconds: 200));
+        await Future<void>.delayed(const Duration(milliseconds: 200));
 
         try {
           await controller.invokeMethod('setFrame', {
@@ -333,7 +333,7 @@ class _FloatingLyricsSubWindowState extends State<_FloatingLyricsSubWindow> {
   Widget _buildText() {
     if (_text.isEmpty) {
       return Text(
-        '♪',
+        '♫',
         style: TextStyle(color: Colors.white38, fontSize: _fontSize),
         textAlign: TextAlign.center,
       );

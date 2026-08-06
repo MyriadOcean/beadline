@@ -1,9 +1,9 @@
 // Feature: thumbnail-cache-dedup, Property 3: After purge_orphans, every remaining .jpg stem is in referenced_hashes
 use beadline_core::thumbnail_cache::ThumbnailCache;
 use proptest::prelude::*;
-use tempfile::TempDir;
 use std::collections::HashSet;
 use std::fs;
+use tempfile::TempDir;
 
 // Generate a fake 64-char hex string from a u64 seed
 fn fake_hash(seed: u64) -> String {

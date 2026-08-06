@@ -64,6 +64,10 @@ class _CachedThumbnailState extends State<CachedThumbnail> {
 
   void _onCacheChanged() {
     if (!mounted) return;
+    // Skip when the version is unchanged (e.g. non-thumbnail cache events).
+    final version = ThumbnailCache.instance.cacheVersion.value;
+    if (version == _lastCacheVersion) return;
+    _lastCacheVersion = version;
     // Only re-check if this thumbnail hasn't loaded yet and a new entry was added
     if (_cachedThumbnailPath == null || _hasError) {
       _loadThumbnail();

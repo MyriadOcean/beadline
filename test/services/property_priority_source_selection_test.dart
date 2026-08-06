@@ -33,7 +33,9 @@ class _PrioritySelectionGenerators {
 
   /// Generate a random [LocalFileOrigin].
   static LocalFileOrigin randomLocalFileOrigin() {
-    return LocalFileOrigin('/path/to/${_randomString(minLength: 3, maxLength: 15)}.mp3');
+    return LocalFileOrigin(
+      '/path/to/${_randomString(minLength: 3, maxLength: 15)}.mp3',
+    );
   }
 
   /// Generate a random [UrlOrigin].
@@ -74,8 +76,7 @@ class _PrioritySelectionGenerators {
   /// Returns shuffled priorities in range 0—9.
   static List<int> distinctPriorities(int count) {
     assert(count <= 100);
-    final all = List.generate(100, (i) => i);
-    all.shuffle(_random);
+    final all = List.generate(100, (i) => i)..shuffle(_random);
     return all.sublist(0, count);
   }
 
@@ -150,7 +151,9 @@ class _PrioritySelectionGenerators {
         case SourceType.audio:
           sources.add(createAudioSource(origin: origin, priority: priority));
         case SourceType.accompaniment:
-          sources.add(createAccompanimentSource(origin: origin, priority: priority));
+          sources.add(
+            createAccompanimentSource(origin: origin, priority: priority),
+          );
         case SourceType.hover:
           sources.add(createHoverSource(origin: origin, priority: priority));
       }
@@ -158,21 +161,15 @@ class _PrioritySelectionGenerators {
 
     switch (type) {
       case SourceType.display:
-        return SourceCollection(
-          displaySources: sources.cast<DisplaySource>(),
-        );
+        return SourceCollection(displaySources: sources.cast<DisplaySource>());
       case SourceType.audio:
-        return SourceCollection(
-          audioSources: sources.cast<AudioSource>(),
-        );
+        return SourceCollection(audioSources: sources.cast<AudioSource>());
       case SourceType.accompaniment:
         return SourceCollection(
           accompanimentSources: sources.cast<AccompanimentSource>(),
         );
       case SourceType.hover:
-        return SourceCollection(
-          hoverSources: sources.cast<HoverSource>(),
-        );
+        return SourceCollection(hoverSources: sources.cast<HoverSource>());
     }
   }
 
@@ -223,311 +220,295 @@ class _PrioritySelectionGenerators {
 }
 
 void main() {
-  group(
-    'Priority-Based Source Selection with Remote Origins Property Tests '
-    '(Task 8.3)',
-    () {
-      // ======================================================================
-      // Feature: library-sharing, Property 9: Priority-based source selection
-      // with remote origins
-      // **Validates: Requirements 4.6**
-      //
-      // For any SourceCollection containing a mix of local and remote sources
-      // with distinct priority values, the source selection algorithm should
-      // return the source with the lowest priority number, regardless of
-      // whether its origin is LocalFileOrigin, UrlOrigin, or
-      // RemoteSourceOrigin.
-      // ======================================================================
+  group('Priority-Based Source Selection with Remote Origins Property Tests '
+      '(Task 8.3)', () {
+    // ======================================================================
+    // Feature: library-sharing, Property 9: Priority-based source selection
+    // with remote origins
+    // **Validates: Requirements 4.6**
+    //
+    // For any SourceCollection containing a mix of local and remote sources
+    // with distinct priority values, the source selection algorithm should
+    // return the source with the lowest priority number, regardless of
+    // whether its origin is LocalFileOrigin, UrlOrigin, or
+    // RemoteSourceOrigin.
+    // ======================================================================
 
-      test(
-        'Property 9: getActiveSource returns the source with the lowest '
-        'priority number for each source type, regardless of origin type',
-        () {
-          const iterations = 100;
+    test('Property 9: getActiveSource returns the source with the lowest '
+        'priority number for each source type, regardless of origin type', () {
+      const iterations = 100;
 
-          for (var i = 0; i < iterations; i++) {
-            final collection =
-                _PrioritySelectionGenerators.randomMixedCollection();
+      for (var i = 0; i < iterations; i++) {
+        final collection = _PrioritySelectionGenerators.randomMixedCollection();
 
-            for (final type in SourceType.values) {
-              final selected = collection.getActiveSource(type);
+        for (final type in SourceType.values) {
+          final selected = collection.getActiveSource(type);
 
-              // Get the expected source: the one with the lowest priority
-              List<Source> sources;
-              switch (type) {
-                case SourceType.display:
-                  sources = collection.displaySources;
-                case SourceType.audio:
-                  sources = collection.audioSources;
-                case SourceType.accompaniment:
-                  sources = collection.accompanimentSources;
-                case SourceType.hover:
-                  sources = collection.hoverSources;
-              }
+          // Get the expected source: the one with the lowest priority
+          List<Source> sources;
+          switch (type) {
+            case SourceType.display:
+              sources = collection.displaySources;
+            case SourceType.audio:
+              sources = collection.audioSources;
+            case SourceType.accompaniment:
+              sources = collection.accompanimentSources;
+            case SourceType.hover:
+              sources = collection.hoverSources;
+          }
 
-              expect(
-                sources,
-                isNotEmpty,
-                reason:
-                    'Iteration $i: sources for ${type.name} should not be '
-                    'empty',
-              );
+          expect(
+            sources,
+            isNotEmpty,
+            reason:
+                'Iteration $i: sources for ${type.name} should not be '
+                'empty',
+          );
 
-              // Find the minimum priority source
-              final minPriority = sources
-                  .map((s) => s.priority)
-                  .reduce((a, b) => a < b ? a : b);
-              final expectedSource =
-                  sources.firstWhere((s) => s.priority == minPriority);
+          // Find the minimum priority source
+          final minPriority = sources
+              .map((s) => s.priority)
+              .reduce((a, b) => a < b ? a : b);
+          final expectedSource = sources.firstWhere(
+            (s) => s.priority == minPriority,
+          );
 
-              expect(
-                selected,
-                isNotNull,
-                reason:
-                    'Iteration $i: getActiveSource(${type.name}) should not '
-                    'return null when sources exist',
-              );
+          expect(
+            selected,
+            isNotNull,
+            reason:
+                'Iteration $i: getActiveSource(${type.name}) should not '
+                'return null when sources exist',
+          );
 
-              expect(
-                selected!.priority,
-                equals(minPriority),
-                reason:
-                    'Iteration $i, ${type.name}: selected source priority '
-                    '${selected.priority} should equal minimum priority '
-                    '$minPriority. Origins: '
-                    '${sources.map((s) => '${s.origin.runtimeType}(p=${s.priority})').join(', ')}',
-              );
+          expect(
+            selected!.priority,
+            equals(minPriority),
+            reason:
+                'Iteration $i, ${type.name}: selected source priority '
+                '${selected.priority} should equal minimum priority '
+                '$minPriority. Origins: '
+                '${sources.map((s) => '${s.origin.runtimeType}(p=${s.priority})').join(', ')}',
+          );
 
-              expect(
-                selected.id,
-                equals(expectedSource.id),
-                reason:
-                    'Iteration $i, ${type.name}: selected source should be '
-                    'the one with the lowest priority number',
-              );
+          expect(
+            selected.id,
+            equals(expectedSource.id),
+            reason:
+                'Iteration $i, ${type.name}: selected source should be '
+                'the one with the lowest priority number',
+          );
+        }
+      }
+    });
+
+    test('Property 9: Selection is origin-agnostic —a RemoteSourceOrigin '
+        'source with the lowest priority is selected over local sources', () {
+      const iterations = 100;
+
+      for (var i = 0; i < iterations; i++) {
+        // For each source type, create a collection where the
+        // RemoteSourceOrigin source has the lowest priority
+        for (final type in SourceType.values) {
+          final priorities = _PrioritySelectionGenerators.distinctPriorities(
+            3 + Random().nextInt(4),
+          )..sort();
+          final lowestPriority = priorities.first;
+
+          // Create sources: the lowest priority one gets a remote origin,
+          // the rest get local or URL origins
+          final sources = <Source>[];
+          for (var j = 0; j < priorities.length; j++) {
+            final origin = j == 0
+                ? _PrioritySelectionGenerators.randomRemoteSourceOrigin()
+                : (Random().nextBool()
+                      ? _PrioritySelectionGenerators.randomLocalFileOrigin()
+                      : _PrioritySelectionGenerators.randomUrlOrigin());
+            final priority = priorities[j];
+
+            switch (type) {
+              case SourceType.display:
+                sources.add(
+                  _PrioritySelectionGenerators.createDisplaySource(
+                    origin: origin,
+                    priority: priority,
+                  ),
+                );
+              case SourceType.audio:
+                sources.add(
+                  _PrioritySelectionGenerators.createAudioSource(
+                    origin: origin,
+                    priority: priority,
+                  ),
+                );
+              case SourceType.accompaniment:
+                sources.add(
+                  _PrioritySelectionGenerators.createAccompanimentSource(
+                    origin: origin,
+                    priority: priority,
+                  ),
+                );
+              case SourceType.hover:
+                sources.add(
+                  _PrioritySelectionGenerators.createHoverSource(
+                    origin: origin,
+                    priority: priority,
+                  ),
+                );
             }
           }
-        },
-      );
 
-      test(
-        'Property 9: Selection is origin-agnostic —a RemoteSourceOrigin '
-        'source with the lowest priority is selected over local sources',
-        () {
-          const iterations = 100;
-
-          for (var i = 0; i < iterations; i++) {
-            // For each source type, create a collection where the
-            // RemoteSourceOrigin source has the lowest priority
-            for (final type in SourceType.values) {
-              final priorities =
-                  _PrioritySelectionGenerators.distinctPriorities(
-                    3 + Random().nextInt(4),
-                  );
-              priorities.sort();
-              final lowestPriority = priorities.first;
-
-              // Create sources: the lowest priority one gets a remote origin,
-              // the rest get local or URL origins
-              final sources = <Source>[];
-              for (var j = 0; j < priorities.length; j++) {
-                final origin = j == 0
-                    ? _PrioritySelectionGenerators.randomRemoteSourceOrigin()
-                    : (Random().nextBool()
-                        ? _PrioritySelectionGenerators.randomLocalFileOrigin()
-                        : _PrioritySelectionGenerators.randomUrlOrigin());
-                final priority = priorities[j];
-
-                switch (type) {
-                  case SourceType.display:
-                    sources.add(
-                      _PrioritySelectionGenerators.createDisplaySource(
-                        origin: origin,
-                        priority: priority,
-                      ),
-                    );
-                  case SourceType.audio:
-                    sources.add(
-                      _PrioritySelectionGenerators.createAudioSource(
-                        origin: origin,
-                        priority: priority,
-                      ),
-                    );
-                  case SourceType.accompaniment:
-                    sources.add(
-                      _PrioritySelectionGenerators.createAccompanimentSource(
-                        origin: origin,
-                        priority: priority,
-                      ),
-                    );
-                  case SourceType.hover:
-                    sources.add(
-                      _PrioritySelectionGenerators.createHoverSource(
-                        origin: origin,
-                        priority: priority,
-                      ),
-                    );
-                }
-              }
-
-              // Build collection for this type
-              SourceCollection collection;
-              switch (type) {
-                case SourceType.display:
-                  collection = SourceCollection(
-                    displaySources: sources.cast<DisplaySource>(),
-                  );
-                case SourceType.audio:
-                  collection = SourceCollection(
-                    audioSources: sources.cast<AudioSource>(),
-                  );
-                case SourceType.accompaniment:
-                  collection = SourceCollection(
-                    accompanimentSources: sources.cast<AccompanimentSource>(),
-                  );
-                case SourceType.hover:
-                  collection = SourceCollection(
-                    hoverSources: sources.cast<HoverSource>(),
-                  );
-              }
-
-              final selected = collection.getActiveSource(type);
-
-              expect(
-                selected,
-                isNotNull,
-                reason:
-                    'Iteration $i, ${type.name}: getActiveSource should not '
-                    'return null',
+          // Build collection for this type
+          SourceCollection collection;
+          switch (type) {
+            case SourceType.display:
+              collection = SourceCollection(
+                displaySources: sources.cast<DisplaySource>(),
               );
-
-              expect(
-                selected!.priority,
-                equals(lowestPriority),
-                reason:
-                    'Iteration $i, ${type.name}: selected source should have '
-                    'the lowest priority $lowestPriority, got '
-                    '${selected.priority}',
+            case SourceType.audio:
+              collection = SourceCollection(
+                audioSources: sources.cast<AudioSource>(),
               );
-
-              expect(
-                selected.origin,
-                isA<RemoteSourceOrigin>(),
-                reason:
-                    'Iteration $i, ${type.name}: selected source should have '
-                    'RemoteSourceOrigin since it has the lowest priority',
+            case SourceType.accompaniment:
+              collection = SourceCollection(
+                accompanimentSources: sources.cast<AccompanimentSource>(),
               );
+            case SourceType.hover:
+              collection = SourceCollection(
+                hoverSources: sources.cast<HoverSource>(),
+              );
+          }
+
+          final selected = collection.getActiveSource(type);
+
+          expect(
+            selected,
+            isNotNull,
+            reason:
+                'Iteration $i, ${type.name}: getActiveSource should not '
+                'return null',
+          );
+
+          expect(
+            selected!.priority,
+            equals(lowestPriority),
+            reason:
+                'Iteration $i, ${type.name}: selected source should have '
+                'the lowest priority $lowestPriority, got '
+                '${selected.priority}',
+          );
+
+          expect(
+            selected.origin,
+            isA<RemoteSourceOrigin>(),
+            reason:
+                'Iteration $i, ${type.name}: selected source should have '
+                'RemoteSourceOrigin since it has the lowest priority',
+          );
+        }
+      }
+    });
+
+    test('Property 9: Selection is origin-agnostic —a LocalFileOrigin '
+        'source with the lowest priority is selected over remote sources', () {
+      const iterations = 100;
+
+      for (var i = 0; i < iterations; i++) {
+        for (final type in SourceType.values) {
+          final priorities = _PrioritySelectionGenerators.distinctPriorities(
+            3 + Random().nextInt(4),
+          )..sort();
+          final lowestPriority = priorities.first;
+
+          // Create sources: the lowest priority one gets a local origin,
+          // the rest get remote origins
+          final sources = <Source>[];
+          for (var j = 0; j < priorities.length; j++) {
+            final origin = j == 0
+                ? _PrioritySelectionGenerators.randomLocalFileOrigin()
+                : _PrioritySelectionGenerators.randomRemoteSourceOrigin();
+            final priority = priorities[j];
+
+            switch (type) {
+              case SourceType.display:
+                sources.add(
+                  _PrioritySelectionGenerators.createDisplaySource(
+                    origin: origin,
+                    priority: priority,
+                  ),
+                );
+              case SourceType.audio:
+                sources.add(
+                  _PrioritySelectionGenerators.createAudioSource(
+                    origin: origin,
+                    priority: priority,
+                  ),
+                );
+              case SourceType.accompaniment:
+                sources.add(
+                  _PrioritySelectionGenerators.createAccompanimentSource(
+                    origin: origin,
+                    priority: priority,
+                  ),
+                );
+              case SourceType.hover:
+                sources.add(
+                  _PrioritySelectionGenerators.createHoverSource(
+                    origin: origin,
+                    priority: priority,
+                  ),
+                );
             }
           }
-        },
-      );
 
-      test(
-        'Property 9: Selection is origin-agnostic —a LocalFileOrigin '
-        'source with the lowest priority is selected over remote sources',
-        () {
-          const iterations = 100;
-
-          for (var i = 0; i < iterations; i++) {
-            for (final type in SourceType.values) {
-              final priorities =
-                  _PrioritySelectionGenerators.distinctPriorities(
-                    3 + Random().nextInt(4),
-                  );
-              priorities.sort();
-              final lowestPriority = priorities.first;
-
-              // Create sources: the lowest priority one gets a local origin,
-              // the rest get remote origins
-              final sources = <Source>[];
-              for (var j = 0; j < priorities.length; j++) {
-                final origin = j == 0
-                    ? _PrioritySelectionGenerators.randomLocalFileOrigin()
-                    : _PrioritySelectionGenerators.randomRemoteSourceOrigin();
-                final priority = priorities[j];
-
-                switch (type) {
-                  case SourceType.display:
-                    sources.add(
-                      _PrioritySelectionGenerators.createDisplaySource(
-                        origin: origin,
-                        priority: priority,
-                      ),
-                    );
-                  case SourceType.audio:
-                    sources.add(
-                      _PrioritySelectionGenerators.createAudioSource(
-                        origin: origin,
-                        priority: priority,
-                      ),
-                    );
-                  case SourceType.accompaniment:
-                    sources.add(
-                      _PrioritySelectionGenerators.createAccompanimentSource(
-                        origin: origin,
-                        priority: priority,
-                      ),
-                    );
-                  case SourceType.hover:
-                    sources.add(
-                      _PrioritySelectionGenerators.createHoverSource(
-                        origin: origin,
-                        priority: priority,
-                      ),
-                    );
-                }
-              }
-
-              SourceCollection collection;
-              switch (type) {
-                case SourceType.display:
-                  collection = SourceCollection(
-                    displaySources: sources.cast<DisplaySource>(),
-                  );
-                case SourceType.audio:
-                  collection = SourceCollection(
-                    audioSources: sources.cast<AudioSource>(),
-                  );
-                case SourceType.accompaniment:
-                  collection = SourceCollection(
-                    accompanimentSources: sources.cast<AccompanimentSource>(),
-                  );
-                case SourceType.hover:
-                  collection = SourceCollection(
-                    hoverSources: sources.cast<HoverSource>(),
-                  );
-              }
-
-              final selected = collection.getActiveSource(type);
-
-              expect(
-                selected,
-                isNotNull,
-                reason:
-                    'Iteration $i, ${type.name}: getActiveSource should not '
-                    'return null',
+          SourceCollection collection;
+          switch (type) {
+            case SourceType.display:
+              collection = SourceCollection(
+                displaySources: sources.cast<DisplaySource>(),
               );
-
-              expect(
-                selected!.priority,
-                equals(lowestPriority),
-                reason:
-                    'Iteration $i, ${type.name}: selected source should have '
-                    'the lowest priority $lowestPriority, got '
-                    '${selected.priority}',
+            case SourceType.audio:
+              collection = SourceCollection(
+                audioSources: sources.cast<AudioSource>(),
               );
-
-              expect(
-                selected.origin,
-                isA<LocalFileOrigin>(),
-                reason:
-                    'Iteration $i, ${type.name}: selected source should have '
-                    'LocalFileOrigin since it has the lowest priority',
+            case SourceType.accompaniment:
+              collection = SourceCollection(
+                accompanimentSources: sources.cast<AccompanimentSource>(),
               );
-            }
+            case SourceType.hover:
+              collection = SourceCollection(
+                hoverSources: sources.cast<HoverSource>(),
+              );
           }
-        },
-      );
-    },
-  );
+
+          final selected = collection.getActiveSource(type);
+
+          expect(
+            selected,
+            isNotNull,
+            reason:
+                'Iteration $i, ${type.name}: getActiveSource should not '
+                'return null',
+          );
+
+          expect(
+            selected!.priority,
+            equals(lowestPriority),
+            reason:
+                'Iteration $i, ${type.name}: selected source should have '
+                'the lowest priority $lowestPriority, got '
+                '${selected.priority}',
+          );
+
+          expect(
+            selected.origin,
+            isA<LocalFileOrigin>(),
+            reason:
+                'Iteration $i, ${type.name}: selected source should have '
+                'LocalFileOrigin since it has the lowest priority',
+          );
+        }
+      }
+    });
+  });
 }

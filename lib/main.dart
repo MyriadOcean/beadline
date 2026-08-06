@@ -21,6 +21,8 @@ import 'library/library_location_setup_dialog.dart';
 import 'library/library_view_model.dart';
 import 'models/app_settings.dart';
 import 'models/display_mode.dart' as app_display;
+import 'models/sharing_protocol.dart';
+import 'player/cast_view_model.dart';
 import 'player/desktop_window_manager.dart' as desktop;
 import 'player/player_engine.dart' show AudioMode;
 import 'player/player_view_model.dart';
@@ -30,12 +32,20 @@ import 'settings/language_selector.dart';
 import 'settings/settings_view_model.dart';
 import 'sharing/room_view_model.dart';
 import 'room/room_extensions.dart';
+import 'src/rust/api/cast_api.dart';
 import 'src/rust/api/database_api.dart' as rust_db;
 import 'src/rust/api/sharing_api.dart';
 import 'src/rust/frb_generated.dart';
 import 'tags/tag_view_model.dart';
 
 void main(List<String> args) async {
+  await initializeBeadline(args);
+}
+
+/// Boots the app: engine, Rust, storage, providers — then runs the widget
+/// tree. Returns the provider container so callers (integration tests)
+/// can drive the full pipeline without reaching into the widget tree.
+Future<ProviderContainer> initializeBeadline(List<String> args) async {
   final wb = WidgetsFlutterBinding.ensureInitialized();
   FlutterNativeSplash.preserve(widgetsBinding: wb);
   MediaKit.ensureInitialized();
@@ -51,7 +61,7 @@ void main(List<String> args) async {
   final sub = desktop.handleSubWindowArgs(args);
   if (sub != null) {
     runApp(sub);
-    return;
+    return ProviderContainer();
   }
 
   await desktop.initDesktopWindow();
@@ -147,6 +157,7 @@ void main(List<String> args) async {
       ),
     ),
   );
+  return c;
 }
 
 // --- Helpers ---
@@ -188,7 +199,7 @@ Future<void> _ensureDefaultQueue(ProviderContainer c) async {
     }
   }
 
-  // The room — including lyrics/display/audio mode settings — is restored
+  // The room - including lyrics/display/audio mode settings - is restored
   // from Rust-side persistence when the room initializes. Apply the
   // restored playback preferences to the player engine so songs started in
   // this session honor them (the engine itself is per-session state).
@@ -428,7 +439,7 @@ class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
   Future<void> _showSetup() async {
     if (_showingSetup) return;
     setState(() => _showingSetup = true);
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     if (!mounted) return;
     final llm = ref.read(libraryLocationManagerProvider)..clearCache();
     final res = await showDialog<bool>(
@@ -510,26 +521,51 @@ class _AppShortcuts extends ConsumerWidget {
   final Widget child;
   @override
   Widget build(BuildContext c, WidgetRef ref) {
+    // Route keyboard shortcuts through the same facade as the on-screen
+    // controls: during an active cast session they drive the receiver;
+    // in a room, guests send PlaybackActions over the wire (the host
+    // applies them) while the host drives the local engine; otherwise
+    // plain local control. Permissions gate every action.
     return KeyboardShortcutsWrapper(
-      onPlayPause: () =>
-          ref.read(playerViewModelProvider.notifier).togglePlayPause(),
-      onNext: () async {
-        final tn = ref.read(tagViewModelProvider.notifier);
-        final pn = ref.read(playerViewModelProvider.notifier);
-        if (tn.hasNext) {
-          await tn.next();
-          final su = tn.currentSongUnit;
-          if (su != null) await pn.play(su);
+      onPlayPause: () {
+        final cast = ref.read(castViewModelProvider);
+        if (cast.isActive) {
+          final phase = cast.phase;
+          if (phase == CastPhase.connecting ||
+              phase == CastPhase.connected ||
+              phase == CastPhase.loading) {
+            return;
+          }
+          final castVM = ref.read(castViewModelProvider.notifier);
+          final castIsPlaying = phase == CastPhase.playing ||
+              cast.snapshot?.playerState == CastPlayerState.playing;
+          if (castIsPlaying) {
+            castVM.pause();
+          } else {
+            castVM.play();
+          }
+          return;
         }
+        final roomVM = ref.read(roomViewModelProvider.notifier);
+        if (!roomVM.canControlPlayback) return;
+        final playerVM = ref.read(playerViewModelProvider.notifier);
+        roomVM.sendPlaybackAction(
+          playerVM.isPlaying
+              ? PlaybackActionType.pause
+              : PlaybackActionType.play,
+        );
       },
-      onPrevious: () async {
-        final tn = ref.read(tagViewModelProvider.notifier);
-        final pn = ref.read(playerViewModelProvider.notifier);
-        if (tn.hasPrevious) {
-          await tn.previous();
-          final su = tn.currentSongUnit;
-          if (su != null) await pn.play(su);
-        }
+      onNext: () {
+        if (ref.read(castViewModelProvider).isActive) return;
+        final roomVM = ref.read(roomViewModelProvider.notifier);
+        if (!roomVM.canSkip) return;
+        roomVM.sendPlaybackAction(PlaybackActionType.next);
+      },
+      onPrevious: () {
+        if (ref.read(castViewModelProvider).isActive) return;
+        final roomVM = ref.read(roomViewModelProvider.notifier);
+        if (!roomVM.canSkip) return;
+        roomVM.sendPlaybackAction(PlaybackActionType.previous);
       },
       onSearch: () => router.push('/search'),
       child: child,

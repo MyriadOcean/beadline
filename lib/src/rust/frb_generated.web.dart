@@ -11,6 +11,7 @@ import 'dart:convert';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
+import 'api/cast_api.dart';
 import 'api/collection_api.dart';
 import 'api/database_api.dart';
 import 'api/evaluator_api.dart';
@@ -126,6 +127,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Duration dco_decode_box_autoadd_Chrono_Duration(dynamic raw);
 
   @protected
+  CastDevice dco_decode_box_autoadd_cast_device(dynamic raw);
+
+  @protected
+  CastMedia dco_decode_box_autoadd_cast_media(dynamic raw);
+
+  @protected
+  CastPlayerState dco_decode_box_autoadd_cast_player_state(dynamic raw);
+
+  @protected
   DiscoveredServerInfo dco_decode_box_autoadd_discovered_server_info(
     dynamic raw,
   );
@@ -173,6 +183,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BreakType dco_decode_break_type(dynamic raw);
+
+  @protected
+  CastDevice dco_decode_cast_device(dynamic raw);
+
+  @protected
+  CastMedia dco_decode_cast_media(dynamic raw);
+
+  @protected
+  CastPhase dco_decode_cast_phase(dynamic raw);
+
+  @protected
+  CastPlayerState dco_decode_cast_player_state(dynamic raw);
+
+  @protected
+  CastStatusSnapshot dco_decode_cast_status_snapshot(dynamic raw);
 
   @protected
   ChannelConfig dco_decode_channel_config(dynamic raw);
@@ -224,6 +249,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BreakEvent> dco_decode_list_break_event(dynamic raw);
+
+  @protected
+  List<CastDevice> dco_decode_list_cast_device(dynamic raw);
 
   @protected
   List<ChannelConfig> dco_decode_list_channel_config(dynamic raw);
@@ -287,6 +315,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Duration? dco_decode_opt_box_autoadd_Chrono_Duration(dynamic raw);
+
+  @protected
+  CastPlayerState? dco_decode_opt_box_autoadd_cast_player_state(dynamic raw);
 
   @protected
   FfiSongUnit? dco_decode_opt_box_autoadd_ffi_song_unit(dynamic raw);
@@ -455,6 +486,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Duration sse_decode_box_autoadd_Chrono_Duration(SseDeserializer deserializer);
 
   @protected
+  CastDevice sse_decode_box_autoadd_cast_device(SseDeserializer deserializer);
+
+  @protected
+  CastMedia sse_decode_box_autoadd_cast_media(SseDeserializer deserializer);
+
+  @protected
+  CastPlayerState sse_decode_box_autoadd_cast_player_state(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   DiscoveredServerInfo sse_decode_box_autoadd_discovered_server_info(
     SseDeserializer deserializer,
   );
@@ -514,6 +556,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BreakType sse_decode_break_type(SseDeserializer deserializer);
 
   @protected
+  CastDevice sse_decode_cast_device(SseDeserializer deserializer);
+
+  @protected
+  CastMedia sse_decode_cast_media(SseDeserializer deserializer);
+
+  @protected
+  CastPhase sse_decode_cast_phase(SseDeserializer deserializer);
+
+  @protected
+  CastPlayerState sse_decode_cast_player_state(SseDeserializer deserializer);
+
+  @protected
+  CastStatusSnapshot sse_decode_cast_status_snapshot(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   ChannelConfig sse_decode_channel_config(SseDeserializer deserializer);
 
   @protected
@@ -565,6 +624,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BreakEvent> sse_decode_list_break_event(SseDeserializer deserializer);
+
+  @protected
+  List<CastDevice> sse_decode_list_cast_device(SseDeserializer deserializer);
 
   @protected
   List<ChannelConfig> sse_decode_list_channel_config(
@@ -640,6 +702,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Duration? sse_decode_opt_box_autoadd_Chrono_Duration(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CastPlayerState? sse_decode_opt_box_autoadd_cast_player_state(
     SseDeserializer deserializer,
   );
 
@@ -843,6 +910,24 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_cast_device(
+    CastDevice self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_cast_media(
+    CastMedia self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_cast_player_state(
+    CastPlayerState self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_discovered_server_info(
     DiscoveredServerInfo self,
     SseSerializer serializer,
@@ -915,6 +1000,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_break_type(BreakType self, SseSerializer serializer);
 
   @protected
+  void sse_encode_cast_device(CastDevice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_cast_media(CastMedia self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_cast_phase(CastPhase self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_cast_player_state(
+    CastPlayerState self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cast_status_snapshot(
+    CastStatusSnapshot self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_channel_config(ChannelConfig self, SseSerializer serializer);
 
   @protected
@@ -974,6 +1080,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_break_event(
     List<BreakEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_cast_device(
+    List<CastDevice> self,
     SseSerializer serializer,
   );
 
@@ -1076,6 +1188,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_box_autoadd_Chrono_Duration(
     Duration? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_cast_player_state(
+    CastPlayerState? self,
     SseSerializer serializer,
   );
 

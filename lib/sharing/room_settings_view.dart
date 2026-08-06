@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
@@ -6,7 +6,7 @@ import '../room/room_extensions.dart';
 import '../src/rust/api/sharing_api.dart';
 import 'room_view_model.dart';
 
-/// Room settings sub-page — editable by host, read-only for participants.
+/// Room settings sub-page - editable by host, read-only for participants.
 class RoomSettingsView extends ConsumerWidget {
   const RoomSettingsView({super.key});
 
@@ -62,7 +62,7 @@ class RoomSettingsView extends ConsumerWidget {
     BuildContext context,
     RoomState roomVM,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
     bool isHost,
   ) {
     return _buildCard(
@@ -92,7 +92,7 @@ class RoomSettingsView extends ConsumerWidget {
           secondary: const Icon(Icons.trending_up),
           title: Text(context.t.room.lyricsProgress),
           subtitle: Text(context.t.room.lyricsProgressDesc),
-          value: settings.enableLyricsProgress as bool,
+          value: settings.enableLyricsProgress,
           onChanged: isHost
               ? (value) => roomNotifier.setEnableLyricsProgress(value)
               : null,
@@ -159,21 +159,21 @@ class RoomSettingsView extends ConsumerWidget {
           secondary: const Icon(Icons.skip_next),
           title: Text(context.t.room.skipIntro),
           subtitle: Text(context.t.room.skipIntroDesc),
-          value: settings.skipIntro as bool,
+          value: settings.skipIntro,
           onChanged: isHost ? (v) => roomNotifier.setSkipIntro(v) : null,
         ),
         SwitchListTile(
           secondary: const Icon(Icons.fast_forward),
           title: Text(context.t.room.skipBridge),
           subtitle: Text(context.t.room.skipBridgeDesc),
-          value: settings.skipBridge as bool,
+          value: settings.skipBridge,
           onChanged: isHost ? (v) => roomNotifier.setSkipBridge(v) : null,
         ),
         SwitchListTile(
           secondary: const Icon(Icons.skip_previous),
           title: Text(context.t.room.skipOutro),
           subtitle: Text(context.t.room.skipOutroDesc),
-          value: settings.skipOutro as bool,
+          value: settings.skipOutro,
           onChanged: isHost ? (v) => roomNotifier.setSkipOutro(v) : null,
         ),
         ListTile(
@@ -206,9 +206,9 @@ class RoomSettingsView extends ConsumerWidget {
     BuildContext context,
     RoomState roomVM,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    final routing = settings.playbackDeviceRouting as PlaybackDeviceRouting;
+    final routing = settings.playbackDeviceRouting;
     final modeLabel = switch (routing.mode) {
       PlaybackRoutingMode.hostOnly => context.t.room.routingHostOnly,
       PlaybackRoutingMode.all => context.t.room.routingAll,
@@ -235,10 +235,9 @@ class RoomSettingsView extends ConsumerWidget {
     BuildContext context,
     RoomState roomVM,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    final perms =
-        settings.defaultParticipantPermissions as ParticipantPermissions;
+    final perms = settings.defaultParticipantPermissions;
 
     return _buildCard(
       context,
@@ -436,7 +435,7 @@ class RoomSettingsView extends ConsumerWidget {
   void _showLyricsModeDialog(
     BuildContext context,
     RoomNotifier roomVM,
-    dynamic settings,
+    RoomSettings settings,
   ) {
     showDialog<bool?>(
       context: context,
@@ -465,7 +464,7 @@ class RoomSettingsView extends ConsumerWidget {
   void _showDisplayModeDialog(
     BuildContext context,
     RoomNotifier roomVM,
-    dynamic settings,
+    RoomSettings settings,
   ) {
     showDialog<bool?>(
       context: context,
@@ -575,9 +574,9 @@ class RoomSettingsView extends ConsumerWidget {
   void _showCountdownDotSizeDialog(
     BuildContext context,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    double currentSize = settings.countdownDotSize.toDouble();
+    var currentSize = settings.countdownDotSize.toDouble();
     showDialog<bool?>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -617,9 +616,9 @@ class RoomSettingsView extends ConsumerWidget {
   void _showCountdownThresholdDialog(
     BuildContext context,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    int current = settings.countdownThreshold;
+    var current = settings.countdownThreshold;
     showDialog<bool?>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -659,9 +658,9 @@ class RoomSettingsView extends ConsumerWidget {
   void _showCountdownDisplaySecondsDialog(
     BuildContext context,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    int current = settings.countdownDisplaySeconds;
+    var current = settings.countdownDisplaySeconds;
     showDialog<bool?>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -701,9 +700,9 @@ class RoomSettingsView extends ConsumerWidget {
   void _showNextLyricPreviewThresholdDialog(
     BuildContext context,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    int current = settings.nextLyricPreviewThreshold;
+    var current = settings.nextLyricPreviewThreshold;
     showDialog<bool?>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -743,9 +742,9 @@ class RoomSettingsView extends ConsumerWidget {
   void _showBreakKeepBeginningDialog(
     BuildContext context,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    int current = settings.breakKeepBeginning;
+    var current = settings.breakKeepBeginning;
     showDialog<bool?>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -757,7 +756,6 @@ class RoomSettingsView extends ConsumerWidget {
               Text('$current s'),
               Slider(
                 value: current.toDouble(),
-                min: 0,
                 max: 10,
                 divisions: 10,
                 onChanged: (v) => setDialogState(() => current = v.round()),
@@ -785,9 +783,9 @@ class RoomSettingsView extends ConsumerWidget {
   void _showBreakKeepEndDialog(
     BuildContext context,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    int current = settings.breakKeepEnd;
+    var current = settings.breakKeepEnd;
     showDialog<bool?>(
       context: context,
       builder: (ctx) => StatefulBuilder(
@@ -799,7 +797,6 @@ class RoomSettingsView extends ConsumerWidget {
               Text('$current s'),
               Slider(
                 value: current.toDouble(),
-                min: 0,
                 max: 10,
                 divisions: 10,
                 onChanged: (v) => setDialogState(() => current = v.round()),
@@ -827,9 +824,9 @@ class RoomSettingsView extends ConsumerWidget {
   void _showLyricFadeDelayDialog(
     BuildContext context,
     RoomNotifier roomNotifier,
-    dynamic settings,
+    RoomSettings settings,
   ) {
-    int current = settings.lyricFadeDelay;
+    var current = settings.lyricFadeDelay;
     showDialog<bool?>(
       context: context,
       builder: (ctx) => StatefulBuilder(

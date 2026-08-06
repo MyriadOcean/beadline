@@ -44,6 +44,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$nav$en nav = Translations$nav$en.internal(_root);
 	late final Translations$app$en app = Translations$app$en.internal(_root);
 	late final Translations$library$en library = Translations$library$en.internal(_root);
+	late final Translations$cast$en cast = Translations$cast$en.internal(_root);
 	late final Translations$player$en player = Translations$player$en.internal(_root);
 	late final Translations$queue$en queue = Translations$queue$en.internal(_root);
 	late final Translations$search$en search = Translations$search$en.internal(_root);
@@ -422,6 +423,66 @@ class Translations$library$en {
 	String get promoted => 'Promoted "{displayName}" to Song Unit';
 }
 
+// Path: cast
+class Translations$cast$en {
+	Translations$cast$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Cast'
+	String get cast => 'Cast';
+
+	/// en: 'Cast to TV'
+	String get castToTv => 'Cast to TV';
+
+	/// en: 'Casting'
+	String get casting => 'Casting';
+
+	/// en: 'Host is casting'
+	String get hostCasting => 'Host is casting';
+
+	/// en: 'Connecting…'
+	String get connecting => 'Connecting…';
+
+	/// en: 'Connected'
+	String get connected => 'Connected';
+
+	/// en: 'Loading media…'
+	String get loadingMedia => 'Loading media…';
+
+	/// en: 'Playing'
+	String get playing => 'Playing';
+
+	/// en: 'Paused'
+	String get paused => 'Paused';
+
+	/// en: 'Buffering…'
+	String get buffering => 'Buffering…';
+
+	/// en: 'Error'
+	String get error => 'Error';
+
+	/// en: 'Idle'
+	String get idle => 'Idle';
+
+	/// en: 'Searching for devices…'
+	String get searchingForDevices => 'Searching for devices…';
+
+	/// en: 'No cast devices found. Make sure your TV/Chromecast is on the same Wi-Fi network, then try again.'
+	String get noDevicesFound => 'No cast devices found. Make sure your TV/Chromecast is on the same Wi-Fi network, then try again.';
+
+	/// en: 'Search again'
+	String get searchAgain => 'Search again';
+
+	/// en: 'Disconnect'
+	String get disconnect => 'Disconnect';
+
+	/// en: 'Mute'
+	String get mute => 'Mute';
+}
+
 // Path: player
 class Translations$player$en {
 	Translations$player$en.internal(this._root);
@@ -432,6 +493,9 @@ class Translations$player$en {
 
 	/// en: 'No song playing'
 	String get noSongPlaying => 'No song playing';
+
+	/// en: 'Player settings'
+	String get playerSettings => 'Player settings';
 
 	/// en: 'Source'
 	String get source => 'Source';
@@ -453,6 +517,9 @@ class Translations$player$en {
 
 	/// en: 'Exit fullscreen (ESC)'
 	String get exitFullscreen => 'Exit fullscreen (ESC)';
+
+	/// en: 'Volume'
+	String get volume => 'Volume';
 
 	/// en: 'Select sources'
 	String get selectSources => 'Select sources';
@@ -483,9 +550,6 @@ class Translations$queue$en {
 	/// en: 'Queue'
 	String get title => 'Queue';
 
-	/// en: 'Manage queues'
-	String get manage => 'Manage queues';
-
 	/// en: 'Remove duplicates'
 	String get removeDuplicates => 'Remove duplicates';
 
@@ -507,8 +571,11 @@ class Translations$queue$en {
 	/// en: 'No duplicates found'
 	String get noDuplicates => 'No duplicates found';
 
-	/// en: 'Manage Queues'
-	String get manageQueues => 'Manage Queues';
+	/// en: 'Switch queue'
+	String get manageQueues => 'Switch queue';
+
+	/// en: 'Queues'
+	String get queues => 'Queues';
 
 	/// en: 'Queue Content'
 	String get queueContent => 'Queue Content';
@@ -1232,6 +1299,21 @@ class Translations$settings$en {
 
 	/// en: 'GNU Affero General Public License v3.0 (AGPL-3.0)'
 	String get licenseValue => 'GNU Affero General Public License v3.0 (AGPL-3.0)';
+
+	/// en: 'Third-Party Notices'
+	String get thirdPartyNotices => 'Third-Party Notices';
+
+	/// en: 'FFmpegKit (GPL-3.0)'
+	String get thirdPartyNoticesValue => 'FFmpegKit (GPL-3.0)';
+
+	/// en: 'Third-Party Software'
+	String get thirdPartyNoticesDialogTitle => 'Third-Party Software';
+
+	/// en: 'This app bundles FFmpegKit, a full GPL build of FFmpeg 8.1.2 (x264, dav1d, libass, fontconfig). FFmpeg is licensed under the GNU General Public License v3.0. Source code and license text: https://ffmpeg.org https://github.com/arthenica/ffmpeg-kit'
+	String get thirdPartyNoticesBody => 'This app bundles FFmpegKit, a full GPL build of FFmpeg 8.1.2 (x264, dav1d, libass, fontconfig). FFmpeg is licensed under the GNU General Public License v3.0.\n\nSource code and license text:\nhttps://ffmpeg.org\nhttps://github.com/arthenica/ffmpeg-kit';
+
+	/// en: 'Open GPL-3.0 License Text'
+	String get thirdPartyNoticesLink => 'Open GPL-3.0 License Text';
 
 	/// en: 'Reset to Factory'
 	String get resetFactory => 'Reset to Factory';
@@ -1975,6 +2057,15 @@ class Translations$room$en {
 	/// en: 'My Room'
 	String get myRoom => 'My Room';
 
+	/// en: 'Rename Room'
+	String get renameRoom => 'Rename Room';
+
+	/// en: 'Enter a new name for this room'
+	String get renameRoomHint => 'Enter a new name for this room';
+
+	/// en: 'Room renamed'
+	String get roomRenamed => 'Room renamed';
+
 	/// en: 'Local (private)'
 	String get localPrivate => 'Local (private)';
 
@@ -2160,6 +2251,42 @@ class Translations$room$en {
 
 	/// en: 'Server URL'
 	String get serverUrl => 'Server URL';
+
+	/// en: 'Enter Access Code'
+	String get enterAccessCode => 'Enter Access Code';
+
+	/// en: 'Access Code'
+	String get accessCode => 'Access Code';
+
+	/// en: 'Leave empty if no code is set'
+	String get accessCodeHint => 'Leave empty if no code is set';
+
+	/// en: 'Incorrect access code. Ask the host for the code.'
+	String get incorrectPassword => 'Incorrect access code. Ask the host for the code.';
+
+	/// en: 'This room requires an access code.'
+	String get roomRequiresCode => 'This room requires an access code.';
+
+	/// en: 'Anyone can join without a code'
+	String get accessCodeNotSet => 'Anyone can join without a code';
+
+	/// en: 'A code is required to join'
+	String get accessCodeSet => 'A code is required to join';
+
+	/// en: 'Set'
+	String get accessCodeSetAction => 'Set';
+
+	/// en: 'Change'
+	String get accessCodeChange => 'Change';
+
+	/// en: 'Clear Code'
+	String get accessCodeClear => 'Clear Code';
+
+	/// en: 'Access code saved'
+	String get accessCodeSaved => 'Access code saved';
+
+	/// en: 'Access code cleared'
+	String get accessCodeCleared => 'Access code cleared';
 
 	/// en: 'Connect'
 	String get connect => 'Connect';
@@ -2545,7 +2672,25 @@ extension on Translations {
 			'library.alreadyInPlaylist' => 'Already in playlist',
 			'library.createAndAdd' => 'Create & Add',
 			'library.promoted' => 'Promoted "{displayName}" to Song Unit',
+			'cast.cast' => 'Cast',
+			'cast.castToTv' => 'Cast to TV',
+			'cast.casting' => 'Casting',
+			'cast.hostCasting' => 'Host is casting',
+			'cast.connecting' => 'Connecting…',
+			'cast.connected' => 'Connected',
+			'cast.loadingMedia' => 'Loading media…',
+			'cast.playing' => 'Playing',
+			'cast.paused' => 'Paused',
+			'cast.buffering' => 'Buffering…',
+			'cast.error' => 'Error',
+			'cast.idle' => 'Idle',
+			'cast.searchingForDevices' => 'Searching for devices…',
+			'cast.noDevicesFound' => 'No cast devices found. Make sure your TV/Chromecast is on the same Wi-Fi network, then try again.',
+			'cast.searchAgain' => 'Search again',
+			'cast.disconnect' => 'Disconnect',
+			'cast.mute' => 'Mute',
 			'player.noSongPlaying' => 'No song playing',
+			'player.playerSettings' => 'Player settings',
 			'player.source' => 'Source',
 			'player.display' => 'Display',
 			'player.audio' => 'Audio',
@@ -2553,6 +2698,7 @@ extension on Translations {
 			'player.lyrics' => 'Lyrics',
 			'player.fullscreen' => 'Fullscreen',
 			'player.exitFullscreen' => 'Exit fullscreen (ESC)',
+			'player.volume' => 'Volume',
 			'player.selectSources' => 'Select sources',
 			'player.play' => 'Play',
 			'player.pause' => 'Pause',
@@ -2576,7 +2722,6 @@ extension on Translations {
 			'player.lyricsMode.floating' => 'Floating',
 			'player.lyricsMode.rolling' => 'Rolling',
 			'queue.title' => 'Queue',
-			'queue.manage' => 'Manage queues',
 			'queue.removeDuplicates' => 'Remove duplicates',
 			'queue.shuffle' => 'Shuffle',
 			'queue.removeAfterPlayOn' => 'Remove after play: ON',
@@ -2584,7 +2729,8 @@ extension on Translations {
 			'queue.clearQueue' => 'Clear queue',
 			'queue.removedDuplicates' => 'Removed {count} duplicate(s)',
 			'queue.noDuplicates' => 'No duplicates found',
-			'queue.manageQueues' => 'Manage Queues',
+			'queue.manageQueues' => 'Switch queue',
+			'queue.queues' => 'Queues',
 			'queue.queueContent' => 'Queue Content',
 			'queue.backToQueues' => 'Back to queues',
 			'queue.createQueue' => 'Create New Queue',
@@ -2811,6 +2957,11 @@ extension on Translations {
 			'settings.version' => 'Version',
 			'settings.license' => 'License',
 			'settings.licenseValue' => 'GNU Affero General Public License v3.0 (AGPL-3.0)',
+			'settings.thirdPartyNotices' => 'Third-Party Notices',
+			'settings.thirdPartyNoticesValue' => 'FFmpegKit (GPL-3.0)',
+			'settings.thirdPartyNoticesDialogTitle' => 'Third-Party Software',
+			'settings.thirdPartyNoticesBody' => 'This app bundles FFmpegKit, a full GPL build of FFmpeg 8.1.2 (x264, dav1d, libass, fontconfig). FFmpeg is licensed under the GNU General Public License v3.0.\n\nSource code and license text:\nhttps://ffmpeg.org\nhttps://github.com/arthenica/ffmpeg-kit',
+			'settings.thirdPartyNoticesLink' => 'Open GPL-3.0 License Text',
 			'settings.resetFactory' => 'Reset to Factory',
 			'settings.resetFactoryHint' => 'Reset all settings to defaults',
 			'settings.system' => 'System',
@@ -2919,6 +3070,8 @@ extension on Translations {
 			'songPicker.noSongsInLibrary' => 'No songs in library',
 			'songPicker.addSongs' => 'Add songs',
 			'videoRemoval.title' => 'Remove Display Source',
+			_ => null,
+		} ?? switch (path) {
 			'videoRemoval.message' => 'The display source "{videoName}" has an extracted audio source "{audioName}". Would you like to also remove the audio source?',
 			'videoRemoval.cancel' => 'Cancel',
 			'videoRemoval.keepAudio' => 'Keep Audio',
@@ -2943,8 +3096,6 @@ extension on Translations {
 			'dialogs.removeGroup' => 'Remove Group',
 			'dialogs.removeGroupQuestion' => 'How would you like to remove "{groupName}"?',
 			'dialogs.ungroupKeepSongs' => 'Ungroup (keep songs)',
-			_ => null,
-		} ?? switch (path) {
 			'dialogs.removeAll' => 'Remove all',
 			'dialogs.renameGroup' => 'Rename Group',
 			'dialogs.createNestedGroup' => 'Create Nested Group',
@@ -3019,6 +3170,9 @@ extension on Translations {
 			'room.roomSettings' => 'Room Settings',
 			'room.sharedRoom' => 'Shared Room',
 			'room.myRoom' => 'My Room',
+			'room.renameRoom' => 'Rename Room',
+			'room.renameRoomHint' => 'Enter a new name for this room',
+			'room.roomRenamed' => 'Room renamed',
 			'room.localPrivate' => 'Local (private)',
 			'room.sharingOnLan' => 'Sharing on LAN',
 			'room.connectedAsParticipant' => 'Connected as Participant',
@@ -3081,6 +3235,18 @@ extension on Translations {
 			'room.permSeekDesc' => 'Allow seeking within tracks',
 			'room.manualConnection' => 'Manual Connection',
 			'room.serverUrl' => 'Server URL',
+			'room.enterAccessCode' => 'Enter Access Code',
+			'room.accessCode' => 'Access Code',
+			'room.accessCodeHint' => 'Leave empty if no code is set',
+			'room.incorrectPassword' => 'Incorrect access code. Ask the host for the code.',
+			'room.roomRequiresCode' => 'This room requires an access code.',
+			'room.accessCodeNotSet' => 'Anyone can join without a code',
+			'room.accessCodeSet' => 'A code is required to join',
+			'room.accessCodeSetAction' => 'Set',
+			'room.accessCodeChange' => 'Change',
+			'room.accessCodeClear' => 'Clear Code',
+			'room.accessCodeSaved' => 'Access code saved',
+			'room.accessCodeCleared' => 'Access code cleared',
 			'room.connect' => 'Connect',
 			'room.connecting' => 'Connecting...',
 			'room.nearbyRooms' => 'Nearby Rooms',

@@ -3,8 +3,8 @@
 // Fetches all tags from DB via repository, then delegates to
 // beadline_tags::suggestion for pure computation.
 
-pub use beadline_tags::suggestion::Suggestion;
 use super::database_api::lock_db;
+pub use beadline_tags::suggestion::Suggestion;
 
 pub async fn get_suggestions(
     fragment: String,
@@ -43,11 +43,8 @@ pub async fn get_dart_suggestions(
     let tags = beadline_tags::repository::get_all_tags(conn)
         .await
         .map_err(|e| e.to_string())?;
-    let suggestions = beadline_tags::suggestion::get_suggestions(
-        &fragment,
-        &tags,
-        max_results as usize,
-    );
+    let suggestions =
+        beadline_tags::suggestion::get_suggestions(&fragment, &tags, max_results as usize);
     Ok(suggestions
         .into_iter()
         .map(|s| {

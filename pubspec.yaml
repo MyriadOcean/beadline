@@ -73,6 +73,10 @@ dependencies:
   package_info_plus: ^9.0.0
   url_launcher: ^6.3.1
   flutter_native_splash: ^2.4.7
+
+  # FFmpeg for Android cast transcoding (full-gpl: x264, dav1d, libass).
+  # In-process FFmpegKit sessions replace the bundled-binary approach.
+  ffmpeg_kit_flutter_new: ^4.6.2
   
   # Permissions (Mobile)
   permission_handler: ^12.0.1

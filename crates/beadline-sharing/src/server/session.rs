@@ -1,5 +1,5 @@
-use std::sync::Arc;
 use futures_util::SinkExt;
+use std::sync::Arc;
 use tokio::sync::Mutex;
 
 use crate::protocol::HandshakeRequest;
@@ -23,10 +23,17 @@ pub struct Session {
     pub session_token: String,
     pub device_id: String,
     pub device_name: String,
-    pub ws_sink: Arc<Mutex<futures_util::stream::SplitSink<
-        axum::extract::ws::WebSocket,
-        axum::extract::ws::Message,
-    >>>,
+    /// When this session last sent any message (heartbeat acks included).
+    /// Used by the heartbeat janitor to prune stale connections.
+    pub last_seen: std::sync::Mutex<std::time::Instant>,
+    pub ws_sink: Arc<
+        Mutex<
+            futures_util::stream::SplitSink<
+                axum::extract::ws::WebSocket,
+                axum::extract::ws::Message,
+            >,
+        >,
+    >,
 }
 
 impl Session {
@@ -34,6 +41,14 @@ impl Session {
     pub async fn send_message(&self, json: &str) -> Result<(), crate::error::SharingError> {
         let mut sink = self.ws_sink.lock().await;
         sink.send(axum::extract::ws::Message::Text(json.to_string()))
+            .await
+            .map_err(|e| crate::error::SharingError::WebSocket(e.to_string()))
+    }
+
+    /// Close the WebSocket connection.
+    pub async fn send_close(&self) -> Result<(), crate::error::SharingError> {
+        let mut sink = self.ws_sink.lock().await;
+        sink.send(axum::extract::ws::Message::Close(None))
             .await
             .map_err(|e| crate::error::SharingError::WebSocket(e.to_string()))
     }

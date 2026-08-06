@@ -1,8 +1,8 @@
 // Feature: thumbnail-cache-dedup, Property 2: For any byte sequence, cache_from_bytes twice returns same hash and leaves exactly one file
 use beadline_core::thumbnail_cache::ThumbnailCache;
 use proptest::prelude::*;
-use tempfile::TempDir;
 use std::fs;
+use tempfile::TempDir;
 
 proptest! {
     #[test]

@@ -7,12 +7,12 @@ use sha2::{Digest, Sha256};
 use beadline_core::hash::calculate_hash;
 use beadline_core::model::metadata::Metadata;
 use beadline_core::model::playback_preferences::PlaybackPreferences;
+use beadline_core::model::song_unit::SongUnit;
 use beadline_core::model::source::{
     AudioFormat, AudioSource, DisplaySource, DisplayType, HoverSource, InstrumentalSource,
     LyricsFormat, SourceOrigin,
 };
 use beadline_core::model::source_collection::SourceCollection;
-use beadline_core::model::song_unit::SongUnit;
 
 /// Helper: compute SHA-256 hex digest of a string, matching Dart's sha256.convert(utf8.encode(s)).
 fn sha256_hex(s: &str) -> String {
@@ -277,8 +277,7 @@ fn hash_no_sources() {
         original_file_path: None,
     };
 
-    let expected_json =
-        r#"{"title":"Empty","artists":["Solo"],"album":"Album","year":null,"duration":0,"sources":[]}"#;
+    let expected_json = r#"{"title":"Empty","artists":["Solo"],"album":"Album","year":null,"duration":0,"sources":[]}"#;
     let expected_hash = sha256_hex(expected_json);
 
     let actual_hash = calculate_hash(&su);

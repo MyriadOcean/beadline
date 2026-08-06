@@ -45,11 +45,7 @@ fn format_kv(key: &str, value: &str) -> String {
 ///   syntax (e.g. `artist:luotianyi` for named, `tag:rock` for nameless).
 ///
 /// Matching priority: exact > prefix > contains > fuzzy (edit distance ≤ 2).
-pub fn get_suggestions(
-    fragment: &str,
-    tags: &[Tag],
-    max_results: usize,
-) -> Vec<Suggestion> {
+pub fn get_suggestions(fragment: &str, tags: &[Tag], max_results: usize) -> Vec<Suggestion> {
     if fragment.is_empty() {
         return suggest_all_values(tags, max_results);
     }
@@ -74,8 +70,12 @@ fn levenshtein(a: &str, b: &str) -> usize {
     let m = a_chars.len();
     let n = b_chars.len();
 
-    if m == 0 { return n; }
-    if n == 0 { return m; }
+    if m == 0 {
+        return n;
+    }
+    if n == 0 {
+        return m;
+    }
 
     let mut prev = (0..=n).collect::<Vec<_>>();
     let mut curr = vec![0; n + 1];
@@ -83,10 +83,12 @@ fn levenshtein(a: &str, b: &str) -> usize {
     for i in 1..=m {
         curr[0] = i;
         for j in 1..=n {
-            let cost = if a_chars[i - 1] == b_chars[j - 1] { 0 } else { 1 };
-            curr[j] = (prev[j] + 1)
-                .min(curr[j - 1] + 1)
-                .min(prev[j - 1] + cost);
+            let cost = if a_chars[i - 1] == b_chars[j - 1] {
+                0
+            } else {
+                1
+            };
+            curr[j] = (prev[j] + 1).min(curr[j - 1] + 1).min(prev[j - 1] + cost);
         }
         std::mem::swap(&mut prev, &mut curr);
     }
@@ -132,7 +134,6 @@ fn match_score(pattern: &str, candidate: &str) -> Option<usize> {
     None
 }
 
-
 // ---------------------------------------------------------------------------
 // Empty fragment: suggest all unique values
 // ---------------------------------------------------------------------------
@@ -158,7 +159,11 @@ fn suggest_all_values(tags: &[Tag], max_results: usize) -> Vec<Suggestion> {
             }
         }
     }
-    key_suggestions.sort_by(|a, b| a.display_text.to_lowercase().cmp(&b.display_text.to_lowercase()));
+    key_suggestions.sort_by(|a, b| {
+        a.display_text
+            .to_lowercase()
+            .cmp(&b.display_text.to_lowercase())
+    });
 
     // 2. Collect named tag values, skipping values that duplicate a key name
     //    (e.g. if key "album" exists, don't also show value "album")
@@ -199,7 +204,11 @@ fn suggest_all_values(tags: &[Tag], max_results: usize) -> Vec<Suggestion> {
         }
     }
 
-    value_suggestions.sort_by(|a, b| a.display_text.to_lowercase().cmp(&b.display_text.to_lowercase()));
+    value_suggestions.sort_by(|a, b| {
+        a.display_text
+            .to_lowercase()
+            .cmp(&b.display_text.to_lowercase())
+    });
 
     // Keys first, then values
     result.extend(key_suggestions);
@@ -208,7 +217,6 @@ fn suggest_all_values(tags: &[Tag], max_results: usize) -> Vec<Suggestion> {
     result
 }
 
-
 // ---------------------------------------------------------------------------
 // Without colon: suggest values matching the fragment
 // ---------------------------------------------------------------------------
@@ -216,16 +224,13 @@ fn suggest_all_values(tags: &[Tag], max_results: usize) -> Vec<Suggestion> {
 /// Suggest tag keys and values (named + nameless) that match the fragment via
 /// prefix, contains, or fuzzy matching. Each suggestion includes proper
 /// query syntax in insert_text.
-fn suggest_without_colon(
-    fragment: &str,
-    tags: &[Tag],
-    max_results: usize,
-) -> Vec<Suggestion> {
+fn suggest_without_colon(fragment: &str, tags: &[Tag], max_results: usize) -> Vec<Suggestion> {
     let mut scored: Vec<(usize, Suggestion)> = Vec::new();
     let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
 
     // Collect all known key names for dedup (so we don't show "album" value when "album:" key exists)
-    let all_key_names: std::collections::HashSet<String> = tags.iter()
+    let all_key_names: std::collections::HashSet<String> = tags
+        .iter()
         .filter(|t| t.is_named())
         .filter_map(|t| t.key.as_ref().map(|k| k.to_lowercase()))
         .collect();
@@ -240,11 +245,14 @@ fn suggest_without_colon(
             }
             if let Some(score) = match_score(fragment, key) {
                 seen_keys.insert(key_lower);
-                scored.push((score, Suggestion {
-                    display_text: format!("{}:", key),
-                    insert_text: format!("{}:", key),
-                    suggestion_type: SuggestionType::NamedTagKey,
-                }));
+                scored.push((
+                    score,
+                    Suggestion {
+                        display_text: format!("{}:", key),
+                        insert_text: format!("{}:", key),
+                        suggestion_type: SuggestionType::NamedTagKey,
+                    },
+                ));
             }
         }
     }
@@ -264,18 +272,23 @@ fn suggest_without_colon(
             // Check value match
             let value_score = match_score(fragment, &tag.name);
             // Check alias match
-            let alias_score = tag.alias_names.iter()
+            let alias_score = tag
+                .alias_names
+                .iter()
                 .filter_map(|a| match_score(fragment, a))
                 .min();
             let best = value_score.into_iter().chain(alias_score).min();
 
             if let Some(score) = best {
                 seen.insert(dedup_key);
-                scored.push((score, Suggestion {
-                    display_text: tag.name.clone(),
-                    insert_text: format_kv(key, &tag.name),
-                    suggestion_type: SuggestionType::NamedTagValue,
-                }));
+                scored.push((
+                    score,
+                    Suggestion {
+                        display_text: tag.name.clone(),
+                        insert_text: format_kv(key, &tag.name),
+                        suggestion_type: SuggestionType::NamedTagValue,
+                    },
+                ));
             }
         }
     }
@@ -288,7 +301,9 @@ fn suggest_without_colon(
         }
 
         let value_score = match_score(fragment, &tag.name);
-        let alias_score = tag.alias_names.iter()
+        let alias_score = tag
+            .alias_names
+            .iter()
             .filter_map(|a| match_score(fragment, a))
             .min();
         let best = value_score.into_iter().chain(alias_score).min();
@@ -298,15 +313,18 @@ fn suggest_without_colon(
             let path = build_tag_path(&tag.id, tags);
             let is_hierarchical = path.contains('/');
 
-            scored.push((score, Suggestion {
-                display_text: path.clone(),
-                insert_text: format!("tag:{}", tag.name),
-                suggestion_type: if is_hierarchical {
-                    SuggestionType::HierarchicalTag
-                } else {
-                    SuggestionType::NamelessTag
+            scored.push((
+                score,
+                Suggestion {
+                    display_text: path.clone(),
+                    insert_text: format!("tag:{}", tag.name),
+                    suggestion_type: if is_hierarchical {
+                        SuggestionType::HierarchicalTag
+                    } else {
+                        SuggestionType::NamelessTag
+                    },
                 },
-            }));
+            ));
 
             // Also include children of matched nameless tags
             suggest_children_scored(tag, tags, fragment, &mut scored, &mut seen_ids);
@@ -314,8 +332,15 @@ fn suggest_without_colon(
     }
 
     // Sort by score (lower = better), then alphabetically
-    scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.display_text.cmp(&b.1.display_text)));
-    scored.into_iter().map(|(_, s)| s).take(max_results).collect()
+    scored.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.display_text.cmp(&b.1.display_text))
+    });
+    scored
+        .into_iter()
+        .map(|(_, s)| s)
+        .take(max_results)
+        .collect()
 }
 
 /// Recursively add children of a matched nameless tag with scores.
@@ -326,9 +351,10 @@ fn suggest_children_scored(
     scored: &mut Vec<(usize, Suggestion)>,
     seen_ids: &mut std::collections::HashSet<String>,
 ) {
-    for child in all_tags.iter().filter(|t| {
-        t.is_nameless() && t.parent_id.as_deref() == Some(&parent.id)
-    }) {
+    for child in all_tags
+        .iter()
+        .filter(|t| t.is_nameless() && t.parent_id.as_deref() == Some(&parent.id))
+    {
         if seen_ids.contains(&child.id) {
             continue;
         }
@@ -337,16 +363,18 @@ fn suggest_children_scored(
         let path = build_tag_path(&child.id, all_tags);
         // Children of a matched parent get a slightly worse score
         let child_score = match_score(fragment, &child.name).unwrap_or(5);
-        scored.push((child_score.max(2), Suggestion {
-            display_text: path,
-            insert_text: format!("tag:{}", child.name),
-            suggestion_type: SuggestionType::HierarchicalTag,
-        }));
+        scored.push((
+            child_score.max(2),
+            Suggestion {
+                display_text: path,
+                insert_text: format!("tag:{}", child.name),
+                suggestion_type: SuggestionType::HierarchicalTag,
+            },
+        ));
 
         suggest_children_scored(child, all_tags, fragment, scored, seen_ids);
     }
 }
-
 
 // ---------------------------------------------------------------------------
 // With colon: suggest values for a specific key
@@ -370,7 +398,10 @@ fn suggest_values_for_key(
     let mut seen_values = std::collections::HashSet::new();
 
     for tag in tags.iter().filter(|t| {
-        t.is_named() && t.key.as_ref().map_or(false, |k| k.to_lowercase() == key_lower)
+        t.is_named()
+            && t.key
+                .as_ref()
+                .map_or(false, |k| k.to_lowercase() == key_lower)
     }) {
         let value_lower = tag.name.to_lowercase();
         if seen_values.contains(&value_lower) {
@@ -380,31 +411,46 @@ fn suggest_values_for_key(
         if partial_value.is_empty() {
             // No partial: show all values for this key
             seen_values.insert(value_lower);
-            scored.push((0, Suggestion {
-                display_text: tag.name.clone(),
-                insert_text: format_kv(key, &tag.name),
-                suggestion_type: SuggestionType::NamedTagValue,
-            }));
+            scored.push((
+                0,
+                Suggestion {
+                    display_text: tag.name.clone(),
+                    insert_text: format_kv(key, &tag.name),
+                    suggestion_type: SuggestionType::NamedTagValue,
+                },
+            ));
         } else {
             let value_score = match_score(partial_value, &tag.name);
-            let alias_score = tag.alias_names.iter()
+            let alias_score = tag
+                .alias_names
+                .iter()
                 .filter_map(|a| match_score(partial_value, a))
                 .min();
             let best = value_score.into_iter().chain(alias_score).min();
 
             if let Some(score) = best {
                 seen_values.insert(value_lower);
-                scored.push((score, Suggestion {
-                    display_text: tag.name.clone(),
-                    insert_text: format_kv(key, &tag.name),
-                    suggestion_type: SuggestionType::NamedTagValue,
-                }));
+                scored.push((
+                    score,
+                    Suggestion {
+                        display_text: tag.name.clone(),
+                        insert_text: format_kv(key, &tag.name),
+                        suggestion_type: SuggestionType::NamedTagValue,
+                    },
+                ));
             }
         }
     }
 
-    scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.display_text.cmp(&b.1.display_text)));
-    scored.into_iter().map(|(_, s)| s).take(max_results).collect()
+    scored.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.display_text.cmp(&b.1.display_text))
+    });
+    scored
+        .into_iter()
+        .map(|(_, s)| s)
+        .take(max_results)
+        .collect()
 }
 
 /// Suggest nameless tag values for `tag:partial` syntax with fuzzy matching.
@@ -425,18 +471,23 @@ fn suggest_nameless_values(
             seen_ids.insert(tag.id.clone());
             let path = build_tag_path(&tag.id, tags);
             let is_hierarchical = path.contains('/');
-            scored.push((0, Suggestion {
-                display_text: path,
-                insert_text: format!("tag:{}", tag.name),
-                suggestion_type: if is_hierarchical {
-                    SuggestionType::HierarchicalTag
-                } else {
-                    SuggestionType::NamelessTag
+            scored.push((
+                0,
+                Suggestion {
+                    display_text: path,
+                    insert_text: format!("tag:{}", tag.name),
+                    suggestion_type: if is_hierarchical {
+                        SuggestionType::HierarchicalTag
+                    } else {
+                        SuggestionType::NamelessTag
+                    },
                 },
-            }));
+            ));
         } else {
             let value_score = match_score(partial_value, &tag.name);
-            let alias_score = tag.alias_names.iter()
+            let alias_score = tag
+                .alias_names
+                .iter()
                 .filter_map(|a| match_score(partial_value, a))
                 .min();
             let best = value_score.into_iter().chain(alias_score).min();
@@ -445,23 +496,32 @@ fn suggest_nameless_values(
                 seen_ids.insert(tag.id.clone());
                 let path = build_tag_path(&tag.id, tags);
                 let is_hierarchical = path.contains('/');
-                scored.push((score, Suggestion {
-                    display_text: path,
-                    insert_text: format!("tag:{}", tag.name),
-                    suggestion_type: if is_hierarchical {
-                        SuggestionType::HierarchicalTag
-                    } else {
-                        SuggestionType::NamelessTag
+                scored.push((
+                    score,
+                    Suggestion {
+                        display_text: path,
+                        insert_text: format!("tag:{}", tag.name),
+                        suggestion_type: if is_hierarchical {
+                            SuggestionType::HierarchicalTag
+                        } else {
+                            SuggestionType::NamelessTag
+                        },
                     },
-                }));
+                ));
             }
         }
     }
 
-    scored.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.display_text.cmp(&b.1.display_text)));
-    scored.into_iter().map(|(_, s)| s).take(max_results).collect()
+    scored.sort_by(|a, b| {
+        a.0.cmp(&b.0)
+            .then_with(|| a.1.display_text.cmp(&b.1.display_text))
+    });
+    scored
+        .into_iter()
+        .map(|(_, s)| s)
+        .take(max_results)
+        .collect()
 }
-
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -490,7 +550,6 @@ fn build_tag_path(tag_id: &str, all_tags: &[Tag]) -> String {
     segments.reverse();
     segments.join("/")
 }
-
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -544,23 +603,32 @@ mod tests {
         let result = get_suggestions("", &tags, 20);
         assert!(!result.is_empty());
         // Should show tag keys like "artist:"
-        assert!(result.iter().any(|s| s.display_text == "artist:" && s.suggestion_type == SuggestionType::NamedTagKey));
+        assert!(result.iter().any(
+            |s| s.display_text == "artist:" && s.suggestion_type == SuggestionType::NamedTagKey
+        ));
         // Should show values
         assert!(result.iter().any(|s| s.display_text == "luotianyi"));
         assert!(result.iter().any(|s| s.display_text == "rock"));
         // Keys should come before values
-        let key_pos = result.iter().position(|s| s.display_text == "artist:").unwrap();
-        let val_pos = result.iter().position(|s| s.display_text == "luotianyi").unwrap();
+        let key_pos = result
+            .iter()
+            .position(|s| s.display_text == "artist:")
+            .unwrap();
+        let val_pos = result
+            .iter()
+            .position(|s| s.display_text == "luotianyi")
+            .unwrap();
         assert!(key_pos < val_pos, "Keys should appear before values");
     }
 
     #[test]
     fn empty_fragment_key_insert_text_ends_with_colon() {
-        let tags = vec![
-            named_tag("t1", "album", "best"),
-        ];
+        let tags = vec![named_tag("t1", "album", "best")];
         let result = get_suggestions("", &tags, 20);
-        let key_suggestion = result.iter().find(|s| s.suggestion_type == SuggestionType::NamedTagKey).unwrap();
+        let key_suggestion = result
+            .iter()
+            .find(|s| s.suggestion_type == SuggestionType::NamedTagKey)
+            .unwrap();
         assert_eq!(key_suggestion.display_text, "album:");
         assert_eq!(key_suggestion.insert_text, "album:");
     }
@@ -575,7 +643,9 @@ mod tests {
             named_tag("t3", "artist", "yanhe"),
         ];
         let result = get_suggestions("luo", &tags, 10);
-        assert!(result.iter().any(|s| s.display_text == "luotianyi" && s.insert_text == "artist:luotianyi"));
+        assert!(result
+            .iter()
+            .any(|s| s.display_text == "luotianyi" && s.insert_text == "artist:luotianyi"));
         assert!(!result.iter().any(|s| s.display_text == "best"));
     }
 
@@ -587,8 +657,13 @@ mod tests {
         ];
         let result = get_suggestions("alb", &tags, 10);
         // Should suggest "album:" as a key
-        assert!(result.iter().any(|s| s.display_text == "album:" && s.insert_text == "album:"),
-            "Expected 'album:' key suggestion, got: {:?}", result);
+        assert!(
+            result
+                .iter()
+                .any(|s| s.display_text == "album:" && s.insert_text == "album:"),
+            "Expected 'album:' key suggestion, got: {:?}",
+            result
+        );
     }
 
     #[test]
@@ -611,7 +686,12 @@ mod tests {
         ];
         let result = get_suggestions("na", &tags, 10);
         // Should suggest "name:" key
-        assert!(result.iter().any(|s| s.display_text == "name:" && s.suggestion_type == SuggestionType::NamedTagKey));
+        assert!(
+            result
+                .iter()
+                .any(|s| s.display_text == "name:"
+                    && s.suggestion_type == SuggestionType::NamedTagKey)
+        );
         // Should suggest values
         assert!(result.iter().any(|s| s.display_text == "naming_song"));
         assert!(result.iter().any(|s| s.display_text == "naming"));
@@ -626,7 +706,8 @@ mod tests {
         let tags = vec![parent, child];
         let result = get_suggestions("luotianyi", &tags, 10);
         assert!(result.iter().any(|s| s.display_text == "luotianyi"));
-        assert!(result.iter().any(|s| s.display_text == "luotianyi/v4" && s.suggestion_type == SuggestionType::HierarchicalTag));
+        assert!(result.iter().any(|s| s.display_text == "luotianyi/v4"
+            && s.suggestion_type == SuggestionType::HierarchicalTag));
     }
 
     #[test]
@@ -643,20 +724,19 @@ mod tests {
 
     #[test]
     fn fuzzy_match_typo() {
-        let tags = vec![
-            nameless_tag("t1", "world"),
-        ];
+        let tags = vec![nameless_tag("t1", "world")];
         // "wolrd" is a typo for "world" (transposition, edit distance 2)
         let result = get_suggestions("wolrd", &tags, 10);
-        assert!(result.iter().any(|s| s.display_text == "world"),
-            "Expected fuzzy match for 'wolrd' -> 'world', got: {:?}", result);
+        assert!(
+            result.iter().any(|s| s.display_text == "world"),
+            "Expected fuzzy match for 'wolrd' -> 'world', got: {:?}",
+            result
+        );
     }
 
     #[test]
     fn prefix_match() {
-        let tags = vec![
-            nameless_tag("t1", "world"),
-        ];
+        let tags = vec![nameless_tag("t1", "world")];
         let result = get_suggestions("worl", &tags, 10);
         assert!(result.iter().any(|s| s.display_text == "world"));
     }
@@ -683,7 +763,9 @@ mod tests {
         ];
         let result = get_suggestions("artist:", &tags, 10);
         assert_eq!(result.len(), 2);
-        assert!(result.iter().all(|s| s.suggestion_type == SuggestionType::NamedTagValue));
+        assert!(result
+            .iter()
+            .all(|s| s.suggestion_type == SuggestionType::NamedTagValue));
         // Display text is now just the value, not "artist:value"
         assert!(result.iter().any(|s| s.display_text == "luotianyi"));
         assert!(result.iter().any(|s| s.display_text == "yanhe"));
@@ -726,12 +808,13 @@ mod tests {
 
     #[test]
     fn fuzzy_match_in_key_values() {
-        let tags = vec![
-            named_tag("t1", "artist", "luotianyi"),
-        ];
+        let tags = vec![named_tag("t1", "artist", "luotianyi")];
         // "luotinyi" is a typo (missing 'a'), edit distance ~1
         let result = get_suggestions("artist:luotinyi", &tags, 10);
-        assert!(!result.is_empty(), "Expected fuzzy match for artist:luotinyi");
+        assert!(
+            !result.is_empty(),
+            "Expected fuzzy match for artist:luotinyi"
+        );
     }
 
     // -- max_results bound --
@@ -819,14 +902,15 @@ mod tests {
 
     #[test]
     fn cjk_value_with_space_found_by_key_search() {
-        let tags = vec![
-            named_tag("t1", "name", "乐正绫 飞跃乌托邦"),
-        ];
+        let tags = vec![named_tag("t1", "name", "乐正绫 飞跃乌托邦")];
         let result = get_suggestions("name:飞", &tags, 10);
-        assert!(!result.is_empty(), "Expected to find '乐正绫 飞跃乌托邦' with name:飞, got: {:?}", result);
+        assert!(
+            !result.is_empty(),
+            "Expected to find '乐正绫 飞跃乌托邦' with name:飞, got: {:?}",
+            result
+        );
         assert!(result.iter().any(|s| s.display_text == "乐正绫 飞跃乌托邦"));
     }
-
 
     // -----------------------------------------------------------------------
     // Property-based tests
@@ -834,8 +918,8 @@ mod tests {
 
     mod prop_tests {
         use super::*;
-        use proptest::prelude::*;
         use proptest::collection::vec as arb_vec;
+        use proptest::prelude::*;
 
         // Feature: tag-search-system, Property 16: Suggestions without colon include values
         // Validates: Requirements 9.2, 9.4

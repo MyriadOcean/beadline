@@ -17,8 +17,8 @@ List<LibraryItem> mergeRemoteItems(
 ) {
   try {
     final roomVM = ref.read(roomViewModelProvider.notifier);
-    // In guest mode, show host's catalog merged with local items
-    if (!roomVM.isGuest) return localItems;
+    // Remote devices show the host's catalog merged with local items.
+    if (!roomVM.isViewingRemoteCatalog) return localItems;
 
     final sharingClient = ref.read(sharingClientProvider);
     final catalog = sharingClient.remoteCatalog.value;

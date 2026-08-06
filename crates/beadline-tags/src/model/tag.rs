@@ -49,9 +49,7 @@ impl Tag {
 
     /// Whether this tag is an active queue (currently playing).
     pub fn is_active_queue(&self) -> bool {
-        self.metadata
-            .as_ref()
-            .map_or(false, |m| m.is_playing())
+        self.metadata.as_ref().map_or(false, |m| m.is_playing())
     }
 
     /// Whether this tag is currently playing.
@@ -61,9 +59,7 @@ impl Tag {
 
     /// Number of items in the collection metadata (0 if no metadata).
     pub fn item_count(&self) -> usize {
-        self.metadata
-            .as_ref()
-            .map_or(0, |m| m.items.len())
+        self.metadata.as_ref().map_or(0, |m| m.items.len())
     }
 
     /// Derives the `CollectionType` from the tag's fields.
@@ -99,10 +95,10 @@ mod tests {
 
     fn arb_tag() -> impl Strategy<Value = Tag> {
         (
-            "[a-f0-9]{8}",       // id
-            arb_key(),           // key
-            "[a-z0-9]{1,20}",    // name
-            arb_tag_type(),      // tag_type
+            "[a-f0-9]{8}",    // id
+            arb_key(),        // key
+            "[a-z0-9]{1,20}", // name
+            arb_tag_type(),   // tag_type
         )
             .prop_map(|(id, key, name, tag_type)| Tag {
                 id,

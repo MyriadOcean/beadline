@@ -1,8 +1,11 @@
-pub mod protocol;
-pub mod error;
-pub mod source_proxy;
-pub mod server;
+pub mod access_code;
 pub mod client;
 pub mod discovery;
+pub mod error;
+pub mod permissions;
+pub mod playback_clock;
+pub mod protocol;
 pub mod queue_manager;
 pub mod room;
+pub mod server;
+pub mod source_proxy;

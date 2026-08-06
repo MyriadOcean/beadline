@@ -30,10 +30,7 @@ fn deserialize_dart_metadata_json() {
     assert_eq!(meta.year, Some(2011));
     assert_eq!(meta.duration, 252_000_000);
     assert_eq!(meta.thumbnail_path, None);
-    assert_eq!(
-        meta.thumbnail_source_id,
-        Some("src-thumb-1".to_string())
-    );
+    assert_eq!(meta.thumbnail_source_id, Some("src-thumb-1".to_string()));
 }
 
 // ---------------------------------------------------------------------------
@@ -144,19 +141,10 @@ fn deserialize_dart_preferences_json() {
 
     let prefs: PlaybackPreferences = serde_json::from_str(preferences_json).unwrap();
     assert!(!prefs.prefer_instrumental);
-    assert_eq!(
-        prefs.preferred_display_source_id,
-        Some("d-1".to_string())
-    );
-    assert_eq!(
-        prefs.preferred_audio_source_id,
-        Some("a-1".to_string())
-    );
+    assert_eq!(prefs.preferred_display_source_id, Some("d-1".to_string()));
+    assert_eq!(prefs.preferred_audio_source_id, Some("a-1".to_string()));
     assert_eq!(prefs.preferred_instrumental_source_id, None);
-    assert_eq!(
-        prefs.preferred_hover_source_id,
-        Some("h-1".to_string())
-    );
+    assert_eq!(prefs.preferred_hover_source_id, Some("h-1".to_string()));
 }
 
 // ---------------------------------------------------------------------------

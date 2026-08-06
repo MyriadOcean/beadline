@@ -1,9 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../room/room_state.dart';
 import '../room/room_extensions.dart';
 import '../src/rust/api/sharing_api.dart';
-import '../app/providers.dart';
 import 'room_view_model.dart';
 
 /// Mixin for room settings management.

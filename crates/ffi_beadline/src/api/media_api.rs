@@ -30,7 +30,9 @@ pub fn extract_media_metadata(file_path: String) -> Option<LoftyMetadata> {
     let duration_ms = properties.duration().as_millis() as u64;
 
     // Try primary tag first, then fall back to any available tag
-    let tag = tagged_file.primary_tag().or_else(|| tagged_file.first_tag());
+    let tag = tagged_file
+        .primary_tag()
+        .or_else(|| tagged_file.first_tag());
 
     let (title, artist, album, year) = if let Some(t) = tag {
         (

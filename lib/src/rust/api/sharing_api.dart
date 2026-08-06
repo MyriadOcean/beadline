@@ -7,7 +7,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../frb_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `broadcast_active_room`, `broadcast_room`, `load_persisted_room`, `resolve_local_ip`, `room_persist_path`, `save_room`
+// These functions are ignored because they are not marked as `pub`: `access_code_persist_path`, `broadcast_active_room`, `broadcast_room_settings_to_guests`, `broadcast_room`, `load_persisted_access_code`, `load_persisted_room`, `playback_clock_slot`, `remove_persisted_access_code`, `resolve_local_ip`, `room_persist_path`, `save_access_code`, `save_room`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `ApprovalResult`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `eq`, `fmt`, `fmt`
 
@@ -47,23 +47,38 @@ Future<void> broadcastExceptClient({
   messageJson: messageJson,
 );
 
-/// Update the queue state JSON (sent to new clients on connect).
+/// Update the queue state JSON: store it as the canonical snapshot **and**
+/// broadcast it to all connected guests (event-driven push on mutation).
 Future<void> updateServerQueueJson({required String queueJson}) => RustLib
     .instance
     .api
     .crateApiSharingApiUpdateServerQueueJson(queueJson: queueJson);
 
-/// Update the playback state JSON (sent to new clients on connect).
+/// Update the playback state JSON: store it as the canonical snapshot **and**
+/// broadcast it to all connected guests (event-driven push on playback
+/// events + the 10s truth tick).
 Future<void> updateServerPlaybackJson({required String playbackJson}) => RustLib
     .instance
     .api
     .crateApiSharingApiUpdateServerPlaybackJson(playbackJson: playbackJson);
 
-/// Update the catalog JSON (sent to new clients on connect).
+/// Update the catalog JSON: store it as the canonical snapshot **and**
+/// broadcast it to all connected guests (event-driven push on mutation).
 Future<void> updateServerCatalogJson({required String catalogJson}) => RustLib
     .instance
     .api
     .crateApiSharingApiUpdateServerCatalogJson(catalogJson: catalogJson);
+
+/// Push the host's permission map into server state for enforcement.
+///
+/// `permissions_json` shape:
+/// `{"default": {...}, "overrides": {"<deviceId>": {...}}}` — each value a
+/// `ParticipantPermissions` object. Devices without an override fall back to
+/// `default` (the room's default participant permissions).
+Future<void> updateServerPermissions({required String permissionsJson}) =>
+    RustLib.instance.api.crateApiSharingApiUpdateServerPermissions(
+      permissionsJson: permissionsJson,
+    );
 
 /// Approve a pending connection.
 Future<void> approvePendingConnection({
@@ -118,14 +133,19 @@ Future<void> revokeSessionTokens({required String sessionToken}) => RustLib
     .crateApiSharingApiRevokeSessionTokens(sessionToken: sessionToken);
 
 /// Connect to a remote sharing server.
+///
+/// `access_code` is the room credential — sent once during the handshake;
+/// the server only ever stores/compares its salted hash.
 Future<void> connectToSharingServer({
   required String url,
   required String deviceName,
   required String deviceId,
+  String? accessCode,
 }) => RustLib.instance.api.crateApiSharingApiConnectToSharingServer(
   url: url,
   deviceName: deviceName,
   deviceId: deviceId,
+  accessCode: accessCode,
 );
 
 /// Get the host's device name from the last connected server.
@@ -372,6 +392,65 @@ Future<void> updateActiveConnectionState({required String connectionState}) =>
 Future<void> clearActiveRemoteState() =>
     RustLib.instance.api.crateApiSharingApiClearActiveRemoteState();
 
+/// Update the guest playback clock from a raw `PlaybackSync` wire message.
+/// Returns false if the JSON is not a valid PlaybackSync.
+Future<bool> playbackClockUpdate({
+  required String syncJson,
+  required PlatformInt64 receivedAtMs,
+}) => RustLib.instance.api.crateApiSharingApiPlaybackClockUpdate(
+  syncJson: syncJson,
+  receivedAtMs: receivedAtMs,
+);
+
+/// Predicted playback position at local time `now_ms` (ms epoch).
+/// Returns 0 when no sync has arrived yet.
+Future<PlatformInt64> playbackClockPredictPositionMs({
+  required PlatformInt64 nowMs,
+}) => RustLib.instance.api.crateApiSharingApiPlaybackClockPredictPositionMs(
+  nowMs: nowMs,
+);
+
+/// Corrected display position toward a fresh truth sync: snap on big drift,
+/// ease toward truth otherwise. Call right after `playback_clock_update`.
+Future<PlatformInt64> playbackClockCorrectedPositionMs({
+  required String syncJson,
+  required PlatformInt64 nowMs,
+  required PlatformInt64 truthArrivedAtMs,
+}) => RustLib.instance.api.crateApiSharingApiPlaybackClockCorrectedPositionMs(
+  syncJson: syncJson,
+  nowMs: nowMs,
+  truthArrivedAtMs: truthArrivedAtMs,
+);
+
+/// Whether the tracked playback is playing.
+Future<bool> playbackClockIsPlaying() =>
+    RustLib.instance.api.crateApiSharingApiPlaybackClockIsPlaying();
+
+/// The song unit id the clock is tracking ("" when no sync).
+Future<String> playbackClockSongUnitId() =>
+    RustLib.instance.api.crateApiSharingApiPlaybackClockSongUnitId();
+
+/// The queue index the clock is tracking (-1 when no sync).
+Future<int> playbackClockQueueIndex() =>
+    RustLib.instance.api.crateApiSharingApiPlaybackClockQueueIndex();
+
+/// Clear the clock (guest disconnect / room leave).
+Future<void> playbackClockClear() =>
+    RustLib.instance.api.crateApiSharingApiPlaybackClockClear();
+
+/// Set the room access code (hashed before storage; the plaintext is never
+/// kept). An empty string clears the code.
+Future<void> setRoomAccessCode({required String code}) =>
+    RustLib.instance.api.crateApiSharingApiSetRoomAccessCode(code: code);
+
+/// Clear the room access code (the room becomes open).
+Future<void> clearRoomAccessCode() =>
+    RustLib.instance.api.crateApiSharingApiClearRoomAccessCode();
+
+/// Whether the room currently requires an access code.
+Future<bool> hasRoomAccessCode() =>
+    RustLib.instance.api.crateApiSharingApiHasRoomAccessCode();
+
 class ActiveRoomState {
   const ActiveRoomState({
     required this.room,
@@ -604,6 +683,8 @@ class RoomSettings {
     required this.audioMode,
     required this.playbackMode,
     required this.sourceSelection,
+    required this.volume,
+    required this.muted,
   });
   final LyricsMode lyricsMode;
   final DisplayMode displayMode;
@@ -624,6 +705,8 @@ class RoomSettings {
   final String audioMode;
   final String playbackMode;
   final Map<String, String> sourceSelection;
+  final double volume;
+  final bool muted;
 
   @override
   int get hashCode =>
@@ -645,7 +728,9 @@ class RoomSettings {
       breakKeepEnd.hashCode ^
       audioMode.hashCode ^
       playbackMode.hashCode ^
-      sourceSelection.hashCode;
+      sourceSelection.hashCode ^
+      volume.hashCode ^
+      muted.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -671,7 +756,9 @@ class RoomSettings {
           breakKeepEnd == other.breakKeepEnd &&
           audioMode == other.audioMode &&
           playbackMode == other.playbackMode &&
-          sourceSelection == other.sourceSelection;
+          sourceSelection == other.sourceSelection &&
+          volume == other.volume &&
+          muted == other.muted;
 }
 
 class SharedQueueEntry {

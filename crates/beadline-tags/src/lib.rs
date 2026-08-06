@@ -1,11 +1,11 @@
-pub mod model;
+pub mod collection_repository;
+pub mod collection_store;
+pub mod database;
 pub mod entity;
 pub mod error;
-pub mod repository;
-pub mod collection_repository;
-pub mod parser;
 pub mod evaluator;
+pub mod model;
+pub mod parser;
+pub mod repository;
 pub mod suggestion;
-pub mod database;
 pub mod tag_store;
-pub mod collection_store;

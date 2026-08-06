@@ -917,7 +917,7 @@ mixin QueuePlaybackMixin on Notifier<TagState> {
         while (attempts < 20 &&
             playerVM.status != PlaybackStatus.playing &&
             playerVM.status != PlaybackStatus.paused) {
-          await Future.delayed(const Duration(milliseconds: 50));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
           attempts++;
         }
 

@@ -43,6 +43,7 @@ class TranslationsZhHant extends Translations with BaseTranslations<AppLocale, T
 	@override late final Translations$nav$zh_Hant nav = Translations$nav$zh_Hant.internal(_root);
 	@override late final Translations$app$zh_Hant app = Translations$app$zh_Hant.internal(_root);
 	@override late final Translations$library$zh_Hant library = Translations$library$zh_Hant.internal(_root);
+	@override late final Translations$cast$zh_Hant cast = Translations$cast$zh_Hant.internal(_root);
 	@override late final Translations$player$zh_Hant player = Translations$player$zh_Hant.internal(_root);
 	@override late final Translations$queue$zh_Hant queue = Translations$queue$zh_Hant.internal(_root);
 	@override late final Translations$search$zh_Hant search = Translations$search$zh_Hant.internal(_root);
@@ -212,6 +213,32 @@ class Translations$library$zh_Hant extends Translations$library$en {
 	@override String get promoted => '已將 "{displayName}" 提升為歌曲單元';
 }
 
+// Path: cast
+class Translations$cast$zh_Hant extends Translations$cast$en {
+	Translations$cast$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
+
+	final TranslationsZhHant _root; // ignore: unused_field
+
+	// Translations
+	@override String get cast => '投放';
+	@override String get castToTv => '投放至電視';
+	@override String get casting => '正在投放';
+	@override String get hostCasting => '房主正在投放';
+	@override String get connecting => '連線中…';
+	@override String get connected => '已連線';
+	@override String get loadingMedia => '正在載入媒體…';
+	@override String get playing => '播放中';
+	@override String get paused => '已暫停';
+	@override String get buffering => '緩衝中…';
+	@override String get error => '錯誤';
+	@override String get idle => '閒置';
+	@override String get searchingForDevices => '正在搜尋裝置…';
+	@override String get noDevicesFound => '找不到投放裝置。請確認電視/Chromecast 與裝置連線至相同 Wi-Fi 網路，然後重試。';
+	@override String get searchAgain => '重新搜尋';
+	@override String get disconnect => '中斷連線';
+	@override String get mute => '靜音';
+}
+
 // Path: player
 class Translations$player$zh_Hant extends Translations$player$en {
 	Translations$player$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
@@ -220,6 +247,7 @@ class Translations$player$zh_Hant extends Translations$player$en {
 
 	// Translations
 	@override String get noSongPlaying => '未在播放';
+	@override String get playerSettings => '播放設定';
 	@override String get source => '源';
 	@override String get display => '畫面';
 	@override String get audio => '音訊';
@@ -227,6 +255,7 @@ class Translations$player$zh_Hant extends Translations$player$en {
 	@override String get lyrics => '歌詞';
 	@override String get fullscreen => '全螢幕';
 	@override String get exitFullscreen => '退出全螢幕 (ESC)';
+	@override String get volume => '音量';
 	@override String get selectSources => '選擇源';
 	@override String get play => '播放';
 	@override String get pause => '暫停';
@@ -245,7 +274,6 @@ class Translations$queue$zh_Hant extends Translations$queue$en {
 
 	// Translations
 	@override String get title => '佇列';
-	@override String get manage => '管理佇列';
 	@override String get removeDuplicates => '移除重複';
 	@override String get shuffle => '隨機排序';
 	@override String get removeAfterPlayOn => '播完移除：開';
@@ -253,7 +281,8 @@ class Translations$queue$zh_Hant extends Translations$queue$en {
 	@override String get clearQueue => '清空佇列';
 	@override String get removedDuplicates => '已移除 {count} 個重複項目';
 	@override String get noDuplicates => '未發現重複項目';
-	@override String get manageQueues => '管理佇列';
+	@override String get manageQueues => '切換佇列';
+	@override String get queues => '佇列';
 	@override String get queueContent => '佇列內容';
 	@override String get backToQueues => '返回佇列清單';
 	@override String get createQueue => '新建佇列';
@@ -525,6 +554,11 @@ class Translations$settings$zh_Hant extends Translations$settings$en {
 	@override String get version => '版本';
 	@override String get license => '授權條款';
 	@override String get licenseValue => 'GNU Affero 通用公共授權條款 v3.0 (AGPL-3.0)';
+	@override String get thirdPartyNotices => '第三方聲明';
+	@override String get thirdPartyNoticesValue => 'FFmpegKit (GPL-3.0)';
+	@override String get thirdPartyNoticesDialogTitle => '第三方軟體';
+	@override String get thirdPartyNoticesBody => '本應用內建 FFmpegKit（FFmpeg 8.1.2 完整 GPL 構建，含 x264、dav1d、libass、fontconfig）。FFmpeg 依 GNU 通用公共授權條款 v3.0 授權。\n\n原始碼與授權文本：\nhttps://ffmpeg.org\nhttps://github.com/arthenica/ffmpeg-kit';
+	@override String get thirdPartyNoticesLink => '開啟 GPL-3.0 授權文本';
 	@override String get resetFactory => '恢復原廠設定';
 	@override String get resetFactoryHint => '將所有設定重設為預設值';
 	@override String get system => '系統';
@@ -888,6 +922,9 @@ class Translations$room$zh_Hant extends Translations$room$en {
 	@override String get roomSettings => '房間設定';
 	@override String get sharedRoom => '共享房間';
 	@override String get myRoom => '我的房間';
+	@override String get renameRoom => '重新命名房間';
+	@override String get renameRoomHint => '為此房間輸入新名稱';
+	@override String get roomRenamed => '房間已重新命名';
 	@override String get localPrivate => '本地（私有）';
 	@override String get sharingOnLan => '正在區域網路共享';
 	@override String get connectedAsParticipant => '已作為參與者連線';
@@ -949,6 +986,18 @@ class Translations$room$zh_Hant extends Translations$room$en {
 	@override String get permSeekDesc => '允許在曲目內拖曳進度';
 	@override String get manualConnection => '手動連線';
 	@override String get serverUrl => '伺服器URL';
+	@override String get enterAccessCode => '輸入訪問密碼';
+	@override String get accessCode => '訪問密碼';
+	@override String get accessCodeHint => '未設定密碼時留空';
+	@override String get incorrectPassword => '訪問密碼錯誤，請向房主確認密碼。';
+	@override String get roomRequiresCode => '該房間需要訪問密碼';
+	@override String get accessCodeNotSet => '未設定密碼，任何人可加入';
+	@override String get accessCodeSet => '加入需要輸入密碼';
+	@override String get accessCodeSetAction => '設定';
+	@override String get accessCodeChange => '修改';
+	@override String get accessCodeClear => '清除密碼';
+	@override String get accessCodeSaved => '訪問密碼已儲存';
+	@override String get accessCodeCleared => '訪問密碼已清除';
 	@override String get connect => '連線';
 	@override String get connecting => '正在連線...';
 	@override String get nearbyRooms => '附近的房間';
@@ -1208,7 +1257,25 @@ extension on TranslationsZhHant {
 			'library.alreadyInPlaylist' => '已在播放清單中',
 			'library.createAndAdd' => '建立並加入',
 			'library.promoted' => '已將 "{displayName}" 提升為歌曲單元',
+			'cast.cast' => '投放',
+			'cast.castToTv' => '投放至電視',
+			'cast.casting' => '正在投放',
+			'cast.hostCasting' => '房主正在投放',
+			'cast.connecting' => '連線中…',
+			'cast.connected' => '已連線',
+			'cast.loadingMedia' => '正在載入媒體…',
+			'cast.playing' => '播放中',
+			'cast.paused' => '已暫停',
+			'cast.buffering' => '緩衝中…',
+			'cast.error' => '錯誤',
+			'cast.idle' => '閒置',
+			'cast.searchingForDevices' => '正在搜尋裝置…',
+			'cast.noDevicesFound' => '找不到投放裝置。請確認電視/Chromecast 與裝置連線至相同 Wi-Fi 網路，然後重試。',
+			'cast.searchAgain' => '重新搜尋',
+			'cast.disconnect' => '中斷連線',
+			'cast.mute' => '靜音',
 			'player.noSongPlaying' => '未在播放',
+			'player.playerSettings' => '播放設定',
 			'player.source' => '源',
 			'player.display' => '畫面',
 			'player.audio' => '音訊',
@@ -1216,6 +1283,7 @@ extension on TranslationsZhHant {
 			'player.lyrics' => '歌詞',
 			'player.fullscreen' => '全螢幕',
 			'player.exitFullscreen' => '退出全螢幕 (ESC)',
+			'player.volume' => '音量',
 			'player.selectSources' => '選擇源',
 			'player.play' => '播放',
 			'player.pause' => '暫停',
@@ -1239,7 +1307,6 @@ extension on TranslationsZhHant {
 			'player.lyricsMode.floating' => '浮動視窗',
 			'player.lyricsMode.rolling' => '捲動顯示',
 			'queue.title' => '佇列',
-			'queue.manage' => '管理佇列',
 			'queue.removeDuplicates' => '移除重複',
 			'queue.shuffle' => '隨機排序',
 			'queue.removeAfterPlayOn' => '播完移除：開',
@@ -1247,7 +1314,8 @@ extension on TranslationsZhHant {
 			'queue.clearQueue' => '清空佇列',
 			'queue.removedDuplicates' => '已移除 {count} 個重複項目',
 			'queue.noDuplicates' => '未發現重複項目',
-			'queue.manageQueues' => '管理佇列',
+			'queue.manageQueues' => '切換佇列',
+			'queue.queues' => '佇列',
 			'queue.queueContent' => '佇列內容',
 			'queue.backToQueues' => '返回佇列清單',
 			'queue.createQueue' => '新建佇列',
@@ -1474,6 +1542,11 @@ extension on TranslationsZhHant {
 			'settings.version' => '版本',
 			'settings.license' => '授權條款',
 			'settings.licenseValue' => 'GNU Affero 通用公共授權條款 v3.0 (AGPL-3.0)',
+			'settings.thirdPartyNotices' => '第三方聲明',
+			'settings.thirdPartyNoticesValue' => 'FFmpegKit (GPL-3.0)',
+			'settings.thirdPartyNoticesDialogTitle' => '第三方軟體',
+			'settings.thirdPartyNoticesBody' => '本應用內建 FFmpegKit（FFmpeg 8.1.2 完整 GPL 構建，含 x264、dav1d、libass、fontconfig）。FFmpeg 依 GNU 通用公共授權條款 v3.0 授權。\n\n原始碼與授權文本：\nhttps://ffmpeg.org\nhttps://github.com/arthenica/ffmpeg-kit',
+			'settings.thirdPartyNoticesLink' => '開啟 GPL-3.0 授權文本',
 			'settings.resetFactory' => '恢復原廠設定',
 			'settings.resetFactoryHint' => '將所有設定重設為預設值',
 			'settings.system' => '系統',
@@ -1582,6 +1655,8 @@ extension on TranslationsZhHant {
 			'songPicker.noSongsInLibrary' => '音樂庫中沒有歌曲',
 			'songPicker.addSongs' => '新增歌曲',
 			'videoRemoval.title' => '移除畫面源',
+			_ => null,
+		} ?? switch (path) {
 			'videoRemoval.message' => '畫面源"{videoName}"包含已擷取的音訊源"{audioName}"。是否也要刪除音訊源？',
 			'videoRemoval.cancel' => '取消',
 			'videoRemoval.keepAudio' => '保留音訊',
@@ -1606,8 +1681,6 @@ extension on TranslationsZhHant {
 			'dialogs.removeGroup' => '移除群組',
 			'dialogs.removeGroupQuestion' => '如何移除 "{groupName}"？',
 			'dialogs.ungroupKeepSongs' => '取消群組（保留歌曲）',
-			_ => null,
-		} ?? switch (path) {
 			'dialogs.removeAll' => '全部移除',
 			'dialogs.renameGroup' => '重新命名群組',
 			'dialogs.createNestedGroup' => '建立巢狀群組',
@@ -1682,6 +1755,9 @@ extension on TranslationsZhHant {
 			'room.roomSettings' => '房間設定',
 			'room.sharedRoom' => '共享房間',
 			'room.myRoom' => '我的房間',
+			'room.renameRoom' => '重新命名房間',
+			'room.renameRoomHint' => '為此房間輸入新名稱',
+			'room.roomRenamed' => '房間已重新命名',
 			'room.localPrivate' => '本地（私有）',
 			'room.sharingOnLan' => '正在區域網路共享',
 			'room.connectedAsParticipant' => '已作為參與者連線',
@@ -1743,6 +1819,18 @@ extension on TranslationsZhHant {
 			'room.permSeekDesc' => '允許在曲目內拖曳進度',
 			'room.manualConnection' => '手動連線',
 			'room.serverUrl' => '伺服器URL',
+			'room.enterAccessCode' => '輸入訪問密碼',
+			'room.accessCode' => '訪問密碼',
+			'room.accessCodeHint' => '未設定密碼時留空',
+			'room.incorrectPassword' => '訪問密碼錯誤，請向房主確認密碼。',
+			'room.roomRequiresCode' => '該房間需要訪問密碼',
+			'room.accessCodeNotSet' => '未設定密碼，任何人可加入',
+			'room.accessCodeSet' => '加入需要輸入密碼',
+			'room.accessCodeSetAction' => '設定',
+			'room.accessCodeChange' => '修改',
+			'room.accessCodeClear' => '清除密碼',
+			'room.accessCodeSaved' => '訪問密碼已儲存',
+			'room.accessCodeCleared' => '訪問密碼已清除',
 			'room.connect' => '連線',
 			'room.connecting' => '正在連線...',
 			'room.nearbyRooms' => '附近的房間',

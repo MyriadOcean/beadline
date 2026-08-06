@@ -14,7 +14,6 @@ import '../views/widgets/group_picker_dialog.dart';
 import '../widgets/collection/collection_list_view.dart';
 import 'playlist_actions_bar.dart';
 import 'playlist_content_header.dart';
-import 'playlist_dialogs.dart';
 import 'playlist_empty_state.dart';
 import 'playlist_list_tile.dart';
 import 'tag_view_model.dart';
@@ -342,7 +341,7 @@ class PlaylistsManagementPageState
     if (tag == null) return;
 
     final groups = <Tag>[];
-    for (final item in tag.metadata?.items ?? []) {
+    for (final item in tag.metadata?.items ?? <TagItem>[]) {
       if (item.itemType == TagItemType.tagReference) {
         final refTag = tagNotifier.getTagById(item.targetId);
         if (refTag != null && refTag.isGroup) {

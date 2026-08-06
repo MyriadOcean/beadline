@@ -33,6 +33,7 @@ mixin ItemCrudMixin on Notifier<TagState> {
 
   bool get _rustAvailable {
     try {
+      // ignore: invalid_use_of_internal_member
       RustLib.instance.api;
       return true;
     } catch (_) {

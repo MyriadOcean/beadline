@@ -82,24 +82,28 @@ abstract class LibraryState with _$LibraryState {
 
 class LibraryNotifier extends Notifier<LibraryState>
     with LibraryCrudMixin, LibraryImportMixin, LibraryDiscoveryMixin {
+  // Not `late final`: Riverpod preserves the notifier instance across
+  // rebuilds and re-runs `build()`, so `late final` fields assigned there
+  // throw LateInitializationError on the second run (hot reload,
+  // invalidate while listened) — same bug class as SettingsNotifier.
   @override
-  late final LibraryRepository libraryRepository;
+  late LibraryRepository libraryRepository;
   @override
-  late final ImportExportService? importExportService;
+  late ImportExportService? importExportService;
   @override
-  late final ConfigurationMigrationService? migrationService;
+  late ConfigurationMigrationService? migrationService;
   @override
-  late final DiscoveryService? discoveryService;
+  late DiscoveryService? discoveryService;
   @override
-  late final FileSystemWatcher? fileSystemWatcher;
+  late FileSystemWatcher? fileSystemWatcher;
   @override
-  late final EntryPointFileService? entryPointFileService;
+  late EntryPointFileService? entryPointFileService;
   @override
-  late final TagRepository? tagRepository;
+  late TagRepository? tagRepository;
   @override
-  late final LibraryLocationManager locationManager;
+  late LibraryLocationManager locationManager;
   @override
-  late final AudioDiscoveryService audioDiscoveryService;
+  late AudioDiscoveryService audioDiscoveryService;
 
   StreamSubscription<LibraryEvent>? eventSubscription;
   StreamSubscription<FileChangeEvent>? fileWatcherSubscription;

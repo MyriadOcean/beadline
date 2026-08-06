@@ -1,4 +1,4 @@
-use sea_orm::{DatabaseConnection, Statement, DbBackend, ConnectionTrait};
+use sea_orm::{ConnectionTrait, DatabaseConnection, DbBackend, Statement};
 use std::path::Path;
 use std::sync::OnceLock;
 use tokio::sync::Mutex;
@@ -11,7 +11,8 @@ fn db_slot() -> &'static Mutex<Option<DatabaseConnection>> {
     DB.get_or_init(|| Mutex::new(None))
 }
 
-pub(crate) async fn lock_db() -> Result<tokio::sync::MutexGuard<'static, Option<DatabaseConnection>>, String> {
+pub(crate) async fn lock_db(
+) -> Result<tokio::sync::MutexGuard<'static, Option<DatabaseConnection>>, String> {
     let guard = db_slot().lock().await;
     if guard.is_none() {
         return Err("database not initialized — call init_database() first".to_string());
@@ -32,10 +33,10 @@ pub async fn init_database(db_path: String) -> Result<(), String> {
 
     // Set global directories for file stores.
     if beadline_tags::tag_store::set_tags_dir(tags_dir).is_err() {
-        log::debug!("tag_store directory already set — skipping");
+        tracing::debug!("tag_store directory already set — skipping");
     }
     if beadline_tags::collection_store::set_collections_dir(coll_dir).is_err() {
-        log::debug!("collection_store directory already set — skipping");
+        tracing::debug!("collection_store directory already set — skipping");
     }
 
     let conn = beadline_tags::database::open_database(&db_path)
@@ -102,7 +103,10 @@ async fn write_schema_version(conn: &DatabaseConnection) -> Result<(), String> {
 
     conn.execute(Statement::from_string(
         DbBackend::Sqlite,
-        format!("INSERT INTO schema_info (version) VALUES ('{}')", SCHEMA_VERSION),
+        format!(
+            "INSERT INTO schema_info (version) VALUES ('{}')",
+            SCHEMA_VERSION
+        ),
     ))
     .await
     .map_err(|e| e.to_string())?;
@@ -118,7 +122,13 @@ async fn drop_all_tables(conn: &DatabaseConnection) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())?;
 
-    for table in ["song_unit_tags", "tag_aliases", "collections", "song_units", "tags"] {
+    for table in [
+        "song_unit_tags",
+        "tag_aliases",
+        "collections",
+        "song_units",
+        "tags",
+    ] {
         conn.execute(Statement::from_string(
             DbBackend::Sqlite,
             format!("DROP TABLE IF EXISTS {}", table),

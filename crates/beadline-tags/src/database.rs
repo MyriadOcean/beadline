@@ -1,7 +1,7 @@
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, Condition, ConnectOptions, ConnectionTrait,
-    Database, DatabaseConnection, DbBackend, EntityTrait, PaginatorTrait,
-    QueryFilter, Schema, Set, Statement,
+    ActiveModelTrait, ColumnTrait, Condition, ConnectOptions, ConnectionTrait, Database,
+    DatabaseConnection, DbBackend, EntityTrait, PaginatorTrait, QueryFilter, Schema, Set,
+    Statement,
 };
 
 use crate::entity::{collection, tag, tag_alias};

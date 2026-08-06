@@ -266,7 +266,7 @@ class ImportExportService {
         }
       }
       // Yield to allow UI updates
-      await Future.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
     }
 
     onProgress?.call(total, total, 'Creating archive...');

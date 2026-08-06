@@ -1,9 +1,7 @@
 // Tag repository: CRUD, alias, hierarchy operations
 
 use sea_orm::{
-    ColumnTrait, Condition,
-    DatabaseConnection, EntityTrait, QueryFilter,
-    QueryOrder, Set,
+    ColumnTrait, Condition, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set,
 };
 
 use crate::entity::{tag, tag_alias};
@@ -102,12 +100,20 @@ pub async fn create_tag(
     // Check for duplicate: same key + value + parent_id.
     let mut dup_cond = Condition::all().add(tag::Column::Name.eq(value.as_str()));
     match &key {
-        Some(k) => { dup_cond = dup_cond.add(tag::Column::Key.eq(k.as_str())); }
-        None => { dup_cond = dup_cond.add(tag::Column::Key.is_null()); }
+        Some(k) => {
+            dup_cond = dup_cond.add(tag::Column::Key.eq(k.as_str()));
+        }
+        None => {
+            dup_cond = dup_cond.add(tag::Column::Key.is_null());
+        }
     }
     match &parent_id {
-        Some(pid) => { dup_cond = dup_cond.add(tag::Column::ParentId.eq(pid.as_str())); }
-        None => { dup_cond = dup_cond.add(tag::Column::ParentId.is_null()); }
+        Some(pid) => {
+            dup_cond = dup_cond.add(tag::Column::ParentId.eq(pid.as_str()));
+        }
+        None => {
+            dup_cond = dup_cond.add(tag::Column::ParentId.is_null());
+        }
     }
 
     let existing = tag::Entity::find()
@@ -119,7 +125,9 @@ pub async fn create_tag(
     if existing.is_some() {
         return Err(TagError::Duplicate(format!(
             "tag already exists: {}{}",
-            key.as_deref().map(|k| format!("{}:", k)).unwrap_or_default(),
+            key.as_deref()
+                .map(|k| format!("{}:", k))
+                .unwrap_or_default(),
             value
         )));
     }
@@ -160,7 +168,7 @@ pub async fn create_tag(
 
     // Write-through to file store.
     if let Err(e) = crate::tag_store::write_tag(&tag) {
-        log::warn!("Failed to write tag file: {e}");
+        tracing::warn!("Failed to write tag file: {e}");
     }
 
     Ok(tag)
@@ -241,12 +249,20 @@ async fn find_tag_by_key_value_parent(
 ) -> Result<Option<Tag>, TagError> {
     let mut cond = Condition::all().add(tag::Column::Name.eq(value));
     match key {
-        Some(k) => { cond = cond.add(tag::Column::Key.eq(k)); }
-        None => { cond = cond.add(tag::Column::Key.is_null()); }
+        Some(k) => {
+            cond = cond.add(tag::Column::Key.eq(k));
+        }
+        None => {
+            cond = cond.add(tag::Column::Key.is_null());
+        }
     }
     match parent_id {
-        Some(pid) => { cond = cond.add(tag::Column::ParentId.eq(pid)); }
-        None => { cond = cond.add(tag::Column::ParentId.is_null()); }
+        Some(pid) => {
+            cond = cond.add(tag::Column::ParentId.eq(pid));
+        }
+        None => {
+            cond = cond.add(tag::Column::ParentId.is_null());
+        }
     }
 
     let result = tag::Entity::find()
@@ -291,10 +307,10 @@ pub async fn delete_tag(conn: &DatabaseConnection, id: &str) -> Result<(), TagEr
 
     // Delete from file stores.
     if let Err(e) = crate::tag_store::delete_tag_file(id) {
-        log::warn!("Failed to delete tag file: {e}");
+        tracing::warn!("Failed to delete tag file: {e}");
     }
     if let Err(e) = crate::collection_store::delete_collection_file(id) {
-        log::warn!("Failed to delete collection file: {e}");
+        tracing::warn!("Failed to delete collection file: {e}");
     }
 
     Ok(())
@@ -337,7 +353,7 @@ pub async fn update_tag(conn: &DatabaseConnection, tag: &Tag) -> Result<Tag, Tag
 
     // Write-through to file store.
     if let Err(e) = crate::tag_store::write_tag(&updated) {
-        log::warn!("Failed to write tag file: {e}");
+        tracing::warn!("Failed to write tag file: {e}");
     }
 
     Ok(updated)
@@ -368,7 +384,10 @@ pub async fn get_all_tags(conn: &DatabaseConnection) -> Result<Vec<Tag>, TagErro
 }
 
 /// Get all tags of a specific type (e.g., "builtin", "user", "automatic").
-pub async fn get_tags_by_type(conn: &DatabaseConnection, tag_type: &str) -> Result<Vec<Tag>, TagError> {
+pub async fn get_tags_by_type(
+    conn: &DatabaseConnection,
+    tag_type: &str,
+) -> Result<Vec<Tag>, TagError> {
     let models = tag::Entity::find()
         .filter(tag::Column::TagType.eq(tag_type))
         .order_by_asc(tag::Column::DisplayOrder)
@@ -439,7 +458,10 @@ pub async fn add_alias(
         .map_err(|e| TagError::Database(e.into()))?;
 
     if existing.is_some() {
-        return Err(TagError::Duplicate(format!("alias already exists: {}", alias)));
+        return Err(TagError::Duplicate(format!(
+            "alias already exists: {}",
+            alias
+        )));
     }
 
     let model = tag_alias::ActiveModel {
@@ -539,7 +561,9 @@ mod tests {
     use proptest::prelude::*;
 
     async fn test_db() -> DatabaseConnection {
-        init_database(":memory:").await.expect("init_database failed")
+        init_database(":memory:")
+            .await
+            .expect("init_database failed")
     }
 
     // -- CRUD tests (7.1) --
@@ -658,7 +682,9 @@ mod tests {
     #[tokio::test]
     async fn test_get_children() {
         let conn = test_db().await;
-        let parent = create_tag(&conn, None, "vocaloid".into(), None).await.unwrap();
+        let parent = create_tag(&conn, None, "vocaloid".into(), None)
+            .await
+            .unwrap();
         let _c1 = create_tag(&conn, None, "luotianyi".into(), Some(parent.id.clone()))
             .await
             .unwrap();
@@ -807,10 +833,7 @@ mod tests {
 
     /// Strategy: whether the tag is named (Some key) or nameless (None).
     fn arb_optional_key() -> impl Strategy<Value = Option<String>> {
-        prop_oneof![
-            Just(None),
-            "[a-z]{2,6}".prop_map(Some),
-        ]
+        prop_oneof![Just(None), "[a-z]{2,6}".prop_map(Some),]
     }
 
     proptest! {

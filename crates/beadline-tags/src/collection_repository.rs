@@ -6,16 +6,14 @@
 use std::collections::HashSet;
 
 use chrono::Utc;
-use sea_orm::{
-    ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set,
-};
+use sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter, QueryOrder, Set};
 
-use beadline_core::entity::song_unit_tag;
 use crate::entity::tag;
 use crate::error::TagError;
 use crate::model::collection::*;
 use crate::model::tag::{Tag, TagType};
 use crate::repository::get_tag;
+use beadline_core::entity::song_unit_tag;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -31,18 +29,19 @@ fn tag_type_to_str(tt: &TagType) -> &'static str {
 
 /// Parse `playlist_metadata_json` into `CollectionMetadata`.
 /// Returns `None` if the JSON is `None` or empty.
-pub fn load_collection_metadata(json: Option<&str>) -> Result<Option<CollectionMetadata>, TagError> {
+pub fn load_collection_metadata(
+    json: Option<&str>,
+) -> Result<Option<CollectionMetadata>, TagError> {
     match json {
         None => Ok(None),
         Some(s) if s.trim().is_empty() => Ok(None),
         Some(s) => {
-            let mut metadata: CollectionMetadata =
-                serde_json::from_str(s).map_err(|e| TagError::Database(
-                    crate::error::DbError::QueryFailed(format!(
-                        "failed to parse collection metadata JSON: {}",
-                        e
-                    )),
-                ))?;
+            let mut metadata: CollectionMetadata = serde_json::from_str(s).map_err(|e| {
+                TagError::Database(crate::error::DbError::QueryFailed(format!(
+                    "failed to parse collection metadata JSON: {}",
+                    e
+                )))
+            })?;
             metadata.items.sort_by_key(|item| item.order);
             Ok(Some(metadata))
         }
@@ -91,10 +90,10 @@ pub async fn save_collection_metadata(
 
     // Write-through to file store.
     let ct = collection_type_to_str(metadata.collection_type(is_group));
-    if let Err(e) = crate::collection_store::write_collection(
-        tag_id, &existing.name, ct, is_group, metadata,
-    ) {
-        log::warn!("Failed to write collection file: {e}");
+    if let Err(e) =
+        crate::collection_store::write_collection(tag_id, &existing.name, ct, is_group, metadata)
+    {
+        tracing::warn!("Failed to write collection file: {e}");
     }
 
     Ok(())
@@ -137,7 +136,9 @@ pub async fn create_collection(
     collection_type: CollectionType,
 ) -> Result<Tag, TagError> {
     if name.trim().is_empty() {
-        return Err(TagError::Invalid("collection name must not be empty".into()));
+        return Err(TagError::Invalid(
+            "collection name must not be empty".into(),
+        ));
     }
 
     let id = uuid::Uuid::new_v4().to_string();
@@ -177,7 +178,7 @@ pub async fn create_collection(
         is_group,
         &metadata,
     ) {
-        log::warn!("Failed to write collection file: {e}");
+        tracing::warn!("Failed to write collection file: {e}");
     }
 
     get_collection(conn, &id)
@@ -196,10 +197,7 @@ fn collection_type_to_str(ct: CollectionType) -> &'static str {
 /// Get a collection by tag ID.
 /// Returns `None` if the tag exists but is not a collection (no metadata JSON).
 /// Returns `Err(NotFound)` if the tag doesn't exist at all.
-pub async fn get_collection(
-    conn: &DatabaseConnection,
-    id: &str,
-) -> Result<Option<Tag>, TagError> {
+pub async fn get_collection(conn: &DatabaseConnection, id: &str) -> Result<Option<Tag>, TagError> {
     let result = tag::Entity::find_by_id(id.to_owned())
         .one(conn)
         .await
@@ -246,9 +244,7 @@ pub async fn get_collection_items(
 ) -> Result<Vec<CollectionItem>, TagError> {
     let tag = get_collection(conn, collection_id)
         .await?
-        .ok_or_else(|| {
-            TagError::NotACollection(collection_id.to_owned())
-        })?;
+        .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
 
     let mut items = tag.metadata.unwrap().items;
     items.sort_by_key(|item| item.order);
@@ -375,9 +371,9 @@ pub async fn reorder_collection_items(
 
     // Apply the new order to each item.
     for item in &mut metadata.items {
-        let new_order = order_map.get(item.id.as_str()).ok_or_else(|| {
-            TagError::CollectionItemNotFound(item.id.clone())
-        })?;
+        let new_order = order_map
+            .get(item.id.as_str())
+            .ok_or_else(|| TagError::CollectionItemNotFound(item.id.clone()))?;
         item.order = *new_order;
     }
 
@@ -444,10 +440,7 @@ pub async fn start_playing(
 /// Resets `current_index` to -1, `playback_position_ms` to 0, and
 /// `was_playing` to false, then persists the updated metadata.
 /// Returns `Err(NotACollection)` if the tag is not a collection.
-pub async fn stop_playing(
-    conn: &DatabaseConnection,
-    collection_id: &str,
-) -> Result<(), TagError> {
+pub async fn stop_playing(conn: &DatabaseConnection, collection_id: &str) -> Result<(), TagError> {
     let tag = get_collection(conn, collection_id)
         .await?
         .ok_or_else(|| TagError::NotACollection(collection_id.to_owned()))?;
@@ -575,25 +568,31 @@ fn deep_copy_inner<'a>(
             match item.item_type {
                 CollectionItemType::SongUnit => {
                     add_item_to_collection(
-                        conn, target_id, CollectionItemType::SongUnit,
-                        &item.target_id, item.inherit_lock,
-                    ).await?;
+                        conn,
+                        target_id,
+                        CollectionItemType::SongUnit,
+                        &item.target_id,
+                        item.inherit_lock,
+                    )
+                    .await?;
                     count += 1;
                 }
                 CollectionItemType::TagReference => {
                     let ref_tag = get_collection(conn, &item.target_id).await?;
                     if let Some(ref_tag) = ref_tag {
                         let sub = create_collection(
-                            conn, ref_tag.name.clone(),
+                            conn,
+                            ref_tag.name.clone(),
                             Some(target_id.to_owned()),
                             CollectionType::Group,
-                        ).await?;
+                        )
+                        .await?;
                         if ref_tag.is_locked {
                             set_collection_lock(conn, &sub.id, true).await?;
                         }
-                        let sub_count = deep_copy_inner(
-                            conn, &item.target_id, &sub.id, max_depth - 1, visited,
-                        ).await?;
+                        let sub_count =
+                            deep_copy_inner(conn, &item.target_id, &sub.id, max_depth - 1, visited)
+                                .await?;
                         if sub_count == 0 {
                             // Empty group — clean up
                             use crate::repository::delete_tag;
@@ -688,7 +687,11 @@ pub async fn shuffle_collection(
     // Interleave: unlocked items with locked blocks inserted at random positions
     let mut result = unlocked;
     for block in locked_blocks {
-        let pos = if result.is_empty() { 0 } else { rng.random_range(0..=result.len()) };
+        let pos = if result.is_empty() {
+            0
+        } else {
+            rng.random_range(0..=result.len())
+        };
         for (i, item) in block.into_iter().enumerate() {
             result.insert(pos + i, item);
         }
@@ -696,9 +699,10 @@ pub async fn shuffle_collection(
 
     // Move current song to front if specified
     if let Some(song_id) = current_song_id {
-        if let Some(idx) = result.iter().position(|i| {
-            i.item_type == CollectionItemType::SongUnit && i.target_id == song_id
-        }) {
+        if let Some(idx) = result
+            .iter()
+            .position(|i| i.item_type == CollectionItemType::SongUnit && i.target_id == song_id)
+        {
             let item = result.remove(idx);
             result.insert(0, item);
         }
@@ -745,7 +749,8 @@ fn resolve_content_inner<'a>(
     collection_id: &'a str,
     max_depth: usize,
     visited: &'a mut HashSet<String>,
-) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<String>, TagError>> + Send + 'a>> {
+) -> std::pin::Pin<Box<dyn std::future::Future<Output = Result<Vec<String>, TagError>> + Send + 'a>>
+{
     Box::pin(async move {
         if max_depth == 0 || visited.contains(collection_id) {
             return Ok(vec![]);
@@ -768,13 +773,9 @@ fn resolve_content_inner<'a>(
                     result.push(item.target_id.clone());
                 }
                 CollectionItemType::TagReference => {
-                    let nested = resolve_content_inner(
-                        conn,
-                        &item.target_id,
-                        max_depth - 1,
-                        visited,
-                    )
-                    .await?;
+                    let nested =
+                        resolve_content_inner(conn, &item.target_id, max_depth - 1, visited)
+                            .await?;
                     result.extend(nested);
                 }
             }

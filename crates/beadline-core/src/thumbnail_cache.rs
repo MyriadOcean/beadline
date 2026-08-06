@@ -68,7 +68,7 @@ impl ThumbnailCache {
             let entry = match entry {
                 Ok(e) => e,
                 Err(e) => {
-                    log::warn!("thumbnail_cache: error reading dir entry: {}", e);
+                    tracing::warn!("thumbnail_cache: error reading dir entry: {}", e);
                     continue;
                 }
             };
@@ -86,7 +86,7 @@ impl ThumbnailCache {
 
             if !referenced_hashes.contains(&stem) {
                 if let Err(e) = fs::remove_file(&path) {
-                    log::warn!("thumbnail_cache: failed to delete {:?}: {}", path, e);
+                    tracing::warn!("thumbnail_cache: failed to delete {:?}: {}", path, e);
                 } else {
                     deleted += 1;
                 }

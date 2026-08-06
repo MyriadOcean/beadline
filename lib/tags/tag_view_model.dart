@@ -110,22 +110,26 @@ abstract class TagState with _$TagState {
 
 class TagNotifier extends Notifier<TagState>
     with ItemCrudMixin, QueuePlaybackMixin, NavigationMixin, SelectionMixin {
+  // Not `late final`: Riverpod preserves the notifier instance across
+  // rebuilds and re-runs `build()`, so `late final` fields assigned there
+  // throw LateInitializationError on the second run (hot reload,
+  // invalidate while listened) — same bug class as SettingsNotifier.
   @override
-  late final TagRepository tagRepository;
+  late TagRepository tagRepository;
   @override
-  late final LibraryRepository libraryRepository;
+  late LibraryRepository libraryRepository;
   @override
-  late final SettingsRepository settingsRepository;
+  late SettingsRepository settingsRepository;
   @override
-  late final PlaybackStateStorage playbackStateStorage;
+  late PlaybackStateStorage playbackStateStorage;
   @override
-  late final SharingClient? sharingClient;
+  late SharingClient? sharingClient;
   @override
-  late final PlayerNotifier playerNotifier;
+  late PlayerNotifier playerNotifier;
   @override
-  late final Random random;
+  late Random random;
   @override
-  late final Uuid uuid;
+  late Uuid uuid;
 
   StreamSubscription<TagEvent>? _eventSubscription;
   StreamSubscription<LibraryEvent>? _librarySubscription;
@@ -274,6 +278,13 @@ class TagNotifier extends Notifier<TagState>
       );
     }
     state = state.copyWith(cachedCurrentIndex: index, queueDisplayItems: items);
+  }
+
+  /// Mirror the host's remove-after-play setting (guest mode).
+  /// In-memory only — does not touch the local database queue metadata.
+  void setMirroredRemoveAfterPlay(bool value) {
+    if (state.cachedRemoveAfterPlay == value) return;
+    state = state.copyWith(cachedRemoveAfterPlay: value);
   }
 
   /// Reorder the queue to match the given song unit IDs (host receives from guest).

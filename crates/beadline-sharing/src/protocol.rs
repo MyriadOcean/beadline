@@ -15,6 +15,10 @@ pub enum SharingMessage {
     ConnectionDenied(ConnectionDenied),
     #[serde(rename = "catalog_request")]
     CatalogRequest(CatalogRequest),
+    #[serde(rename = "queue_request")]
+    QueueRequest(QueueRequest),
+    #[serde(rename = "playback_request")]
+    PlaybackRequest(PlaybackRequest),
     #[serde(rename = "catalog_response")]
     CatalogResponse(CatalogResponse),
     #[serde(rename = "catalog_update")]
@@ -41,6 +45,8 @@ pub enum SharingMessage {
     PermissionsUpdate(PermissionsUpdate),
     #[serde(rename = "playback_routing_update")]
     PlaybackRoutingUpdate(PlaybackRoutingUpdate),
+    #[serde(rename = "cast_status_sync")]
+    CastStatusSync(CastStatusSync),
     #[serde(rename = "participant_joined")]
     ParticipantJoined(ParticipantJoined),
     #[serde(rename = "participant_left")]
@@ -63,6 +69,11 @@ pub struct HandshakeRequest {
     pub device_name: String,
     #[serde(rename = "deviceId")]
     pub device_id: String,
+    /// Room access code (plaintext, sent once over the local WebSocket).
+    /// Treated as a credential: the server only ever stores/compares the
+    /// salted hash, and never logs or broadcasts the code.
+    #[serde(default)]
+    pub access_code: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,6 +97,18 @@ pub struct ConnectionDenied {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CatalogRequest {}
 
+/// Guest asks the server for the current queue snapshot (after the join
+/// snapshot, e.g. after a reconnect or when the guest activates the queue).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QueueRequest {}
+
+/// Guest asks the server for the current playback snapshot. The server
+/// answers from its stored state — or with an explicit empty sync when the
+/// host has never pushed playback (fresh idle host), so guests never wait
+/// for the first host mutation to learn "nothing is playing".
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PlaybackRequest {}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CatalogResponse {
     #[serde(rename = "songUnits")]
@@ -103,11 +126,22 @@ pub struct CatalogUpdate {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "camelCase")]
 pub enum QueueChangeAction {
     Add,
     Remove,
     Reorder,
+    /// Switch the shared/active queue (host-owned; forwarded, not applied
+    /// server-side).
+    SwitchQueue,
+    /// Shuffle the active queue (host-owned; forwarded).
+    Shuffle,
+    /// Clear the active queue (host-owned; forwarded).
+    Clear,
+    /// Deduplicate the active queue (host-owned; forwarded).
+    Deduplicate,
+    /// Toggle remove-after-play on the active queue (host-owned; forwarded).
+    ToggleRemoveAfterPlay,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -124,6 +158,14 @@ pub struct QueueSync {
     #[serde(rename = "queueId")]
     pub queue_id: String,
     pub entries: Vec<serde_json::Value>,
+    /// Optional list of the host's queues `[{id, name, itemCount, isActive}]`
+    /// carried with the snapshot so guests can list/switch queues.
+    #[serde(default, rename = "queueList")]
+    pub queue_list: Option<Vec<serde_json::Value>>,
+    /// Host's remove-after-play setting for the active queue, so guests
+    /// mirror the toggle (not just the entries).
+    #[serde(default, rename = "removeAfterPlay")]
+    pub remove_after_play: Option<bool>,
 }
 
 // ---------------------------------------------------------------------------
@@ -228,6 +270,37 @@ pub struct PlaybackRoutingUpdate {
 }
 
 // ---------------------------------------------------------------------------
+// Cast
+// ---------------------------------------------------------------------------
+
+/// Broadcast from host to guests mirroring the host's cast session
+/// (`beadline-cast`'s `CastStatusSnapshot`), so a guest's UI can show
+/// "host is casting" with the same phase/position the host sees. `phase` and
+/// `player_state` carry the `CastPhase` / `CastPlayerState` variant names
+/// (camelCase, e.g. `"playing"`, `"buffering"`, `"IDLE"`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CastStatusSync {
+    /// Whether the host currently has an active cast session.
+    pub active: bool,
+    /// Friendly name of the cast device (None while idle).
+    #[serde(rename = "deviceName", skip_serializing_if = "Option::is_none")]
+    pub device_name: Option<String>,
+    /// `CastPhase` variant name (camelCase).
+    pub phase: String,
+    /// `CastPlayerState` variant name (SCREAMING_SNAKE_CASE), None when idle.
+    #[serde(rename = "playerState", skip_serializing_if = "Option::is_none")]
+    pub player_state: Option<String>,
+    #[serde(rename = "positionMs")]
+    pub position_ms: i64,
+    #[serde(rename = "durationMs")]
+    pub duration_ms: i64,
+    #[serde(rename = "isPlaying")]
+    pub is_playing: bool,
+    /// Server timestamp (ISO 8601).
+    pub timestamp: String,
+}
+
+// ---------------------------------------------------------------------------
 // Participants
 // ---------------------------------------------------------------------------
 
@@ -278,6 +351,7 @@ mod tests {
             version: "1.0".into(),
             device_name: "Test Device".into(),
             device_id: "abc-123".into(),
+            access_code: Some("secret".into()),
         });
         let json = msg.to_json_string();
         let parsed = SharingMessage::from_json_str(&json).unwrap();
@@ -286,9 +360,28 @@ mod tests {
                 assert_eq!(hr.version, "1.0");
                 assert_eq!(hr.device_name, "Test Device");
                 assert_eq!(hr.device_id, "abc-123");
+                assert_eq!(hr.access_code.as_deref(), Some("secret"));
             }
             _ => panic!("Wrong variant"),
         }
+
+        // Old clients without an access code still parse (serde default).
+        let legacy =
+            r#"{"type":"handshake_request","version":"1.0","deviceName":"Old","deviceId":"x"}"#;
+        let parsed = SharingMessage::from_json_str(legacy).unwrap();
+        match parsed {
+            SharingMessage::HandshakeRequest(hr) => assert!(hr.access_code.is_none()),
+            _ => panic!("Wrong variant"),
+        }
+    }
+
+    #[test]
+    fn test_queue_request_roundtrip() {
+        let msg = SharingMessage::QueueRequest(QueueRequest {});
+        let json = msg.to_json_string();
+        assert!(json.contains(r#""type":"queue_request""#));
+        let parsed = SharingMessage::from_json_str(&json).unwrap();
+        assert!(matches!(parsed, SharingMessage::QueueRequest(_)));
     }
 
     #[test]
@@ -335,6 +428,126 @@ mod tests {
             SharingMessage::QueueChange(qc) => {
                 assert_eq!(qc.action, QueueChangeAction::Add);
                 assert_eq!(qc.entries.len(), 1);
+            }
+            _ => panic!("Wrong variant"),
+        }
+    }
+
+    #[test]
+    fn test_queue_change_host_owned_actions_camel_case() {
+        // Host-owned actions serialize as camelCase so Dart's enum `.name`
+        // matches the wire without a translation layer.
+        for (action, expected) in [
+            (QueueChangeAction::SwitchQueue, "switchQueue"),
+            (QueueChangeAction::Shuffle, "shuffle"),
+            (QueueChangeAction::Clear, "clear"),
+            (QueueChangeAction::Deduplicate, "deduplicate"),
+            (
+                QueueChangeAction::ToggleRemoveAfterPlay,
+                "toggleRemoveAfterPlay",
+            ),
+        ] {
+            let msg = SharingMessage::QueueChange(QueueChange {
+                queue_id: "q-1".into(),
+                action: action.clone(),
+                entries: vec![],
+                timestamp: "2024-01-01T00:00:00Z".into(),
+            });
+            let json = msg.to_json_string();
+            assert!(
+                json.contains(format!(r#""action":"{expected}""#).as_str()),
+                "expected {expected} in {json}"
+            );
+            let parsed = SharingMessage::from_json_str(&json).unwrap();
+            match parsed {
+                SharingMessage::QueueChange(qc) => assert_eq!(qc.action, action),
+                _ => panic!("Wrong variant"),
+            }
+        }
+    }
+
+    #[test]
+    fn test_queue_sync_with_queue_list_roundtrip() {
+        let msg = SharingMessage::QueueSync(QueueSync {
+            queue_id: "q-1".into(),
+            entries: vec![serde_json::json!({"songUnitId": "su-1"})],
+            queue_list: Some(vec![serde_json::json!({
+                "id": "q-1",
+                "name": "My Queue",
+                "itemCount": 3,
+                "isActive": true,
+            })]),
+            remove_after_play: Some(true),
+        });
+        let json = msg.to_json_string();
+        assert!(json.contains(r#""queueList":"#));
+        assert!(json.contains(r#""removeAfterPlay":true"#));
+
+        let parsed = SharingMessage::from_json_str(&json).unwrap();
+        match parsed {
+            SharingMessage::QueueSync(sync) => {
+                assert_eq!(sync.queue_id, "q-1");
+                let list = sync.queue_list.expect("queue list present");
+                assert_eq!(list[0]["name"], "My Queue");
+                assert_eq!(list[0]["itemCount"], 3);
+                assert_eq!(sync.remove_after_play, Some(true));
+            }
+            _ => panic!("Wrong variant"),
+        }
+
+        // Absent queue_list deserializes as None (backward compatible).
+        let bare =
+            SharingMessage::from_json_str(r#"{"type":"queue_sync","queueId":"q-1","entries":[]}"#)
+                .unwrap();
+        match bare {
+            SharingMessage::QueueSync(sync) => assert!(sync.queue_list.is_none()),
+            _ => panic!("Wrong variant"),
+        }
+    }
+
+    #[test]
+    fn test_cast_status_sync_roundtrip() {
+        let msg = SharingMessage::CastStatusSync(CastStatusSync {
+            active: true,
+            device_name: Some("Living Room".into()),
+            phase: "buffering".into(),
+            player_state: Some("BUFFERING".into()),
+            position_ms: 12_345,
+            duration_ms: 240_000,
+            is_playing: false,
+            timestamp: "2024-01-01T00:00:00Z".into(),
+        });
+        let json = msg.to_json_string();
+        assert!(json.contains(r#""type":"cast_status_sync""#));
+        assert!(json.contains(r#""deviceName":"Living Room""#));
+
+        let parsed = SharingMessage::from_json_str(&json).unwrap();
+        match parsed {
+            SharingMessage::CastStatusSync(cast) => {
+                assert!(cast.active);
+                assert_eq!(cast.phase, "buffering");
+                assert_eq!(cast.player_state.as_deref(), Some("BUFFERING"));
+                assert_eq!(cast.position_ms, 12_345);
+            }
+            _ => panic!("Wrong variant"),
+        }
+
+        // Idle broadcasts omit the optional fields.
+        let idle = SharingMessage::CastStatusSync(CastStatusSync {
+            active: false,
+            device_name: None,
+            phase: "idle".into(),
+            player_state: None,
+            position_ms: 0,
+            duration_ms: 0,
+            is_playing: false,
+            timestamp: "2024-01-01T00:00:00Z".into(),
+        });
+        let parsed = SharingMessage::from_json_str(&idle.to_json_string()).unwrap();
+        match parsed {
+            SharingMessage::CastStatusSync(cast) => {
+                assert!(!cast.active);
+                assert!(cast.device_name.is_none());
             }
             _ => panic!("Wrong variant"),
         }

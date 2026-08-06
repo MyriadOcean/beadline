@@ -75,6 +75,12 @@ abstract class PlatformMediaPlayer {
   Future<void> stop();
   Future<void> seekTo(Duration position);
   Future<void> setVolume(double volume);
+
+  /// Clear any reported error message. The message is intentionally NOT
+  /// expressible through [MediaPlayerState.copyWith] (its `?? current`
+  /// fallback keeps the previous value on null), so implementations must
+  /// construct the replacement state directly.
+  void clearError();
   Duration get position;
   Duration get duration;
   bool get isPlaying;
@@ -100,6 +106,17 @@ class MockAudioMediaPlayer implements PlatformMediaPlayer {
 
   @override
   MediaPlayerState get currentState => _currentState;
+
+  @override
+  void clearError() {
+    _updateState(
+      MediaPlayerState(
+        status: _currentState.status,
+        position: _currentState.position,
+        duration: _currentState.duration,
+      ),
+    );
+  }
 
   @override
   Duration get position => _position;
@@ -234,10 +251,17 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   Duration? _pendingSeekPosition;
   bool _isLoadingWithSeek = false;
 
+  /// The media path actually opened in the native player. `load()` only
+  /// stages [_pendingMediaPath]; the native open happens later (play /
+  /// openPaused). Comparing the two tells us whether the native player is
+  /// still holding STALE media (e.g. an image opened before a video switch)
+  /// that must be re-opened even when its reported duration is non-zero.
+  String? _openedMediaPath;
+
   /// The underlying media_kit [mk.Player].
   ///
   /// Use this to create a [VideoController] for rendering video frames.
-  /// Do NOT call open/play/pause/stop/seek on this directly — go through
+  /// Do NOT call open/play/pause/stop/seek on this directly - go through
   /// the [PlatformMediaPlayer] interface instead.
   mk.Player get nativePlayer => _player;
 
@@ -246,6 +270,17 @@ class MediaKitPlayer implements PlatformMediaPlayer {
 
   @override
   MediaPlayerState get currentState => _currentState;
+
+  @override
+  void clearError() {
+    _updateState(
+      MediaPlayerState(
+        status: _currentState.status,
+        position: _currentState.position,
+        duration: _currentState.duration,
+      ),
+    );
+  }
 
   @override
   Duration get position => _currentState.position;
@@ -293,7 +328,7 @@ class MediaKitPlayer implements PlatformMediaPlayer {
     }, onError: _onPlayerStreamError);
 
     // Subscribe to the native player's error stream for diagnostics.
-    // These are informational mpv/libmpv messages — they do NOT block playback.
+    // These are informational mpv/libmpv messages - they do NOT block playback.
     _errorSubscription = _player.stream.error.listen((error) {
       debugPrint('MediaKitPlayer: native player message: $error');
     }, onError: _onPlayerStreamError);
@@ -305,7 +340,7 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   }
 
   /// Handles errors from native player stream subscriptions.
-  /// Logs the error but does NOT set the player to error state — stream
+  /// Logs the error but does NOT set the player to error state - stream
   /// subscription errors are infrastructure issues that should not block
   /// playback or trigger a user-visible error.
   void _onPlayerStreamError(Object error, StackTrace stackTrace) {
@@ -318,7 +353,16 @@ class MediaKitPlayer implements PlatformMediaPlayer {
     _currentSource = source;
     _pendingSeekPosition = null;
     _isLoadingWithSeek = false;
-    _updateState(_currentState.copyWith(status: PlaybackStatus.loading));
+    // Starting a new load supersedes any previous error: clear the stale
+    // message (constructed directly — copyWith's `?? current` fallback
+    // would keep it) so a successful retry doesn't leave a dead banner.
+    _updateState(
+      MediaPlayerState(
+        status: PlaybackStatus.loading,
+        position: _currentState.position,
+        duration: _currentState.duration,
+      ),
+    );
 
     try {
       final origin = source.origin;
@@ -370,7 +414,7 @@ class MediaKitPlayer implements PlatformMediaPlayer {
         }
         _pendingMediaPath = url;
       } else if (origin is RemoteSourceOrigin) {
-        // Remote sources use the proxy URL directly — media_kit handles HTTP
+        // Remote sources use the proxy URL directly - media_kit handles HTTP
         final proxyUrl = origin.proxyUrl;
         if (proxyUrl.isEmpty) {
           _updateState(
@@ -415,8 +459,13 @@ class MediaKitPlayer implements PlatformMediaPlayer {
     if (_currentSource == null || _pendingMediaPath == null) return;
     if (_currentState.status == PlaybackStatus.error) return;
 
-    if (_player.state.duration != Duration.zero) {
-      // Already loaded, just resume
+    // Resume only when the requested media IS the one currently opened.
+    // The duration check alone is unreliable: after `load()` staged a new
+    // source (e.g. video after an image), the native player may still hold
+    // the OLD media with a non-zero duration — resuming would play the
+    // stale media and the new source would never open (black screen).
+    if (_openedMediaPath == _pendingMediaPath &&
+        _player.state.duration != Duration.zero) {
       await resume();
       return;
     }
@@ -428,6 +477,8 @@ class MediaKitPlayer implements PlatformMediaPlayer {
     _updateState(_currentState.copyWith(status: PlaybackStatus.loading));
     try {
       await _player.open(mk.Media(_pendingMediaPath!));
+      _openedMediaPath = _pendingMediaPath;
+      clearError();
       if (_pendingSeekPosition != null) {
         await _player.seek(_pendingSeekPosition!);
         _pendingSeekPosition = null;
@@ -477,13 +528,15 @@ class MediaKitPlayer implements PlatformMediaPlayer {
     try {
       await _applyPlayerWorkarounds();
       await _player.open(mk.Media(_pendingMediaPath!), play: false);
+      _openedMediaPath = _pendingMediaPath;
+      clearError();
 
       // Wait for the player to be ready (duration becomes available)
       if (seekPosition != null && seekPosition > Duration.zero) {
         var attempts = 0;
         while (attempts < 30) {
           if (_player.state.duration != Duration.zero) break;
-          await Future.delayed(const Duration(milliseconds: 50));
+          await Future<void>.delayed(const Duration(milliseconds: 50));
           attempts++;
         }
         await _player.seek(seekPosition);
@@ -534,6 +587,7 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   Future<void> stop() async {
     try {
       await _player.stop();
+      _openedMediaPath = null;
       _pendingSeekPosition = null;
       _isLoadingWithSeek = false;
       _updateState(
@@ -555,7 +609,16 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   @override
   Future<void> seekTo(Duration position) async {
     try {
-      if (_player.state.duration == Duration.zero) {
+      // Nothing loaded yet (no source, or the staged media differs from the
+      // opened one): remember the requested position and reflect it in
+      // state. The native `seek` on an unopened player would throw — and
+      // the duration-based check alone is unreliable because the native
+      // player may still report the duration of a PREVIOUSLY opened media
+      // (e.g. an image) while the staged video is not open yet. The pending
+      // position is honored when the staged media opens (see play()).
+      if (_currentSource == null ||
+          _openedMediaPath != _pendingMediaPath ||
+          _player.state.duration == Duration.zero) {
         _pendingSeekPosition = position;
         _isLoadingWithSeek = true;
         _updateState(_currentState.copyWith(position: position));

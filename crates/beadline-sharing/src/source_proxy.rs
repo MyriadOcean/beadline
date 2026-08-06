@@ -28,11 +28,7 @@ impl SourceProxy {
     }
 
     /// Generate a proxy URL for a file, scoped to a session.
-    pub async fn generate_proxy_url(
-        &self,
-        file_path: &str,
-        session_token: &str,
-    ) -> String {
+    pub async fn generate_proxy_url(&self, file_path: &str, session_token: &str) -> String {
         let token = Uuid::new_v4().to_string();
         let entry = TokenEntry {
             file_path: file_path.to_string(),
@@ -44,11 +40,7 @@ impl SourceProxy {
     }
 
     /// Validate that a token belongs to the given session and return the file path.
-    pub async fn validate_access(
-        &self,
-        token: &str,
-        session_token: &str,
-    ) -> Option<String> {
+    pub async fn validate_access(&self, token: &str, session_token: &str) -> Option<String> {
         let tokens = self.tokens.read().await;
         tokens.get(token).and_then(|entry| {
             if entry.session_token == session_token {
@@ -74,10 +66,7 @@ impl SourceProxy {
 
     /// Parse an HTTP Range header into (start, end) byte offsets.
     /// Returns None if the range is invalid or unsatisfiable.
-    pub fn parse_range_header(
-        range: &str,
-        file_size: u64,
-    ) -> Option<(u64, u64)> {
+    pub fn parse_range_header(range: &str, file_size: u64) -> Option<(u64, u64)> {
         let range = range.strip_prefix("bytes=")?.trim();
 
         if let Some(suffix) = range.strip_prefix('-') {
@@ -145,13 +134,25 @@ mod tests {
     #[test]
     fn test_parse_range_header() {
         // Full range
-        assert_eq!(SourceProxy::parse_range_header("bytes=0-499", 1000), Some((0, 499)));
+        assert_eq!(
+            SourceProxy::parse_range_header("bytes=0-499", 1000),
+            Some((0, 499))
+        );
         // Suffix
-        assert_eq!(SourceProxy::parse_range_header("bytes=-500", 1000), Some((500, 999)));
+        assert_eq!(
+            SourceProxy::parse_range_header("bytes=-500", 1000),
+            Some((500, 999))
+        );
         // Open-ended
-        assert_eq!(SourceProxy::parse_range_header("bytes=500-", 1000), Some((500, 999)));
+        assert_eq!(
+            SourceProxy::parse_range_header("bytes=500-", 1000),
+            Some((500, 999))
+        );
         // Past end
-        assert_eq!(SourceProxy::parse_range_header("bytes=0-2000", 1000), Some((0, 999)));
+        assert_eq!(
+            SourceProxy::parse_range_header("bytes=0-2000", 1000),
+            Some((0, 999))
+        );
         // Invalid
         assert_eq!(SourceProxy::parse_range_header("bytes=", 1000), None);
         assert_eq!(SourceProxy::parse_range_header("invalid", 1000), None);
@@ -161,14 +162,22 @@ mod tests {
     fn test_content_types() {
         assert_eq!(SourceProxy::content_type_for_file("song.mp3"), "audio/mpeg");
         assert_eq!(SourceProxy::content_type_for_file("video.mp4"), "video/mp4");
-        assert_eq!(SourceProxy::content_type_for_file("cover.jpg"), "image/jpeg");
-        assert_eq!(SourceProxy::content_type_for_file("lyrics.lrc"), "text/plain");
+        assert_eq!(
+            SourceProxy::content_type_for_file("cover.jpg"),
+            "image/jpeg"
+        );
+        assert_eq!(
+            SourceProxy::content_type_for_file("lyrics.lrc"),
+            "text/plain"
+        );
     }
 
     #[tokio::test]
     async fn test_proxy_url_and_revoke() {
         let proxy = SourceProxy::new();
-        let token = proxy.generate_proxy_url("/path/to/file.mp3", "sess-1").await;
+        let token = proxy
+            .generate_proxy_url("/path/to/file.mp3", "sess-1")
+            .await;
         assert!(proxy.validate_access(&token, "sess-1").await.is_some());
         assert!(proxy.validate_access(&token, "sess-2").await.is_none());
 

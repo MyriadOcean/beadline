@@ -3,9 +3,9 @@
 // Fetches all tags from DB via repository, then delegates to
 // beadline_tags::evaluator for pure evaluation.
 
+use super::database_api::lock_db;
 pub use beadline_tags::evaluator::SongUnitView;
 pub use beadline_tags::model::query::QueryExpression;
-use super::database_api::lock_db;
 
 pub async fn filter_song_units(
     expr: QueryExpression,
@@ -16,7 +16,9 @@ pub async fn filter_song_units(
     let tags = beadline_tags::repository::get_all_tags(conn)
         .await
         .map_err(|e| e.to_string())?;
-    Ok(beadline_tags::evaluator::filter_song_units(&expr, &units, &tags))
+    Ok(beadline_tags::evaluator::filter_song_units(
+        &expr, &units, &tags,
+    ))
 }
 
 /// High-level search: parse query, fetch song units + tags from DB, evaluate,
@@ -92,5 +94,7 @@ pub async fn search_song_units(
         });
     }
 
-    Ok(beadline_tags::evaluator::filter_song_units(&expr, &units, &tags))
+    Ok(beadline_tags::evaluator::filter_song_units(
+        &expr, &units, &tags,
+    ))
 }

@@ -44,27 +44,56 @@ abstract class SettingsState with _$SettingsState {
 
 class SettingsNotifier extends Notifier<SettingsState> {
   SettingsNotifier() : _onlineProviderRegistry = null;
-  late final SettingsRepository _repo;
-  late final RoomNotifier _roomNotifier;
+
+  /// Not `late final`: Riverpod preserves the notifier instance across
+  /// rebuilds and re-runs `build()` (e.g. after `ref.invalidateSelf()` when
+  /// room settings are applied), so a `late final` field would throw
+  /// `LateInitializationError` on the second assignment.
+  late SettingsRepository _repo;
+  late RoomNotifier _roomNotifier;
   final OnlineSourceProviderRegistry? _onlineProviderRegistry;
   StreamSubscription<SettingsEvent>? _eventSub;
+  StreamSubscription<void>? _roomSettingsSub;
 
   Future<void> Function()? _onAutoDiscoverEnabled;
   Future<void> Function()? _onAutoDiscoverDisabled;
 
+  /// Whether [build] has completed once. On later runs (rebuilds) the current
+  /// state is returned instead of resetting to the loading screen.
+  bool _initialized = false;
+
   @override
   SettingsState build() {
     _repo = ref.watch(settingsRepositoryProvider);
-    _roomNotifier = ref.watch(roomViewModelProvider.notifier);
+    // Room settings are read live through the notifier getters. Subscribe to
+    // its plain Dart stream instead of `ref.watch(roomViewModelProvider)`:
+    // the watch edge makes this notifier a Riverpod dependent of the room,
+    // which trips the debug cycle detector when room methods read this
+    // notifier at event time (e.g. `_applySettingsToLocalVMs`). The transient
+    // `ref.read` below registers no persistent dependency.
+    _roomSettingsSub?.cancel();
+    _roomNotifier = ref.read(roomViewModelProvider.notifier);
+    _roomSettingsSub = _roomNotifier.roomSettingsChanged.listen((_) {
+      ref.invalidateSelf();
+    });
 
     _eventSub = _repo.events.listen(
       _onSettingsEvent,
       onError: _onSettingsError,
     );
-    _roomNotifier.state;
-    ref.onDispose(() => _eventSub?.cancel());
+    ref.onDispose(() {
+      _eventSub?.cancel();
+      _roomSettingsSub?.cancel();
+    });
 
+    // Idempotent reload. On rebuild the previous state is preserved, so the
+    // settings UI does not flash back to the loading screen after a room
+    // settings apply.
     _loadInitialSettings();
+    if (_initialized) {
+      return state;
+    }
+    _initialized = true;
     return const SettingsState();
   }
 

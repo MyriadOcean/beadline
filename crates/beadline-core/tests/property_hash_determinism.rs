@@ -1,17 +1,17 @@
 // Feature: song-unit-rust-migration, Property 3: Hash determinism
 // **Validates: Requirements 3.3**
 
-use proptest::prelude::*;
-use chrono::Utc;
 use beadline_core::hash::calculate_hash;
 use beadline_core::model::metadata::Metadata;
 use beadline_core::model::playback_preferences::PlaybackPreferences;
+use beadline_core::model::song_unit::SongUnit;
 use beadline_core::model::source::{
     AudioFormat, AudioSource, DisplaySource, DisplayType, HoverSource, InstrumentalSource,
     LyricsFormat, SourceOrigin,
 };
 use beadline_core::model::source_collection::SourceCollection;
-use beadline_core::model::song_unit::SongUnit;
+use chrono::Utc;
+use proptest::prelude::*;
 
 // ---------------------------------------------------------------------------
 // Strategies (copied from round-trip test)
@@ -128,16 +128,14 @@ fn arb_hover_source() -> impl Strategy<Value = HoverSource> {
         proptest::option::of(any::<String>()),
         any::<i64>(),
     )
-        .prop_map(|(id, origin, priority, display_name, offset)| {
-            HoverSource {
-                id,
-                origin,
-                priority,
-                display_name,
-                format: LyricsFormat::Lrc,
-                offset,
-                source_type: "hover".to_string(),
-            }
+        .prop_map(|(id, origin, priority, display_name, offset)| HoverSource {
+            id,
+            origin,
+            priority,
+            display_name,
+            format: LyricsFormat::Lrc,
+            offset,
+            source_type: "hover".to_string(),
         })
 }
 

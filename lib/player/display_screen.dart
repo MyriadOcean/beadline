@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:beadline/player/player_engine.dart' show PlayerEngine;
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:media_kit/media_kit.dart' hide PlayerState;
 import 'package:media_kit_video/media_kit_video.dart';
 
@@ -10,7 +11,10 @@ import '../i18n/translations.g.dart';
 import '../models/lyrics_extensions.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
+import '../sharing/room_view_model.dart';
+import '../src/rust/api/cast_api.dart';
 import '../src/rust/api/sharing_api.dart';
+import 'cast_view_model.dart';
 import 'lyrics_widgets.dart' show RollingLyricsWidget, ScreenLyricsWidget;
 import 'player_view_model.dart';
 
@@ -163,7 +167,16 @@ class _DisplayScreenState extends State<DisplayScreen> {
             children: [
               _buildDisplayContent(context, activeSource),
 
-              _buildLyricsOverlay(context),
+              // During an active cast session the TV renders the lyrics
+              // (burned-in karaoke or its text track); the local overlay is
+              // suppressed so no stale, frozen line lingers on the phone.
+              Consumer(
+                builder: (context, ref, _) {
+                  final cast = ref.watch(castViewModelProvider);
+                  if (cast.isActive) return const SizedBox.shrink();
+                  return _buildLyricsOverlay(context);
+                },
+              ),
             ],
           ),
         ),
@@ -187,7 +200,24 @@ class _DisplayScreenState extends State<DisplayScreen> {
           if (widget.displayMode == DisplayMode.imageOnly) {
             return _buildImagePlaceholder(context, source);
           }
-          return _buildVideoPlayer(context, source);
+          // During an active cast session the TV is the display: the local
+          // surface becomes a "casting" placeholder instead of the video.
+          // Guests see the same placeholder when the HOST is casting
+          // (their local engine stays paused; the status is mirrored via
+          // `CastStatusSync` → `RoomState.hostCast*`).
+          return Consumer(
+            builder: (context, ref, _) {
+              final cast = ref.watch(castViewModelProvider);
+              if (cast.isActive) {
+                return _buildCastPlaceholder(context, cast);
+              }
+              final room = ref.watch(roomViewModelProvider);
+              if (room.hostCastActive) {
+                return _buildHostCastingPlaceholder(context, room);
+              }
+              return _buildVideoPlayer(context, source);
+            },
+          );
 
         case DisplayType.image:
           return _buildImageDisplay(context, source);
@@ -252,6 +282,120 @@ class _DisplayScreenState extends State<DisplayScreen> {
         ],
       ),
     );
+  }
+
+  /// Replaces the local video while a cast session is active: the TV is the
+  /// display now, this surface just confirms the hand-off.
+  Widget _buildCastPlaceholder(BuildContext context, CastUiState cast) {
+    final theme = Theme.of(context);
+    final deviceName = cast.deviceName;
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.cast_connected,
+            size: 80,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            deviceName != null
+                ? '${context.t.cast.casting} · $deviceName'
+                : context.t.cast.casting,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _castPhaseLabel(context, cast.phase),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _castPhaseLabel(BuildContext context, CastPhase phase) {
+    switch (phase) {
+      case CastPhase.connecting:
+        return context.t.cast.connecting;
+      case CastPhase.connected:
+        return context.t.cast.connected;
+      case CastPhase.loading:
+        return context.t.cast.loadingMedia;
+      case CastPhase.playing:
+        return context.t.cast.playing;
+      case CastPhase.paused:
+        return context.t.cast.paused;
+      case CastPhase.buffering:
+        return context.t.cast.buffering;
+      case CastPhase.error:
+        return context.t.cast.error;
+      case CastPhase.idle:
+        return context.t.cast.idle;
+    }
+  }
+
+  /// Guest mirror of [_buildCastPlaceholder]: the host's cast session is
+  /// active (the wire `CastStatusSync` phase is an opaque camelCase string).
+  Widget _buildHostCastingPlaceholder(BuildContext context, RoomState room) {
+    final theme = Theme.of(context);
+    final deviceName = room.hostCastDeviceName;
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.cast_connected,
+            size: 80,
+            color: theme.colorScheme.primary,
+          ),
+          const SizedBox(height: 16),
+          Text(
+            deviceName != null && deviceName.isNotEmpty
+                ? '${context.t.cast.hostCasting} · $deviceName'
+                : context.t.cast.hostCasting,
+            style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _hostCastPhaseLabel(context, room.hostCastPhase),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _hostCastPhaseLabel(BuildContext context, String phase) {
+    switch (phase) {
+      case 'connecting':
+        return context.t.cast.connecting;
+      case 'connected':
+        return context.t.cast.connected;
+      case 'loading':
+        return context.t.cast.loadingMedia;
+      case 'playing':
+        return context.t.cast.playing;
+      case 'paused':
+        return context.t.cast.paused;
+      case 'buffering':
+        return context.t.cast.buffering;
+      case 'error':
+        return context.t.cast.error;
+      default:
+        return context.t.cast.idle;
+    }
   }
 
   Widget _buildCleanBackground(BuildContext context) {

@@ -62,7 +62,14 @@ class RoomService {
   Future<Room> loadOrCreateRoom({String defaultName = 'My Room'}) async {
     _defaultName = defaultName;
     final rustRoom = await getRoom();
-    if (rustRoom.id.isEmpty) await _createDefaultRoomAsync();
+    if (rustRoom.id.isEmpty) {
+      await _createDefaultRoomAsync();
+    } else {
+      // Re-activate the persisted room as the current one. Rust's room
+      // registry preserves the room's stored name and settings, so renames
+      // (and playback settings) survive app restarts.
+      await initRoom(id: rustRoom.id, name: rustRoom.name);
+    }
     await _syncActiveState();
     return getRoom();
   }
@@ -97,6 +104,11 @@ class RoomService {
     await updateRoomName(name: name);
     await refreshActiveRoomCache();
     await onRoomChanged?.call(await getRoom());
+    // While sharing, re-advertise so nearby devices discover the new name.
+    final port = (await getRoom()).port;
+    if (port != null) {
+      await _discovery.advertise(port: port, deviceName: name);
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -130,12 +142,12 @@ class RoomService {
   // Joining remote rooms (guest side)
   // ---------------------------------------------------------------------------
 
-  Future<void> joinRoom(String serverUrl) async {
+  Future<void> joinRoom(String serverUrl, {String? accessCode}) async {
     await updateActiveConnectionState(connectionState: 'connecting');
     await updateActiveRole(role: RoomRole.participant);
 
     try {
-      final session = await _client.connect(serverUrl);
+      final session = await _client.connect(serverUrl, accessCode: accessCode);
       await updateActiveRemoteInfo(
         remoteHostName: session.deviceName,
         remoteServerUrl: serverUrl,
@@ -203,6 +215,42 @@ class RoomService {
       return p;
     }).toList();
     await updateActiveParticipants(participants: updated);
+    await refreshActiveRoomCache();
+  }
+
+  /// Apply a `participant_joined` event to the host's participant list.
+  Future<void> addParticipant({
+    required String deviceId,
+    required String deviceName,
+  }) async {
+    final state = await getActiveRoom();
+    final participants = List<RoomParticipant>.from(state.participants);
+    if (participants.any((p) => p.deviceId == deviceId)) return;
+    participants.add(
+      RoomParticipant(
+        deviceId: deviceId,
+        deviceName: deviceName,
+        role: RoomRole.participant,
+        permissions: state.room.settings.defaultParticipantPermissions,
+      ),
+    );
+    await updateActiveParticipants(participants: participants);
+    await refreshActiveRoomCache();
+  }
+
+  /// Apply a `participant_left` event to the host's participant list.
+  Future<void> removeParticipant(String deviceId) async {
+    final state = await getActiveRoom();
+    final updated = state.participants
+        .where((p) => p.deviceId != deviceId)
+        .toList();
+    await updateActiveParticipants(participants: updated);
+    await refreshActiveRoomCache();
+  }
+
+  /// Replace the participant list (from a `participant_list` snapshot).
+  Future<void> setParticipantList(List<RoomParticipant> participants) async {
+    await updateActiveParticipants(participants: participants);
     await refreshActiveRoomCache();
   }
 

@@ -119,12 +119,12 @@ pub async fn run_discover_loop(
     let socket = match UdpSocket::bind("0.0.0.0:18521").await {
         Ok(s) => s,
         Err(e) => {
-            log::error!("Failed to bind discovery socket: {}", e);
+            tracing::error!("Failed to bind discovery socket: {}", e);
             return;
         }
     };
     socket.set_broadcast(true).ok();
-    log::info!("Discovery listener started on 0.0.0.0:18521");
+    tracing::info!("Discovery listener started on 0.0.0.0:18521");
 
     let mut buf = vec![0u8; 4096];
     let mut cleanup_interval = tokio::time::interval(STALE_TIMEOUT);
@@ -134,11 +134,11 @@ pub async fn run_discover_loop(
             result = socket.recv_from(&mut buf) => {
                 match result {
                     Ok((len, addr)) => {
-                        log::debug!("Discovery: received {} bytes from {}", len, addr);
+                        tracing::debug!("Discovery: received {} bytes from {}", len, addr);
                         process_datagram(&buf[..len], addr, advertise_port, &advertise_name).await;
                     }
                     Err(e) => {
-                        log::warn!("Discovery recv error: {}", e);
+                        tracing::warn!("Discovery recv error: {}", e);
                     }
                 }
             }
@@ -146,7 +146,7 @@ pub async fn run_discover_loop(
                 cleanup_stale().await;
             }
             _ = stop_rx.changed() => {
-                log::info!("Discovery listener stopped");
+                tracing::info!("Discovery listener stopped");
                 break;
             }
         }

@@ -10,8 +10,8 @@
 // Feature: song-unit-rust-migration, Property 10: Temporary Song Unit lifecycle
 // **Validates: Requirements 4.8, 4.9, 4.10**
 
-use proptest::prelude::*;
 use chrono::Utc;
+use proptest::prelude::*;
 use sea_orm::{ConnectOptions, Database, DatabaseConnection};
 use tokio::runtime::Runtime;
 
@@ -308,7 +308,6 @@ fn arb_non_temporary_song_unit() -> impl Strategy<Value = SongUnit> {
         su
     })
 }
-
 
 // ---------------------------------------------------------------------------
 // Property 7: Pagination correctness

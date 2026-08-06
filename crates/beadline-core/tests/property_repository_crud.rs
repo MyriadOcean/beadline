@@ -7,8 +7,8 @@
 // Feature: song-unit-rust-migration, Property 6: Repository delete with tag cleanup
 // **Validates: Requirements 4.3, 4.11**
 
-use proptest::prelude::*;
 use chrono::Utc;
+use proptest::prelude::*;
 use sea_orm::{
     ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
 };
@@ -285,7 +285,6 @@ fn arb_song_unit() -> impl Strategy<Value = SongUnit> {
             },
         )
 }
-
 
 // ---------------------------------------------------------------------------
 // Property 4: Repository insert/get round-trip

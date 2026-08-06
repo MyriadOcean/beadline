@@ -113,33 +113,54 @@ extension RoomSettingsJson on RoomSettings {
     'audioMode': audioMode,
     'playbackMode': playbackMode,
     'sourceSelection': sourceSelection,
+    'volume': volume,
+    'muted': muted,
   };
 
+  static PlaybackRoutingMode _routingModeFromJson(Object? v) =>
+      PlaybackRoutingMode.values.asNameMap()[v as String?] ??
+      PlaybackRoutingMode.hostOnly;
+
+  static LyricsMode _lyricsModeFromJson(Object? v) =>
+      LyricsMode.values.asNameMap()[v as String?] ?? LyricsMode.off;
+
+  static DisplayMode _displayModeFromJson(Object? v) =>
+      DisplayMode.values.asNameMap()[v as String?] ?? DisplayMode.enabled;
+
   static RoomSettings fromJson(Map<String, dynamic> json) {
+    final routingJson = json['playbackDeviceRouting'];
+    final permsJson = json['defaultParticipantPermissions'];
     return RoomSettings(
-      lyricsMode: LyricsMode.values.byName(
-        json['lyricsMode'] as String? ?? 'off',
-      ),
-      displayMode: DisplayMode.values.byName(
-        json['displayMode'] as String? ?? 'enabled',
-      ),
+      lyricsMode: _lyricsModeFromJson(json['lyricsMode']),
+      displayMode: _displayModeFromJson(json['displayMode']),
       enableLyricsProgress: json['enableLyricsProgress'] as bool? ?? false,
-      playbackDeviceRouting: const PlaybackDeviceRouting(
-        mode: PlaybackRoutingMode.hostOnly,
-        customDeviceIds: [],
-      ),
-      defaultParticipantPermissions: const ParticipantPermissions(
-        canAddToQueue: true,
-        canViewLibrary: true,
-        canViewPlaylists: true,
-        canControlPlayback: true,
-        canSkip: true,
-        canSeek: true,
-        canRemoveFromQueue: true,
-        canRearrangeQueue: true,
-        canShuffleQueue: true,
-        canUseRemoveAfterPlay: true,
-      ),
+      playbackDeviceRouting: routingJson is Map<String, dynamic>
+          ? PlaybackDeviceRouting(
+              mode: _routingModeFromJson(routingJson['mode']),
+              customDeviceIds:
+                  (routingJson['customDeviceIds'] as List?)
+                          ?.map((e) => e as String)
+                          .toList() ??
+                      const [],
+            )
+          : const PlaybackDeviceRouting(
+              mode: PlaybackRoutingMode.hostOnly,
+              customDeviceIds: [],
+            ),
+      defaultParticipantPermissions: permsJson is Map<String, dynamic>
+          ? _permissionsFromJson(permsJson)
+          : const ParticipantPermissions(
+              canAddToQueue: true,
+              canViewLibrary: true,
+              canViewPlaylists: true,
+              canControlPlayback: true,
+              canSkip: true,
+              canSeek: true,
+              canRemoveFromQueue: true,
+              canRearrangeQueue: true,
+              canShuffleQueue: true,
+              canUseRemoveAfterPlay: true,
+            ),
       activeQueueId: json['activeQueueId'] as String?,
       countdownDotSize: (json['countdownDotSize'] as num?)?.toDouble() ?? 20.0,
       countdownThreshold: json['countdownThreshold'] as int? ?? 5,
@@ -159,6 +180,27 @@ extension RoomSettingsJson on RoomSettings {
             (k, v) => MapEntry(k, v as String),
           ) ??
           {},
+      volume: (json['volume'] as num?)?.toDouble() ?? 1.0,
+      muted: json['muted'] as bool? ?? false,
+    );
+  }
+
+  static ParticipantPermissions _permissionsFromJson(
+    Map<String, dynamic> json,
+  ) {
+    bool b(String key, bool fallback) => json[key] as bool? ?? fallback;
+    // Missing fields fall back to true (the room default semantics).
+    return ParticipantPermissions(
+      canAddToQueue: b('canAddToQueue', true),
+      canViewLibrary: b('canViewLibrary', true),
+      canViewPlaylists: b('canViewPlaylists', true),
+      canControlPlayback: b('canControlPlayback', true),
+      canSkip: b('canSkip', true),
+      canSeek: b('canSeek', true),
+      canRemoveFromQueue: b('canRemoveFromQueue', true),
+      canRearrangeQueue: b('canRearrangeQueue', true),
+      canShuffleQueue: b('canShuffleQueue', true),
+      canUseRemoveAfterPlay: b('canUseRemoveAfterPlay', true),
     );
   }
 }
@@ -185,6 +227,8 @@ extension RoomSettingsCopyWith on RoomSettings {
     String? audioMode,
     String? playbackMode,
     Map<String, String>? sourceSelection,
+    double? volume,
+    bool? muted,
   }) {
     return RoomSettings(
       lyricsMode: lyricsMode ?? this.lyricsMode,
@@ -210,6 +254,8 @@ extension RoomSettingsCopyWith on RoomSettings {
       audioMode: audioMode ?? this.audioMode,
       playbackMode: playbackMode ?? this.playbackMode,
       sourceSelection: sourceSelection ?? this.sourceSelection,
+      volume: volume ?? this.volume,
+      muted: muted ?? this.muted,
     );
   }
 }
@@ -323,6 +369,8 @@ Room createRoom({
           audioMode: 'original',
           playbackMode: 'sequential',
           sourceSelection: {},
+          volume: 1.0,
+          muted: false,
         ),
     port: port,
   );

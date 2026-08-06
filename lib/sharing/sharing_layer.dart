@@ -15,8 +15,10 @@ export '../models/sharing_protocol.dart'
         CatalogRequest,
         CatalogResponse,
         CatalogUpdate,
+        QueueRequest,
         QueueSync,
         PlaybackSync,
+        CastStatusSync,
         Heartbeat,
         HeartbeatAck,
         SessionModeChange,
@@ -62,6 +64,23 @@ class SharingServer {
   Future<Map<String, dynamic>?> Function()? playbackStateProvider;
   void Function(proto.QueueChange change)? onQueueChange;
   void Function(proto.PlaybackAction action)? onPlaybackAction;
+
+  /// Fired when a new participant connects. The server snapshots catalog +
+  /// queue on join but NOT room settings; the host broadcasts them here so
+  /// the new guest's mirror starts with the current settings instead of
+  /// defaults. The host also updates its participant roster on this event.
+  void Function(proto.ParticipantJoined joined)? onParticipantJoined;
+
+  /// Fired when a participant disconnects (host side): the server broadcasts
+  /// `participant_left` to the host's message stream; the host removes the
+  /// device from its roster.
+  void Function(proto.ParticipantLeft left)? onParticipantLeft;
+
+  /// Fired when a participant's `settings_change` arrives at this server.
+  /// Rust already applied the payload to the room store; the host uses this
+  /// to mirror playback preferences into the engine and react to the
+  /// participant's source selection.
+  void Function(proto.SettingsChange change)? onSettingsChange;
   Future<List<int>?> Function(String hash)? thumbnailProvider;
   ConnectionApprovalCallback? onApprovalRequested;
 
@@ -96,13 +115,21 @@ class SharingServer {
 
   void _handleServerMessage(String json) {
     try {
-      final msg = proto.SharingMessage.fromJson(jsonDecode(json));
+      final msg = proto.SharingMessage.fromJson(
+        jsonDecode(json) as Map<String, dynamic>,
+      );
       if (msg == null) return;
       switch (msg) {
         case final proto.PlaybackAction action:
           onPlaybackAction?.call(action);
         case final proto.QueueChange change:
           onQueueChange?.call(change);
+        case final proto.ParticipantJoined joined:
+          onParticipantJoined?.call(joined);
+        case final proto.ParticipantLeft left:
+          onParticipantLeft?.call(left);
+        case final proto.SettingsChange change:
+          onSettingsChange?.call(change);
         default:
           break;
       }
@@ -147,8 +174,12 @@ class SharingServer {
   Future<void> stop() async {
     _messageSubscription?.cancel();
     _messageSubscription = null;
-    _thumbServer?.close(force: true);
+    // Await the close so the thumbnail port is free before a rapid restart.
+    final thumb = _thumbServer;
     _thumbServer = null;
+    if (thumb != null) {
+      await thumb.close(force: true);
+    }
     await rust.stopSharingServer();
     _isRunning = false;
     _beadlineUrl = null;
@@ -208,23 +239,27 @@ class SharingClient {
 
   SharingClient({this.connectionManager});
 
-  Future<SharingSession> connect(String beadlineUrl) async {
+  Future<SharingSession> connect(String beadlineUrl, {String? accessCode}) async {
     connectedServerUrl = beadlineUrl;
     connectionState.value = ConnectionState.connecting;
-    await rust.connectToSharingServer(
-      url: beadlineUrl,
-      deviceName: 'beadline',
-      deviceId: 'guest',
-    );
+    try {
+      await rust.connectToSharingServer(
+        url: beadlineUrl,
+        deviceName: 'beadline',
+        deviceId: 'guest',
+        accessCode: accessCode,
+      );
+    } catch (e) {
+      connectionState.value = ConnectionState.disconnected;
+      connectedServerUrl = null;
+      rethrow;
+    }
     connectionState.value = ConnectionState.connected;
     final hostName = await rust.getClientHostName();
     _messageSubscription?.cancel();
     _messageSubscription = rust.watchClientMessages().listen(
       _handleClientMessage,
     );
-    final displayName = hostName.isNotEmpty
-        ? hostName
-        : Uri.parse(beadlineUrl).host;
     return SharingSession(
       sessionToken: '',
       deviceId: '',
@@ -237,7 +272,9 @@ class SharingClient {
 
   void _handleClientMessage(String json) {
     try {
-      final msg = proto.SharingMessage.fromJson(jsonDecode(json));
+      final msg = proto.SharingMessage.fromJson(
+        jsonDecode(json) as Map<String, dynamic>,
+      );
       if (msg != null) {
         _messageController.add(msg);
       }

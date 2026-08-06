@@ -1,15 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../app/providers.dart';
 import '../i18n/translations.g.dart';
 import '../models/song_unit.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
-import '../room/room_state.dart';
 import '../room/room_extensions.dart';
 import '../sharing/room_view_model.dart';
-import '../sharing/sharing_layer.dart';
 import '../src/rust/api/sharing_api.dart';
 import '../tags/tag_view_model.dart';
 import 'playback_mode.dart';
@@ -45,7 +42,9 @@ class SourceSelectionButton extends ConsumerWidget {
     }
 
     return IconButton(
-      icon: const Icon(Icons.tune),
+      // Same icon as the mobile compact-bar menu entry, so "select source"
+      // is recognizable everywhere (player settings uses Icons.tune).
+      icon: const Icon(Icons.source),
       onPressed: () => _showDialog(context, vm, songUnit),
       tooltip: context.t.player.selectSources,
     );
@@ -275,35 +274,36 @@ class _SourceSelectionDialogState extends State<SourceSelectionDialog> {
     }
   }
 
-  void _applySelection() {
-    widget.playerNotifier.updateSourceSelection(
-      audioSourceId: _selectedAudioId,
-      accompanimentSourceId: _selectedAccompanimentId,
-      hoverSourceId: _selectedLyricsId,
-      displaySourceId: _selectedDisplayId,
-    );
-    // Send source selection to host if guest
+  Future<void> _applySelection() async {
+    final container = ProviderScope.containerOf(context);
+    final roomVM = container.read(roomViewModelProvider.notifier);
+    if (roomVM.canPlayLocally) {
+      // Local device (host or standalone): apply to the local engine.
+      // Guests never apply locally — their current unit is a host mirror
+      // with no local DB row; the selection is forwarded below and
+      // mirrored back via the host's `room_settings` broadcast.
+      widget.playerNotifier.updateSourceSelection(
+        audioSourceId: _selectedAudioId,
+        accompanimentSourceId: _selectedAccompanimentId,
+        hoverSourceId: _selectedLyricsId,
+        displaySourceId: _selectedDisplayId,
+      );
+    }
+    // Forward the selection to the room in all cases: the host applies it
+    // to the playing song and broadcasts it back (refreshing this device's
+    // mirror when it is a guest). Local-only devices update their own room
+    // store, which is a safe no-op for the engine.
     try {
-      final container = ProviderScope.containerOf(context);
-      final roomVM = container.read(roomViewModelProvider.notifier);
-      if (roomVM.isGuest) {
-        final currentSettings = roomVM.effectiveSettings;
-        final client = container.read(sharingClientProvider);
-        client.send(
-          SettingsChange(
-            settingsJson: currentSettings
-                .copyWith(
-                  sourceSelection: {
-                    'audio': _selectedAudioId ?? '',
-                    'accompaniment': _selectedAccompanimentId ?? '',
-                    'hover': _selectedLyricsId ?? '',
-                    'display': _selectedDisplayId ?? '',
-                  },
-                )
-                .toJson(),
-          ),
-        );
-      }
+      await roomVM.syncSettings(
+        roomVM.effectiveSettings.copyWith(
+          sourceSelection: {
+            'audio': _selectedAudioId ?? '',
+            'accompaniment': _selectedAccompanimentId ?? '',
+            'hover': _selectedLyricsId ?? '',
+            'display': _selectedDisplayId ?? '',
+          },
+        ),
+      );
     } catch (_) {}
     Navigator.of(context).pop();
   }
@@ -317,20 +317,15 @@ class DisplayModeButton extends ConsumerWidget {
     ref.watch(roomViewModelProvider);
     final roomVM = ref.read(roomViewModelProvider.notifier);
     final currentMode = roomVM.effectiveSettings.displayMode;
-    final isGuest = roomVM.isGuest;
 
     return PopupMenuButton<DisplayMode>(
       icon: Icon(_displayModeIcon(currentMode)),
       tooltip:
           '${context.t.player.displayMode.label}: ${_displayModeName(context, currentMode)}',
       onSelected: (mode) {
+        // setDisplayMode routes through the room (host: persist +
+        // broadcast; guest: forward to host) — no separate sync.
         roomVM.setDisplayMode(mode);
-        if (isGuest) {
-          _sendSettingsToHost(
-            ref,
-            roomVM.effectiveSettings.copyWith(displayMode: mode),
-          );
-        }
       },
       itemBuilder: (context) => [
         PopupMenuItem(
@@ -513,7 +508,6 @@ class LyricsModeButton extends ConsumerWidget {
     ref.watch(roomViewModelProvider);
     final roomVM = ref.read(roomViewModelProvider.notifier);
     final currentMode = roomVM.lyricsMode;
-    final isGuest = roomVM.isGuest;
 
     return PopupMenuButton<LyricsMode>(
       icon: Icon(
@@ -525,9 +519,8 @@ class LyricsModeButton extends ConsumerWidget {
       tooltip: '${context.t.player.lyricsMode.label}: ${currentMode.name}',
       onSelected: (mode) {
         roomVM.setLyricsMode(mode);
-        if (isGuest) {
-          _sendSettingsToHost(
-            ref,
+        if (!roomVM.canPlayLocally) {
+          roomVM.syncSettings(
             roomVM.effectiveSettings.copyWith(lyricsMode: mode),
           );
         }
@@ -593,11 +586,4 @@ class LyricsModeButton extends ConsumerWidget {
         return Icons.view_list;
     }
   }
-}
-
-void _sendSettingsToHost(WidgetRef ref, RoomSettings settings) {
-  try {
-    final client = ref.read(sharingClientProvider);
-    client.send(SettingsChange(settingsJson: settings.toJson()));
-  } catch (_) {}
 }

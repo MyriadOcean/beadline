@@ -1,16 +1,16 @@
 // Feature: song-unit-rust-migration, Property 1: SongUnit JSON round-trip
 // **Validates: Requirements 2.3, 2.4, 2.5, 2.6**
 
-use proptest::prelude::*;
-use chrono::Utc;
 use beadline_core::model::metadata::Metadata;
 use beadline_core::model::playback_preferences::PlaybackPreferences;
+use beadline_core::model::song_unit::SongUnit;
 use beadline_core::model::source::{
     AudioFormat, AudioSource, DisplaySource, DisplayType, HoverSource, InstrumentalSource,
     LyricsFormat, SourceOrigin,
 };
 use beadline_core::model::source_collection::SourceCollection;
-use beadline_core::model::song_unit::SongUnit;
+use chrono::Utc;
+use proptest::prelude::*;
 
 // ---------------------------------------------------------------------------
 // Strategies

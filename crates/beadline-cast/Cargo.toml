@@ -1,0 +1,21 @@
+[package]
+name = "beadline-cast"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+beadline-sharing = { path = "../beadline-sharing" }
+beadline-lyrics = { path = "../beadline-lyrics" }
+axum = "0.7"
+tokio = { workspace = true, features = ["net", "io-util", "time", "sync", "fs", "macros", "rt-multi-thread", "process"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+thiserror = { workspace = true }
+chrono = { workspace = true }
+tracing = { workspace = true }
+mdns-sd = "0.20"
+cast-sender = { path = "../cast-sender" }
+
+[dev-dependencies]
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }

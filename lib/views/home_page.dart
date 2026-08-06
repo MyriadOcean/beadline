@@ -4,27 +4,24 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide UndoManager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
-import '../app/providers.dart';
 import '../i18n/translations.g.dart';
 import '../library/library_view.dart';
 import '../library/library_view_model.dart';
 import '../models/lyrics_extensions.dart';
-import '../models/sharing_protocol.dart';
-import '../models/song_unit.dart';
 import '../models/source.dart';
+import '../player/cast_view_model.dart';
 import '../player/desktop_window_manager.dart' as desktop;
 import '../player/display_screen.dart';
-import '../room/room_state.dart';
-import '../room/room_extensions.dart';
-import '../src/rust/api/sharing_api.dart';
 import '../player/floating_lyrics_window.dart';
 import '../player/player_control_panel.dart';
 import '../player/player_view_model.dart';
+import '../room/room_extensions.dart';
+import '../room/room_state.dart';
 import '../settings/settings_view.dart';
 import '../settings/settings_view_model.dart';
 import '../sharing/room_view_model.dart';
+import '../src/rust/api/sharing_api.dart';
 import '../tags/playlists_management_page.dart';
 import '../tags/tag_management_view.dart';
 import '../tags/tag_view_model.dart';
@@ -51,6 +48,14 @@ class HomePageState extends ConsumerState<HomePage> {
   // Queue view key for scroll-to-current
   final GlobalKey<QueueViewState> _queueViewKey = GlobalKey();
 
+  // Display screen key: keeps the DisplayScreen State (and its
+  // VideoController) alive across the fullscreen toggle. Without it,
+  // switching to/from fullscreen moves the widget to a different tree
+  // position, destroying its State — the new State then creates a fresh
+  // VideoController and re-opens the media, visibly restarting the video
+  // (most noticeable on Android).
+  final GlobalKey<State<DisplayScreen>> _displayScreenKey = GlobalKey();
+
   // Fullscreen state
   bool _isFullscreen = false;
   bool _showFullscreenControls = false;
@@ -58,9 +63,6 @@ class HomePageState extends ConsumerState<HomePage> {
 
   // Playback position update timer
   Timer? _playbackPositionTimer;
-
-  // Room sync timer (broadcasts queue/playback to guests)
-  Timer? _roomSyncTimer;
 
   /// Public method to show queue (called from queue button)
   void showQueue() {
@@ -96,21 +98,6 @@ class HomePageState extends ConsumerState<HomePage> {
       _setupAutoAdvance();
       _setupPlaybackPositionUpdater();
       _restorePlaybackState();
-      _setupRoomSyncTimer();
-    });
-  }
-
-  void _setupRoomSyncTimer() {
-    // Only active when hosting — checks periodically and broadcasts state.
-    _roomSyncTimer = Timer.periodic(const Duration(seconds: 2), (_) {
-      try {
-        if (!mounted) return;
-        final roomVM = ref.read(roomViewModelProvider.notifier);
-        if (!roomVM.isHosting) return;
-        final server = ref.read(sharingServerProvider);
-        if (!server.isRunning) return;
-        _broadcastPlaybackToGuests();
-      } catch (_) {}
     });
   }
 
@@ -156,7 +143,6 @@ class HomePageState extends ConsumerState<HomePage> {
   void dispose() {
     _controlsHideTimer?.cancel();
     _playbackPositionTimer?.cancel();
-    _roomSyncTimer?.cancel();
     super.dispose();
   }
 
@@ -173,19 +159,14 @@ class HomePageState extends ConsumerState<HomePage> {
   }
 
   void _setupPlaybackPositionUpdater() {
-    // Update playback position every second (also broadcasts to guests)
+    // Update playback position every second (host->guest playback broadcast
+    // runs on the room layer's own cadence while hosting).
     _playbackPositionTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       final playerVM = ref.read(playerViewModelProvider.notifier);
       final tagVM = ref.read(tagViewModelProvider.notifier);
-      final roomVM = ref.read(roomViewModelProvider.notifier);
 
       if (playerVM.currentSongUnit != null) {
         tagVM.updatePlaybackPosition(playerVM.position, playerVM.isPlaying);
-      }
-
-      // Always broadcast when hosting (covers play/pause/seek changes)
-      if (roomVM.isHosting) {
-        _broadcastPlaybackToGuests();
       }
     });
   }
@@ -379,12 +360,19 @@ class HomePageState extends ConsumerState<HomePage> {
     final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
     final lyrics = playerVM.currentLyrics;
 
+    // While casting, the TV shows the lyrics; suppress the floating window so
+    // no stale line lingers on the phone.
+    final casting = ref.watch(castViewModelProvider).isActive;
+
     // Only show floating lyrics when:
     // 1. Lyrics mode is floating
     // 2. There are valid lyrics to display (not null and not empty)
+    // 3. Not casting (the TV is the lyric display)
     final hasValidLyrics = lyrics != null && lyrics.isNotEmpty;
     final shouldShow =
-        settingsNotifier.lyricsMode == LyricsMode.floating && hasValidLyrics;
+        !casting &&
+        settingsNotifier.lyricsMode == LyricsMode.floating &&
+        hasValidLyrics;
 
     // Use in-app overlay for all platforms (desktop_multi_window breaks playback)
     if (!shouldShow) {
@@ -667,6 +655,7 @@ class HomePageState extends ConsumerState<HomePage> {
     final settingsNotifier = ref.read(settingsViewModelProvider.notifier);
     final playerNotifier = ref.read(playerViewModelProvider.notifier);
     return DisplayScreen(
+      key: _displayScreenKey,
       viewModel: playerVM,
       notifier: playerNotifier,
       lyrics: playerVM.currentLyrics,
@@ -698,101 +687,14 @@ class HomePageState extends ConsumerState<HomePage> {
     return QueueView(key: _queueViewKey);
   }
 
-  void _handleGuestRemove(String songUnitId, String? groupId) {
-    try {
-      final client = ref.read(sharingClientProvider);
-      client.send(
-        QueueChange(
-          queueId: 'shared-queue',
-          action: QueueChangeAction.remove,
-          entries: [
-            {'songUnitId': songUnitId},
-          ],
-          timestamp: DateTime.now().toUtc().toIso8601String(),
-        ),
-      );
-    } catch (_) {}
-  }
-
-  void _handleGuestReorder(int oldIndex, int newIndex) {
-    try {
-      final tagVM = ref.read(tagViewModelProvider.notifier);
-      final sharedQM = ref.read(sharedQueueManagerProvider);
-      final existingEntries = sharedQM.state.value.entries
-          .map((e) => e.toJson())
-          .toList();
-      final queue = List<SongUnit>.from(tagVM.queue);
-      if (oldIndex < 0 ||
-          newIndex < 0 ||
-          oldIndex >= queue.length ||
-          newIndex >= queue.length)
-        return;
-
-      final currentSongId = tagVM.currentSongUnit?.id;
-      final moved = queue.removeAt(oldIndex);
-      queue.insert(newIndex, moved);
-
-      // Recompute current index based on the playing song's ID
-      var currentIdx = -1;
-      if (currentSongId != null) {
-        currentIdx = queue.indexWhere((s) => s.id == currentSongId);
-      }
-
-      // Reorder entry metadata to match new queue order, preserving UUIDs
-      final reorderedEntries = <Map<String, dynamic>>[];
-      if (oldIndex < existingEntries.length &&
-          newIndex < existingEntries.length) {
-        final movedEntry = existingEntries.removeAt(oldIndex);
-        existingEntries.insert(newIndex, movedEntry);
-        reorderedEntries.addAll(existingEntries);
-      } else {
-        // Fallback: rebuild with new UUIDs
-        for (final s in queue) {
-          reorderedEntries.add({'id': const Uuid().v7(), 'songUnitId': s.id});
-        }
-      }
-
-      // Persist reordered entries to SharedQueueManager so
-      // subsequent drags use the correct entry order.
-      sharedQM.clear();
-      for (final e in reorderedEntries) {
-        sharedQM.addEntryFromJson(e);
-      }
-
-      final items = <QueueDisplayItem>[];
-      for (var i = 0; i < queue.length; i++) {
-        items.add(
-          QueueDisplayItem.song(
-            songUnit: queue[i],
-            flatIndex: i,
-            playlistItemId: i < reorderedEntries.length
-                ? reorderedEntries[i]['id'] as String?
-                : null,
-          ),
-        );
-      }
-      tagVM.setGuestQueue(
-        queueSongs: queue,
-        displayItems: items,
-        currentIndex: currentIdx,
-      );
-
-      // Send reorder to host with preserved entry IDs
-      final client = ref.read(sharingClientProvider);
-      client.send(
-        QueueChange(
-          queueId: 'shared-queue',
-          action: QueueChangeAction.reorder,
-          entries: reorderedEntries,
-          timestamp: DateTime.now().toUtc().toIso8601String(),
-        ),
-      );
-    } catch (_) {}
-  }
-
   Widget _buildBottomControlPanel(BuildContext context) {
-    final isGuest = activeRoomState.isGuest;
-    final panel = Container(
+    // NOTE: guests used to have the whole panel wrapped in IgnorePointer —
+    // that made every control render but stay hit-test-inert (no hover,
+    // no tooltip, no cursor, no clicks) regardless of permissions. Guest
+    // actions now route over the wire via the room facade, and widgets
+    // without a grant are hidden/greyed per-widget, so no blanket guard is
+    // needed.
+    return Container(
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         boxShadow: [
@@ -813,10 +715,6 @@ class HomePageState extends ConsumerState<HomePage> {
         },
       ),
     );
-    if (isGuest) {
-      return IgnorePointer(child: panel);
-    }
-    return panel;
   }
 
   Widget _buildRoomIndicator(BuildContext context) {
@@ -903,51 +801,5 @@ class HomePageState extends ConsumerState<HomePage> {
         ref.read(tagViewModelProvider.notifier).clearError();
       },
     );
-  }
-
-  // ---- Broadcast helpers (host -> guests) ----
-
-  void _broadcastQueueToGuests() {
-    try {
-      final server = ref.read(sharingServerProvider);
-      if (!server.isRunning) return;
-      final tagVM = ref.read(tagViewModelProvider.notifier);
-      final queue = tagVM.queue;
-      final entries = <Map<String, dynamic>>[];
-      final now = DateTime.now().toUtc().toIso8601String();
-      for (var i = 0; i < queue.length; i++) {
-        final song = queue[i];
-        entries.add({
-          'id': 'queue-entry-${song.id}',
-          'songUnitId': song.id,
-          'order': i,
-          'addedByUserId': 'host',
-          'addedByDeviceName': 'Host',
-          'addedAt': now,
-        });
-      }
-      server.broadcast(QueueSync(queueId: 'shared-queue', entries: entries));
-    } catch (_) {}
-  }
-
-  void _broadcastPlaybackToGuests() {
-    try {
-      final server = ref.read(sharingServerProvider);
-      if (!server.isRunning) return;
-      final playerVM = ref.read(playerViewModelProvider.notifier);
-      final tagVM = ref.read(tagViewModelProvider.notifier);
-      final currentSong = tagVM.currentSongUnit;
-      final songId = currentSong?.id ?? '';
-      server.broadcast(
-        PlaybackSync(
-          songUnitId: songId,
-          positionMs: playerVM.position.inMilliseconds,
-          durationMs: playerVM.duration.inMilliseconds,
-          isPlaying: playerVM.isPlaying,
-          queueIndex: tagVM.currentIndex,
-          timestamp: DateTime.now().toUtc().toIso8601String(),
-        ),
-      );
-    } catch (_) {}
   }
 }

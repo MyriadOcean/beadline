@@ -6,6 +6,8 @@ class PlaybackStateStorage {
   static const _keyCurrentPosition = 'playback_current_position_ms';
   static const _keyIsPlaying = 'playback_is_playing';
   static const _keyAudioMode = 'playback_audio_mode';
+  static const _keyVolume = 'playback_volume';
+  static const _keyMuted = 'playback_muted';
   static const _keyCurrentQueueId = 'playback_current_queue_id';
   static const _keyRepeatMode = 'playback_repeat_mode';
   static const _keyShuffleEnabled = 'playback_shuffle_enabled';
@@ -16,6 +18,8 @@ class PlaybackStateStorage {
     int? currentPositionMs,
     bool? isPlaying,
     String? audioMode,
+    double? volume,
+    bool? muted,
   }) async {
     final prefs = await SharedPreferences.getInstance();
 
@@ -34,6 +38,14 @@ class PlaybackStateStorage {
     if (audioMode != null) {
       await prefs.setString(_keyAudioMode, audioMode);
     }
+
+    if (volume != null) {
+      await prefs.setDouble(_keyVolume, volume);
+    }
+
+    if (muted != null) {
+      await prefs.setBool(_keyMuted, muted);
+    }
   }
 
   /// Get saved playback state
@@ -45,6 +57,8 @@ class PlaybackStateStorage {
       'currentPositionMs': prefs.getInt(_keyCurrentPosition),
       'isPlaying': prefs.getBool(_keyIsPlaying) ?? false,
       'audioMode': prefs.getString(_keyAudioMode) ?? 'original',
+      'volume': prefs.getDouble(_keyVolume) ?? 1.0,
+      'muted': prefs.getBool(_keyMuted) ?? false,
     };
   }
 

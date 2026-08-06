@@ -39,9 +39,13 @@ abstract class SearchState with _$SearchState {
 }
 
 class SearchNotifier extends Notifier<SearchState> {
-  late final SearchRepository _repo;
-  late final SettingsRepository _settingsRepo;
-  late final SearchHistoryStorage _history;
+  // Not `late final`: Riverpod preserves the notifier instance across
+  // rebuilds and re-runs `build()`, so a `late final` field assigned there
+  // throws LateInitializationError on the second run (hot reload,
+  // invalidate while listened).
+  late SearchRepository _repo;
+  late SettingsRepository _settingsRepo;
+  late SearchHistoryStorage _history;
 
   Timer? _suggestionDebounce;
   static const _suggestionDebounceMs = 100;

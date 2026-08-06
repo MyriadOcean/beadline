@@ -125,7 +125,6 @@ impl CollectionMetadata {
 // are collections. Use `Tag::is_collection()`, `Tag::is_active_queue()`,
 // `Tag::item_count()`, and `Tag::collection_type()` instead.
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -154,16 +153,18 @@ mod tests {
             "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}", // id (UUID-like)
             arb_collection_item_type(),
             "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}", // target_id
-            0..1000i32,       // order
-            any::<bool>(),    // inherit_lock
+            0..1000i32,                                                     // order
+            any::<bool>(),                                                  // inherit_lock
         )
-            .prop_map(|(id, item_type, target_id, order, inherit_lock)| CollectionItem {
-                id,
-                item_type,
-                target_id,
-                order,
-                inherit_lock,
-            })
+            .prop_map(
+                |(id, item_type, target_id, order, inherit_lock)| CollectionItem {
+                    id,
+                    item_type,
+                    target_id,
+                    order,
+                    inherit_lock,
+                },
+            )
     }
 
     fn arb_collection_name() -> impl Strategy<Value = String> {
@@ -172,16 +173,16 @@ mod tests {
 
     fn arb_collection_metadata() -> impl Strategy<Value = CollectionMetadata> {
         (
-            any::<bool>(),                          // is_locked
-            0..100i32,                              // display_order
+            any::<bool>(),                                       // is_locked
+            0..100i32,                                           // display_order
             prop::collection::vec(arb_collection_item(), 0..10), // items
-            -1..50i32,                              // current_index
-            0..600_000i64,                          // playback_position_ms
-            any::<bool>(),                          // was_playing
-            any::<bool>(),                          // remove_after_play
-            any::<bool>(),                          // is_queue
-            Just(Utc::now()),                       // created_at
-            Just(Utc::now()),                       // updated_at
+            -1..50i32,                                           // current_index
+            0..600_000i64,                                       // playback_position_ms
+            any::<bool>(),                                       // was_playing
+            any::<bool>(),                                       // remove_after_play
+            any::<bool>(),                                       // is_queue
+            Just(Utc::now()),                                    // created_at
+            Just(Utc::now()),                                    // updated_at
         )
             .prop_map(
                 |(

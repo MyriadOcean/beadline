@@ -1,9 +1,7 @@
 // Query parser: parse_query, serialize_query, parse_to_chips
 
 use crate::error::ParseError;
-use crate::model::query::{
-    BoolOp, ChipType, QueryChip, QueryExpression, RangeItem,
-};
+use crate::model::query::{BoolOp, ChipType, QueryChip, QueryExpression, RangeItem};
 
 /// Parse a query string into a `QueryExpression` AST.
 ///
@@ -39,7 +37,12 @@ pub fn parse_query(input: &str, name_auto_search: bool) -> Result<QueryExpressio
 /// Serialize a `QueryExpression` AST back to query text.
 pub fn serialize_query(expr: &QueryExpression) -> String {
     match expr {
-        QueryExpression::NamedTagQuery { key, value, negated, .. } => {
+        QueryExpression::NamedTagQuery {
+            key,
+            value,
+            negated,
+            ..
+        } => {
             let prefix = if *negated { "-" } else { "" };
             format!("{}{}:{}", prefix, key, serialize_value(value))
         }
@@ -52,13 +55,16 @@ pub fn serialize_query(expr: &QueryExpression) -> String {
             format!("{}{}", prefix, serialize_value(value))
         }
         QueryExpression::RangeQuery { key, ranges } => {
-            let items: Vec<String> = ranges.iter().map(|r| {
-                if r.start == r.end {
-                    r.start.clone()
-                } else {
-                    format!("{}-{}", r.start, r.end)
-                }
-            }).collect();
+            let items: Vec<String> = ranges
+                .iter()
+                .map(|r| {
+                    if r.start == r.end {
+                        r.start.clone()
+                    } else {
+                        format!("{}-{}", r.start, r.end)
+                    }
+                })
+                .collect();
             format!("{}:[{}]", key, items.join(","))
         }
         QueryExpression::BooleanQuery { operator, operands } => {
@@ -72,15 +78,23 @@ pub fn serialize_query(expr: &QueryExpression) -> String {
                 BoolOp::And => " ",
                 BoolOp::Or => " OR ",
             };
-            operands.iter().map(|op| {
-                // Wrap nested boolean queries with a different operator in parens
-                if let QueryExpression::BooleanQuery { operator: inner_op, operands: inner_ops } = op {
-                    if inner_ops.len() > 1 && inner_op != operator {
-                        return format!("({})", serialize_query(op));
+            operands
+                .iter()
+                .map(|op| {
+                    // Wrap nested boolean queries with a different operator in parens
+                    if let QueryExpression::BooleanQuery {
+                        operator: inner_op,
+                        operands: inner_ops,
+                    } = op
+                    {
+                        if inner_ops.len() > 1 && inner_op != operator {
+                            return format!("({})", serialize_query(op));
+                        }
                     }
-                }
-                serialize_query(op)
-            }).collect::<Vec<_>>().join(sep)
+                    serialize_query(op)
+                })
+                .collect::<Vec<_>>()
+                .join(sep)
         }
     }
 }
@@ -190,7 +204,11 @@ fn find_span_in_original(
 
     // For bare keywords, search for just the value
     if let QueryExpression::BareKeyword { value, negated, .. } = expr {
-        let needle = if *negated { format!("-{}", value) } else { value.clone() };
+        let needle = if *negated {
+            format!("-{}", value)
+        } else {
+            value.clone()
+        };
         if let Some(pos) = original[search_start..].find(&needle) {
             let abs = search_start + pos;
             return (abs, abs + needle.len());
@@ -198,7 +216,8 @@ fn find_span_in_original(
     }
 
     // Fallback: skip whitespace from search_start and take serialized.len() bytes
-    let trimmed_start = original[search_start..].find(|c: char| !c.is_whitespace())
+    let trimmed_start = original[search_start..]
+        .find(|c: char| !c.is_whitespace())
         .map_or(search_start, |p| search_start + p);
     let end = (trimmed_start + serialized.len()).min(original.len());
     (trimmed_start, end)
@@ -276,7 +295,10 @@ impl<'a> Parser<'a> {
             && self.bytes[self.pos + 1] == b'R'
         {
             let after = self.pos + 2;
-            if after >= self.bytes.len() || self.bytes[after].is_ascii_whitespace() || self.bytes[after] == b')' {
+            if after >= self.bytes.len()
+                || self.bytes[after].is_ascii_whitespace()
+                || self.bytes[after] == b')'
+            {
                 self.pos = after;
                 return true;
             }
@@ -332,7 +354,10 @@ impl<'a> Parser<'a> {
                     && self.bytes[pp + 1] == b'R'
                 {
                     let after = pp + 2;
-                    if after >= self.bytes.len() || self.bytes[after].is_ascii_whitespace() || self.bytes[after] == b')' {
+                    if after >= self.bytes.len()
+                        || self.bytes[after].is_ascii_whitespace()
+                        || self.bytes[after] == b')'
+                    {
                         break;
                     }
                 }
@@ -677,15 +702,33 @@ impl<'a> Parser<'a> {
 /// Apply negation to an expression.
 fn apply_negation(expr: QueryExpression) -> QueryExpression {
     match expr {
-        QueryExpression::NamedTagQuery { key, value, wildcard, .. } => {
-            QueryExpression::NamedTagQuery { key, value, negated: true, wildcard }
-        }
-        QueryExpression::NamelessTagQuery { value, wildcard, .. } => {
-            QueryExpression::NamelessTagQuery { value, negated: true, wildcard }
-        }
-        QueryExpression::BareKeyword { value, name_auto_search, .. } => {
-            QueryExpression::BareKeyword { value, negated: true, name_auto_search }
-        }
+        QueryExpression::NamedTagQuery {
+            key,
+            value,
+            wildcard,
+            ..
+        } => QueryExpression::NamedTagQuery {
+            key,
+            value,
+            negated: true,
+            wildcard,
+        },
+        QueryExpression::NamelessTagQuery {
+            value, wildcard, ..
+        } => QueryExpression::NamelessTagQuery {
+            value,
+            negated: true,
+            wildcard,
+        },
+        QueryExpression::BareKeyword {
+            value,
+            name_auto_search,
+            ..
+        } => QueryExpression::BareKeyword {
+            value,
+            negated: true,
+            name_auto_search,
+        },
         other => other, // Range and Boolean don't support negation directly
     }
 }
@@ -702,10 +745,9 @@ mod tests {
     /// Generate a valid identifier: starts with a letter, followed by alphanumeric/underscore.
     /// Excludes "tag" (case-insensitive) and "OR" to avoid special-case parsing.
     fn arb_identifier() -> impl Strategy<Value = String> {
-        "[a-z][a-z0-9_]{0,7}"
-            .prop_filter("must not be reserved keyword", |s| {
-                !s.eq_ignore_ascii_case("tag") && !s.eq_ignore_ascii_case("or")
-            })
+        "[a-z][a-z0-9_]{0,7}".prop_filter("must not be reserved keyword", |s| {
+            !s.eq_ignore_ascii_case("tag") && !s.eq_ignore_ascii_case("or")
+        })
     }
 
     /// Generate a simple value string (no whitespace, no special chars that break parsing).
@@ -739,10 +781,7 @@ mod tests {
                 end: v,
             }),
             // Range (start-end, both numeric)
-            ("[0-9]{1,4}", "[0-9]{1,4}").prop_map(|(s, e)| RangeItem {
-                start: s,
-                end: e,
-            }),
+            ("[0-9]{1,4}", "[0-9]{1,4}").prop_map(|(s, e)| RangeItem { start: s, end: e }),
         ]
     }
 
@@ -759,13 +798,13 @@ mod tests {
                 }
             ),
             // NamelessTagQuery
-            (arb_value_with_wildcard(), any::<bool>()).prop_map(
-                |((value, wildcard), negated)| QueryExpression::NamelessTagQuery {
+            (arb_value_with_wildcard(), any::<bool>()).prop_map(|((value, wildcard), negated)| {
+                QueryExpression::NamelessTagQuery {
                     value,
                     negated,
                     wildcard,
                 }
-            ),
+            }),
             // BareKeyword (use identifier-safe values to avoid parse ambiguity)
             (arb_identifier(), any::<bool>()).prop_map(move |(value, negated)| {
                 QueryExpression::BareKeyword {
@@ -775,9 +814,11 @@ mod tests {
                 }
             }),
             // RangeQuery
-            (arb_identifier(), proptest::collection::vec(arb_range_item(), 1..=3)).prop_map(
-                |(key, ranges)| QueryExpression::RangeQuery { key, ranges }
-            ),
+            (
+                arb_identifier(),
+                proptest::collection::vec(arb_range_item(), 1..=3)
+            )
+                .prop_map(|(key, ranges)| QueryExpression::RangeQuery { key, ranges }),
         ]
     }
 
@@ -823,14 +864,17 @@ mod tests {
     /// actually produces.
     fn normalize_for_roundtrip(expr: &QueryExpression) -> QueryExpression {
         match expr {
-            QueryExpression::NamedTagQuery { key, value, negated, .. } => {
-                QueryExpression::NamedTagQuery {
-                    key: key.clone(),
-                    value: value.clone(),
-                    negated: *negated,
-                    wildcard: value.contains('*'),
-                }
-            }
+            QueryExpression::NamedTagQuery {
+                key,
+                value,
+                negated,
+                ..
+            } => QueryExpression::NamedTagQuery {
+                key: key.clone(),
+                value: value.clone(),
+                negated: *negated,
+                wildcard: value.contains('*'),
+            },
             QueryExpression::NamelessTagQuery { value, negated, .. } => {
                 QueryExpression::NamelessTagQuery {
                     value: value.clone(),
@@ -838,25 +882,23 @@ mod tests {
                     wildcard: value.contains('*'),
                 }
             }
-            QueryExpression::BareKeyword { value, negated, name_auto_search } => {
-                QueryExpression::BareKeyword {
-                    value: value.clone(),
-                    negated: *negated,
-                    name_auto_search: *name_auto_search,
-                }
-            }
-            QueryExpression::RangeQuery { key, ranges } => {
-                QueryExpression::RangeQuery {
-                    key: key.clone(),
-                    ranges: ranges.clone(),
-                }
-            }
-            QueryExpression::BooleanQuery { operator, operands } => {
-                QueryExpression::BooleanQuery {
-                    operator: operator.clone(),
-                    operands: operands.iter().map(normalize_for_roundtrip).collect(),
-                }
-            }
+            QueryExpression::BareKeyword {
+                value,
+                negated,
+                name_auto_search,
+            } => QueryExpression::BareKeyword {
+                value: value.clone(),
+                negated: *negated,
+                name_auto_search: *name_auto_search,
+            },
+            QueryExpression::RangeQuery { key, ranges } => QueryExpression::RangeQuery {
+                key: key.clone(),
+                ranges: ranges.clone(),
+            },
+            QueryExpression::BooleanQuery { operator, operands } => QueryExpression::BooleanQuery {
+                operator: operator.clone(),
+                operands: operands.iter().map(normalize_for_roundtrip).collect(),
+            },
         }
     }
 
@@ -921,156 +963,242 @@ mod tests {
     #[test]
     fn empty_input_returns_empty_and() {
         let result = parse_query("", true).unwrap();
-        assert_eq!(result, QueryExpression::BooleanQuery {
-            operator: BoolOp::And,
-            operands: vec![],
-        });
+        assert_eq!(
+            result,
+            QueryExpression::BooleanQuery {
+                operator: BoolOp::And,
+                operands: vec![],
+            }
+        );
     }
 
     #[test]
     fn bare_keyword() {
         let result = parse_query("hello", true).unwrap();
-        assert_eq!(result, QueryExpression::BareKeyword {
-            value: "hello".into(),
-            negated: false,
-            name_auto_search: true,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::BareKeyword {
+                value: "hello".into(),
+                negated: false,
+                name_auto_search: true,
+            }
+        );
     }
 
     #[test]
     fn bare_keyword_auto_search_off() {
         let result = parse_query("hello", false).unwrap();
-        assert_eq!(result, QueryExpression::BareKeyword {
-            value: "hello".into(),
-            negated: false,
-            name_auto_search: false,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::BareKeyword {
+                value: "hello".into(),
+                negated: false,
+                name_auto_search: false,
+            }
+        );
     }
 
     #[test]
     fn named_tag_query() {
         let result = parse_query("artist:luotianyi", true).unwrap();
-        assert_eq!(result, QueryExpression::NamedTagQuery {
-            key: "artist".into(),
-            value: "luotianyi".into(),
-            negated: false,
-            wildcard: false,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::NamedTagQuery {
+                key: "artist".into(),
+                value: "luotianyi".into(),
+                negated: false,
+                wildcard: false,
+            }
+        );
     }
 
     #[test]
     fn tag_xxx_produces_nameless() {
         let result = parse_query("tag:v4", true).unwrap();
-        assert_eq!(result, QueryExpression::NamelessTagQuery {
-            value: "v4".into(),
-            negated: false,
-            wildcard: false,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::NamelessTagQuery {
+                value: "v4".into(),
+                negated: false,
+                wildcard: false,
+            }
+        );
     }
 
     #[test]
     fn negated_named_tag() {
         let result = parse_query("-artist:bad", true).unwrap();
-        assert_eq!(result, QueryExpression::NamedTagQuery {
-            key: "artist".into(),
-            value: "bad".into(),
-            negated: true,
-            wildcard: false,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::NamedTagQuery {
+                key: "artist".into(),
+                value: "bad".into(),
+                negated: true,
+                wildcard: false,
+            }
+        );
     }
 
     #[test]
     fn negated_bare_keyword() {
         let result = parse_query("-hello", true).unwrap();
-        assert_eq!(result, QueryExpression::BareKeyword {
-            value: "hello".into(),
-            negated: true,
-            name_auto_search: true,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::BareKeyword {
+                value: "hello".into(),
+                negated: true,
+                name_auto_search: true,
+            }
+        );
     }
 
     #[test]
     fn negated_nameless_tag() {
         let result = parse_query("-tag:v4", true).unwrap();
-        assert_eq!(result, QueryExpression::NamelessTagQuery {
-            value: "v4".into(),
-            negated: true,
-            wildcard: false,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::NamelessTagQuery {
+                value: "v4".into(),
+                negated: true,
+                wildcard: false,
+            }
+        );
     }
 
     #[test]
     fn wildcard_value() {
         let result = parse_query("name:*hello*", true).unwrap();
-        assert_eq!(result, QueryExpression::NamedTagQuery {
-            key: "name".into(),
-            value: "*hello*".into(),
-            negated: false,
-            wildcard: true,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::NamedTagQuery {
+                key: "name".into(),
+                value: "*hello*".into(),
+                negated: false,
+                wildcard: true,
+            }
+        );
     }
 
     #[test]
     fn and_query() {
         let result = parse_query("artist:a album:b", true).unwrap();
-        assert_eq!(result, QueryExpression::BooleanQuery {
-            operator: BoolOp::And,
-            operands: vec![
-                QueryExpression::NamedTagQuery { key: "artist".into(), value: "a".into(), negated: false, wildcard: false },
-                QueryExpression::NamedTagQuery { key: "album".into(), value: "b".into(), negated: false, wildcard: false },
-            ],
-        });
+        assert_eq!(
+            result,
+            QueryExpression::BooleanQuery {
+                operator: BoolOp::And,
+                operands: vec![
+                    QueryExpression::NamedTagQuery {
+                        key: "artist".into(),
+                        value: "a".into(),
+                        negated: false,
+                        wildcard: false
+                    },
+                    QueryExpression::NamedTagQuery {
+                        key: "album".into(),
+                        value: "b".into(),
+                        negated: false,
+                        wildcard: false
+                    },
+                ],
+            }
+        );
     }
 
     #[test]
     fn or_query() {
         let result = parse_query("artist:a OR artist:b", true).unwrap();
-        assert_eq!(result, QueryExpression::BooleanQuery {
-            operator: BoolOp::Or,
-            operands: vec![
-                QueryExpression::NamedTagQuery { key: "artist".into(), value: "a".into(), negated: false, wildcard: false },
-                QueryExpression::NamedTagQuery { key: "artist".into(), value: "b".into(), negated: false, wildcard: false },
-            ],
-        });
+        assert_eq!(
+            result,
+            QueryExpression::BooleanQuery {
+                operator: BoolOp::Or,
+                operands: vec![
+                    QueryExpression::NamedTagQuery {
+                        key: "artist".into(),
+                        value: "a".into(),
+                        negated: false,
+                        wildcard: false
+                    },
+                    QueryExpression::NamedTagQuery {
+                        key: "artist".into(),
+                        value: "b".into(),
+                        negated: false,
+                        wildcard: false
+                    },
+                ],
+            }
+        );
     }
 
     #[test]
     fn grouped_expression() {
         let result = parse_query("(artist:a OR artist:b) album:c", true).unwrap();
-        assert_eq!(result, QueryExpression::BooleanQuery {
-            operator: BoolOp::And,
-            operands: vec![
-                QueryExpression::BooleanQuery {
-                    operator: BoolOp::Or,
-                    operands: vec![
-                        QueryExpression::NamedTagQuery { key: "artist".into(), value: "a".into(), negated: false, wildcard: false },
-                        QueryExpression::NamedTagQuery { key: "artist".into(), value: "b".into(), negated: false, wildcard: false },
-                    ],
-                },
-                QueryExpression::NamedTagQuery { key: "album".into(), value: "c".into(), negated: false, wildcard: false },
-            ],
-        });
+        assert_eq!(
+            result,
+            QueryExpression::BooleanQuery {
+                operator: BoolOp::And,
+                operands: vec![
+                    QueryExpression::BooleanQuery {
+                        operator: BoolOp::Or,
+                        operands: vec![
+                            QueryExpression::NamedTagQuery {
+                                key: "artist".into(),
+                                value: "a".into(),
+                                negated: false,
+                                wildcard: false
+                            },
+                            QueryExpression::NamedTagQuery {
+                                key: "artist".into(),
+                                value: "b".into(),
+                                negated: false,
+                                wildcard: false
+                            },
+                        ],
+                    },
+                    QueryExpression::NamedTagQuery {
+                        key: "album".into(),
+                        value: "c".into(),
+                        negated: false,
+                        wildcard: false
+                    },
+                ],
+            }
+        );
     }
 
     #[test]
     fn range_query_single() {
         let result = parse_query("year:[2017-2024]", true).unwrap();
-        assert_eq!(result, QueryExpression::RangeQuery {
-            key: "year".into(),
-            ranges: vec![RangeItem { start: "2017".into(), end: "2024".into() }],
-        });
+        assert_eq!(
+            result,
+            QueryExpression::RangeQuery {
+                key: "year".into(),
+                ranges: vec![RangeItem {
+                    start: "2017".into(),
+                    end: "2024".into()
+                }],
+            }
+        );
     }
 
     #[test]
     fn range_query_multi() {
         let result = parse_query("year:[2017,2019-2021]", true).unwrap();
-        assert_eq!(result, QueryExpression::RangeQuery {
-            key: "year".into(),
-            ranges: vec![
-                RangeItem { start: "2017".into(), end: "2017".into() },
-                RangeItem { start: "2019".into(), end: "2021".into() },
-            ],
-        });
+        assert_eq!(
+            result,
+            QueryExpression::RangeQuery {
+                key: "year".into(),
+                ranges: vec![
+                    RangeItem {
+                        start: "2017".into(),
+                        end: "2017".into()
+                    },
+                    RangeItem {
+                        start: "2019".into(),
+                        end: "2021".into()
+                    },
+                ],
+            }
+        );
     }
 
     #[test]
@@ -1092,12 +1220,15 @@ mod tests {
     #[test]
     fn quoted_value() {
         let result = parse_query("name:\"hello world\"", true).unwrap();
-        assert_eq!(result, QueryExpression::NamedTagQuery {
-            key: "name".into(),
-            value: "hello world".into(),
-            negated: false,
-            wildcard: false,
-        });
+        assert_eq!(
+            result,
+            QueryExpression::NamedTagQuery {
+                key: "name".into(),
+                value: "hello world".into(),
+                negated: false,
+                wildcard: false,
+            }
+        );
     }
 
     // ---- serialize_query tests ----
@@ -1149,8 +1280,14 @@ mod tests {
         let expr = QueryExpression::RangeQuery {
             key: "year".into(),
             ranges: vec![
-                RangeItem { start: "2017".into(), end: "2017".into() },
-                RangeItem { start: "2019".into(), end: "2021".into() },
+                RangeItem {
+                    start: "2017".into(),
+                    end: "2017".into(),
+                },
+                RangeItem {
+                    start: "2019".into(),
+                    end: "2021".into(),
+                },
             ],
         };
         assert_eq!(serialize_query(&expr), "year:[2017,2019-2021]");
@@ -1161,8 +1298,18 @@ mod tests {
         let expr = QueryExpression::BooleanQuery {
             operator: BoolOp::And,
             operands: vec![
-                QueryExpression::NamedTagQuery { key: "a".into(), value: "1".into(), negated: false, wildcard: false },
-                QueryExpression::NamedTagQuery { key: "b".into(), value: "2".into(), negated: false, wildcard: false },
+                QueryExpression::NamedTagQuery {
+                    key: "a".into(),
+                    value: "1".into(),
+                    negated: false,
+                    wildcard: false,
+                },
+                QueryExpression::NamedTagQuery {
+                    key: "b".into(),
+                    value: "2".into(),
+                    negated: false,
+                    wildcard: false,
+                },
             ],
         };
         assert_eq!(serialize_query(&expr), "a:1 b:2");
@@ -1176,11 +1323,26 @@ mod tests {
                 QueryExpression::BooleanQuery {
                     operator: BoolOp::Or,
                     operands: vec![
-                        QueryExpression::NamedTagQuery { key: "a".into(), value: "1".into(), negated: false, wildcard: false },
-                        QueryExpression::NamedTagQuery { key: "a".into(), value: "2".into(), negated: false, wildcard: false },
+                        QueryExpression::NamedTagQuery {
+                            key: "a".into(),
+                            value: "1".into(),
+                            negated: false,
+                            wildcard: false,
+                        },
+                        QueryExpression::NamedTagQuery {
+                            key: "a".into(),
+                            value: "2".into(),
+                            negated: false,
+                            wildcard: false,
+                        },
                     ],
                 },
-                QueryExpression::NamedTagQuery { key: "b".into(), value: "3".into(), negated: false, wildcard: false },
+                QueryExpression::NamedTagQuery {
+                    key: "b".into(),
+                    value: "3".into(),
+                    negated: false,
+                    wildcard: false,
+                },
             ],
         };
         assert_eq!(serialize_query(&expr), "(a:1 OR a:2) b:3");

@@ -3,16 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../app/providers.dart';
 import '../i18n/translations.g.dart';
-import '../room/room_state.dart';
-import '../room/room_extensions.dart';
-import '../src/rust/api/sharing_api.dart';
-import '../sharing/sharing_layer.dart';
+import '../player/player_view_model.dart';
 import '../sharing/room_view_model.dart';
 import '../tags/queue_management_dialog.dart';
 import '../tags/tag_view_model.dart';
-import '../player/player_view_model.dart';
 import 'collection/collection_list_view.dart';
 
 /// Queue view widget — reads room state directly from Rust.
@@ -58,10 +53,10 @@ class QueueViewState extends ConsumerState<QueueView> {
   Widget build(BuildContext context) {
     final tagVM = ref.read(tagViewModelProvider.notifier);
     final displayItems = tagVM.queueDisplayItems;
-    final isGuest = activeRoomState.isGuest;
-    final canControl = activeRoomState.myPermissions.canControlPlayback;
-    final canRemove = activeRoomState.myPermissions.canRemoveFromQueue;
-    final canRearrange = activeRoomState.myPermissions.canRearrangeQueue;
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    final canControl = roomVM.canControlPlayback;
+    final canRemove = roomVM.canRemoveFromQueue;
+    final canRearrange = roomVM.canRearrangeQueue;
 
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
@@ -85,27 +80,7 @@ class QueueViewState extends ConsumerState<QueueView> {
                       currentPlayingIndex: tagVM.currentIndex,
                       onSongTap: canControl
                           ? (song, flatIndex) async {
-                              final roomVM = ref.read(
-                                roomViewModelProvider.notifier,
-                              );
-                              if (roomVM.isGuest) {
-                                // Guest: send PlaybackAction directly to host
-                                final client = ref.read(sharingClientProvider);
-                                await client.send(
-                                  PlaybackAction(
-                                    action: PlaybackActionType.play,
-                                    songUnitId: song.id,
-                                    queueIndex: flatIndex,
-                                  ),
-                                );
-                              } else {
-                                // Host: change local state
-                                await tagVM.jumpTo(flatIndex);
-                                final playerVM = ref.read(
-                                  playerViewModelProvider.notifier,
-                                );
-                                await playerVM.play(song);
-                              }
+                              await roomVM.playQueueEntry(flatIndex, song);
                             }
                           : null,
                       onSongRemove: canRemove
@@ -125,27 +100,12 @@ class QueueViewState extends ConsumerState<QueueView> {
                                     );
                               final flatIdx = match?.flatIndex ?? -1;
                               if (flatIdx < 0) return;
-                              final wasPlaying = await tagVM.removeFromQueue(
-                                flatIdx,
-                              );
-                              if (wasPlaying && !isGuest) {
-                                final playerVM = ref.read(
-                                  playerViewModelProvider.notifier,
-                                );
-                                await playerVM.stop();
-                                final next = tagVM.currentSongUnit;
-                                if (next != null) await playerVM.play(next);
-                              }
+                              await roomVM.removeQueueEntry(flatIdx);
                             }
                           : null,
                       onReorder: canRearrange
                           ? (oldIndex, newIndex) async {
-                              final orderedIds = tagVM.queueSongUnits
-                                  .map((s) => s.id)
-                                  .toList();
-                              final item = orderedIds.removeAt(oldIndex);
-                              orderedIds.insert(newIndex, item);
-                              tagVM.reorderQueueByIds(orderedIds);
+                              await roomVM.reorderQueue(oldIndex, newIndex);
                             }
                           : null,
                     ),
@@ -163,6 +123,18 @@ class QueueViewState extends ConsumerState<QueueView> {
   Widget _buildHeader(BuildContext context, TagNotifier tagVM) {
     final theme = Theme.of(context);
     final queue = tagVM.queue;
+    // Guests in a room must not manage/switch queues locally: the room
+    // queue is owned by the host, and switching would start playback on
+    // the guest's device (desync). Local-only queue ops are reverted by
+    // the next QueueSync anyway.
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    final isGuest = roomVM.isGuest;
+    // Guests see the queue-management entry only when the host granted
+    // queue-management rights (remove/reorder).
+    final canManageQueues =
+        !isGuest ||
+        roomVM.canRemoveFromQueue ||
+        roomVM.canRearrangeQueue;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -190,100 +162,135 @@ class QueueViewState extends ConsumerState<QueueView> {
               ],
             ),
           ),
-          if (queue.isNotEmpty) _buildQueueActions(context, tagVM),
-          IconButton(
-            icon: const Icon(Icons.playlist_play, size: 20),
-            tooltip: context.t.queue.manageQueues,
-            onPressed: () => _showQueueManagement(context),
-          ),
+          if (canManageQueues)
+            IconButton(
+              icon: const Icon(Icons.playlist_play, size: 20),
+              tooltip: context.t.queue.manageQueues,
+              onPressed: () => _showQueueManagement(context),
+            ),
+          if (canManageQueues && queue.isNotEmpty)
+            _buildQueueActions(context, tagVM),
         ],
       ),
     );
   }
 
   Widget _buildQueueActions(BuildContext context, TagNotifier tagVM) {
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    final isGuest = roomVM.isGuest;
+    // Guests only see items the host granted them and that have a remote
+    // route; deduplicate goes through the host and is gated by the
+    // remove-from-queue permission.
+    final canToggleRemoveAfterPlay =
+        !isGuest || roomVM.canUseRemoveAfterPlay;
+    final canShuffle = !isGuest || roomVM.canShuffleQueue;
+    final canClear = !isGuest || roomVM.canRemoveFromQueue;
+    final canDeduplicate = !isGuest || roomVM.canRemoveFromQueue;
     return PopupMenuButton<String>(
       icon: const Icon(Icons.more_vert, size: 20),
-      tooltip: context.t.queue.manage,
+      tooltip: context.t.queue.actions,
       onSelected: (value) async {
         switch (value) {
           case 'toggle_remove_after_play':
-            tagVM.setRemoveAfterPlay(!tagVM.removeAfterPlay);
+            if (isGuest) {
+              // Optimistically flip the local mirror; the host applies the
+              // toggle and the next queue sync confirms it.
+              tagVM.setMirroredRemoveAfterPlay(!tagVM.removeAfterPlay);
+              await roomVM.toggleRemoveAfterPlayRemote();
+            } else {
+              tagVM.setRemoveAfterPlay(!tagVM.removeAfterPlay);
+            }
           case 'shuffle':
-            unawaited(tagVM.shuffle(tagVM.activeQueueId));
+            if (isGuest) {
+              await roomVM.shuffleRemoteQueue();
+            } else {
+              unawaited(tagVM.shuffle(tagVM.activeQueueId));
+            }
           case 'deduplicate':
-            final removed = await tagVM.deduplicateQueue();
-            if (mounted) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    removed > 0
-                        ? context.t.queue.removedDuplicates.replaceFirst(
-                            '{count}',
-                            removed.toString(),
-                          )
-                        : context.t.queue.noDuplicates,
+            if (isGuest) {
+              await roomVM.deduplicateRemoteQueue();
+            } else {
+              final removed = await tagVM.deduplicateQueue();
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      removed > 0
+                          ? context.t.queue.removedDuplicates.replaceFirst(
+                              '{count}',
+                              removed.toString(),
+                            )
+                          : context.t.queue.noDuplicates,
+                    ),
                   ),
-                ),
-              );
+                );
+              }
             }
           case 'clear':
-            final playerVM = ref.read(playerViewModelProvider.notifier);
-            unawaited(playerVM.stop());
-            unawaited(tagVM.clearQueue());
+            if (isGuest) {
+              await roomVM.clearRemoteQueue();
+            } else {
+              final playerVM = ref.read(playerViewModelProvider.notifier);
+              unawaited(playerVM.stop());
+              unawaited(tagVM.clearQueue());
+            }
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
-          value: 'toggle_remove_after_play',
-          child: ListTile(
-            leading: Icon(
-              tagVM.removeAfterPlay
-                  ? Icons.playlist_remove
-                  : Icons.playlist_add_check,
+        if (canToggleRemoveAfterPlay)
+          PopupMenuItem(
+            value: 'toggle_remove_after_play',
+            child: ListTile(
+              leading: Icon(
+                tagVM.removeAfterPlay
+                    ? Icons.playlist_remove
+                    : Icons.playlist_add_check,
+              ),
+              title: Text(
+                tagVM.removeAfterPlay
+                    ? context.t.queue.removeAfterPlayOn
+                    : context.t.queue.removeAfterPlayOff,
+              ),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
             ),
-            title: Text(
-              tagVM.removeAfterPlay
-                  ? context.t.queue.removeAfterPlayOn
-                  : context.t.queue.removeAfterPlayOff,
+          ),
+        if (canShuffle)
+          PopupMenuItem(
+            value: 'shuffle',
+            child: ListTile(
+              leading: const Icon(Icons.shuffle),
+              title: Text(context.t.queue.shuffle),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
             ),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
           ),
-        ),
-        PopupMenuItem(
-          value: 'shuffle',
-          child: ListTile(
-            leading: const Icon(Icons.shuffle),
-            title: Text(context.t.queue.shuffle),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-        ),
-        PopupMenuItem(
-          value: 'deduplicate',
-          child: ListTile(
-            leading: const Icon(Icons.filter_list),
-            title: Text(context.t.queue.removeDuplicates),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
-          ),
-        ),
-        PopupMenuItem(
-          value: 'clear',
-          child: ListTile(
-            leading: Icon(
-              Icons.delete_sweep,
-              color: Theme.of(context).colorScheme.error,
+        if (canDeduplicate)
+          PopupMenuItem(
+            value: 'deduplicate',
+            child: ListTile(
+              leading: const Icon(Icons.filter_list),
+              title: Text(context.t.queue.removeDuplicates),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
             ),
-            title: Text(
-              context.t.queue.clearQueue,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-            dense: true,
-            contentPadding: EdgeInsets.zero,
           ),
-        ),
+        if (canClear)
+          PopupMenuItem(
+            value: 'clear',
+            child: ListTile(
+              leading: Icon(
+                Icons.delete_sweep,
+                color: Theme.of(context).colorScheme.error,
+              ),
+              title: Text(
+                context.t.queue.clearQueue,
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+            ),
+          ),
       ],
     );
   }

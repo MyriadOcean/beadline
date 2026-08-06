@@ -1,4 +1,4 @@
-pub mod ws_server;
+pub mod heartbeat;
 pub mod http_server;
 pub mod session;
-pub mod heartbeat;
+pub mod ws_server;

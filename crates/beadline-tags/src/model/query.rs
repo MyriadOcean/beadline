@@ -36,10 +36,7 @@ pub enum QueryExpression {
         name_auto_search: bool,
     },
     /// A range query: `key:[min-max,val,...]`.
-    RangeQuery {
-        key: String,
-        ranges: Vec<RangeItem>,
-    },
+    RangeQuery { key: String, ranges: Vec<RangeItem> },
     /// A boolean combination of sub-expressions.
     BooleanQuery {
         operator: BoolOp,

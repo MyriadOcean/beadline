@@ -205,15 +205,18 @@ class NetEaseSourceProvider extends OnlineSourceProvider {
                       (item['artists'] ?? item['ar']) as dynamic,
                     ),
                     album:
-                        (item['album'] as Map<String, dynamic>?)?['name'] ??
-                        (item['al'] as Map<String, dynamic>?)?['name'],
+                        ((item['album'] as Map<String, dynamic>?)?['name'] ??
+                                (item['al'] as Map<String, dynamic>?)?['name'])
+                            as String?,
                     duration:
                         ((item['duration'] ?? item['dt']) as num?)?.toInt() ??
                         0,
                     thumbnailUrl:
-                        (item['album'] as Map<String, dynamic>?)?['picUrl'] ??
-                        (item['al'] as Map<String, dynamic>?)?['picUrl'] ??
-                        item['cover'],
+                        (((item['album'] as Map<String, dynamic>?)?['picUrl'] ??
+                                    (item['al']
+                                        as Map<String, dynamic>?)?['picUrl']) ??
+                                item['cover'])
+                            as String?,
                   ),
                 )
                 .toList();

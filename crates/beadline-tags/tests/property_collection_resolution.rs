@@ -60,7 +60,6 @@ fn arb_uuid() -> impl Strategy<Value = String> {
     "[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"
 }
 
-
 // ---------------------------------------------------------------------------
 // Property 12: Content resolution returns all reachable Song Units
 // **Validates: Requirements 5.1, 5.2, 5.6**

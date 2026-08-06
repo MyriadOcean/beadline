@@ -30,11 +30,7 @@ pub struct SongUnitView {
 ///
 /// `includeChildren`: if a matched tag has `include_children=true`, all descendant
 /// tags also count as matches.
-pub fn evaluate_query(
-    expr: &QueryExpression,
-    unit: &SongUnitView,
-    tags: &[Tag],
-) -> bool {
+pub fn evaluate_query(expr: &QueryExpression, unit: &SongUnitView, tags: &[Tag]) -> bool {
     match expr {
         QueryExpression::NamedTagQuery {
             key,
@@ -43,7 +39,11 @@ pub fn evaluate_query(
             wildcard,
         } => {
             let matched = match_named_tag(key, value, *wildcard, unit, tags);
-            if *negated { !matched } else { matched }
+            if *negated {
+                !matched
+            } else {
+                matched
+            }
         }
 
         QueryExpression::NamelessTagQuery {
@@ -52,7 +52,11 @@ pub fn evaluate_query(
             wildcard,
         } => {
             let matched = match_nameless_tag(value, *wildcard, unit, tags);
-            if *negated { !matched } else { matched }
+            if *negated {
+                !matched
+            } else {
+                matched
+            }
         }
 
         QueryExpression::BareKeyword {
@@ -71,12 +75,14 @@ pub fn evaluate_query(
             };
 
             let matched = nameless_match || name_match;
-            if *negated { !matched } else { matched }
+            if *negated {
+                !matched
+            } else {
+                matched
+            }
         }
 
-        QueryExpression::RangeQuery { key, ranges } => {
-            match_range(key, ranges, unit, tags)
-        }
+        QueryExpression::RangeQuery { key, ranges } => match_range(key, ranges, unit, tags),
 
         QueryExpression::BooleanQuery { operator, operands } => {
             if operands.is_empty() {
@@ -103,7 +109,6 @@ pub fn filter_song_units(
         .map(|unit| unit.id.clone())
         .collect()
 }
-
 
 // ---------------------------------------------------------------------------
 // Internal matching helpers
@@ -173,7 +178,9 @@ fn wildcard_match(pattern: &str, value: &str) -> bool {
             if let Some(star_pos) = p.find('*') {
                 let prefix = &p[..star_pos];
                 let suffix = &p[star_pos + 1..];
-                v.starts_with(prefix) && v.ends_with(suffix) && v.len() >= prefix.len() + suffix.len()
+                v.starts_with(prefix)
+                    && v.ends_with(suffix)
+                    && v.len() >= prefix.len() + suffix.len()
             } else {
                 p == v
             }
@@ -197,7 +204,9 @@ fn match_named_tag(
         .iter()
         .filter(|t| {
             t.is_named()
-                && t.key.as_ref().map_or(false, |k| k.to_lowercase() == key_lower)
+                && t.key
+                    .as_ref()
+                    .map_or(false, |k| k.to_lowercase() == key_lower)
         })
         .collect();
 
@@ -205,13 +214,19 @@ fn match_named_tag(
         // Check if the value matches (direct or via alias)
         let value_matches = if wildcard {
             wildcard_match(value, &candidate.name)
-                || candidate.alias_names.iter().any(|a| wildcard_match(value, a))
+                || candidate
+                    .alias_names
+                    .iter()
+                    .any(|a| wildcard_match(value, a))
         } else if candidate.tag_type == TagType::BuiltIn {
             // Built-in tags (metadata like name, artist, album) use contains-matching
             // so that e.g. name:飞 finds songs with "飞" anywhere in the title
             let val_lower = value.to_lowercase();
             candidate.name.to_lowercase().contains(&val_lower)
-                || candidate.alias_names.iter().any(|a| a.to_lowercase().contains(&val_lower))
+                || candidate
+                    .alias_names
+                    .iter()
+                    .any(|a| a.to_lowercase().contains(&val_lower))
         } else {
             let resolved = resolve_by_value(value, tags);
             // Check if any resolved tag matches this candidate (by ID)
@@ -220,7 +235,10 @@ fn match_named_tag(
             } else {
                 // Direct case-insensitive comparison
                 candidate.name.to_lowercase() == value.to_lowercase()
-                    || candidate.alias_names.iter().any(|a| a.to_lowercase() == value.to_lowercase())
+                    || candidate
+                        .alias_names
+                        .iter()
+                        .any(|a| a.to_lowercase() == value.to_lowercase())
             }
         };
 
@@ -238,22 +256,23 @@ fn match_named_tag(
 
 /// Match a `NamelessTagQuery` against a Song Unit.
 /// Only considers nameless tags.
-fn match_nameless_tag(
-    value: &str,
-    wildcard: bool,
-    unit: &SongUnitView,
-    tags: &[Tag],
-) -> bool {
+fn match_nameless_tag(value: &str, wildcard: bool, unit: &SongUnitView, tags: &[Tag]) -> bool {
     // Find all nameless tags
     let nameless_tags: Vec<&Tag> = tags.iter().filter(|t| t.is_nameless()).collect();
 
     for candidate in &nameless_tags {
         let value_matches = if wildcard {
             wildcard_match(value, &candidate.name)
-                || candidate.alias_names.iter().any(|a| wildcard_match(value, a))
+                || candidate
+                    .alias_names
+                    .iter()
+                    .any(|a| wildcard_match(value, a))
         } else {
             candidate.name.to_lowercase() == value.to_lowercase()
-                || candidate.alias_names.iter().any(|a| a.to_lowercase() == value.to_lowercase())
+                || candidate
+                    .alias_names
+                    .iter()
+                    .any(|a| a.to_lowercase() == value.to_lowercase())
         };
 
         if value_matches {
@@ -269,17 +288,16 @@ fn match_nameless_tag(
 
 /// Match a bare keyword against nameless tags using contains matching.
 /// This is the default behavior for bare keywords — `*value*` style matching.
-fn match_nameless_tag_contains(
-    value: &str,
-    unit: &SongUnitView,
-    tags: &[Tag],
-) -> bool {
+fn match_nameless_tag_contains(value: &str, unit: &SongUnitView, tags: &[Tag]) -> bool {
     let lower = value.to_lowercase();
     let nameless_tags: Vec<&Tag> = tags.iter().filter(|t| t.is_nameless()).collect();
 
     for candidate in &nameless_tags {
         let contains_match = candidate.name.to_lowercase().contains(&lower)
-            || candidate.alias_names.iter().any(|a| a.to_lowercase().contains(&lower));
+            || candidate
+                .alias_names
+                .iter()
+                .any(|a| a.to_lowercase().contains(&lower));
 
         if contains_match {
             let matching_ids = collect_matching_tag_ids(candidate, tags);
@@ -294,12 +312,7 @@ fn match_nameless_tag_contains(
 
 /// Match a bare keyword against a specific named tag key using contains matching.
 /// Used for `name_auto_search` — matches `name:*value*`.
-fn match_named_tag_contains(
-    key: &str,
-    value: &str,
-    unit: &SongUnitView,
-    tags: &[Tag],
-) -> bool {
+fn match_named_tag_contains(key: &str, value: &str, unit: &SongUnitView, tags: &[Tag]) -> bool {
     let key_lower = key.to_lowercase();
     let val_lower = value.to_lowercase();
 
@@ -307,13 +320,18 @@ fn match_named_tag_contains(
         .iter()
         .filter(|t| {
             t.is_named()
-                && t.key.as_ref().map_or(false, |k| k.to_lowercase() == key_lower)
+                && t.key
+                    .as_ref()
+                    .map_or(false, |k| k.to_lowercase() == key_lower)
         })
         .collect();
 
     for candidate in &candidate_tags {
         let contains_match = candidate.name.to_lowercase().contains(&val_lower)
-            || candidate.alias_names.iter().any(|a| a.to_lowercase().contains(&val_lower));
+            || candidate
+                .alias_names
+                .iter()
+                .any(|a| a.to_lowercase().contains(&val_lower));
 
         if contains_match {
             let matching_ids = collect_matching_tag_ids(candidate, tags);
@@ -329,18 +347,15 @@ fn match_named_tag_contains(
 /// Match a `RangeQuery` against a Song Unit.
 /// Checks named tags with the specified key and sees if their value falls
 /// within any of the specified ranges.
-fn match_range(
-    key: &str,
-    ranges: &[RangeItem],
-    unit: &SongUnitView,
-    tags: &[Tag],
-) -> bool {
+fn match_range(key: &str, ranges: &[RangeItem], unit: &SongUnitView, tags: &[Tag]) -> bool {
     let key_lower = key.to_lowercase();
 
     // Find named tags with this key that are attached to the unit
     for tag in tags.iter().filter(|t| {
         t.is_named()
-            && t.key.as_ref().map_or(false, |k| k.to_lowercase() == key_lower)
+            && t.key
+                .as_ref()
+                .map_or(false, |k| k.to_lowercase() == key_lower)
     }) {
         let matching_ids = collect_matching_tag_ids(tag, tags);
         if !unit.tag_ids.iter().any(|tid| matching_ids.contains(tid)) {
@@ -373,7 +388,6 @@ fn value_in_range(value: &str, start: &str, end: &str) -> bool {
     // Fallback to lexicographic comparison
     value >= start && value <= end
 }
-
 
 // ---------------------------------------------------------------------------
 // Tests
@@ -437,7 +451,8 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),  value: "luotianyi".into(),
+            key: "artist".into(),
+            value: "luotianyi".into(),
             negated: false,
             wildcard: false,
         };
@@ -445,7 +460,8 @@ mod tests {
 
         // Should NOT match album key
         let expr2 = QueryExpression::NamedTagQuery {
-            key: "album".into(),  value: "luotianyi".into(),
+            key: "album".into(),
+            value: "luotianyi".into(),
             negated: false,
             wildcard: false,
         };
@@ -458,7 +474,8 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),  value: "luotianyi".into(),
+            key: "artist".into(),
+            value: "luotianyi".into(),
             negated: true,
             wildcard: false,
         };
@@ -471,14 +488,16 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),  value: "luo*".into(),
+            key: "artist".into(),
+            value: "luo*".into(),
             negated: false,
             wildcard: true,
         };
         assert!(evaluate_query(&expr, &su, &tags));
 
         let expr2 = QueryExpression::NamedTagQuery {
-            key: "artist".into(),  value: "*tianyi".into(),
+            key: "artist".into(),
+            value: "*tianyi".into(),
             negated: false,
             wildcard: true,
         };
@@ -489,13 +508,11 @@ mod tests {
 
     #[test]
     fn nameless_tag_query_matches_only_nameless() {
-        let tags = vec![
-            nameless_tag("t1", "rock"),
-            named_tag("t2", "genre", "rock"),
-        ];
+        let tags = vec![nameless_tag("t1", "rock"), named_tag("t2", "genre", "rock")];
         let su = unit("u1", &["t2"]); // only has the named tag
 
-        let expr = QueryExpression::NamelessTagQuery { value: "rock".into(),
+        let expr = QueryExpression::NamelessTagQuery {
+            value: "rock".into(),
             negated: false,
             wildcard: false,
         };
@@ -512,7 +529,8 @@ mod tests {
         let tags = vec![nameless_tag("t1", "rock")];
         let su = unit("u1", &["t1"]);
 
-        let expr = QueryExpression::NamelessTagQuery { value: "rock".into(),
+        let expr = QueryExpression::NamelessTagQuery {
+            value: "rock".into(),
             negated: true,
             wildcard: false,
         };
@@ -530,7 +548,8 @@ mod tests {
         let tags = vec![nameless_tag("t1", "electronic")];
         let su = unit("u1", &["t1"]);
 
-        let expr = QueryExpression::BareKeyword { value: "electro".into(),
+        let expr = QueryExpression::BareKeyword {
+            value: "electro".into(),
             negated: false,
             name_auto_search: false,
         };
@@ -539,20 +558,20 @@ mod tests {
 
     #[test]
     fn bare_keyword_with_name_auto_search() {
-        let tags = vec![
-            named_tag("t1", "name", "hello world"),
-        ];
+        let tags = vec![named_tag("t1", "name", "hello world")];
         let su = unit("u1", &["t1"]);
 
         // With name_auto_search=true, should match name tag
-        let expr = QueryExpression::BareKeyword { value: "hello".into(),
+        let expr = QueryExpression::BareKeyword {
+            value: "hello".into(),
             negated: false,
             name_auto_search: true,
         };
         assert!(evaluate_query(&expr, &su, &tags));
 
         // With name_auto_search=false, should NOT match (no nameless tags)
-        let expr2 = QueryExpression::BareKeyword { value: "hello".into(),
+        let expr2 = QueryExpression::BareKeyword {
+            value: "hello".into(),
             negated: false,
             name_auto_search: false,
         };
@@ -573,12 +592,14 @@ mod tests {
             operator: BoolOp::And,
             operands: vec![
                 QueryExpression::NamedTagQuery {
-                    key: "artist".into(),  value: "luotianyi".into(),
+                    key: "artist".into(),
+                    value: "luotianyi".into(),
                     negated: false,
                     wildcard: false,
                 },
                 QueryExpression::NamedTagQuery {
-                    key: "album".into(),  value: "best".into(),
+                    key: "album".into(),
+                    value: "best".into(),
                     negated: false,
                     wildcard: false,
                 },
@@ -603,12 +624,14 @@ mod tests {
             operator: BoolOp::Or,
             operands: vec![
                 QueryExpression::NamedTagQuery {
-                    key: "artist".into(),  value: "luotianyi".into(),
+                    key: "artist".into(),
+                    value: "luotianyi".into(),
                     negated: false,
                     wildcard: false,
                 },
                 QueryExpression::NamedTagQuery {
-                    key: "artist".into(),  value: "yanhe".into(),
+                    key: "artist".into(),
+                    value: "yanhe".into(),
                     negated: false,
                     wildcard: false,
                 },
@@ -671,8 +694,14 @@ mod tests {
         let expr = QueryExpression::RangeQuery {
             key: "year".into(),
             ranges: vec![
-                RangeItem { start: "2017".into(), end: "2017".into() },
-                RangeItem { start: "2019".into(), end: "2021".into() },
+                RangeItem {
+                    start: "2017".into(),
+                    end: "2017".into(),
+                },
+                RangeItem {
+                    start: "2019".into(),
+                    end: "2021".into(),
+                },
             ],
         };
         assert!(evaluate_query(&expr, &su, &tags));
@@ -697,7 +726,8 @@ mod tests {
         let su = unit("u1", &["g1"]);
 
         // Query for parent with includeChildren=true should match
-        let expr = QueryExpression::NamelessTagQuery { value: "vocaloid".into(),
+        let expr = QueryExpression::NamelessTagQuery {
+            value: "vocaloid".into(),
             negated: false,
             wildcard: false,
         };
@@ -718,7 +748,8 @@ mod tests {
         let su = unit("u1", &["c1"]);
 
         // Query for parent with includeChildren=false should NOT match
-        let expr = QueryExpression::NamelessTagQuery { value: "vocaloid".into(),
+        let expr = QueryExpression::NamelessTagQuery {
+            value: "vocaloid".into(),
             negated: false,
             wildcard: false,
         };
@@ -736,7 +767,8 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),  value: "洛天依".into(),
+            key: "artist".into(),
+            value: "洛天依".into(),
             negated: false,
             wildcard: false,
         };
@@ -751,7 +783,8 @@ mod tests {
         let tags = vec![tag];
         let su = unit("u1", &["t1"]);
 
-        let expr = QueryExpression::NamelessTagQuery { value: "ロック".into(),
+        let expr = QueryExpression::NamelessTagQuery {
+            value: "ロック".into(),
             negated: false,
             wildcard: false,
         };
@@ -784,7 +817,8 @@ mod tests {
 
         // name:飞 (no wildcard) should match via contains for BuiltIn tags
         let expr = QueryExpression::NamedTagQuery {
-            key: "name".into(),  value: "飞".into(),
+            key: "name".into(),
+            value: "飞".into(),
             negated: false,
             wildcard: false,
         };
@@ -798,7 +832,8 @@ mod tests {
 
         // name:*飞* (explicit wildcard) should also match
         let expr = QueryExpression::NamedTagQuery {
-            key: "name".into(),  value: "*飞*".into(),
+            key: "name".into(),
+            value: "*飞*".into(),
             negated: false,
             wildcard: true,
         };
@@ -812,11 +847,15 @@ mod tests {
 
         // name:飞* (starts-with wildcard) should match
         let expr = QueryExpression::NamedTagQuery {
-            key: "name".into(),  value: "飞*".into(),
+            key: "name".into(),
+            value: "飞*".into(),
             negated: false,
             wildcard: true,
         };
-        assert!(evaluate_query(&expr, &su, &tags), "name:飞* should match 飞鸟和蝉");
+        assert!(
+            evaluate_query(&expr, &su, &tags),
+            "name:飞* should match 飞鸟和蝉"
+        );
     }
 
     #[test]
@@ -826,11 +865,15 @@ mod tests {
 
         // name:*蝉 (ends-with wildcard) should match
         let expr = QueryExpression::NamedTagQuery {
-            key: "name".into(),  value: "*蝉".into(),
+            key: "name".into(),
+            value: "*蝉".into(),
             negated: false,
             wildcard: true,
         };
-        assert!(evaluate_query(&expr, &su, &tags), "name:*蝉 should match 飞鸟和蝉");
+        assert!(
+            evaluate_query(&expr, &su, &tags),
+            "name:*蝉 should match 飞鸟和蝉"
+        );
     }
 
     #[test]
@@ -840,7 +883,8 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "genre".into(),  value: "electro".into(),
+            key: "genre".into(),
+            value: "electro".into(),
             negated: false,
             wildcard: false,
         };
@@ -855,7 +899,8 @@ mod tests {
         let su = unit("u1", &["t1"]);
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "genre".into(),  value: "rock".into(),
+            key: "genre".into(),
+            value: "rock".into(),
             negated: false,
             wildcard: false,
         };
@@ -867,7 +912,8 @@ mod tests {
         let tags = vec![named_tag("t1", "genre", "rock")];
         let su = unit("u1", &["t1"]);
 
-        let expr = QueryExpression::NamelessTagQuery { value: "rock".into(),
+        let expr = QueryExpression::NamelessTagQuery {
+            value: "rock".into(),
             negated: false,
             wildcard: false,
         };
@@ -889,7 +935,8 @@ mod tests {
         ];
 
         let expr = QueryExpression::NamedTagQuery {
-            key: "artist".into(),  value: "luotianyi".into(),
+            key: "artist".into(),
+            value: "luotianyi".into(),
             negated: false,
             wildcard: false,
         };

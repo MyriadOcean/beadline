@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
 import '../library/library_view_model.dart';
+import '../models/song_unit.dart';
 import '../search/search_view_model.dart';
 import '../widgets/cached_thumbnail.dart';
 
@@ -256,7 +257,7 @@ class _SongPickerDialogState extends ConsumerState<SongPickerDialog> {
     );
   }
 
-  Widget _buildSongThumbnail(dynamic song) {
+  Widget _buildSongThumbnail(SongUnit song) {
     if (song.metadata.thumbnailSourceId != null) {
       return ClipOval(
         child: CachedThumbnail(metadata: song.metadata, width: 40, height: 40),

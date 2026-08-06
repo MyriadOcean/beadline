@@ -7,13 +7,13 @@ use beadline_core::model::source::SourceOrigin;
 use proptest::prelude::*;
 
 fn arb_remote_source_origin() -> impl Strategy<Value = SourceOrigin> {
-    (".*", ".*", ".*").prop_map(|(proxy_url, server_url, remote_source_id)| {
-        SourceOrigin::Remote {
+    (".*", ".*", ".*").prop_map(
+        |(proxy_url, server_url, remote_source_id)| SourceOrigin::Remote {
             proxy_url,
             server_url,
             remote_source_id,
-        }
-    })
+        },
+    )
 }
 
 proptest! {

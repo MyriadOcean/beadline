@@ -40,6 +40,10 @@ sealed class SharingMessage {
         return ConnectionDenied.fromJson(json);
       case CatalogRequest.messageType:
         return CatalogRequest.fromJson(json);
+      case QueueRequest.messageType:
+        return QueueRequest.fromJson(json);
+      case PlaybackRequest.messageType:
+        return PlaybackRequest.fromJson(json);
       case CatalogResponse.messageType:
         return CatalogResponse.fromJson(json);
       case CatalogUpdate.messageType:
@@ -50,6 +54,8 @@ sealed class SharingMessage {
         return QueueSync.fromJson(json);
       case PlaybackSync.messageType:
         return PlaybackSync.fromJson(json);
+      case CastStatusSync.messageType:
+        return CastStatusSync.fromJson(json);
       case PlaybackAction.messageType:
         return PlaybackAction.fromJson(json);
       case Heartbeat.messageType:
@@ -81,12 +87,15 @@ sealed class SharingMessage {
 /// Sent by a client to initiate a sharing session.
 ///
 /// Includes the protocol [version] for compatibility negotiation,
-/// plus the connecting device's identity.
+/// plus the connecting device's identity. [accessCode] is the room
+/// credential (plaintext on the wire, sent once; the server only ever
+/// stores/compares its salted hash).
 class HandshakeRequest extends SharingMessage {
   const HandshakeRequest({
     required this.version,
     required this.deviceName,
     required this.deviceId,
+    this.accessCode,
   });
 
   factory HandshakeRequest.fromJson(Map<String, dynamic> json) {
@@ -94,6 +103,7 @@ class HandshakeRequest extends SharingMessage {
       version: json['version'] as String,
       deviceName: json['deviceName'] as String,
       deviceId: json['deviceId'] as String,
+      accessCode: json['accessCode'] as String?,
     );
   }
 
@@ -108,6 +118,9 @@ class HandshakeRequest extends SharingMessage {
   /// Unique identifier of the connecting device.
   final String deviceId;
 
+  /// Room access code credential, or null when the room is open.
+  final String? accessCode;
+
   @override
   String get type => messageType;
 
@@ -117,6 +130,7 @@ class HandshakeRequest extends SharingMessage {
     'version': version,
     'deviceName': deviceName,
     'deviceId': deviceId,
+    if (accessCode != null) 'accessCode': accessCode,
   };
 
   @override
@@ -126,17 +140,19 @@ class HandshakeRequest extends SharingMessage {
           runtimeType == other.runtimeType &&
           version == other.version &&
           deviceName == other.deviceName &&
-          deviceId == other.deviceId;
+          deviceId == other.deviceId &&
+          accessCode == other.accessCode;
 
   @override
-  int get hashCode => Object.hash(version, deviceName, deviceId);
+  int get hashCode => Object.hash(version, deviceName, deviceId, accessCode);
 
   @override
   String toString() =>
       'HandshakeRequest('
       'version: $version, '
       'deviceName: $deviceName, '
-      'deviceId: $deviceId)';
+      'deviceId: $deviceId, '
+      'accessCode: ${accessCode == null ? 'null' : '***'})';
 }
 
 /// Sent by the server to acknowledge a successful handshake.
@@ -259,6 +275,69 @@ class CatalogRequest extends SharingMessage {
   String toString() => 'CatalogRequest()';
 }
 
+/// Sent by a client to request the server's current queue snapshot
+/// (after the join snapshot, e.g. on reconnect or when the queue panel
+/// activates).
+class QueueRequest extends SharingMessage {
+  const QueueRequest();
+
+  // ignore: avoid_unused_constructor_parameters
+  factory QueueRequest.fromJson(Map<String, dynamic> _) {
+    return const QueueRequest();
+  }
+
+  static const messageType = 'queue_request';
+
+  @override
+  String get type => messageType;
+
+  @override
+  Map<String, dynamic> toJson() => {'type': messageType};
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is QueueRequest && runtimeType == other.runtimeType;
+
+  @override
+  int get hashCode => messageType.hashCode;
+
+  @override
+  String toString() => 'QueueRequest()';
+}
+
+/// Sent by a client to request the server's current playback snapshot.
+/// The server answers from its stored state — or with an explicit empty
+/// sync when the host has never pushed playback — so a guest learns the
+/// playback state (or that nothing is playing) right after joining.
+class PlaybackRequest extends SharingMessage {
+  const PlaybackRequest();
+
+  // ignore: avoid_unused_constructor_parameters
+  factory PlaybackRequest.fromJson(Map<String, dynamic> _) {
+    return const PlaybackRequest();
+  }
+
+  static const messageType = 'playback_request';
+
+  @override
+  String get type => messageType;
+
+  @override
+  Map<String, dynamic> toJson() => {'type': messageType};
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PlaybackRequest && runtimeType == other.runtimeType;
+
+  @override
+  int get hashCode => messageType.hashCode;
+
+  @override
+  String toString() => 'PlaybackRequest()';
+}
+
 /// Sent by the server in response to a [CatalogRequest].
 ///
 /// Contains the list of shared Song Units as JSON maps.
@@ -362,7 +441,16 @@ class CatalogUpdate extends SharingMessage {
 }
 
 /// The kind of queue modification.
-enum QueueChangeAction { add, remove, reorder }
+enum QueueChangeAction {
+  add,
+  remove,
+  reorder,
+  switchQueue,
+  shuffle,
+  clear,
+  deduplicate,
+  toggleRemoveAfterPlay,
+}
 
 /// Sent when a shared queue is modified (add, remove, reorder).
 class QueueChange extends SharingMessage {
@@ -435,7 +523,12 @@ class QueueChange extends SharingMessage {
 
 /// Sent by the server to synchronize the full queue state.
 class QueueSync extends SharingMessage {
-  const QueueSync({required this.queueId, required this.entries});
+  const QueueSync({
+    required this.queueId,
+    required this.entries,
+    this.queues = const [],
+    this.removeAfterPlay,
+  });
 
   factory QueueSync.fromJson(Map<String, dynamic> json) {
     return QueueSync(
@@ -443,6 +536,10 @@ class QueueSync extends SharingMessage {
       entries: (json['entries'] as List<dynamic>)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList(),
+      queues: (json['queueList'] as List<dynamic>? ?? [])
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList(),
+      removeAfterPlay: json['removeAfterPlay'] as bool?,
     );
   }
 
@@ -454,6 +551,14 @@ class QueueSync extends SharingMessage {
   /// The complete ordered list of queue entries.
   final List<Map<String, dynamic>> entries;
 
+  /// The host's queues as `{id, name, itemCount, isActive}` maps (guests use
+  /// this to list and switch queues). Empty when the host did not attach it.
+  final List<Map<String, dynamic>> queues;
+
+  /// The host's remove-after-play setting for the active queue, so guests
+  /// mirror the toggle. Null when the host did not attach it.
+  final bool? removeAfterPlay;
+
   @override
   String get type => messageType;
 
@@ -462,6 +567,8 @@ class QueueSync extends SharingMessage {
     'type': messageType,
     'queueId': queueId,
     'entries': entries,
+    if (queues.isNotEmpty) 'queueList': queues,
+    if (removeAfterPlay != null) 'removeAfterPlay': removeAfterPlay,
   };
 
   @override
@@ -470,10 +577,12 @@ class QueueSync extends SharingMessage {
       other is QueueSync &&
           runtimeType == other.runtimeType &&
           queueId == other.queueId &&
-          CatalogResponse._listOfMapsEquals(entries, other.entries);
+          CatalogResponse._listOfMapsEquals(entries, other.entries) &&
+          removeAfterPlay == other.removeAfterPlay;
 
   @override
-  int get hashCode => Object.hash(queueId, _hashJsonList(entries));
+  int get hashCode =>
+      Object.hash(queueId, _hashJsonList(entries), removeAfterPlay);
 
   @override
   String toString() =>
@@ -558,6 +667,115 @@ class PlaybackSync extends SharingMessage {
       'positionMs: $positionMs, '
       'isPlaying: $isPlaying, '
       'timestamp: $timestamp)';
+}
+
+/// Broadcast from host to guests mirroring the host's cast session
+/// (`CastStatusSnapshot` in `beadline-cast`), so a guest's UI can show
+/// "host is casting" with the same phase/position the host sees. `phase`
+/// carries the `CastPhase` variant name (camelCase, e.g. `"playing"`),
+/// `playerState` the `CastPlayerState` variant name (SCREAMING_SNAKE_CASE,
+/// e.g. `"PLAYING"`), both as opaque strings — guests only display them.
+class CastStatusSync extends SharingMessage {
+  const CastStatusSync({
+    required this.active,
+    this.deviceName,
+    required this.phase,
+    this.playerState,
+    required this.positionMs,
+    required this.durationMs,
+    required this.isPlaying,
+    required this.timestamp,
+  });
+
+  factory CastStatusSync.fromJson(Map<String, dynamic> json) {
+    return CastStatusSync(
+      active: json['active'] as bool,
+      deviceName: json['deviceName'] as String?,
+      phase: json['phase'] as String? ?? 'idle',
+      playerState: json['playerState'] as String?,
+      positionMs: json['positionMs'] as int? ?? 0,
+      durationMs: json['durationMs'] as int? ?? 0,
+      isPlaying: json['isPlaying'] as bool? ?? false,
+      timestamp: json['timestamp'] as String? ?? '',
+    );
+  }
+
+  static const messageType = 'cast_status_sync';
+
+  /// Whether the host currently has an active cast session.
+  final bool active;
+
+  /// Friendly name of the cast device (null while idle).
+  final String? deviceName;
+
+  /// `CastPhase` variant name (camelCase, e.g. `"playing"`, `"buffering"`).
+  final String phase;
+
+  /// `CastPlayerState` variant name (SCREAMING_SNAKE_CASE), null while idle.
+  final String? playerState;
+
+  /// Cast session position in milliseconds.
+  final int positionMs;
+
+  /// Cast media duration in milliseconds.
+  final int durationMs;
+
+  /// Whether the TV is playing.
+  final bool isPlaying;
+
+  /// Server timestamp (ISO 8601).
+  final String timestamp;
+
+  @override
+  String get type => messageType;
+
+  @override
+  Map<String, dynamic> toJson() => {
+    'type': messageType,
+    'active': active,
+    if (deviceName != null) 'deviceName': deviceName,
+    'phase': phase,
+    if (playerState != null) 'playerState': playerState,
+    'positionMs': positionMs,
+    'durationMs': durationMs,
+    'isPlaying': isPlaying,
+    'timestamp': timestamp,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CastStatusSync &&
+          runtimeType == other.runtimeType &&
+          active == other.active &&
+          deviceName == other.deviceName &&
+          phase == other.phase &&
+          playerState == other.playerState &&
+          positionMs == other.positionMs &&
+          durationMs == other.durationMs &&
+          isPlaying == other.isPlaying &&
+          timestamp == other.timestamp;
+
+  @override
+  int get hashCode => Object.hash(
+    active,
+    deviceName,
+    phase,
+    playerState,
+    positionMs,
+    durationMs,
+    isPlaying,
+    timestamp,
+  );
+
+  @override
+  String toString() =>
+      'CastStatusSync('
+      'active: $active, '
+      'deviceName: $deviceName, '
+      'phase: $phase, '
+      'positionMs: $positionMs, '
+      'isPlaying: $isPlaying)';
 }
 
 /// The kind of playback action a participant can trigger.

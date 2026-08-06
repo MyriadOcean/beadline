@@ -1,3 +1,4 @@
+use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,6 +15,8 @@ use crate::protocol::{HandshakeRequest, SharingMessage};
 pub struct ClientConfig {
     pub device_name: String,
     pub device_id: String,
+    /// Room access code (credential). Sent once during the handshake.
+    pub access_code: Option<String>,
 }
 
 /// Connection state exposed to Dart.
@@ -38,14 +41,17 @@ pub struct WsClient {
     state_tx: broadcast::Sender<ConnectionState>,
     /// Host's device name from handshake.
     host_name: String,
+    /// Bounded cache of inbound messages. The server floods the join
+    /// snapshot (catalog + queue + playback) immediately after the handshake
+    /// — before the FRB bridge has subscribed to this client's channel — so
+    /// a broadcast channel alone would drop those frames for late
+    /// subscribers. The cache is drained by the first subscriber.
+    replay: Arc<tokio::sync::Mutex<VecDeque<String>>>,
 }
 
 impl WsClient {
     /// Connect to a server. Returns the client handle.
-    pub async fn connect(
-        config: ClientConfig,
-        url: String,
-    ) -> Result<Arc<Self>, SharingError> {
+    pub async fn connect(config: ClientConfig, url: String) -> Result<Arc<Self>, SharingError> {
         let (message_tx, _) = broadcast::channel(256);
         let (state_tx, _) = broadcast::channel(16);
 
@@ -55,7 +61,11 @@ impl WsClient {
             let stripped = url.strip_prefix("beadline://").unwrap_or(&url);
             format!("ws://{stripped}/ws")
         } else if url.starts_with("ws://") || url.starts_with("wss://") {
-            if url.ends_with("/ws") { url.clone() } else { format!("{url}/ws") }
+            if url.ends_with("/ws") {
+                url.clone()
+            } else {
+                format!("{url}/ws")
+            }
         } else {
             format!("ws://{url}/ws")
         };
@@ -71,6 +81,7 @@ impl WsClient {
             version: "1.0".into(),
             device_name: config.device_name,
             device_id: config.device_id,
+            access_code: config.access_code,
         });
         ws_sink
             .send(Message::Text(handshake.to_json_string()))
@@ -86,9 +97,7 @@ impl WsClient {
 
         let (session_token, host_name) = match response {
             Message::Text(text) => match SharingMessage::from_json_str(&text) {
-                Some(SharingMessage::HandshakeAck(ack)) => {
-                    (ack.session_token, ack.host_name)
-                }
+                Some(SharingMessage::HandshakeAck(ack)) => (ack.session_token, ack.host_name),
                 Some(SharingMessage::ConnectionDenied(denied)) => {
                     return Err(SharingError::ConnectionDenied(denied.reason));
                 }
@@ -104,11 +113,18 @@ impl WsClient {
                 ));
             }
         };
+        tracing::debug!("sharing: connected to '{host_name}' (session {session_token})");
 
         let _ = state_tx.send(ConnectionState::Connected);
 
         // Channel for sending messages to the writer task
         let (write_tx, mut write_rx) = mpsc::channel::<String>(64);
+
+        // Heartbeat acks are generated client-side and go through the same
+        // writer channel as everything else.
+        let heartbeat_tx = write_tx.clone();
+
+        let replay = Arc::new(tokio::sync::Mutex::new(VecDeque::<String>::new()));
 
         let client = Arc::new(Self {
             write_tx,
@@ -116,6 +132,7 @@ impl WsClient {
             message_rx: Mutex::new(message_tx.subscribe()),
             state_tx: state_tx.clone(),
             host_name,
+            replay: replay.clone(),
         });
 
         // Spawn writer task — reads from write_rx and writes to ws_sink
@@ -128,21 +145,44 @@ impl WsClient {
             let _ = ws_sink.close().await;
         });
 
-        // Spawn reader task — reads from ws_source and forwards to message_tx
+        // Spawn reader task — reads from ws_source, replies to heartbeats,
+        // and forwards everything else to message_tx.
         let msg_tx = message_tx.clone();
         let st_tx = state_tx.clone();
+        let replay_reader = replay.clone();
         tokio::spawn(async move {
             while let Some(msg_result) = ws_source.next().await {
                 match msg_result {
                     Ok(Message::Text(text)) => {
-                        let _ = msg_tx.send(text);
+                        if let Some(SharingMessage::Heartbeat(_)) =
+                            SharingMessage::from_json_str(&text)
+                        {
+                            // Liveness: acknowledge so the host can prune
+                            // dead sessions.
+                            let ack = SharingMessage::HeartbeatAck(
+                                crate::protocol::HeartbeatAck {
+                                    timestamp: chrono::Utc::now().to_rfc3339(),
+                                },
+                            );
+                            let _ = heartbeat_tx.send(ack.to_json_string()).await;
+                        } else {
+                            // Cache before broadcasting: the join snapshot
+                            // (sent by the server right after the handshake)
+                            // must survive until the FRB bridge subscribes.
+                            let mut guard = replay_reader.lock().await;
+                            if guard.len() < 128 {
+                                guard.push_back(text.clone());
+                            }
+                            drop(guard);
+                            let _ = msg_tx.send(text);
+                        }
                     }
                     Ok(Message::Close(_)) => {
                         let _ = st_tx.send(ConnectionState::Disconnected);
                         break;
                     }
                     Err(e) => {
-                        log::warn!("Client read error: {}", e);
+                        tracing::warn!("Client read error: {}", e);
                         let _ = st_tx.send(ConnectionState::Disconnected);
                         break;
                     }
@@ -165,6 +205,15 @@ impl WsClient {
     /// Subscribe to incoming messages from the server.
     pub fn subscribe_messages(&self) -> broadcast::Receiver<String> {
         self.message_tx.subscribe()
+    }
+
+    /// Drain the cached inbound messages received before the caller
+    /// subscribed (the join snapshot lands during the handshake, which
+    /// precedes the FRB stream subscription).
+    #[allow(clippy::await_holding_lock)]
+    pub async fn replay_messages(&self) -> Vec<String> {
+        let mut guard = self.replay.lock().await;
+        guard.drain(..).collect()
     }
 
     /// Subscribe to connection state changes.

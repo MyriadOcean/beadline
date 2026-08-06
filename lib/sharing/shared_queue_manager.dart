@@ -122,7 +122,23 @@ class SharedQueueManager {
         _applyRemove(change);
       case QueueChangeAction.reorder:
         _applyReorder(change);
+      case QueueChangeAction.clear:
+        _applyClear(change);
+      // Host-owned operations: the host applies them and pushes the resulting
+      // queue snapshot (QueueSync), which fully replaces this mirror.
+      case QueueChangeAction.switchQueue:
+      case QueueChangeAction.shuffle:
+      case QueueChangeAction.deduplicate:
+      case QueueChangeAction.toggleRemoveAfterPlay:
+        break;
     }
+  }
+
+  void _applyClear(QueueChange change) {
+    _state.value = SharedQueueState(
+      entries: const [],
+      lastTimestamp: change.timestamp,
+    );
   }
 
   void _applyAdd(QueueChange change) {

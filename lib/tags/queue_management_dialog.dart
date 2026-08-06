@@ -5,6 +5,7 @@ import '../i18n/translations.g.dart';
 import '../library/library_view_model.dart';
 import '../models/tag_extensions.dart';
 import '../player/player_view_model.dart';
+import '../sharing/room_view_model.dart';
 import '../views/widgets/bulk_action_toolbar.dart';
 import '../views/widgets/group_picker_dialog.dart';
 import 'queue_actions_bar.dart';
@@ -25,6 +26,12 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
   String? _selectedQueueId;
   List<Tag>? _queues;
   bool _isLoadingQueues = true;
+  bool _isGuest = false;
+
+  /// Host's queue list (`{id, name, itemCount, isActive}` maps) when the
+  /// dialog runs on a guest: the guest's local DB has none of the host's
+  /// queues, so the mirror from QueueSync snapshots is the source of truth.
+  List<Map<String, dynamic>> _remoteQueues = [];
 
   @override
   void initState() {
@@ -34,11 +41,17 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
 
   Future<void> _loadQueues() async {
     setState(() => _isLoadingQueues = true);
-    final tagVM = ref.read(tagViewModelProvider.notifier);
-    final queues = await tagVM.allQueues;
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    _isGuest = roomVM.isGuest;
+    if (_isGuest) {
+      _remoteQueues = roomVM.remoteQueueList;
+    } else {
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      final queues = await tagVM.allQueues;
+      _queues = queues;
+    }
     if (mounted) {
       setState(() {
-        _queues = queues;
         _isLoadingQueues = false;
       });
     }
@@ -82,7 +95,7 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
                   Text(
                     _showQueueContent
                         ? context.t.queue.queueContent
-                        : context.t.queue.manageQueues,
+                        : context.t.queue.queues,
                     style: theme.textTheme.titleLarge,
                   ),
                   const Spacer(),
@@ -103,9 +116,11 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
                       tagVM: tagNotifier,
                       libraryVM: libraryNotifier,
                     )
-                  : _buildQueueList(context, tagVM, playerVM, activeQueueId),
+                  : _isGuest
+                      ? _buildGuestQueueList(context, activeQueueId)
+                      : _buildQueueList(context, tagVM, playerVM, activeQueueId),
             ),
-            if (!_showQueueContent) ...[
+            if (!_showQueueContent && !_isGuest) ...[
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.all(16),
@@ -241,6 +256,92 @@ class _QueueManagementDialogState extends ConsumerState<QueueManagementDialog> {
                     final tagNotifier = ref.read(tagViewModelProvider.notifier);
                     final playerVM = ref.read(playerViewModelProvider.notifier);
                     await tagNotifier.switchQueue(queue.id, playerVM: playerVM);
+                    if (context.mounted) {
+                      Navigator.of(context).pop();
+                    }
+                  },
+          ),
+        );
+      },
+    );
+  }
+
+  /// Guest view: the host's queues from the shared snapshot, with a
+  /// permission-free "switch" entry (the host decides whether the request
+  /// is allowed; switching is a rearrange-class privilege enforced on the
+  /// server). Rename/duplicate/delete/create are host-only.
+  Widget _buildGuestQueueList(BuildContext context, String activeQueueId) {
+    final theme = Theme.of(context);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    // Refresh from the latest snapshot on every rebuild (a QueueSync may
+    // have arrived while the dialog is open).
+    _remoteQueues = roomVM.remoteQueueList;
+    final queues = _remoteQueues;
+
+    if (_isLoadingQueues) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (queues.isEmpty) {
+      return Center(
+        child: Text(
+          context.t.queue.empty,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.outline,
+          ),
+        ),
+      );
+    }
+
+    return ListView.builder(
+      padding: const EdgeInsets.all(8),
+      itemCount: queues.length,
+      itemBuilder: (context, index) {
+        final queue = queues[index];
+        final id = queue['id'] as String? ?? '';
+        final name = queue['name'] as String? ?? '?';
+        final count = queue['itemCount'] as int? ?? 0;
+        final isActive = queue['isActive'] as bool? ?? false;
+
+        return Card(
+          margin: const EdgeInsets.symmetric(vertical: 4),
+          color: isActive ? theme.colorScheme.primaryContainer : null,
+          child: ListTile(
+            leading: Icon(
+              isActive ? Icons.play_circle : Icons.queue_music,
+              color: isActive ? theme.colorScheme.onPrimaryContainer : null,
+            ),
+            title: Text(
+              name,
+              style: isActive
+                  ? TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: theme.colorScheme.onPrimaryContainer,
+                    )
+                  : null,
+            ),
+            subtitle: Text(
+              context.t.queue.songs.replaceAll('{count}', '$count') +
+                  (isActive ? ' · ${context.t.common.on}' : ''),
+              style: isActive
+                  ? TextStyle(color: theme.colorScheme.onPrimaryContainer)
+                  : null,
+            ),
+            trailing: isActive
+                ? null
+                : IconButton(
+                    icon: const Icon(Icons.swap_horiz),
+                    tooltip: context.t.queue.switchToQueue,
+                    onPressed: () async {
+                      await roomVM.switchRemoteQueue(id);
+                      if (context.mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                  ),
+            onTap: isActive
+                ? null
+                : () async {
+                    await roomVM.switchRemoteQueue(id);
                     if (context.mounted) {
                       Navigator.of(context).pop();
                     }
@@ -600,7 +701,7 @@ class _QueueContentViewState extends State<_QueueContentView> {
   /// Show group picker dialog for bulk move
   Future<void> _showGroupPicker(BuildContext context) async {
     final groups = <Tag>[];
-    for (final item in _displayItems ?? []) {
+    for (final item in _displayItems ?? <QueueTileItem>[]) {
       if (item.type == QueueTileItemType.group && item.groupTag != null) {
         groups.add(item.groupTag!);
       }

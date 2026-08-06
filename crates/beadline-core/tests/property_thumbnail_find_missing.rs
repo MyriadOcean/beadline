@@ -1,8 +1,8 @@
 // Feature: thumbnail-cache-dedup, Property 6: find_missing_entries returns exactly the subset with no file
 use beadline_core::thumbnail_cache::ThumbnailCache;
 use proptest::prelude::*;
-use tempfile::TempDir;
 use std::collections::HashSet;
+use tempfile::TempDir;
 
 fn fake_hash(seed: u64) -> String {
     format!("{:064x}", seed)

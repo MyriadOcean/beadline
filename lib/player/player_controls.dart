@@ -1,14 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../app/providers.dart';
 import '../i18n/translations.g.dart';
 import '../models/sharing_protocol.dart';
-import '../room/room_state.dart';
-import '../room/room_extensions.dart';
 import '../sharing/room_view_model.dart';
-import '../sharing/sharing_layer.dart';
-import '../tags/tag_view_model.dart';
+import '../src/rust/api/cast_api.dart';
+import 'cast_view_model.dart';
 import 'player_view_model.dart';
 
 class PlayerControls extends ConsumerWidget {
@@ -22,84 +19,91 @@ class PlayerControls extends ConsumerWidget {
     final isPlaying = state.currentState.isPlaying;
     final isLoading = state.isLoading;
     final roomVM = ref.read(roomViewModelProvider.notifier);
-    final isGuest = roomVM.isGuest;
-    final canControl =
-        isGuest || activeRoomState.myPermissions.canControlPlayback;
-    final canSkip = isGuest || activeRoomState.myPermissions.canSkip;
+    final canControl = roomVM.canControlPlayback;
+    final canSkip = roomVM.canSkip;
+
+    // During an active cast session the TV is the playback surface: the
+    // controls drive the receiver (skip is unavailable — no queue support).
+    final cast = ref.watch(castViewModelProvider);
+    final castActive = cast.isActive;
+    final castBusy =
+        castActive &&
+        (cast.phase == CastPhase.connecting ||
+            cast.phase == CastPhase.connected ||
+            cast.phase == CastPhase.loading);
+    final castIsPlaying =
+        castActive &&
+        (cast.phase == CastPhase.playing ||
+            cast.snapshot?.playerState == CastPlayerState.playing);
 
     Future<void> sendAction(PlaybackActionType action) async {
-      if (isGuest) {
-        final client = ref.read(sharingClientProvider);
-        client.send(PlaybackAction(action: action));
-      } else {
-        final playerVM = ref.read(playerViewModelProvider.notifier);
-        switch (action) {
-          case PlaybackActionType.play:
-          case PlaybackActionType.pause:
-            if (playerVM.isPlaying) {
-              playerVM.pause();
-            } else {
-              playerVM.resume();
-            }
-          case PlaybackActionType.next:
-            final tagVM = ref.read(tagViewModelProvider.notifier);
-            await tagVM.next();
-            final nextSong = tagVM.currentSongUnit;
-            if (nextSong != null) await playerVM.play(nextSong);
-          case PlaybackActionType.previous:
-            final tagVM = ref.read(tagViewModelProvider.notifier);
-            await tagVM.previous();
-            final prevSong = tagVM.currentSongUnit;
-            if (prevSong != null) await playerVM.play(prevSong);
-          default:
-            break;
-        }
-      }
+      await roomVM.sendPlaybackAction(action);
     }
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        IconButton(
-          icon: const Icon(Icons.skip_previous),
-          iconSize: isHorizontal ? 28 : 32,
-          onPressed: canSkip
-              ? () => sendAction(PlaybackActionType.previous)
-              : null,
-          tooltip: canSkip
-              ? context.t.common.back
-              : context.t.room.skipDisabled,
-        ),
-        SizedBox(width: isHorizontal ? 8 : 16),
-        IconButton.filled(
-          icon: isLoading
-              ? SizedBox(
-                  width: isHorizontal ? 20 : 24,
-                  height: isHorizontal ? 20 : 24,
-                  child: const CircularProgressIndicator(strokeWidth: 2),
-                )
-              : Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-          iconSize: isHorizontal ? 36 : 48,
-          onPressed: isLoading || !canControl
-              ? null
-              : () => sendAction(
-                  isPlaying
-                      ? PlaybackActionType.pause
-                      : PlaybackActionType.play,
-                ),
-          tooltip: canControl
-              ? (isPlaying ? context.t.player.pause : context.t.player.play)
-              : context.t.room.playbackDisabled,
-        ),
-        SizedBox(width: isHorizontal ? 8 : 16),
-        IconButton(
-          icon: const Icon(Icons.skip_next),
-          iconSize: isHorizontal ? 28 : 32,
-          onPressed: canSkip ? () => sendAction(PlaybackActionType.next) : null,
-          tooltip: canSkip
-              ? context.t.player.next
-              : context.t.room.skipDisabled,
-        ),
+        if (!castActive && canSkip) ...[
+          IconButton(
+            icon: const Icon(Icons.skip_previous),
+            iconSize: isHorizontal ? 28 : 32,
+            // Guests without the skip grant don't see a dead button.
+            onPressed: () => sendAction(PlaybackActionType.previous),
+            tooltip: context.t.common.back,
+          ),
+          SizedBox(width: isHorizontal ? 8 : 16),
+        ],
+        if (castActive)
+          IconButton.filled(
+            icon: isLoading
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(
+                    castIsPlaying ? Icons.pause : Icons.play_arrow,
+                  ),
+            iconSize: isHorizontal ? 36 : 48,
+            onPressed: castBusy
+                ? null
+                : () => castIsPlaying
+                      ? ref.read(castViewModelProvider.notifier).pause()
+                      : ref.read(castViewModelProvider.notifier).play(),
+            tooltip: castIsPlaying
+                ? context.t.player.pause
+                : context.t.player.play,
+          )
+        else if (canControl)
+          IconButton.filled(
+            icon: isLoading
+                ? SizedBox(
+                    width: isHorizontal ? 20 : 24,
+                    height: isHorizontal ? 20 : 24,
+                    child: const CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Icon(isPlaying ? Icons.pause : Icons.play_arrow),
+            iconSize: isHorizontal ? 36 : 48,
+            onPressed: isLoading
+                ? null
+                : () => sendAction(
+                    isPlaying
+                        ? PlaybackActionType.pause
+                        : PlaybackActionType.play,
+                  ),
+            tooltip: isPlaying
+                ? context.t.player.pause
+                : context.t.player.play,
+          ),
+        if (!castActive && canSkip) ...[
+          SizedBox(width: isHorizontal ? 8 : 16),
+          IconButton(
+            icon: const Icon(Icons.skip_next),
+            iconSize: isHorizontal ? 28 : 32,
+            onPressed: () => sendAction(PlaybackActionType.next),
+            tooltip: context.t.player.next,
+          ),
+        ],
       ],
     );
   }

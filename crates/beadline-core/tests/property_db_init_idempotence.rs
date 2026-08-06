@@ -1,7 +1,9 @@
 // Feature: song-unit-rust-migration, Property 11: Database initialization idempotence
 // **Validates: Requirements 7.3**
 
-use sea_orm::{ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement};
+use sea_orm::{
+    ConnectOptions, ConnectionTrait, Database, DatabaseConnection, DbBackend, Statement,
+};
 
 async fn test_db() -> DatabaseConnection {
     let mut opts = ConnectOptions::new("sqlite::memory:");
@@ -22,7 +24,7 @@ async fn init_schema_is_idempotent_preserves_data() {
     conn.execute(Statement::from_string(
         DbBackend::Sqlite,
         r#"INSERT INTO song_units (id, metadata_json, sources_json, preferences_json, hash, is_temporary, created_at, updated_at)
-           VALUES ('su-1', '{"title":"Test"}', '{}', '{}', 'abc123', 0, 1000, 1000)"#
+           VALUES ('su-1', '{"title":"Test"}', '{}', '{}', 'abc123', 0, '2026-08-06T14:00:00Z', '2026-08-06T14:00:00Z')"#
             .to_owned(),
     ))
     .await
@@ -59,25 +61,16 @@ async fn init_schema_is_idempotent_preserves_data() {
 
     assert_eq!(rows.len(), 1);
     let row = &rows[0];
-    assert_eq!(
-        row.try_get::<String>("", "id").unwrap(),
-        "su-1"
-    );
+    assert_eq!(row.try_get::<String>("", "id").unwrap(), "su-1");
     assert_eq!(
         row.try_get::<String>("", "metadata_json").unwrap(),
         r#"{"title":"Test"}"#
     );
+    assert_eq!(row.try_get::<String>("", "hash").unwrap(), "abc123");
+    assert_eq!(row.try_get::<i32>("", "is_temporary").unwrap(), 0);
     assert_eq!(
-        row.try_get::<String>("", "hash").unwrap(),
-        "abc123"
-    );
-    assert_eq!(
-        row.try_get::<i32>("", "is_temporary").unwrap(),
-        0
-    );
-    assert_eq!(
-        row.try_get::<i64>("", "created_at").unwrap(),
-        1000
+        row.try_get::<String>("", "created_at").unwrap(),
+        "2026-08-06T14:00:00Z"
     );
 
     // Verify tag association is still there
@@ -95,14 +88,8 @@ async fn init_schema_is_idempotent_preserves_data() {
         tag_row.try_get::<String>("", "song_unit_id").unwrap(),
         "su-1"
     );
-    assert_eq!(
-        tag_row.try_get::<String>("", "tag_id").unwrap(),
-        "tag-1"
-    );
-    assert_eq!(
-        tag_row.try_get::<String>("", "value").unwrap(),
-        "hello"
-    );
+    assert_eq!(tag_row.try_get::<String>("", "tag_id").unwrap(), "tag-1");
+    assert_eq!(tag_row.try_get::<String>("", "value").unwrap(), "hello");
 }
 
 #[tokio::test]
@@ -118,7 +105,7 @@ async fn init_schema_on_fresh_db_succeeds() {
     conn.execute(Statement::from_string(
         DbBackend::Sqlite,
         r#"INSERT INTO song_units (id, metadata_json, sources_json, preferences_json, hash, is_temporary, created_at, updated_at)
-           VALUES ('su-fresh', '{}', '{}', '{}', '', 0, 0, 0)"#
+           VALUES ('su-fresh', '{}', '{}', '{}', '', 0, '2026-08-06T14:00:00Z', '2026-08-06T14:00:00Z')"#
             .to_owned(),
     ))
     .await

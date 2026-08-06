@@ -9,10 +9,10 @@ use super::database_api::lock_db;
 // ── Domain types ───────────────────────────────────────────────────────
 // pub(crate) — accessible within ffi_beadline, invisible to FRB codegen
 
-pub(crate) use beadline_tags::model::tag::{Tag, TagType};
 pub(crate) use beadline_tags::model::collection::CollectionItem as TagItem;
 pub(crate) use beadline_tags::model::collection::CollectionItemType as TagItemType;
 pub(crate) use beadline_tags::model::collection::CollectionMetadata as TagMetadata;
+pub(crate) use beadline_tags::model::tag::{Tag, TagType};
 use chrono::{DateTime, Utc};
 
 // ── FRB mirrors (tells codegen how to translate domain types) ──────────
@@ -33,7 +33,11 @@ pub struct _Tag {
 }
 
 #[flutter_rust_bridge::frb(mirror(TagType))]
-pub enum _TagType { BuiltIn, User, Automatic }
+pub enum _TagType {
+    BuiltIn,
+    User,
+    Automatic,
+}
 
 #[flutter_rust_bridge::frb(mirror(TagItem))]
 pub struct _TagItem {
@@ -45,7 +49,10 @@ pub struct _TagItem {
 }
 
 #[flutter_rust_bridge::frb(mirror(TagItemType))]
-pub enum _TagItemType { SongUnit, TagReference }
+pub enum _TagItemType {
+    SongUnit,
+    TagReference,
+}
 
 #[flutter_rust_bridge::frb(mirror(TagMetadata))]
 pub struct _TagMetadata {
@@ -71,82 +78,94 @@ pub async fn create_tag(
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::create_tag(conn, key, name, parent_id)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn delete_tag(id: String) -> Result<(), String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::delete_tag(conn, &id)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn update_tag(tag: Tag) -> Result<Tag, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::update_tag(conn, &tag)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn get_tag(id: String) -> Result<Option<Tag>, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::get_tag(conn, &id)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn get_all_tags() -> Result<Vec<Tag>, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::get_all_tags(conn)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn get_children(parent_id: String) -> Result<Vec<Tag>, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::get_children(conn, &parent_id)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn get_descendants(tag_id: String) -> Result<Vec<Tag>, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::get_descendants(conn, &tag_id)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn add_alias(tag_id: String, alias: String) -> Result<(), String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::add_alias(conn, &tag_id, &alias)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn remove_alias(alias: String) -> Result<(), String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::remove_alias(conn, &alias)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn resolve_tag(name_or_alias: String) -> Result<Option<Tag>, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::resolve_tag(conn, &name_or_alias)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn get_tag_path(tag_id: String) -> Result<String, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::get_tag_path(conn, &tag_id)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }
 
 pub async fn get_tags_by_type(tag_type: String) -> Result<Vec<Tag>, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     beadline_tags::repository::get_tags_by_type(conn, &tag_type)
-        .await.map_err(|e| e.to_string())
+        .await
+        .map_err(|e| e.to_string())
 }

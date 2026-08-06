@@ -25,3 +25,15 @@ Future<String?> detectLyricsFormat({required String content}) =>
 /// Convert a parsed LyricsDocument to BLRC format text.
 Future<String> serializeToBlrc({required LyricsDocument doc}) =>
     RustLib.instance.api.crateApiLyricsApiSerializeToBlrc(doc: doc);
+
+/// Convert lyrics text (LRC/BLRC auto-detected) to an ASS karaoke script
+/// with `video_offset_ms` applied to the cue timings, for burning into
+/// transcoded video frames (Android FFmpegKit path). Returns `None` when
+/// the lyrics contain no timed lines.
+Future<String?> lyricsToAss({
+  required String content,
+  required PlatformInt64 videoOffsetMs,
+}) => RustLib.instance.api.crateApiLyricsApiLyricsToAss(
+  content: content,
+  videoOffsetMs: videoOffsetMs,
+);

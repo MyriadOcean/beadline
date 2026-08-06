@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../app/providers.dart';
 import '../i18n/translations.g.dart';
+import 'import_export_service.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_item.dart';
 import '../models/library_location.dart';
@@ -78,9 +79,8 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
   Widget build(BuildContext context) {
     final viewModel = ref.watch(libraryViewModelProvider);
     final roomVM = ref.read(roomViewModelProvider.notifier);
-    final isGuest = roomVM.isGuest;
 
-    if (isGuest && !roomVM.canViewLibrary) {
+    if (!roomVM.canViewLibrary) {
       return Scaffold(
         appBar: AppBar(title: Text(context.t.nav.library)),
         body: Container(
@@ -259,8 +259,8 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       return;
     }
 
-    // Participant: send to shared queue instead of playing locally
-    if (roomVM.isGuest) {
+    // Remote device: send to shared queue instead of playing locally
+    if (!roomVM.canPlayLocally) {
       _sendToSharedQueue(songUnit);
       safeSnackBar(
         context,
@@ -444,7 +444,7 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
     if (allSongUnits.isEmpty) return;
 
-    if (roomVM.isGuest) {
+    if (!roomVM.canPlayLocally) {
       for (final song in allSongUnits) {
         _sendToSharedQueue(song);
       }
@@ -951,7 +951,10 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     }
   }
 
-  void _showImportResultDialog(BuildContext context, dynamic importResult) {
+  void _showImportResultDialog(
+    BuildContext context,
+    ImportResult importResult,
+  ) {
     showDialog<bool?>(
       context: context,
       builder: (context) => ImportResultDialog(importResult: importResult),

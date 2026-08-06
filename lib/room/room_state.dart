@@ -28,6 +28,8 @@ ActiveRoomState _cachedActiveRoomState = ActiveRoomState(
       audioMode: 'original',
       playbackMode: 'sequential',
       sourceSelection: {},
+      volume: 1.0,
+      muted: false,
       playbackDeviceRouting: PlaybackDeviceRouting(
         mode: PlaybackRoutingMode.hostOnly,
         customDeviceIds: [],

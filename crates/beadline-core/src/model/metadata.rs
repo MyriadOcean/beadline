@@ -8,11 +8,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 pub struct Metadata {
     #[serde(default)]
     pub title: String,
-    #[serde(
-        default,
-        alias = "artist",
-        deserialize_with = "deserialize_artists"
-    )]
+    #[serde(default, alias = "artist", deserialize_with = "deserialize_artists")]
     pub artists: Vec<String>,
     #[serde(default)]
     pub album: String,
@@ -23,10 +19,7 @@ pub struct Metadata {
     pub duration: i64,
     #[serde(skip_serializing_if = "Option::is_none", rename = "thumbnailPath")]
     pub thumbnail_path: Option<String>,
-    #[serde(
-        skip_serializing_if = "Option::is_none",
-        rename = "thumbnailSourceId"
-    )]
+    #[serde(skip_serializing_if = "Option::is_none", rename = "thumbnailSourceId")]
     pub thumbnail_source_id: Option<String>,
 }
 

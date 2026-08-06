@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../app/providers.dart';
@@ -71,7 +70,87 @@ mixin RoomRemoteOpsMixin on Notifier<RoomState> {
 
   Future<void> switchRemoteQueue(String queueId) async {
     if (!isGuest) return;
-    // Guest queue switching is not yet supported
+    try {
+      final client = ref.read(sharingClientProvider);
+      await client.send(
+        QueueChange(
+          queueId: queueId,
+          action: QueueChangeAction.switchQueue,
+          entries: [
+            {'queueId': queueId},
+          ],
+          timestamp: DateTime.now().toIso8601String(),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  /// Ask the host to shuffle the room's active queue.
+  Future<void> shuffleRemoteQueue() async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      await client.send(
+        QueueChange(
+          queueId: tagVM.activeQueueId,
+          action: QueueChangeAction.shuffle,
+          entries: const <Map<String, dynamic>>[],
+          timestamp: DateTime.now().toIso8601String(),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  /// Ask the host to clear the room's active queue.
+  Future<void> clearRemoteQueue() async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      await client.send(
+        QueueChange(
+          queueId: tagVM.activeQueueId,
+          action: QueueChangeAction.clear,
+          entries: const <Map<String, dynamic>>[],
+          timestamp: DateTime.now().toIso8601String(),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  /// Ask the host to deduplicate the room's active queue.
+  Future<void> deduplicateRemoteQueue() async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      await client.send(
+        QueueChange(
+          queueId: tagVM.activeQueueId,
+          action: QueueChangeAction.deduplicate,
+          entries: const <Map<String, dynamic>>[],
+          timestamp: DateTime.now().toIso8601String(),
+        ),
+      );
+    } catch (_) {}
+  }
+
+  /// Ask the host to toggle remove-after-play for the room's active queue.
+  Future<void> toggleRemoveAfterPlayRemote() async {
+    if (!isGuest) return;
+    try {
+      final client = ref.read(sharingClientProvider);
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      await client.send(
+        QueueChange(
+          queueId: tagVM.activeQueueId,
+          action: QueueChangeAction.toggleRemoveAfterPlay,
+          entries: const <Map<String, dynamic>>[],
+          timestamp: DateTime.now().toIso8601String(),
+        ),
+      );
+    } catch (_) {}
   }
 
   Future<void> jumpToRemote(int index) async {

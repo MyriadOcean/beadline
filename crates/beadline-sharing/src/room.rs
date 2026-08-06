@@ -32,7 +32,7 @@ impl Default for PlaybackRoutingMode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "lowercase")]
 pub enum LyricsMode {
     Off,
     Screen,
@@ -66,6 +66,7 @@ impl Default for DisplayMode {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ParticipantPermissions {
     #[serde(default = "default_true")]
     pub can_add_to_queue: bool,
@@ -111,6 +112,7 @@ fn default_true() -> bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct PlaybackDeviceRouting {
     #[serde(default)]
     pub mode: PlaybackRoutingMode,
@@ -128,6 +130,7 @@ impl Default for PlaybackDeviceRouting {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RoomSettings {
     #[serde(default)]
     pub lyrics_mode: LyricsMode,
@@ -167,6 +170,13 @@ pub struct RoomSettings {
     pub playback_mode: String,
     #[serde(default)]
     pub source_selection: std::collections::HashMap<String, String>,
+    /// Shared room volume (0..1). The room owns a single volume so both the
+    /// host and guests see and change the same value.
+    #[serde(default = "default_volume")]
+    pub volume: f64,
+    /// Shared room mute flag, applied on top of [volume].
+    #[serde(default)]
+    pub muted: bool,
 }
 
 fn default_countdown_dot_size() -> f64 {
@@ -196,6 +206,9 @@ fn default_audio_mode() -> String {
 fn default_playback_mode() -> String {
     "sequential".into()
 }
+fn default_volume() -> f64 {
+    1.0
+}
 
 impl Default for RoomSettings {
     fn default() -> Self {
@@ -219,6 +232,8 @@ impl Default for RoomSettings {
             audio_mode: "original".into(),
             playback_mode: "sequential".into(),
             source_selection: std::collections::HashMap::new(),
+            volume: 1.0,
+            muted: false,
         }
     }
 }
@@ -291,6 +306,57 @@ impl Default for ActiveRoomState {
     }
 }
 
+/// Persistent collection of all rooms known on this device.
+///
+/// The app currently operates on a single "current" room (the host shares
+/// the current room, guests join a remote one), but this structure is
+/// designed to hold any number of rooms keyed by id. A future multi-room
+/// experience (create/switch/delete UI) only needs new commands on top of
+/// this store — no data migration.
+///
+/// Persisted as `rooms.json` next to the persist directory.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct RoomRegistry {
+    /// All rooms ever created on this device, keyed by room id.
+    #[serde(default)]
+    pub rooms: std::collections::HashMap<String, Room>,
+    /// The room the app currently operates on, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_room_id: Option<String>,
+}
+
+impl RoomRegistry {
+    pub fn current_room(&self) -> Option<&Room> {
+        self.current_room_id
+            .as_ref()
+            .and_then(|id| self.rooms.get(id))
+    }
+
+    pub fn current_room_mut(&mut self) -> Option<&mut Room> {
+        let id = self.current_room_id.clone()?;
+        self.rooms.get_mut(&id)
+    }
+
+    /// Make `id` the current room, creating it with `name` (and default
+    /// settings) when it does not exist yet. Existing entries keep their
+    /// stored settings **and name** — user renames survive restarts.
+    pub fn activate(&mut self, id: String, name: String) -> &mut Room {
+        if !self.rooms.contains_key(&id) {
+            self.rooms.insert(
+                id.clone(),
+                Room {
+                    id: id.clone(),
+                    name,
+                    ..Default::default()
+                },
+            );
+        }
+        self.current_room_id = Some(id);
+        self.current_room_mut()
+            .expect("activated room was just inserted")
+    }
+}
+
 impl ActiveRoomState {
     pub fn is_local_room(&self) -> bool {
         self.role == RoomRole::Host && !self.room.is_shared
@@ -329,6 +395,8 @@ mod tests {
         assert_eq!(s.countdown_dot_size, 20.0);
         assert_eq!(s.audio_mode, "original");
         assert_eq!(s.playback_mode, "sequential");
+        assert_eq!(s.volume, 1.0);
+        assert!(!s.muted);
     }
 
     #[test]
@@ -339,6 +407,56 @@ mod tests {
         assert!(p.can_control_playback);
         assert!(p.can_skip);
         assert!(p.can_seek);
+    }
+
+    #[test]
+    fn room_registry_activate_creates_and_switches_current() {
+        let mut reg = RoomRegistry::default();
+        reg.activate("a".into(), "Alpha".into());
+        assert_eq!(reg.current_room().map(|r| r.id.as_str()), Some("a"));
+        assert_eq!(reg.current_room().unwrap().name, "Alpha");
+
+        // The store holds any number of rooms; activating switches current.
+        reg.activate("b".into(), "Beta".into());
+        assert_eq!(reg.rooms.len(), 2);
+        assert_eq!(reg.current_room().unwrap().name, "Beta");
+
+        // Re-activating an existing room keeps its stored name.
+        reg.activate("a".into(), "Ignored".into());
+        assert_eq!(reg.rooms.len(), 2);
+        assert_eq!(
+            reg.current_room().unwrap().name,
+            "Alpha",
+            "existing room name preserved"
+        );
+    }
+
+    #[test]
+    fn room_registry_activate_preserves_settings() {
+        let mut reg = RoomRegistry::default();
+        reg.activate("a".into(), "Alpha".into());
+        reg.current_room_mut().unwrap().settings.lyrics_mode = LyricsMode::Screen;
+        // Restart-equivalent: same id reactivated with a fresh name arg.
+        reg.activate("a".into(), "Other".into());
+        let room = reg.current_room().unwrap();
+        assert_eq!(room.name, "Alpha", "rename survives restarts");
+        assert_eq!(
+            room.settings.lyrics_mode,
+            LyricsMode::Screen,
+            "settings survive restarts"
+        );
+    }
+
+    #[test]
+    fn room_registry_serde_roundtrip() {
+        let mut reg = RoomRegistry::default();
+        reg.activate("a".into(), "Alpha".into());
+        reg.activate("b".into(), "Beta".into());
+        let json = serde_json::to_string(&reg).unwrap();
+        let back: RoomRegistry = serde_json::from_str(&json).unwrap();
+        assert_eq!(reg, back);
+        assert_eq!(back.rooms.len(), 2);
+        assert_eq!(back.current_room().unwrap().name, "Beta");
     }
 
     #[test]
@@ -357,5 +475,46 @@ mod tests {
         let json = serde_json::to_string(&room).unwrap();
         let back: Room = serde_json::from_str(&json).unwrap();
         assert_eq!(room, back);
+    }
+
+    /// The `room_settings` wire contract shared with the Dart client: camelCase
+    /// field keys and Dart `enum.name`-compatible values. The Dart
+    /// `RoomSettingsJson.fromJson` mirrors this exactly — a mismatch silently
+    /// defaults every field on the receiving side.
+    #[test]
+    fn room_settings_wire_shape() {
+        let s = RoomSettings {
+            lyrics_mode: LyricsMode::Screen,
+            display_mode: DisplayMode::ImageOnly,
+            playback_device_routing: PlaybackDeviceRouting {
+                mode: PlaybackRoutingMode::Custom,
+                custom_device_ids: vec!["d1".into()],
+            },
+            default_participant_permissions: ParticipantPermissions {
+                can_seek: false,
+                ..Default::default()
+            },
+            active_queue_id: Some("q1".into()),
+            source_selection: [("audio".to_string(), "a1".to_string())]
+                .into_iter()
+                .collect(),
+            volume: 0.65,
+            muted: true,
+            ..Default::default()
+        };
+        let json = serde_json::to_value(&s).unwrap();
+        assert_eq!(json["lyricsMode"], "screen");
+        assert_eq!(json["displayMode"], "imageOnly");
+        assert_eq!(json["sourceSelection"]["audio"], "a1");
+        assert_eq!(json["activeQueueId"], "q1");
+        assert_eq!(json["playbackDeviceRouting"]["mode"], "custom");
+        assert_eq!(json["playbackDeviceRouting"]["customDeviceIds"][0], "d1");
+        assert_eq!(json["defaultParticipantPermissions"]["canSeek"], false);
+        assert_eq!(json["defaultParticipantPermissions"]["canAddToQueue"], true);
+        assert_eq!(json["volume"], 0.65);
+        assert_eq!(json["muted"], true);
+        // Roundtrip: a Dart `settings_change` payload must parse back losslessly.
+        let back: RoomSettings = serde_json::from_value(json).unwrap();
+        assert_eq!(back, s);
     }
 }

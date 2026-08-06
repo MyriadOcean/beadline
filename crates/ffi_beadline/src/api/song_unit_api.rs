@@ -5,8 +5,8 @@
 
 use beadline_core::model::metadata::Metadata;
 use beadline_core::model::playback_preferences::PlaybackPreferences;
-use beadline_core::model::source_collection::SourceCollection;
 use beadline_core::model::song_unit::SongUnit as DomainSongUnit;
+use beadline_core::model::source_collection::SourceCollection;
 use chrono::{DateTime, TimeZone, Utc};
 
 use super::database_api::lock_db;
@@ -68,8 +68,7 @@ fn to_domain(
     discovered_at: Option<i64>,
     original_file_path: Option<String>,
 ) -> Result<DomainSongUnit, String> {
-    let metadata: Metadata =
-        serde_json::from_str(metadata_json).map_err(|e| e.to_string())?;
+    let metadata: Metadata = serde_json::from_str(metadata_json).map_err(|e| e.to_string())?;
     let sources: SourceCollection =
         serde_json::from_str(sources_json).map_err(|e| e.to_string())?;
     let preferences: PlaybackPreferences =
@@ -173,10 +172,7 @@ pub async fn delete_song_unit(id: String) -> Result<(), String> {
 // Query operations
 // ---------------------------------------------------------------------------
 
-pub async fn get_song_units_paginated(
-    offset: u64,
-    limit: u64,
-) -> Result<Vec<FfiSongUnit>, String> {
+pub async fn get_song_units_paginated(offset: u64, limit: u64) -> Result<Vec<FfiSongUnit>, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
     let units = beadline_core::repository::get_song_units_paginated(conn, offset, limit)
@@ -199,10 +195,9 @@ pub async fn get_song_units_by_library_location(
 ) -> Result<Vec<FfiSongUnit>, String> {
     let guard = lock_db().await?;
     let conn = guard.as_ref().unwrap();
-    let units =
-        beadline_core::repository::get_song_units_by_library_location(conn, &location_id)
-            .await
-            .map_err(|e| e.to_string())?;
+    let units = beadline_core::repository::get_song_units_by_library_location(conn, &location_id)
+        .await
+        .map_err(|e| e.to_string())?;
     units.into_iter().map(to_ffi).collect()
 }
 
@@ -260,8 +255,7 @@ pub async fn calculate_song_unit_hash(
     metadata_json: String,
     sources_json: String,
 ) -> Result<String, String> {
-    let metadata: Metadata =
-        serde_json::from_str(&metadata_json).map_err(|e| e.to_string())?;
+    let metadata: Metadata = serde_json::from_str(&metadata_json).map_err(|e| e.to_string())?;
     let sources: SourceCollection =
         serde_json::from_str(&sources_json).map_err(|e| e.to_string())?;
     // Construct a minimal SongUnit with defaults for fields not needed for hash.

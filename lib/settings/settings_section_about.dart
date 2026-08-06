@@ -57,6 +57,13 @@ class SettingsSectionAbout extends ConsumerWidget {
           ),
         ),
         ListTile(
+          leading: const Icon(Icons.policy),
+          title: Text(context.t.settings.thirdPartyNotices),
+          subtitle: Text(context.t.settings.thirdPartyNoticesValue),
+          trailing: const Icon(Icons.open_in_new),
+          onTap: () => _showThirdPartyNoticesDialog(context),
+        ),
+        ListTile(
           leading: Icon(
             Icons.restore,
             color: Theme.of(context).colorScheme.error,
@@ -69,6 +76,30 @@ class SettingsSectionAbout extends ConsumerWidget {
           onTap: () => _showResetConfirmationDialog(context, ref, viewModel),
         ),
       ],
+    );
+  }
+
+  void _showThirdPartyNoticesDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.policy),
+        title: Text(context.t.settings.thirdPartyNoticesDialogTitle),
+        content: SelectableText(context.t.settings.thirdPartyNoticesBody),
+        actions: [
+          TextButton(
+            onPressed: () => launchUrl(
+              Uri.parse('https://www.gnu.org/licenses/gpl-3.0.html'),
+              mode: LaunchMode.externalApplication,
+            ),
+            child: Text(context.t.settings.thirdPartyNoticesLink),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: Text(context.t.common.close),
+          ),
+        ],
+      ),
     );
   }
 

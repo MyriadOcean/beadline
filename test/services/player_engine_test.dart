@@ -1,7 +1,11 @@
+import 'dart:async';
+
+import 'package:beadline/models/display_mode.dart';
 import 'package:beadline/models/playback_preferences.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source.dart';
 import 'package:beadline/models/source_collection.dart';
+import 'package:beadline/player/platform_media_player.dart';
 import 'package:beadline/player/player_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -97,6 +101,95 @@ void main() {
                 'Active source should be AudioSource after switching to original',
           );
 
+          await engine.dispose();
+        }
+      });
+    });
+
+    // Feature: display-mode, Property: Display source filtering by mode
+    // *For any* display mode, the active display source SHALL be derived from
+    // the mode: disabled/hidden yield no source, image-only yields image
+    // sources only, enabled yields any source. Toggling modes while a song is
+    // loaded must reload (or clear) the active display source accordingly.
+    // **Validates: display-mode requirements**
+    group('Display mode source filtering', () {
+      test('disabled clears the active source; re-enabling restores it',
+          () async {
+        final engine = PlayerEngine();
+        try {
+          final unit = SongUnit(
+            id: 'display-mode-toggle',
+            metadata: TestGenerators.randomMetadata(),
+            sources: SourceCollection(
+              audioSources: [TestGenerators.randomAudioSource()],
+              accompanimentSources: [],
+              displaySources: [TestGenerators.randomDisplaySource()],
+            ),
+            preferences: PlaybackPreferences.defaults(),
+          );
+
+          await engine.play(unit);
+          expect(engine.currentState.activeDisplaySource, isNotNull);
+
+          // Disable: the stale source must leave the state, not linger.
+          engine.setDisplayMode(DisplayMode.disabled);
+          await pumpEventQueue();
+          expect(
+            engine.currentState.activeDisplaySource,
+            isNull,
+            reason: 'disabled mode must drop the active display source',
+          );
+
+          // Re-enable: the source must come back via reload.
+          engine.setDisplayMode(DisplayMode.enabled);
+          await pumpEventQueue();
+          expect(
+            engine.currentState.activeDisplaySource,
+            isNotNull,
+            reason: 're-enabling display mode must restore the source',
+          );
+        } finally {
+          await engine.dispose();
+        }
+      });
+
+      test('imageOnly filters video sources out', () async {
+        final engine = PlayerEngine();
+        try {
+          final unit = SongUnit(
+            id: 'display-mode-image-only',
+            metadata: TestGenerators.randomMetadata(),
+            sources: SourceCollection(
+              audioSources: [TestGenerators.randomAudioSource()],
+              accompanimentSources: [],
+              displaySources: [
+                TestGenerators.randomVideoDisplaySource(priority: 0),
+              ],
+            ),
+            preferences: PlaybackPreferences.defaults(),
+          );
+
+          await engine.play(unit);
+          expect(
+            (engine.currentState.activeDisplaySource as DisplaySource?)
+                ?.displayType,
+            DisplayType.video,
+          );
+
+          // imageOnly must reject the only (video) source.
+          engine.setDisplayMode(DisplayMode.imageOnly);
+          await pumpEventQueue();
+          expect(engine.currentState.activeDisplaySource, isNull);
+
+          // Back to enabled: the video source returns.
+          engine.setDisplayMode(DisplayMode.enabled);
+          await pumpEventQueue();
+          expect(
+            (engine.currentState.activeDisplaySource as DisplaySource?)
+                ?.displayType,
+            DisplayType.video,
+          );
+        } finally {
           await engine.dispose();
         }
       });
@@ -547,4 +640,296 @@ void main() {
       });
     });
   });
+
+  // Audio mode is a priority, not a hard switch: when the selected mode's
+  // source is unavailable, playback falls back to the other mode (and vice
+  // versa), and the state reflects the effective mode while the preference
+  // survives for the next song.
+  group('Audio mode priority fallback', () {
+    SongUnit unitWith({
+      List<AudioSource> audio = const [],
+      List<AccompanimentSource> accompaniment = const [],
+    }) {
+      return SongUnit(
+        id: 'fallback-test',
+        metadata: TestGenerators.randomMetadata(),
+        sources: SourceCollection(
+          audioSources: audio,
+          accompanimentSources: accompaniment,
+          displaySources: const [],
+          hoverSources: const [],
+        ),
+        preferences: PlaybackPreferences.defaults(),
+      );
+    }
+
+    test(
+      'preferred accompaniment falls back to original when unavailable',
+      () async {
+        final engine = PlayerEngine();
+        engine.setPreferredAudioMode(AudioMode.accompaniment);
+
+        final audio = TestGenerators.randomAudioSource(priority: 0);
+        await engine.play(unitWith(audio: [audio]));
+
+        expect(engine.currentState.status, isNot(PlaybackStatus.error));
+        expect(
+          engine.currentState.audioMode,
+          AudioMode.original,
+          reason: 'No accompaniment source exists, so original must be used',
+        );
+        expect(
+          engine.currentState.activeAudioSource,
+          isA<AudioSource>(),
+          reason: 'Fallen-back source must be the original audio',
+        );
+        await engine.dispose();
+      },
+    );
+
+    test(
+      'preferred original falls back to accompaniment when unavailable',
+      () async {
+        final engine = PlayerEngine();
+
+        final accompaniment = TestGenerators.randomAccompanimentSource(
+          priority: 0,
+        );
+        await engine.play(unitWith(accompaniment: [accompaniment]));
+
+        expect(engine.currentState.status, isNot(PlaybackStatus.error));
+        expect(
+          engine.currentState.audioMode,
+          AudioMode.accompaniment,
+          reason: 'No original source exists, so accompaniment must be used',
+        );
+        expect(
+          engine.currentState.activeAudioSource,
+          isA<AccompanimentSource>(),
+          reason: 'Fallen-back source must be the accompaniment',
+        );
+        await engine.dispose();
+      },
+    );
+
+    test('setAudioMode(accompaniment) falls back to original when the '
+        'accompaniment fails to load', () async {
+      final audio = TestGenerators.randomAudioSource(priority: 0);
+      final accompaniment = TestGenerators.randomAccompanimentSource(
+        priority: 0,
+      );
+      final engine = PlayerEngine(
+        audioPlayer: _SelectiveFailPlayer({accompaniment.id}),
+      );
+
+      await engine.play(
+        unitWith(audio: [audio], accompaniment: [accompaniment]),
+      );
+      expect(engine.currentState.audioMode, AudioMode.original);
+
+      await engine.switchToAccompaniment();
+
+      expect(engine.currentState.status, isNot(PlaybackStatus.error));
+      expect(
+        engine.currentState.audioMode,
+        AudioMode.original,
+        reason: 'Accompaniment failed to load, so effective mode is original',
+      );
+      expect(
+        engine.currentState.preferredAudioMode,
+        AudioMode.accompaniment,
+        reason:
+            'The user selection is a priority and must survive the fallback',
+      );
+      expect(engine.currentState.activeAudioSource, isA<AudioSource>());
+      await engine.dispose();
+    });
+
+    test('setAudioMode(original) falls back to accompaniment when the '
+        'original fails to load', () async {
+      final audio = TestGenerators.randomAudioSource(priority: 0);
+      final accompaniment = TestGenerators.randomAccompanimentSource(
+        priority: 0,
+      );
+      final engine = PlayerEngine(
+        audioPlayer: _SelectiveFailPlayer({audio.id}),
+      );
+
+      // Original fails during play() as well: must land on accompaniment.
+      await engine.play(
+        unitWith(audio: [audio], accompaniment: [accompaniment]),
+      );
+      expect(engine.currentState.status, isNot(PlaybackStatus.error));
+      expect(engine.currentState.audioMode, AudioMode.accompaniment);
+
+      await engine.switchToOriginal();
+
+      expect(engine.currentState.status, isNot(PlaybackStatus.error));
+      expect(
+        engine.currentState.audioMode,
+        AudioMode.accompaniment,
+        reason: 'Original failed to load, so effective mode is accompaniment',
+      );
+      expect(
+        engine.currentState.preferredAudioMode,
+        AudioMode.original,
+        reason:
+            'The user selection is a priority and must survive the fallback',
+      );
+      expect(engine.currentState.activeAudioSource, isA<AccompanimentSource>());
+      await engine.dispose();
+    });
+
+    test(
+      'preference survives a fallback and is honored by the next song',
+      () async {
+        final audio = TestGenerators.randomAudioSource(priority: 0);
+        final accompaniment = TestGenerators.randomAccompanimentSource(
+          priority: 0,
+        );
+        final engine = PlayerEngine(
+          audioPlayer: _SelectiveFailPlayer({accompaniment.id}),
+        );
+
+        await engine.play(
+          unitWith(audio: [audio], accompaniment: [accompaniment]),
+        );
+        await engine.switchToAccompaniment();
+        expect(engine.currentState.audioMode, AudioMode.original);
+        expect(engine.currentState.preferredAudioMode, AudioMode.accompaniment);
+
+        // Next song has a loadable accompaniment: the preference must win again.
+        final nextAccompaniment = TestGenerators.randomAccompanimentSource(
+          priority: 0,
+        );
+        await engine.play(
+          unitWith(audio: [audio], accompaniment: [nextAccompaniment]),
+        );
+
+        expect(engine.currentState.status, isNot(PlaybackStatus.error));
+        expect(
+          engine.currentState.audioMode,
+          AudioMode.accompaniment,
+          reason: 'Preferred mode must be re-applied when it becomes available',
+        );
+        expect(
+          engine.currentState.activeAudioSource,
+          isA<AccompanimentSource>(),
+        );
+        await engine.dispose();
+      },
+    );
+
+    test('mode can be switched back and forth even when the selected mode\'s '
+        'sources are entirely unavailable', () async {
+      final audio = TestGenerators.randomAudioSource(priority: 0);
+      final engine = PlayerEngine();
+
+      // Song has NO accompaniment sources at all.
+      await engine.play(unitWith(audio: [audio]));
+
+      // Switch to accompaniment: preference registers, playback stays on
+      // the original (fallback) — no error.
+      await engine.switchToAccompaniment();
+      expect(engine.currentState.status, isNot(PlaybackStatus.error));
+      expect(engine.currentState.audioMode, AudioMode.original);
+      expect(
+        engine.currentState.preferredAudioMode,
+        AudioMode.accompaniment,
+        reason:
+            'The priority selection must be changeable even when it cannot '
+            'be honored by the current song',
+      );
+
+      // Switch back to original: preference registers again.
+      await engine.switchToOriginal();
+      expect(engine.currentState.status, isNot(PlaybackStatus.error));
+      expect(engine.currentState.audioMode, AudioMode.original);
+      expect(engine.currentState.preferredAudioMode, AudioMode.original);
+      await engine.dispose();
+    });
+
+    test(
+      'switching to the already-effective mode refreshes the preference',
+      () async {
+        final audio = TestGenerators.randomAudioSource(priority: 0);
+        final engine = PlayerEngine();
+
+        // Preferred accompaniment but only original available: effective mode
+        // is original while the preference stays accompaniment.
+        engine.setPreferredAudioMode(AudioMode.accompaniment);
+        await engine.play(unitWith(audio: [audio]));
+        expect(engine.currentState.audioMode, AudioMode.original);
+        expect(engine.currentState.preferredAudioMode, AudioMode.accompaniment);
+
+        // Tapping "original" hits the early-return path (already effective)
+        // but must still flip the stored preference.
+        await engine.switchToOriginal();
+        expect(engine.currentState.audioMode, AudioMode.original);
+        expect(
+          engine.currentState.preferredAudioMode,
+          AudioMode.original,
+          reason: 'Early-return switch must still update the preference',
+        );
+        await engine.dispose();
+      },
+    );
+  });
+}
+
+/// Test player that fails to load any source whose id is in [failIds].
+class _SelectiveFailPlayer implements PlatformMediaPlayer {
+  _SelectiveFailPlayer(this.failIds);
+
+  final Set<String> failIds;
+  final StreamController<MediaPlayerState> _stateController =
+      StreamController<MediaPlayerState>.broadcast();
+  MediaPlayerState _state = const MediaPlayerState();
+
+  @override
+  Stream<MediaPlayerState> get stateStream => _stateController.stream;
+
+  @override
+  MediaPlayerState get currentState => _state;
+
+  @override
+  Duration get position => _state.position;
+
+  @override
+  Duration get duration => _state.duration;
+
+  @override
+  bool get isPlaying => _state.status == PlaybackStatus.playing;
+
+  @override
+  Future<void> load(Source source) async {
+    _state = MediaPlayerState(
+      status: failIds.contains(source.id)
+          ? PlaybackStatus.error
+          : PlaybackStatus.stopped,
+      duration: source.getDuration() ?? const Duration(minutes: 3),
+    );
+  }
+
+  @override
+  Future<void> play() async =>
+      _state = _state.copyWith(status: PlaybackStatus.playing);
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> resume() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> seekTo(Duration position) async {}
+
+  @override
+  Future<void> setVolume(double volume) async {}
+
+  @override
+  Future<void> dispose() async {}
 }

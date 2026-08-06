@@ -131,6 +131,15 @@ impl SharedQueueManager {
             QueueChangeAction::Add => self.apply_add(change),
             QueueChangeAction::Remove => self.apply_remove(change),
             QueueChangeAction::Reorder => self.apply_reorder(change),
+            // Host-owned operations (switch/shuffle/clear/deduplicate/
+            // remove-after-play): the server only forwards these to the host,
+            // which applies them and pushes the resulting queue snapshot.
+            // Nothing to apply here.
+            QueueChangeAction::SwitchQueue
+            | QueueChangeAction::Shuffle
+            | QueueChangeAction::Clear
+            | QueueChangeAction::Deduplicate
+            | QueueChangeAction::ToggleRemoveAfterPlay => {}
         }
     }
 
