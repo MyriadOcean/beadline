@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../i18n/translations.g.dart';
 import '../models/sharing_protocol.dart';
@@ -11,6 +12,7 @@ import 'player_seek_bar.dart';
 import 'player_settings_sheet.dart';
 import 'player_song_info.dart';
 import 'player_source_selector.dart';
+import 'export_video_page.dart';
 import 'player_view_model.dart';
 
 class PlayerCompactBar extends ConsumerWidget {
@@ -150,6 +152,15 @@ class PlayerCompactBar extends ConsumerWidget {
                       dense: true,
                     ),
                   ),
+                  PopupMenuItem(
+                    value: 'export',
+                    child: ListTile(
+                      leading: const Icon(Icons.movie_creation_outlined),
+                      title: Text(context.t.export.title),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                  ),
                 ],
               ),
             ],
@@ -179,6 +190,9 @@ class PlayerCompactBar extends ConsumerWidget {
         break;
       case 'settings':
         showPlayerSettingsSheet(context, ref);
+        break;
+      case 'export':
+        context.push(ExportVideoPage.route);
         break;
     }
   }

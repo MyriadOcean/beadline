@@ -4,7 +4,8 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as path;
-import 'package:path_provider/path_provider.dart';
+
+import '../data/settings_storage.dart';
 
 /// Value object for cache statistics.
 class CacheStats {
@@ -41,8 +42,10 @@ class ThumbnailCache {
   /// Initialize the cache directory (idempotent).
   Future<void> initialize() async {
     if (_cacheDir != null) return;
-    final appDir = await getApplicationDocumentsDirectory();
-    _cacheDir = path.join(appDir.path, 'beadline', 'thumbnail_cache');
+    final storage = SettingsStorage();
+    await storage.migrateFromLegacyDocuments('thumbnail_cache');
+    final appDataDir = await storage.getSettingsDirectoryPath();
+    _cacheDir = path.join(appDataDir, 'thumbnail_cache');
     final dir = Directory(_cacheDir!);
     if (!dir.existsSync()) {
       dir.createSync(recursive: true);

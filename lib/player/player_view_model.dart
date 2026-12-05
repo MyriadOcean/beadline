@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -11,16 +12,22 @@ import '../app/providers.dart';
 import '../data/playback_state_storage.dart';
 import '../library/library_repository.dart';
 import '../models/display_mode.dart';
+import '../models/lyric_font.dart';
 import '../models/lyrics_extensions.dart';
 import '../models/song_unit.dart';
 import '../room/room_state.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
-import '../src/rust/api/cast_api.dart';
+import '../settings/settings_view_model.dart';
+import '../tags/tag_view_model.dart';
+
 import '../src/rust/api/lyrics_api.dart';
+import '../src/rust/api/cast_api.dart'
+    show CastPhase, CastPlayerState, checkSourceCastable, probeVideoResolution;
 import 'cast_view_model.dart';
 import 'platform_media_player.dart';
 import 'player_engine.dart';
+import 'playback_mode.dart';
 
 part 'player_view_model.freezed.dart';
 
@@ -119,6 +126,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Source? get activeAudioSource => state.currentState.activeAudioSource;
   Source? get activeHoverSource => state.currentState.activeHoverSource;
   mk.Player? get videoNativePlayer => _engine.videoNativePlayer;
+  ValueListenable<ui.Image?> get displayFreezeFrame =>
+      _engine.displayFreezeFrame;
   String? get error => state.error;
   bool get isLoading => state.isLoading;
   LyricsDocument? get currentLyrics => state.currentLyrics;
@@ -132,6 +141,8 @@ class PlayerNotifier extends Notifier<PlayerState> {
   Future<void> setMuted(bool muted) => _engine.setMuted(muted);
 
   // --- State handling ---
+  // Debug recording state (triggered by BEADLINE_DEBUG_RECORDING env var).
+
   void _onPlaybackStateChanged(PlaybackState ps) {
     try {
       final prevHover = state.currentState.activeHoverSource;
@@ -354,9 +365,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     // reading `roomViewModelProvider` here would trip Riverpod's debug
     // cycle detection (RoomNotifier listens to this notifier in its build).
     if (isGuest) {
-      debugPrint(
-        '[PlayerViewModel] play() blocked: guest cannot play locally',
-      );
+      debugPrint('[PlayerViewModel] play() blocked: guest cannot play locally');
       debugPrint('[PlayerViewModel] Stack: ${StackTrace.current}');
       return;
     }
@@ -371,15 +380,71 @@ class PlayerNotifier extends Notifier<PlayerState> {
   /// Shared play entry. During an active cast session the TV is the display:
   /// the new unit is loaded into the engine paused (no local audio) and
   /// handed to the cast session instead of being played locally.
+  ///
+  /// A local file that cannot be composited at all (wrong codec / no video /
+  /// missing) is skipped rather than cast: the picture pipeline is asked to
+  /// prove the source good *before* the running one is retired, so a bad
+  /// song never blanks the TV and the guest queue keeps advancing on its own.
+  /// Remote sources and mid-pipeline failures (DLNA, disk, font) are *not*
+  /// skipped — they aren't properties of the song, and retrying is correct.
   Future<void> _playWithCastRouting(SongUnit su) async {
     final cast = ref.read(castViewModelProvider);
-    if (cast.isActive) {
-      await _engine.loadOnly(su);
+    if (!cast.isActive) {
+      await _engine.play(su);
+      return;
+    }
+    await _playToCastSkippingUncastable(su);
+  }
+
+  /// Load-and-cast loop that steps over songs the compositor can never
+  /// display, stopping at the first castable one (or at the end of the
+  /// queue). Bounded by the queue length so a pathological queue (e.g. all
+  /// files bad in `random` mode) can never spin.
+  Future<void> _playToCastSkippingUncastable(SongUnit first) async {
+    var candidate = first;
+    final maxAttempts =
+        ref.read(tagViewModelProvider).currentQueueSongs.length + 1;
+    for (var attempt = 0; attempt < maxAttempts; attempt++) {
+      // Casting: select sources without opening them in libmpv. The TV is
+      // the display and the Rust pipeline opens the file itself; opening it
+      // here as well is unnecessary and has crashed libmpv on a song switch.
+      await _engine.loadOnly(candidate, openPlayers: false);
+      if (!(await _currentSourceIsCastable())) {
+        // Repeat-one points at the same (bad) file forever; advancing would
+        // hand back the identical unit. Stop on the song and surface why.
+        if (ref.read(tagViewModelProvider).playbackMode ==
+            PlaybackMode.repeatOne) {
+          state = state.copyWith(
+            isLoading: false,
+            error: 'This song can\u2019t be shown on the TV.',
+          );
+          return;
+        }
+        final next = await ref
+            .read(tagViewModelProvider.notifier)
+            .advanceToNext();
+        if (next == null || next.id == candidate.id) return;
+        candidate = next;
+        continue;
+      }
       await ref.read(castViewModelProvider.notifier).switchMedia();
       state = state.copyWith(isLoading: false);
       return;
     }
-    await _engine.play(su);
+  }
+
+  /// Whether the engine's current display source can be composited for the
+  /// TV. `null` when unknown (no source loaded yet) — treated as castable so
+  /// the caller falls through to the normal cast path rather than skipping.
+  Future<bool> _currentSourceIsCastable() async {
+    final info = _engine.currentDisplaySource();
+    if (info == null || !info.isLocalFile) return true;
+    try {
+      await checkSourceCastable(path: info.pathOrUrl);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<void> pause() async {
@@ -524,6 +589,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
     _engine.clearError();
     state = state.copyWith(error: null);
   }
+
   void setDisplayMode(DisplayMode m) => _engine.setDisplayMode(m);
 
   /// Seeds the audio mode preference for subsequently started songs
@@ -740,6 +806,7 @@ class PlayerNotifier extends Notifier<PlayerState> {
       ),
     );
   }
+
 }
 
 final playerViewModelProvider = NotifierProvider<PlayerNotifier, PlayerState>(

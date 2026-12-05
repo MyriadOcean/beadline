@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:media_kit/media_kit.dart' as mk;
@@ -85,6 +86,24 @@ abstract class PlatformMediaPlayer {
   Duration get duration;
   bool get isPlaying;
   Future<void> dispose();
+}
+
+/// A player that can host an external audio track on its own clock (mpv).
+///
+/// Optional capability: test mocks do not implement it, so the engine falls
+/// back to a separate audio player there. In production this is what makes the
+/// video's picture and a separate audio file share one clock.
+abstract class ExternalAudioHost {
+  /// Attach [pathOrUrl] as an external audio track, select it, and shift it by
+  /// [delay] (positive = audio later). Returns `false` when the track could
+  /// not be added.
+  Future<bool> attachExternalAudio(String pathOrUrl, {Duration delay});
+
+  /// Select this player's own embedded audio track and clear any delay.
+  Future<void> selectEmbeddedAudio();
+
+  /// Shift the selected audio track by [delay] (positive = later).
+  Future<void> setAudioDelay(Duration delay);
 }
 
 /// Mock audio player for testing - simulates playback with timers
@@ -230,7 +249,7 @@ class MockAudioMediaPlayer implements PlatformMediaPlayer {
 /// Used for both audio-only and video playback. Wraps a single [mk.Player]
 /// and exposes it via [nativePlayer] so that the UI layer can attach a
 /// [VideoController] for rendering without creating a second player instance.
-class MediaKitPlayer implements PlatformMediaPlayer {
+class MediaKitPlayer implements PlatformMediaPlayer, ExternalAudioHost {
   MediaKitPlayer() {
     _setupListeners();
   }
@@ -264,6 +283,17 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   /// Do NOT call open/play/pause/stop/seek on this directly - go through
   /// the [PlatformMediaPlayer] interface instead.
   mk.Player get nativePlayer => _player;
+
+  /// Snapshot of the current video frame (JPEG bytes) used to freeze the
+  /// outgoing picture while the next media opens and seeks.
+  Future<Uint8List?> screenshot() async {
+    try {
+      return await _player.screenshot();
+    } catch (e) {
+      debugPrint('MediaKitPlayer: screenshot failed: $e');
+      return null;
+    }
+  }
 
   @override
   Stream<MediaPlayerState> get stateStream => _stateController.stream;
@@ -497,9 +527,12 @@ class MediaKitPlayer implements PlatformMediaPlayer {
   /// Apply player workarounds before opening media to mitigate native crashes
   /// with certain codecs (e.g. AV1, VP9) on specific GPU/driver combinations.
   ///
-  /// Disables hardware video decoding to force software decoding, which is
-  /// more stable at the cost of higher CPU usage.
+  /// Windows only: the hardware decoders that crashed were the Windows
+  /// D3D11VA ones, and forcing software decode there also caps whole-frame
+  /// CPU work. Elsewhere media_kit's own `hwdec=auto` (desktop) or the Android
+  /// controller's default is left intact — required for 4K headroom.
   Future<void> _applyPlayerWorkarounds() async {
+    if (!Platform.isWindows) return;
     try {
       final platform = _player.platform;
       if (platform is mk.NativePlayer) {
@@ -527,11 +560,22 @@ class MediaKitPlayer implements PlatformMediaPlayer {
 
     try {
       await _applyPlayerWorkarounds();
-      await _player.open(mk.Media(_pendingMediaPath!), play: false);
+      // `start` seeks at load, so the first frame is the requested position
+      // instead of position 0 followed by a visible seek.
+      await _player.open(
+        mk.Media(
+          _pendingMediaPath!,
+          start: seekPosition != null && seekPosition > Duration.zero
+              ? seekPosition
+              : null,
+        ),
+        play: false,
+      );
       _openedMediaPath = _pendingMediaPath;
       clearError();
 
-      // Wait for the player to be ready (duration becomes available)
+      // `start` seeks at load, but fall back to an explicit seek if the
+      // backend ignored it. The freeze overlay hides this from the user.
       if (seekPosition != null && seekPosition > Duration.zero) {
         var attempts = 0;
         while (attempts < 30) {
@@ -539,7 +583,10 @@ class MediaKitPlayer implements PlatformMediaPlayer {
           await Future<void>.delayed(const Duration(milliseconds: 50));
           attempts++;
         }
-        await _player.seek(seekPosition);
+        final delta = (_player.state.position - seekPosition).inMilliseconds;
+        if (delta.abs() > 500) {
+          await _player.seek(seekPosition);
+        }
       }
 
       _updateState(_currentState.copyWith(status: PlaybackStatus.paused));
@@ -651,6 +698,101 @@ class MediaKitPlayer implements PlatformMediaPlayer {
           errorMessage: 'Failed to set volume: $e',
         ),
       );
+    }
+  }
+
+  /// Remove the external tracks this player added earlier (audio-mode switches
+  /// would otherwise pile them up, each holding its own demuxer).
+  Future<void> _removeExternalTracks() async {
+    final platform = _player.platform;
+    if (platform is! mk.NativePlayer) return;
+    final stale = _player.state.tracks.audio
+        .where((track) => track.title == 'beadline-external')
+        .map((track) => track.id)
+        .toList();
+    for (final id in stale) {
+      await platform.command(['audio-remove', id]);
+    }
+  }
+
+  /// Add and select the external track, then confirm mpv really accepted it.
+  ///
+  /// media_kit's command path only *logs* libmpv command errors, so the call
+  /// succeeding proves nothing; the track list is the ground truth.
+  Future<bool> _addExternalTrack(String pathOrUrl) async {
+    final before = _player.state.tracks.audio.length;
+    await _player.setAudioTrack(
+      mk.AudioTrack.uri(pathOrUrl, title: 'beadline-external'),
+    );
+    for (var i = 0; i < 20; i++) {
+      if (_player.state.tracks.audio.length > before) return true;
+      await Future<void>.delayed(const Duration(milliseconds: 25));
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> attachExternalAudio(
+    String pathOrUrl, {
+    Duration delay = Duration.zero,
+  }) async {
+    try {
+      // `audio-add` needs an open file; `openPaused` only sends the open
+      // command. Waiting for "non-zero duration" is not enough — the previous
+      // song's duration is still there until the new file loads, and sending
+      // the command then fails (media_kit only logs that error). Wait for the
+      // duration to *change* (mpv resets it to zero and then reports the new
+      // value), bounded so same-length media still proceeds.
+      final previous = _player.state.duration;
+      final deadline = DateTime.now().add(const Duration(milliseconds: 800));
+      while (DateTime.now().isBefore(deadline)) {
+        final current = _player.state.duration;
+        if (current != Duration.zero && current != previous) break;
+        await Future<void>.delayed(const Duration(milliseconds: 25));
+      }
+      await _removeExternalTracks();
+      var added = await _addExternalTrack(pathOrUrl);
+      if (!added) {
+        // One retry after the demuxer has settled.
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        added = await _addExternalTrack(pathOrUrl);
+      }
+      if (!added) {
+        debugPrint('MediaKitPlayer: audio-add did not take: $pathOrUrl');
+        return false;
+      }
+      await setAudioDelay(delay);
+      return true;
+    } catch (e) {
+      debugPrint('MediaKitPlayer: attachExternalAudio failed: $e');
+      return false;
+    }
+  }
+
+  @override
+  Future<void> setAudioDelay(Duration delay) async {
+    final seconds = delay.inMicroseconds / Duration.microsecondsPerSecond;
+    try {
+      final platform = _player.platform;
+      if (platform is mk.NativePlayer) {
+        await platform.setProperty('audio-delay', seconds.toStringAsFixed(6));
+      }
+    } catch (e) {
+      debugPrint('MediaKitPlayer: setAudioDelay failed: $e');
+    }
+  }
+
+  @override
+  Future<void> selectEmbeddedAudio() async {
+    final embedded = _player.state.tracks.audio
+        .where((track) => !track.uri)
+        .firstOrNull;
+    try {
+      await _player.setAudioTrack(embedded ?? mk.AudioTrack.no());
+      await setAudioDelay(Duration.zero);
+      await _removeExternalTracks();
+    } catch (e) {
+      debugPrint('MediaKitPlayer: selectEmbeddedAudio failed: $e');
     }
   }
 

@@ -254,7 +254,15 @@ mixin NavigationMixin on Notifier<TagState> {
     return null;
   }
 
-  Future<(String, TagItem)?> findTagItemByTargetId(
+  /// Recursively locates a song [TagItem] under [parentCollectionId].
+  ///
+  /// The two drag-and-drop UIs disagree on which identifier they carry:
+  /// `queue_list_tile` sends the [TagItem] id (`DragPayload.itemId`, set from
+  /// `item.playlistItem.id`) while `collection_list_view` sends the SongUnit
+  /// id (`CollectionDragData.songUnitId`, set from `song.id`). Matching only
+  /// `targetId` meant every drag out of the queue view failed with
+  /// "Item not found in collection", so either identifier is accepted here.
+  Future<(String, TagItem)?> findTagItemAnywhere(
     String parentCollectionId,
     String itemIdOrTargetId, {
     int depth = 0,
@@ -266,7 +274,7 @@ mixin NavigationMixin on Notifier<TagState> {
 
     for (final pi in parentItems) {
       if (pi.itemType == TagItemType.songUnit &&
-          pi.targetId == itemIdOrTargetId) {
+          (pi.id == itemIdOrTargetId || pi.targetId == itemIdOrTargetId)) {
         return (parentCollectionId, pi);
       }
     }
@@ -275,7 +283,7 @@ mixin NavigationMixin on Notifier<TagState> {
       if (pi.itemType == TagItemType.tagReference) {
         final groupTag = await tagRepository.getCollectionTag(pi.targetId);
         if (groupTag != null && groupTag.isGroup) {
-          final result = await findTagItemByTargetId(
+          final result = await findTagItemAnywhere(
             pi.targetId,
             itemIdOrTargetId,
             depth: depth + 1,
@@ -302,7 +310,7 @@ mixin NavigationMixin on Notifier<TagState> {
       state = state.copyWith(error: null);
       suppressEvents = true;
 
-      final result = await findTagItemByTargetId(collectionId, songUnitItemId);
+      final result = await findTagItemAnywhere(collectionId, songUnitItemId);
 
       if (result == null) {
         debugPrint(
@@ -360,6 +368,12 @@ mixin NavigationMixin on Notifier<TagState> {
         }
       }
 
+      // The insert dance above is skipped for a plain append (`order <
+      // items.length - 1` is `N < N`), so the moved-in item keeps whatever
+      // order the repository assigned it. Renumber the target explicitly so
+      // display orders are always sequential 0..n-1 after a move, rather than
+      // relying on `add_item_to_collection` happening to append correctly.
+      await recomputeDisplayOrders(targetGroupId);
       await recomputeDisplayOrders(sourceCollectionId);
       await loadTagsSilent();
 
@@ -386,10 +400,10 @@ mixin NavigationMixin on Notifier<TagState> {
       state = state.copyWith(error: null);
       suppressEvents = true;
 
-      final result = await findTagItemByTargetId(groupId, songUnitItemId);
+      final result = await findTagItemAnywhere(groupId, songUnitItemId);
       final resolved =
           result ??
-          await findTagItemByTargetId(parentCollectionId, songUnitItemId);
+          await findTagItemAnywhere(parentCollectionId, songUnitItemId);
 
       if (resolved == null) {
         state = state.copyWith(

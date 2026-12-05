@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'tag_view_model.dart';
@@ -9,6 +9,7 @@ part of 'tag_view_model.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -24,23 +25,29 @@ $TagStateCopyWith<TagState> get copyWith => _$TagStateCopyWithImpl<TagState>(thi
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as TagState;
   properties
     ..add(DiagnosticsProperty('type', 'TagState'))
-    ..add(DiagnosticsProperty('allTags', allTags))..add(DiagnosticsProperty('builtInTags', builtInTags))..add(DiagnosticsProperty('userTags', userTags))..add(DiagnosticsProperty('automaticTags', automaticTags))..add(DiagnosticsProperty('activeQueueId', activeQueueId))..add(DiagnosticsProperty('currentQueueSongs', currentQueueSongs))..add(DiagnosticsProperty('queueDisplayItems', queueDisplayItems))..add(DiagnosticsProperty('cachedCurrentIndex', cachedCurrentIndex))..add(DiagnosticsProperty('cachedRemoveAfterPlay', cachedRemoveAfterPlay))..add(DiagnosticsProperty('playbackMode', playbackMode))..add(DiagnosticsProperty('isLoading', isLoading))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('selectedItemIds', selectedItemIds))..add(DiagnosticsProperty('selectionModeActive', selectionModeActive));
+    ..add(DiagnosticsProperty('allTags', _this.allTags))..add(DiagnosticsProperty('builtInTags', _this.builtInTags))..add(DiagnosticsProperty('userTags', _this.userTags))..add(DiagnosticsProperty('automaticTags', _this.automaticTags))..add(DiagnosticsProperty('activeQueueId', _this.activeQueueId))..add(DiagnosticsProperty('currentQueueSongs', _this.currentQueueSongs))..add(DiagnosticsProperty('queueDisplayItems', _this.queueDisplayItems))..add(DiagnosticsProperty('cachedCurrentIndex', _this.cachedCurrentIndex))..add(DiagnosticsProperty('cachedRemoveAfterPlay', _this.cachedRemoveAfterPlay))..add(DiagnosticsProperty('playbackMode', _this.playbackMode))..add(DiagnosticsProperty('isLoading', _this.isLoading))..add(DiagnosticsProperty('error', _this.error))..add(DiagnosticsProperty('selectedItemIds', _this.selectedItemIds))..add(DiagnosticsProperty('selectionModeActive', _this.selectionModeActive));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is TagState&&const DeepCollectionEquality().equals(other.allTags, allTags)&&const DeepCollectionEquality().equals(other.builtInTags, builtInTags)&&const DeepCollectionEquality().equals(other.userTags, userTags)&&const DeepCollectionEquality().equals(other.automaticTags, automaticTags)&&(identical(other.activeQueueId, activeQueueId) || other.activeQueueId == activeQueueId)&&const DeepCollectionEquality().equals(other.currentQueueSongs, currentQueueSongs)&&const DeepCollectionEquality().equals(other.queueDisplayItems, queueDisplayItems)&&(identical(other.cachedCurrentIndex, cachedCurrentIndex) || other.cachedCurrentIndex == cachedCurrentIndex)&&(identical(other.cachedRemoveAfterPlay, cachedRemoveAfterPlay) || other.cachedRemoveAfterPlay == cachedRemoveAfterPlay)&&(identical(other.playbackMode, playbackMode) || other.playbackMode == playbackMode)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error)&&const DeepCollectionEquality().equals(other.selectedItemIds, selectedItemIds)&&(identical(other.selectionModeActive, selectionModeActive) || other.selectionModeActive == selectionModeActive));
+  final _this = this as TagState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is TagState&&const DeepCollectionEquality().equals(other.allTags, _this.allTags)&&const DeepCollectionEquality().equals(other.builtInTags, _this.builtInTags)&&const DeepCollectionEquality().equals(other.userTags, _this.userTags)&&const DeepCollectionEquality().equals(other.automaticTags, _this.automaticTags)&&(identical(other.activeQueueId, _this.activeQueueId) || other.activeQueueId == _this.activeQueueId)&&const DeepCollectionEquality().equals(other.currentQueueSongs, _this.currentQueueSongs)&&const DeepCollectionEquality().equals(other.queueDisplayItems, _this.queueDisplayItems)&&(identical(other.cachedCurrentIndex, _this.cachedCurrentIndex) || other.cachedCurrentIndex == _this.cachedCurrentIndex)&&(identical(other.cachedRemoveAfterPlay, _this.cachedRemoveAfterPlay) || other.cachedRemoveAfterPlay == _this.cachedRemoveAfterPlay)&&(identical(other.playbackMode, _this.playbackMode) || other.playbackMode == _this.playbackMode)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error)&&const DeepCollectionEquality().equals(other.selectedItemIds, _this.selectedItemIds)&&(identical(other.selectionModeActive, _this.selectionModeActive) || other.selectionModeActive == _this.selectionModeActive));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(allTags),const DeepCollectionEquality().hash(builtInTags),const DeepCollectionEquality().hash(userTags),const DeepCollectionEquality().hash(automaticTags),activeQueueId,const DeepCollectionEquality().hash(currentQueueSongs),const DeepCollectionEquality().hash(queueDisplayItems),cachedCurrentIndex,cachedRemoveAfterPlay,playbackMode,isLoading,error,const DeepCollectionEquality().hash(selectedItemIds),selectionModeActive);
+int get hashCode {
+  final _this = this as TagState;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.allTags),const DeepCollectionEquality().hash(_this.builtInTags),const DeepCollectionEquality().hash(_this.userTags),const DeepCollectionEquality().hash(_this.automaticTags),_this.activeQueueId,const DeepCollectionEquality().hash(_this.currentQueueSongs),const DeepCollectionEquality().hash(_this.queueDisplayItems),_this.cachedCurrentIndex,_this.cachedRemoveAfterPlay,_this.playbackMode,_this.isLoading,_this.error,const DeepCollectionEquality().hash(_this.selectedItemIds),_this.selectionModeActive);
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'TagState(allTags: $allTags, builtInTags: $builtInTags, userTags: $userTags, automaticTags: $automaticTags, activeQueueId: $activeQueueId, currentQueueSongs: $currentQueueSongs, queueDisplayItems: $queueDisplayItems, cachedCurrentIndex: $cachedCurrentIndex, cachedRemoveAfterPlay: $cachedRemoveAfterPlay, playbackMode: $playbackMode, isLoading: $isLoading, error: $error, selectedItemIds: $selectedItemIds, selectionModeActive: $selectionModeActive)';
+  final _this = this as TagState;
+  return 'TagState(allTags: ${_this.allTags}, builtInTags: ${_this.builtInTags}, userTags: ${_this.userTags}, automaticTags: ${_this.automaticTags}, activeQueueId: ${_this.activeQueueId}, currentQueueSongs: ${_this.currentQueueSongs}, queueDisplayItems: ${_this.queueDisplayItems}, cachedCurrentIndex: ${_this.cachedCurrentIndex}, cachedRemoveAfterPlay: ${_this.cachedRemoveAfterPlay}, playbackMode: ${_this.playbackMode}, isLoading: ${_this.isLoading}, error: ${_this.error}, selectedItemIds: ${_this.selectedItemIds}, selectionModeActive: ${_this.selectionModeActive})';
 }
 
 
@@ -69,7 +76,7 @@ class _$TagStateCopyWithImpl<$Res>
 /// Create a copy of TagState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? allTags = null,Object? builtInTags = null,Object? userTags = null,Object? automaticTags = null,Object? activeQueueId = null,Object? currentQueueSongs = null,Object? queueDisplayItems = null,Object? cachedCurrentIndex = null,Object? cachedRemoveAfterPlay = null,Object? playbackMode = null,Object? isLoading = null,Object? error = freezed,Object? selectedItemIds = null,Object? selectionModeActive = null,}) {
-  return _then(_self.copyWith(
+  return _then(TagState(
 allTags: null == allTags ? _self.allTags : allTags // ignore: cast_nullable_to_non_nullable
 as List<Tag>,builtInTags: null == builtInTags ? _self.builtInTags : builtInTags // ignore: cast_nullable_to_non_nullable
 as List<Tag>,userTags: null == userTags ? _self.userTags : userTags // ignore: cast_nullable_to_non_nullable
@@ -225,7 +232,7 @@ return $default(_that.allTags,_that.builtInTags,_that.userTags,_that.automaticTa
 
 
 class _TagState with DiagnosticableTreeMixin implements TagState {
-  const _TagState({final  List<Tag> allTags = const [], final  List<Tag> builtInTags = const [], final  List<Tag> userTags = const [], final  List<Tag> automaticTags = const [], this.activeQueueId = 'default', final  List<SongUnit> currentQueueSongs = const [], final  List<QueueDisplayItem> queueDisplayItems = const [], this.cachedCurrentIndex = -1, this.cachedRemoveAfterPlay = false, this.playbackMode = PlaybackMode.sequential, this.isLoading = false, this.error, final  Set<String> selectedItemIds = const {}, this.selectionModeActive = false}): _allTags = allTags,_builtInTags = builtInTags,_userTags = userTags,_automaticTags = automaticTags,_currentQueueSongs = currentQueueSongs,_queueDisplayItems = queueDisplayItems,_selectedItemIds = selectedItemIds;
+  const _TagState({ List<Tag> allTags = const [],  List<Tag> builtInTags = const [],  List<Tag> userTags = const [],  List<Tag> automaticTags = const [], this.activeQueueId = 'default',  List<SongUnit> currentQueueSongs = const [],  List<QueueDisplayItem> queueDisplayItems = const [], this.cachedCurrentIndex = -1, this.cachedRemoveAfterPlay = false, this.playbackMode = PlaybackMode.sequential, this.isLoading = false, this.error,  Set<String> selectedItemIds = const {}, this.selectionModeActive = false}): _allTags = allTags,_builtInTags = builtInTags,_userTags = userTags,_automaticTags = automaticTags,_currentQueueSongs = currentQueueSongs,_queueDisplayItems = queueDisplayItems,_selectedItemIds = selectedItemIds;
   
 
  final  List<Tag> _allTags;
@@ -294,23 +301,25 @@ _$TagStateCopyWith<_TagState> get copyWith => __$TagStateCopyWithImpl<_TagState>
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-  properties
+    properties
     ..add(DiagnosticsProperty('type', 'TagState'))
     ..add(DiagnosticsProperty('allTags', allTags))..add(DiagnosticsProperty('builtInTags', builtInTags))..add(DiagnosticsProperty('userTags', userTags))..add(DiagnosticsProperty('automaticTags', automaticTags))..add(DiagnosticsProperty('activeQueueId', activeQueueId))..add(DiagnosticsProperty('currentQueueSongs', currentQueueSongs))..add(DiagnosticsProperty('queueDisplayItems', queueDisplayItems))..add(DiagnosticsProperty('cachedCurrentIndex', cachedCurrentIndex))..add(DiagnosticsProperty('cachedRemoveAfterPlay', cachedRemoveAfterPlay))..add(DiagnosticsProperty('playbackMode', playbackMode))..add(DiagnosticsProperty('isLoading', isLoading))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('selectedItemIds', selectedItemIds))..add(DiagnosticsProperty('selectionModeActive', selectionModeActive));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _TagState&&const DeepCollectionEquality().equals(other._allTags, _allTags)&&const DeepCollectionEquality().equals(other._builtInTags, _builtInTags)&&const DeepCollectionEquality().equals(other._userTags, _userTags)&&const DeepCollectionEquality().equals(other._automaticTags, _automaticTags)&&(identical(other.activeQueueId, activeQueueId) || other.activeQueueId == activeQueueId)&&const DeepCollectionEquality().equals(other._currentQueueSongs, _currentQueueSongs)&&const DeepCollectionEquality().equals(other._queueDisplayItems, _queueDisplayItems)&&(identical(other.cachedCurrentIndex, cachedCurrentIndex) || other.cachedCurrentIndex == cachedCurrentIndex)&&(identical(other.cachedRemoveAfterPlay, cachedRemoveAfterPlay) || other.cachedRemoveAfterPlay == cachedRemoveAfterPlay)&&(identical(other.playbackMode, playbackMode) || other.playbackMode == playbackMode)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error)&&const DeepCollectionEquality().equals(other._selectedItemIds, _selectedItemIds)&&(identical(other.selectionModeActive, selectionModeActive) || other.selectionModeActive == selectionModeActive));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _TagState&&const DeepCollectionEquality().equals(other.allTags, _allTags)&&const DeepCollectionEquality().equals(other.builtInTags, _builtInTags)&&const DeepCollectionEquality().equals(other.userTags, _userTags)&&const DeepCollectionEquality().equals(other.automaticTags, _automaticTags)&&(identical(other.activeQueueId, activeQueueId) || other.activeQueueId == activeQueueId)&&const DeepCollectionEquality().equals(other.currentQueueSongs, _currentQueueSongs)&&const DeepCollectionEquality().equals(other.queueDisplayItems, _queueDisplayItems)&&(identical(other.cachedCurrentIndex, cachedCurrentIndex) || other.cachedCurrentIndex == cachedCurrentIndex)&&(identical(other.cachedRemoveAfterPlay, cachedRemoveAfterPlay) || other.cachedRemoveAfterPlay == cachedRemoveAfterPlay)&&(identical(other.playbackMode, playbackMode) || other.playbackMode == playbackMode)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error)&&const DeepCollectionEquality().equals(other.selectedItemIds, _selectedItemIds)&&(identical(other.selectionModeActive, selectionModeActive) || other.selectionModeActive == selectionModeActive));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_allTags),const DeepCollectionEquality().hash(_builtInTags),const DeepCollectionEquality().hash(_userTags),const DeepCollectionEquality().hash(_automaticTags),activeQueueId,const DeepCollectionEquality().hash(_currentQueueSongs),const DeepCollectionEquality().hash(_queueDisplayItems),cachedCurrentIndex,cachedRemoveAfterPlay,playbackMode,isLoading,error,const DeepCollectionEquality().hash(_selectedItemIds),selectionModeActive);
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_allTags),const DeepCollectionEquality().hash(_builtInTags),const DeepCollectionEquality().hash(_userTags),const DeepCollectionEquality().hash(_automaticTags),activeQueueId,const DeepCollectionEquality().hash(_currentQueueSongs),const DeepCollectionEquality().hash(_queueDisplayItems),cachedCurrentIndex,cachedRemoveAfterPlay,playbackMode,isLoading,error,const DeepCollectionEquality().hash(_selectedItemIds),selectionModeActive);
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'TagState(allTags: $allTags, builtInTags: $builtInTags, userTags: $userTags, automaticTags: $automaticTags, activeQueueId: $activeQueueId, currentQueueSongs: $currentQueueSongs, queueDisplayItems: $queueDisplayItems, cachedCurrentIndex: $cachedCurrentIndex, cachedRemoveAfterPlay: $cachedRemoveAfterPlay, playbackMode: $playbackMode, isLoading: $isLoading, error: $error, selectedItemIds: $selectedItemIds, selectionModeActive: $selectionModeActive)';
+    return 'TagState(allTags: $allTags, builtInTags: $builtInTags, userTags: $userTags, automaticTags: $automaticTags, activeQueueId: $activeQueueId, currentQueueSongs: $currentQueueSongs, queueDisplayItems: $queueDisplayItems, cachedCurrentIndex: $cachedCurrentIndex, cachedRemoveAfterPlay: $cachedRemoveAfterPlay, playbackMode: $playbackMode, isLoading: $isLoading, error: $error, selectedItemIds: $selectedItemIds, selectionModeActive: $selectionModeActive)';
 }
 
 

@@ -12,6 +12,7 @@ import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
 import '../player/platform_media_player.dart' show PlaybackStatus;
 import '../player/playback_mode.dart';
+import '../player/playback_policy.dart';
 import '../player/player_view_model.dart';
 import '../settings/settings_repository.dart';
 import '../sharing/sharing_layer.dart';
@@ -344,7 +345,7 @@ mixin QueuePlaybackMixin on Notifier<TagState> {
   // Queue Requests (from PlaybackControlMixin)
   // ==========================================================================
 
-  Future<bool> requestSong(String songUnitId) async {
+  Future<bool> requestSong(String songUnitId, {String? itemId}) async {
     try {
       state = state.copyWith(error: null);
       final songUnit = await getSongUnitFromLocalOrRemote(songUnitId);
@@ -352,14 +353,14 @@ mixin QueuePlaybackMixin on Notifier<TagState> {
         state = state.copyWith(error: 'Song Unit not found');
         return false;
       }
-      return await requestSongWithUnit(songUnit);
+      return await requestSongWithUnit(songUnit, itemId: itemId);
     } catch (e) {
       state = state.copyWith(error: e.toString());
       return false;
     }
   }
 
-  Future<bool> requestSongWithUnit(SongUnit songUnit) async {
+  Future<bool> requestSongWithUnit(SongUnit songUnit, {String? itemId}) async {
     try {
       state = state.copyWith(error: null);
       final aq = await getActiveQueue();
@@ -368,12 +369,20 @@ mixin QueuePlaybackMixin on Notifier<TagState> {
       final wasEmpty = state.currentQueueSongs.isEmpty;
 
       final newItem = TagItem(
-        id: uuid.v4(),
+        // Guest adds arrive with the server's canonical entry id; keeping it
+        // makes the host DB, the server queue, and every guest mirror agree,
+        // so a later removal addresses exactly this occurrence.
+        id: (itemId != null && itemId.isNotEmpty) ? itemId : uuid.v4(),
         itemType: TagItemType.songUnit,
         targetId: songUnit.id,
         order: metadata.items.length,
         inheritLock: true,
       );
+
+      // A replayed add is a no-op rather than a duplicate queue entry.
+      if (metadata.items.any((item) => item.id == newItem.id)) {
+        return false;
+      }
 
       final newIndex = metadata.currentIndex < 0 ? 0 : metadata.currentIndex;
 
@@ -711,39 +720,18 @@ mixin QueuePlaybackMixin on Notifier<TagState> {
     await clearCollection(state.activeQueueId);
   }
 
-  Future<void> clearCollection(String collectionId) async {
-    try {
-      final collectionTag = await tagRepository.getCollectionTag(collectionId);
-      if (collectionTag == null || collectionTag.metadata == null) return;
-
-      final metadata = collectionTag.metadata!;
-      final itemsToRemove = List<TagItem>.from(metadata.items);
-      for (final item in itemsToRemove) {
-        await tagRepository.removeItemFromCollection(collectionId, item.id);
-      }
-
-      final updatedMetadata = metadata.copyWith(
-        items: [],
-        currentIndex: -1,
-        playbackPositionMs: 0,
-        wasPlaying: false,
-      );
-      await tagRepository.updateCollectionMetadata(
-        collectionId,
-        updatedMetadata,
-      );
-
-      if (collectionId == state.activeQueueId) {
-        state = state.copyWith(
-          currentQueueSongs: [],
-          queueDisplayItems: [],
-          cachedCurrentIndex: -1,
-        );
-      }
-    } catch (e) {
-      debugPrint('clearCollection failed: $e');
-    }
-  }
+  /// Clears [collectionId].
+  ///
+  /// Declared (abstract) here because [clearQueue] calls it, but the
+  /// implementation lives in `ItemCrudMixin`. Both mixins are applied to
+  /// `TagNotifier`, and an abstract mixin declaration takes no part in member
+  /// resolution, so the concrete `ItemCrudMixin.clearCollection` is what runs.
+  ///
+  /// It must not be reimplemented here: the previous copy silently returned
+  /// when the collection did not exist (instead of surfacing
+  /// "Collection not found"), left orphaned queue-only groups behind, and
+  /// shadowed the canonical version outright.
+  Future<void> clearCollection(String collectionId);
 
   Future<int> deduplicateQueue() async {
     if (state.currentQueueSongs.length <= 1) return 0;
@@ -970,31 +958,28 @@ mixin QueuePlaybackMixin on Notifier<TagState> {
     final aq = await getActiveQueue();
     if (aq?.metadata == null) return null;
     final metadata = aq!.metadata!;
-    var newIndex = metadata.currentIndex;
+    final queueLength = state.currentQueueSongs.length;
 
-    switch (state.playbackMode) {
-      case PlaybackMode.sequential:
-        if (hasNext) {
-          newIndex++;
-        } else {
-          return null;
-        }
-        break;
-      case PlaybackMode.repeatAll:
-        newIndex = (newIndex + 1) % state.currentQueueSongs.length;
-        break;
-      case PlaybackMode.repeatOne:
-        break;
-      case PlaybackMode.random:
-        if (state.currentQueueSongs.length > 1) {
-          do {
-            newIndex = random.nextInt(state.currentQueueSongs.length);
-          } while (newIndex == metadata.currentIndex);
-        }
-        break;
-    }
+    // The Rust policy owns the advance rules: sequential stops at the end,
+    // repeat-all wraps, repeat-one holds, random excludes the current item.
+    final nextIndex = defaultPlaybackPolicy.nextQueueIndex(
+      mode: switch (state.playbackMode) {
+        PlaybackMode.sequential => PlaybackQueueMode.sequential,
+        PlaybackMode.repeatAll => PlaybackQueueMode.repeatAll,
+        PlaybackMode.repeatOne => PlaybackQueueMode.repeatOne,
+        PlaybackMode.random => PlaybackQueueMode.random,
+      },
+      currentIndex: metadata.currentIndex,
+      queueLength: queueLength,
+      // Random mode only needs a roll when there is something to choose from;
+      // the policy maps [0, len-2] onto every index except the current one.
+      randomRoll: state.playbackMode == PlaybackMode.random && queueLength > 1
+          ? random.nextInt(queueLength - 1)
+          : null,
+    );
+    if (nextIndex == null) return null;
 
-    await updateActiveQueue(metadata.copyWith(currentIndex: newIndex));
+    await updateActiveQueue(metadata.copyWith(currentIndex: nextIndex));
     await updateCachedValues();
     return currentSongUnit;
   }

@@ -883,7 +883,12 @@ mixin ItemCrudMixin on Notifier<TagState> {
         await loadAllTags();
       }
 
-      final clearedMetadata = metadata.copyWith(items: [], currentIndex: -1);
+      final clearedMetadata = metadata.copyWith(
+        items: [],
+        currentIndex: -1,
+        playbackPositionMs: 0,
+        wasPlaying: false,
+      );
       await tagRepository.updateCollectionMetadata(
         collectionId,
         clearedMetadata,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../i18n/translations.g.dart';
 import '../room/room_extensions.dart';
@@ -7,6 +8,7 @@ import '../settings/settings_view_model.dart';
 import '../sharing/room_view_model.dart';
 import '../src/rust/api/sharing_api.dart';
 import '../tags/tag_view_model.dart';
+import 'export_video_page.dart';
 import 'playback_mode.dart';
 import 'player_engine.dart';
 import 'player_view_model.dart';
@@ -184,6 +186,18 @@ class PlayerSettingsSheet extends ConsumerWidget {
                 // setLyricsMode routes through the room (host: persist +
                 // broadcast; guest: forward to host) — no separate sync.
                 await settingsVM.setLyricsMode(mode);
+              },
+            ),
+            const Divider(),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.movie_creation_outlined),
+              title: Text(context.t.export.title),
+              subtitle: Text(context.t.export.previewHint),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.of(context).pop();
+                context.push(ExportVideoPage.route);
               },
             ),
           ],

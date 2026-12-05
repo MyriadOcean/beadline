@@ -24,12 +24,30 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
   /// every ~1-2s, so between pushes we advance the thumb locally.
   DateTime? _lastCastUpdate;
   int _lastCastPositionMs = 0;
+  String? _lastCastDeviceName;
   Timer? _ticker;
+
+  /// A seek the user just requested. The TV takes a moment to restart its
+  /// stream, so keep the thumb at the requested position instead of snapping
+  /// back to the stale status push.
+  int? _pendingCastSeekMs;
+  DateTime? _pendingCastSeekAt;
 
   @override
   void dispose() {
     _ticker?.cancel();
     super.dispose();
+  }
+
+  /// Whether the TV is actually playing. `phase` can still be `playing`
+  /// while a fresh snapshot says `paused`, so the player state wins when it
+  /// is present; otherwise a paused TV would keep the thumb moving.
+  bool _isCastPlaying(CastUiState cast) {
+    if (!cast.isActive) return false;
+    final state = cast.snapshot?.playerState;
+    if (state == CastPlayerState.playing) return true;
+    if (state != null) return false;
+    return cast.phase == CastPhase.playing;
   }
 
   /// Keep the cast thumb advancing smoothly while the TV is playing.
@@ -38,8 +56,7 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
     if (shouldTick && _ticker == null) {
       _ticker = Timer.periodic(const Duration(milliseconds: 1000), (_) {
         // Rebuild so the interpolated cast position advances.
-        if (mounted &&
-            ref.read(castViewModelProvider).phase == CastPhase.playing) {
+        if (mounted && _isCastPlaying(ref.read(castViewModelProvider))) {
           setState(() {});
         }
       });
@@ -65,7 +82,7 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
     final snapshot = cast.snapshot;
     if (snapshot == null) return Duration.zero;
     final base = snapshot.positionMs.toInt();
-    if (cast.phase != CastPhase.playing || _lastCastUpdate == null) {
+    if (!_isCastPlaying(cast) || _lastCastUpdate == null) {
       return Duration(milliseconds: base);
     }
     final dt = DateTime.now().difference(_lastCastUpdate!);
@@ -81,22 +98,51 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
 
     final castActive = cast.isActive;
     final snapshot = cast.snapshot;
-    final castPlaying =
-        castActive &&
-        (cast.phase == CastPhase.playing ||
-            snapshot?.playerState == CastPlayerState.playing);
+    final castPlaying = _isCastPlaying(cast);
 
-    // Remember when a cast position push arrived, for interpolation.
+    // Remember when a cast position push arrived, for interpolation. A new
+    // session/device starts with a new clock; carrying the previous session's
+    // timestamp would interpolate from a position that is no longer valid.
     final pushedPosition = snapshot?.positionMs.toInt() ?? 0;
-    if (castActive && pushedPosition != _lastCastPositionMs) {
-      _lastCastPositionMs = pushedPosition;
-      _lastCastUpdate = DateTime.now();
+    if (!castActive) {
+      _lastCastPositionMs = 0;
+      _lastCastUpdate = null;
+      _lastCastDeviceName = null;
+      _pendingCastSeekMs = null;
+      _pendingCastSeekAt = null;
+    } else {
+      final deviceName = snapshot?.deviceName;
+      if (deviceName != _lastCastDeviceName) {
+        _lastCastDeviceName = deviceName;
+        _lastCastPositionMs = pushedPosition;
+        _lastCastUpdate = DateTime.now();
+      } else if (_lastCastUpdate == null ||
+          pushedPosition != _lastCastPositionMs) {
+        _lastCastPositionMs = pushedPosition;
+        _lastCastUpdate = DateTime.now();
+      }
+      // A seek is complete once the receiver reports the requested position
+      // (or after a few seconds, so a failed seek cannot pin the thumb).
+      final pending = _pendingCastSeekMs;
+      if (pending != null) {
+        final arrived = (pushedPosition - pending).abs() <= 1500;
+        final expired =
+            _pendingCastSeekAt != null &&
+            DateTime.now().difference(_pendingCastSeekAt!) >
+                const Duration(seconds: 7);
+        if (arrived || expired) {
+          _pendingCastSeekMs = null;
+          _pendingCastSeekAt = null;
+          _lastCastPositionMs = pushedPosition;
+          _lastCastUpdate = DateTime.now();
+        }
+      }
     }
     _scheduleCastTicker(castActive, castPlaying);
 
-    // The receiver reports duration -1 for a growing HLS playlist (the live
-    // transcode window), so fall back to the local media duration while still
-    // driving position/seek from the cast session.
+    // The receiver may report duration -1 for live or growing content,
+    // so fall back to the local media duration while still driving
+    // position/seek from the cast session.
     final castDurationMs = snapshot?.durationMs.toInt() ?? 0;
     final hasCastDuration = castActive && castDurationMs > 0;
     final effectiveDuration = hasCastDuration
@@ -106,9 +152,15 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
     final Duration position;
     final Duration duration;
     if (castActive) {
-      position = _dragValue != null
+      final pending = _pendingCastSeekMs;
+      final rawPosition = _dragValue != null
           ? _positionAtDrag(_dragValue!, effectiveDuration)
+          : pending != null
+          ? Duration(milliseconds: pending)
           : _castPosition(cast);
+      position = rawPosition > effectiveDuration
+          ? effectiveDuration
+          : rawPosition;
       duration = effectiveDuration;
     } else {
       position = state.currentState.position;
@@ -140,20 +192,31 @@ class _PlayerSeekBarState extends ConsumerState<PlayerSeekBar> {
             : Theme.of(context).disabledColor,
         onChanged: (castActive || roomNotifier.canSeek)
             ? (value) {
-                setState(() => _dragValue = value);
+                setState(() {
+                  _dragValue = value;
+                  _pendingCastSeekMs = null;
+                  _pendingCastSeekAt = null;
+                });
               }
             : null,
         onChangeEnd: (castActive || roomNotifier.canSeek)
             ? (value) {
-                setState(() => _dragValue = null);
                 if (castActive) {
                   final durMs = hasCastDuration
                       ? castDurationMs
                       : state.currentState.duration.inMilliseconds;
                   final posMs = (value * durMs).round();
-                  ref.read(castViewModelProvider.notifier).seek(posMs);
+                  setState(() {
+                    _dragValue = null;
+                    _pendingCastSeekMs = posMs;
+                    _pendingCastSeekAt = DateTime.now();
+                  });
+                  unawaited(
+                    ref.read(castViewModelProvider.notifier).seek(posMs),
+                  );
                   return;
                 }
+                setState(() => _dragValue = null);
                 final pos = _positionFromValue(vm, value);
                 roomNotifier.seekTo(pos);
               }

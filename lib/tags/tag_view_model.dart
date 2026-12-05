@@ -124,8 +124,16 @@ class TagNotifier extends Notifier<TagState>
   late PlaybackStateStorage playbackStateStorage;
   @override
   late SharingClient? sharingClient;
+
+  /// Resolve the player lazily instead of watching it in [build]. The
+  /// player reads this notifier during its own build (queue length, playback
+  /// mode), so watching it here makes the two providers depend on each
+  /// other — Riverpod reports `TagNotifier depends on itself` as soon as a
+  /// queue action rebuilds them. Both are long-lived notifiers, so a read at
+  /// the call site is stable and breaks the cycle.
   @override
-  late PlayerNotifier playerNotifier;
+  PlayerNotifier get playerNotifier =>
+      ref.read(playerViewModelProvider.notifier);
   @override
   late Random random;
   @override
@@ -146,7 +154,6 @@ class TagNotifier extends Notifier<TagState>
     settingsRepository = ref.watch(settingsRepositoryProvider);
     playbackStateStorage = ref.watch(playbackStateStorageProvider);
     sharingClient = ref.watch(sharingClientProvider);
-    playerNotifier = ref.watch(playerViewModelProvider.notifier);
     random = Random();
     uuid = const Uuid();
 

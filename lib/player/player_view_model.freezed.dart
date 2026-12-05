@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'player_view_model.dart';
@@ -9,6 +9,7 @@ part of 'player_view_model.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -24,23 +25,29 @@ $PlayerStateCopyWith<PlayerState> get copyWith => _$PlayerStateCopyWithImpl<Play
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as PlayerState;
   properties
     ..add(DiagnosticsProperty('type', 'PlayerState'))
-    ..add(DiagnosticsProperty('currentState', currentState))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('isLoading', isLoading))..add(DiagnosticsProperty('currentLyrics', currentLyrics))..add(DiagnosticsProperty('version', version));
+    ..add(DiagnosticsProperty('currentState', _this.currentState))..add(DiagnosticsProperty('error', _this.error))..add(DiagnosticsProperty('isLoading', _this.isLoading))..add(DiagnosticsProperty('currentLyrics', _this.currentLyrics))..add(DiagnosticsProperty('version', _this.version));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlayerState&&(identical(other.currentState, currentState) || other.currentState == currentState)&&(identical(other.error, error) || other.error == error)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.currentLyrics, currentLyrics) || other.currentLyrics == currentLyrics)&&(identical(other.version, version) || other.version == version));
+  final _this = this as PlayerState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlayerState&&(identical(other.currentState, _this.currentState) || other.currentState == _this.currentState)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.currentLyrics, _this.currentLyrics) || other.currentLyrics == _this.currentLyrics)&&(identical(other.version, _this.version) || other.version == _this.version));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,currentState,error,isLoading,currentLyrics,version);
+int get hashCode {
+  final _this = this as PlayerState;
+  return Object.hash(runtimeType,_this.currentState,_this.error,_this.isLoading,_this.currentLyrics,_this.version);
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'PlayerState(currentState: $currentState, error: $error, isLoading: $isLoading, currentLyrics: $currentLyrics, version: $version)';
+  final _this = this as PlayerState;
+  return 'PlayerState(currentState: ${_this.currentState}, error: ${_this.error}, isLoading: ${_this.isLoading}, currentLyrics: ${_this.currentLyrics}, version: ${_this.version})';
 }
 
 
@@ -69,7 +76,7 @@ class _$PlayerStateCopyWithImpl<$Res>
 /// Create a copy of PlayerState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? currentState = null,Object? error = freezed,Object? isLoading = null,Object? currentLyrics = freezed,Object? version = null,}) {
-  return _then(_self.copyWith(
+  return _then(PlayerState(
 currentState: null == currentState ? _self.currentState : currentState // ignore: cast_nullable_to_non_nullable
 as PlaybackState,error: freezed == error ? _self.error : error // ignore: cast_nullable_to_non_nullable
 as String?,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
@@ -234,23 +241,25 @@ _$PlayerStateCopyWith<_PlayerState> get copyWith => __$PlayerStateCopyWithImpl<_
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-  properties
+    properties
     ..add(DiagnosticsProperty('type', 'PlayerState'))
     ..add(DiagnosticsProperty('currentState', currentState))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('isLoading', isLoading))..add(DiagnosticsProperty('currentLyrics', currentLyrics))..add(DiagnosticsProperty('version', version));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlayerState&&(identical(other.currentState, currentState) || other.currentState == currentState)&&(identical(other.error, error) || other.error == error)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.currentLyrics, currentLyrics) || other.currentLyrics == currentLyrics)&&(identical(other.version, version) || other.version == version));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlayerState&&(identical(other.currentState, currentState) || other.currentState == currentState)&&(identical(other.error, error) || other.error == error)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.currentLyrics, currentLyrics) || other.currentLyrics == currentLyrics)&&(identical(other.version, version) || other.version == version));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,currentState,error,isLoading,currentLyrics,version);
+int get hashCode {
+    return Object.hash(runtimeType,currentState,error,isLoading,currentLyrics,version);
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'PlayerState(currentState: $currentState, error: $error, isLoading: $isLoading, currentLyrics: $currentLyrics, version: $version)';
+    return 'PlayerState(currentState: $currentState, error: $error, isLoading: $isLoading, currentLyrics: $currentLyrics, version: $version)';
 }
 
 
