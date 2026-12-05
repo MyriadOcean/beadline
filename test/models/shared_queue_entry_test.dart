@@ -187,7 +187,7 @@ void main() {
       final updated = entry.copyWith(
         songUnitId: 'su-new',
         order: 3,
-        originServerUrl: () => 'beadline://new-host:8080',
+        originServerUrl: 'beadline://new-host:8080',
       );
 
       expect(updated.id, entry.id);
@@ -211,7 +211,7 @@ void main() {
       final entry = createEntry(
         originServerUrl: 'beadline://host:8080',
       );
-      final updated = entry.copyWith(originServerUrl: () => null);
+      final updated = entry.copyWith(originServerUrl: null);
       expect(updated.originServerUrl, isNull);
     });
 

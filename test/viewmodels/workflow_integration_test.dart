@@ -12,24 +12,27 @@ library;
 import 'dart:async';
 import 'dart:math';
 
+import 'package:beadline/app/providers.dart';
 import 'package:beadline/data/playback_state_storage.dart';
+import 'package:beadline/library/entry_point_file_service.dart';
+import 'package:beadline/library/library_repository.dart';
+import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/models/library_location.dart';
 import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/models/tag.dart';
-import 'package:beadline/library/library_repository.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
 import 'package:beadline/settings/settings_repository.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_repository.dart';
-import 'package:beadline/library/entry_point_file_service.dart';
-import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:uuid/uuid.dart';
+
+import 'tag_test_support.dart';
 
 // ============================================================================
 // In-memory storage helpers (same pattern as lock_inheritance_test.dart)
@@ -225,7 +228,12 @@ class MockTagRepository implements TagRepository {
   @override
   Future<Tag> createTag(String name, {String? parentId}) async {
     final id = _storage.generateId();
-    final tag = Tag(id: id, name: name, type: TagType.user, parentId: parentId);
+    final tag = makeTag(
+      id: id,
+      name: name,
+      type: TagType.user,
+      parentId: parentId,
+    );
     _storage.add(tag);
     _eventController.add(TagCreated(tag));
     return tag;
@@ -236,7 +244,7 @@ class MockTagRepository implements TagRepository {
     final existing = _storage.getByName(name);
     if (existing != null) return existing;
     final id = _storage.generateId();
-    final tag = Tag(
+    final tag = makeTag(
       id: id,
       name: name,
       type: TagType.automatic,
@@ -320,7 +328,7 @@ class MockTagRepository implements TagRepository {
     for (final name in BuiltInTags.all) {
       if (_storage.getByName(name) == null) {
         final id = _storage.generateId();
-        _storage.add(Tag(id: id, name: name));
+        _storage.add(makeTag(id: id, name: name));
       }
     }
   }
@@ -342,13 +350,13 @@ class MockTagRepository implements TagRepository {
     bool isQueue = false,
   }) async {
     final id = _storage.generateId();
-    final metadata = PlaylistMetadata.empty(isQueue: isQueue);
-    final tag = Tag(
+    final metadata = testMetadata(isQueue: isQueue);
+    final tag = makeTag(
       id: id,
       name: name,
       type: TagType.user,
       parentId: parentId,
-      playlistMetadata: metadata,
+      metadata: metadata,
       isGroup: isGroup,
     );
     _storage.add(tag);
@@ -362,15 +370,12 @@ class MockTagRepository implements TagRepository {
       createCollection(name, parentId: parentId);
 
   @override
-  Future<void> addItemToCollection(
-    String collectionId,
-    TagItem item,
-  ) async {
+  Future<void> addItemToCollection(String collectionId, TagItem item) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
+      metadata: metadata.copyWith(
         items: [...metadata.items, item],
         updatedAt: DateTime.now(),
       ),
@@ -393,7 +398,7 @@ class MockTagRepository implements TagRepository {
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
+      metadata: metadata.copyWith(
         items: metadata.items.where((i) => i.id != itemId).toList(),
         updatedAt: DateTime.now(),
       ),
@@ -422,29 +427,26 @@ class MockTagRepository implements TagRepository {
       if (item != null) reordered.add(item.copyWith(order: i));
     }
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
-        items: reordered,
-        updatedAt: DateTime.now(),
-      ),
+      metadata: metadata.copyWith(items: reordered, updatedAt: DateTime.now()),
     );
     _storage.add(updated);
     _eventController.add(TagUpdated(updated));
   }
 
-  @override
   @Deprecated('Use reorderCollectionItems instead')
-  Future<void> reorderTagItems(
-    String playlistId,
-    List<String> itemIds,
-  ) async => reorderCollectionItems(playlistId, itemIds);
+  Future<void> reorderTagItems(String playlistId, List<String> itemIds) async =>
+      reorderCollectionItems(playlistId, itemIds);
 
   @override
   Future<void> setCollectionLock(String collectionId, bool isLocked) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
+    // Mirrors Rust `save_collection_metadata`, which keeps the tag row's
+    // `is_locked` column in sync with `metadata.is_locked`.
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
+      isLocked: isLocked,
+      metadata: metadata.copyWith(
         isLocked: isLocked,
         updatedAt: DateTime.now(),
       ),
@@ -491,10 +493,7 @@ class MockTagRepository implements TagRepository {
       items[i] = items[i].copyWith(order: i);
     }
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
-        items: items,
-        updatedAt: DateTime.now(),
-      ),
+      metadata: metadata.copyWith(items: items, updatedAt: DateTime.now()),
     );
     _storage.add(updated);
     _eventController.add(TagUpdated(updated));
@@ -509,7 +508,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final updated = tag.copyWith(
-      playlistMetadata: tag.playlistMetadata!.copyWith(
+      metadata: tag.playlistMetadata!.copyWith(
         currentIndex: startIndex,
         playbackPositionMs: playbackPositionMs,
         wasPlaying: true,
@@ -524,7 +523,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final updated = tag.copyWith(
-      playlistMetadata: tag.playlistMetadata!.copyWith(
+      metadata: tag.playlistMetadata!.copyWith(
         currentIndex: -1,
         playbackPositionMs: 0,
         wasPlaying: false,
@@ -544,7 +543,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) return;
     final updated = tag.copyWith(
-      playlistMetadata: tag.playlistMetadata!.copyWith(
+      metadata: tag.playlistMetadata!.copyWith(
         currentIndex: currentIndex,
         playbackPositionMs: playbackPositionMs,
         wasPlaying: wasPlaying,
@@ -561,7 +560,6 @@ class MockTagRepository implements TagRepository {
     return tag.playlistMetadata?.items ?? [];
   }
 
-  @override
   @Deprecated('Use getCollectionItems instead')
   Future<List<TagItem>> getTagItems(String playlistId) async =>
       getCollectionItems(playlistId);
@@ -645,7 +643,7 @@ class MockTagRepository implements TagRepository {
     final metadata = tag.playlistMetadata;
     if (metadata == null) return false;
     for (final item in metadata.items) {
-      if (item.type == TagItemType.collectionReference) {
+      if (item.type == TagItemType.tagReference) {
         if (item.targetId == searchForId) return true;
         if (await _checkCircular(item.targetId, searchForId, visited)) {
           return true;
@@ -676,14 +674,195 @@ class MockTagRepository implements TagRepository {
   @override
   Future<void> updateCollectionMetadata(
     String collectionId,
-    PlaylistMetadata metadata,
+    TagMetadata metadata,
   ) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) return;
-    final updated = tag.copyWith(playlistMetadata: metadata);
+    // Mirrors Rust `save_collection_metadata`: the tag row's `is_locked`
+    // column always follows `metadata.is_locked`.
+    final updated = tag.copyWith(
+      isLocked: metadata.isLocked,
+      metadata: metadata,
+    );
     _storage.add(updated);
     _eventController.add(TagUpdated(updated));
   }
+
+  // ---------------------------------------------------------------------------
+  // Members that moved to Rust (`collection_repository.rs`). The in-memory mock
+  // reimplements them so the Dart integration tests can still exercise the
+  // ViewModel plumbing that calls them.
+  // ---------------------------------------------------------------------------
+
+  /// Mirrors `rust_collection::shuffle_collection`: locked group references are
+  /// kept as contiguous blocks, everything else is shuffled, then the current
+  /// song is moved to the front.
+  @override
+  Future<void> shuffleCollection(
+    String collectionId, {
+    String? currentSongId,
+  }) async {
+    final tag = _storage.get(collectionId);
+    final metadata = tag?.metadata;
+    if (tag == null || metadata == null || metadata.items.length <= 1) return;
+
+    final rng = Random();
+    final lockedBlocks = <List<TagItem>>[];
+    final unlocked = <TagItem>[];
+    for (final item in metadata.items) {
+      if (item.itemType == TagItemType.tagReference) {
+        final ref = _storage.get(item.targetId);
+        if (ref != null && ref.isLocked) {
+          lockedBlocks.add([item]);
+          continue;
+        }
+      }
+      unlocked.add(item);
+    }
+
+    unlocked.shuffle(rng);
+    lockedBlocks.shuffle(rng);
+
+    final result = List<TagItem>.from(unlocked);
+    for (final block in lockedBlocks) {
+      final pos = result.isEmpty ? 0 : rng.nextInt(result.length + 1);
+      result.insertAll(pos, block);
+    }
+
+    if (currentSongId != null) {
+      final idx = result.indexWhere((i) => i.targetId == currentSongId);
+      if (idx > 0) {
+        final item = result.removeAt(idx);
+        result.insert(0, item);
+      }
+    }
+
+    final renumbered = <TagItem>[];
+    for (var i = 0; i < result.length; i++) {
+      renumbered.add(result[i].copyWith(order: i));
+    }
+    await updateCollectionMetadata(
+      collectionId,
+      metadata.copyWith(items: renumbered, updatedAt: DateTime.now()),
+    );
+  }
+
+  /// Removes duplicate entries, keeping the first occurrence of each
+  /// (itemType, targetId). Returns how many were removed.
+  @override
+  Future<int> deduplicateCollection(String collectionId) async {
+    final tag = _storage.get(collectionId);
+    final metadata = tag?.metadata;
+    if (tag == null || metadata == null) return 0;
+
+    final seen = <String>{};
+    final kept = <TagItem>[];
+    var removed = 0;
+    for (final item in metadata.items) {
+      final key = '${item.itemType}:${item.targetId}';
+      if (seen.add(key)) {
+        kept.add(item);
+      } else {
+        removed++;
+      }
+    }
+    if (removed == 0) return 0;
+
+    final renumbered = <TagItem>[];
+    for (var i = 0; i < kept.length; i++) {
+      renumbered.add(kept[i].copyWith(order: i));
+    }
+    await updateCollectionMetadata(
+      collectionId,
+      metadata.copyWith(items: renumbered, updatedAt: DateTime.now()),
+    );
+    return removed;
+  }
+
+  /// Deep-copies [sourceId] into [targetId] like the pre-Rust
+  /// `_deepCopyCollectionItems`: song units are appended to the target, tag
+  /// references become nested group copies that are linked back into the
+  /// target's items (locked if the source reference's tag is locked), and the
+  /// return value is the recursively resolved song count. Empty sub-groups are
+  /// removed again.
+  @override
+  Future<int> deepCopyCollection(
+    String sourceId,
+    String targetId, {
+    int maxDepth = 10,
+  }) async => _deepCopyInner(sourceId, targetId, maxDepth, <String>{});
+
+  Future<int> _deepCopyInner(
+    String sourceId,
+    String targetId,
+    int maxDepth,
+    Set<String> visited,
+  ) async {
+    if (maxDepth <= 0 || visited.contains(sourceId)) return 0;
+    visited.add(sourceId);
+
+    final source = _storage.get(sourceId);
+    final sourceMeta = source?.metadata;
+    if (sourceMeta == null) return 0;
+
+    var count = 0;
+    for (final item in sourceMeta.items) {
+      if (item.itemType == TagItemType.songUnit) {
+        final order =
+            _storage.get(targetId)?.playlistMetadata?.items.length ?? 0;
+        await addItemToCollection(
+          targetId,
+          makeItem(
+            id: _storage.generateId(),
+            type: TagItemType.songUnit,
+            targetId: item.targetId,
+            order: order,
+            inheritLock: item.inheritLock,
+          ),
+        );
+        count++;
+      } else {
+        final refTag = _storage.get(item.targetId);
+        if (refTag == null) continue;
+        final sub = await createCollection(
+          refTag.name,
+          parentId: targetId,
+          isGroup: true,
+        );
+        if (refTag.isLocked) await setCollectionLock(sub.id, true);
+        final subCount = await _deepCopyInner(
+          item.targetId,
+          sub.id,
+          maxDepth - 1,
+          visited,
+        );
+        if (subCount == 0) {
+          await deleteTag(sub.id);
+        } else {
+          final order =
+              _storage.get(targetId)?.playlistMetadata?.items.length ?? 0;
+          await addItemToCollection(
+            targetId,
+            makeItem(
+              id: _storage.generateId(),
+              type: TagItemType.tagReference,
+              targetId: sub.id,
+              order: order,
+            ),
+          );
+          count += subCount;
+        }
+      }
+    }
+    return count;
+  }
+
+  @override
+  Future<List<TagItem>> getPlaylistItems(String id) => getCollectionItems(id);
+
+  @override
+  Future<void> reorderPlaylistItems(String id, List<String> ids) =>
+      reorderCollectionItems(id, ids);
 
   @override
   void dispose() => _eventController.close();
@@ -696,7 +875,7 @@ class MockSettingsRepository implements SettingsRepository {
   Future<String> getActiveQueueId() async => _activeQueueId;
 
   @override
-  Future<void> setActiveQueueId(String queueId) async {
+  Future<void> setActiveQueueId(String queueId, {String? roomId}) async {
     _activeQueueId = queueId;
   }
 
@@ -754,6 +933,7 @@ void main() {
   late MockTagRepository tagRepo;
   late MockSettingsRepository settingsRepo;
   late MockPlaybackStateStorage playbackStorage;
+  late ProviderContainer container;
   late TagNotifier viewModel;
 
   setUp(() async {
@@ -765,27 +945,35 @@ void main() {
     playbackStorage = MockPlaybackStateStorage();
 
     // Create the default queue before creating the ViewModel
-    final defaultQueue = Tag(
+    final defaultQueue = makeTag(
       id: 'default',
       name: 'Default',
       type: TagType.user,
-      playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+      metadata: testMetadata().copyWith(currentIndex: 0),
     );
     tagStorage.add(defaultQueue);
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        // `SharingClient` only wires up ValueNotifiers/streams, so it is safe
+        // to build directly; the connection manager would need real IO.
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        // `PlayerNotifier.build()` pulls in the real player engine.
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
 
     // Allow async initialization to complete
-    await Future.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
   });
 
   tearDown(() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -815,7 +1003,7 @@ void main() {
       for (var i = 0; i < songs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: songs[i].id,
@@ -825,10 +1013,10 @@ void main() {
       }
 
       // Verify playlist has all songs
-      final TagItems = await tagRepo.getCollectionItems(playlist.id);
-      expect(TagItems.length, equals(5));
+      final tagItems = await tagRepo.getCollectionItems(playlist.id);
+      expect(tagItems.length, equals(5));
       for (var i = 0; i < songs.length; i++) {
-        expect(TagItems[i].targetId, equals(songs[i].id));
+        expect(tagItems[i].targetId, equals(songs[i].id));
       }
 
       // Step 4: Add playlist to queue
@@ -854,7 +1042,7 @@ void main() {
       expect(
         queueItems.any(
           (item) =>
-              item.type == TagItemType.collectionReference &&
+              item.type == TagItemType.tagReference &&
               item.targetId == group.id,
         ),
         isTrue,
@@ -884,7 +1072,7 @@ void main() {
         for (var i = 0; i < songsA.length; i++) {
           await tagRepo.addItemToCollection(
             playlistA.id,
-            TagItem(
+            makeItem(
               id: _uuid.v4(),
               type: TagItemType.songUnit,
               targetId: songsA[i].id,
@@ -893,7 +1081,7 @@ void main() {
           );
           await tagRepo.addItemToCollection(
             playlistB.id,
-            TagItem(
+            makeItem(
               id: _uuid.v4(),
               type: TagItemType.songUnit,
               targetId: songsB[i].id,
@@ -992,6 +1180,50 @@ void main() {
   });
 
   // ==========================================================================
+  // Workflow: Guest entry identity survives add/remove by id
+  // ==========================================================================
+  group('Queue entry identity', () {
+    test(
+      'guest add keeps its entry id and removes the exact duplicate',
+      () async {
+        final song = _makeSongUnit(title: 'Duplicate Row');
+        await libraryRepo.addSongUnit(song);
+
+        const firstId = 'guest-entry-first';
+        const secondId = 'guest-entry-second';
+        await viewModel.requestSong(song.id, itemId: firstId);
+        await viewModel.requestSong(song.id, itemId: secondId);
+        await viewModel.loadCurrentQueueSongs();
+
+        expect(viewModel.queueSongUnits, hasLength(2));
+        final rows = viewModel.queueDisplayItems
+            .where((item) => item.isSong)
+            .toList();
+        expect(rows, hasLength(2));
+        expect(rows[0].playlistItemId, firstId);
+        expect(rows[1].playlistItemId, secondId);
+
+        // Remove the second copy by its own row index, not by song id.
+        await viewModel.removeFromQueue(rows[1].flatIndex);
+        final remaining = viewModel.queueDisplayItems
+            .where((item) => item.isSong)
+            .toList();
+        expect(remaining, hasLength(1));
+        expect(
+          remaining.single.playlistItemId,
+          firstId,
+          reason:
+              'the first occurrence must survive the second occurrence removal',
+        );
+
+        // A replayed guest add must not append the same entry twice.
+        await viewModel.requestSong(song.id, itemId: firstId);
+        expect(viewModel.queueSongUnits, hasLength(1));
+      },
+    );
+  });
+
+  // ==========================================================================
   // Workflow 3: Add locked playlist to queue, verify lock inheritance
   // ==========================================================================
   group('Workflow: Locked playlist →queue →verify lock inheritance', () {
@@ -1011,7 +1243,7 @@ void main() {
         for (var i = 0; i < songs.length; i++) {
           await tagRepo.addItemToCollection(
             playlist.id,
-            TagItem(
+            makeItem(
               id: _uuid.v4(),
               type: TagItemType.songUnit,
               targetId: songs[i].id,
@@ -1064,7 +1296,7 @@ void main() {
         final playlist = await tagRepo.createCollection('Unlocked PL');
         await tagRepo.addItemToCollection(
           playlist.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: song.id,
@@ -1114,7 +1346,7 @@ void main() {
       for (var i = 0; i < lockedSongs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: lockedSongs[i].id,
@@ -1154,7 +1386,7 @@ void main() {
         for (final item in queueItems) {
           if (item.type == TagItemType.songUnit) {
             resolvedIds.add(item.targetId);
-          } else if (item.type == TagItemType.collectionReference) {
+          } else if (item.type == TagItemType.tagReference) {
             // Resolve the group's songs
             final refTag = await tagRepo.getTag(item.targetId);
             if (refTag != null && refTag.isCollection) {
@@ -1209,7 +1441,7 @@ void main() {
       final playlist = await tagRepo.createCollection('Lock Test');
       await tagRepo.addItemToCollection(
         playlist.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: song1.id,
@@ -1276,7 +1508,7 @@ void main() {
         for (var i = 0; i < songsQ2.length; i++) {
           await tagRepo.addItemToCollection(
             queue2.id,
-            TagItem(
+            makeItem(
               id: _uuid.v4(),
               type: TagItemType.songUnit,
               targetId: songsQ2[i].id,
@@ -1411,7 +1643,7 @@ void main() {
           for (final item in items) {
             if (item.type == TagItemType.songUnit) {
               total++;
-            } else if (item.type == TagItemType.collectionReference) {
+            } else if (item.type == TagItemType.tagReference) {
               total += await countAllSongs(item.targetId);
             }
           }
@@ -1480,4 +1712,12 @@ void main() {
       expect(queueTag!.playlistMetadata!.items.length, equals(0));
     });
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

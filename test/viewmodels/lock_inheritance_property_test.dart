@@ -9,11 +9,127 @@ library;
 
 import 'dart:math';
 
-import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/app/providers.dart';
+import 'package:beadline/models/song_unit.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
+import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 // Reuse mock infrastructure from shuffle_locks_property_test.dart
 import 'shuffle_locks_property_test.dart';
+
+import 'tag_test_support.dart';
+
+// ============================================================================
+// Rust-faithful mock repository + test context
+// ============================================================================
+
+/// [MockTagRepository] with Rust's lock-column sync restored.
+///
+/// Rust's `save_collection_metadata`
+/// (`crates/beadline-tags/src/collection_repository.rs`) writes
+/// `metadata.is_locked` back into the tag row's `is_locked` column on every
+/// metadata save, so `Tag.isLocked` and `TagMetadata.isLocked` are always in
+/// sync. The hub's shared mock only updates `metadata`, but
+/// `TagNotifier.addCollectionToQueue` reads the tag-level `Tag.isLocked`
+/// (`navigation_mixin.dart`) — without the sync, lock inheritance can never be
+/// observed and Properties 24/25 fail.
+///
+/// Uses only the public mock API (`getTag`/`updateTag`) so the shared
+/// `shuffle_locks_property_test.dart` stays untouched; see the repair report
+/// for the equivalent one-line fix to apply there.
+class LockInheritanceTagRepository extends MockTagRepository {
+  LockInheritanceTagRepository(super.storage);
+
+  @override
+  Future<void> setCollectionLock(String collectionId, bool isLocked) async {
+    final tag = await getTag(collectionId);
+    if (tag == null || !tag.isCollection) {
+      throw StateError('Not a collection');
+    }
+    final updated = tag.copyWith(
+      metadata: tag.metadata!.copyWith(
+        isLocked: isLocked,
+        updatedAt: DateTime.now(),
+      ),
+      isLocked: isLocked,
+    );
+    await updateTag(updated);
+  }
+}
+
+/// Same wiring as the hub's `ShuffleTestContext`, backed by
+/// [LockInheritanceTagRepository] so tag-level locks behave as they do under
+/// Rust. Only the pieces these tests use are kept.
+class LockInheritanceTestContext {
+  LockInheritanceTestContext() {
+    songUnitStorage = InMemorySongUnitStorage();
+    tagStorage = InMemoryTagStorage();
+    libraryRepo = MockLibraryRepository(songUnitStorage);
+    tagRepo = LockInheritanceTagRepository(tagStorage);
+    settingsRepo = MockSettingsRepository();
+    playbackStorage = MockPlaybackStateStorage();
+
+    // Create default queue
+    tagStorage.add(
+      makeTag(
+        id: 'default',
+        name: 'Default Queue',
+        type: TagType.user,
+        metadata: testMetadata(currentIndex: 0),
+      ),
+    );
+
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        // `SharingClient` only wires up ValueNotifiers/streams, so it is safe
+        // to build directly; the connection manager would need real IO.
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        // `PlayerNotifier.build()` pulls in the real player engine.
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
+    );
+    viewModel = container.read(tagViewModelProvider.notifier);
+  }
+
+  late final ProviderContainer container;
+  late final InMemorySongUnitStorage songUnitStorage;
+  late final InMemoryTagStorage tagStorage;
+  late final MockLibraryRepository libraryRepo;
+  late final LockInheritanceTagRepository tagRepo;
+  late final MockSettingsRepository settingsRepo;
+  late final MockPlaybackStateStorage playbackStorage;
+  late final TagNotifier viewModel;
+
+  /// Create and register a list of song units in the library.
+  Future<List<SongUnit>> createSongs(
+    int count, {
+    String prefix = 'Song',
+  }) async {
+    final songs = <SongUnit>[];
+    for (var i = 0; i < count; i++) {
+      final song = ShuffleTestGenerators.makeSongUnit(title: '${prefix}_$i');
+      await libraryRepo.addSongUnit(song);
+      songs.add(song);
+    }
+    return songs;
+  }
+
+  void dispose() {
+    container.dispose();
+    libraryRepo.dispose();
+    tagRepo.dispose();
+    songUnitStorage.clear();
+    tagStorage.clear();
+  }
+}
 
 void main() {
   group('Lock Inheritance Property Tests (Task 4.6)', () {
@@ -30,7 +146,7 @@ void main() {
       final random = Random();
 
       for (var i = 0; i < iterations; i++) {
-        final ctx = ShuffleTestContext();
+        final ctx = LockInheritanceTestContext();
 
         // Create a playlist with random songs
         final songCount = 2 + random.nextInt(5); // 2-6 songs
@@ -40,7 +156,7 @@ void main() {
         for (var j = 0; j < songs.length; j++) {
           await ctx.tagRepo.addItemToCollection(
             playlist.id,
-            TagItem(
+            makeItem(
               id: ShuffleTestGenerators.id(),
               type: TagItemType.songUnit,
               targetId: songs[j].id,
@@ -105,7 +221,7 @@ void main() {
       final random = Random();
 
       for (var i = 0; i < iterations; i++) {
-        final ctx = ShuffleTestContext();
+        final ctx = LockInheritanceTestContext();
 
         // Create a playlist with random songs
         final songCount = 2 + random.nextInt(4); // 2-5 songs
@@ -115,7 +231,7 @@ void main() {
         for (var j = 0; j < songs.length; j++) {
           await ctx.tagRepo.addItemToCollection(
             playlist.id,
-            TagItem(
+            makeItem(
               id: ShuffleTestGenerators.id(),
               type: TagItemType.songUnit,
               targetId: songs[j].id,
@@ -177,4 +293,12 @@ void main() {
       }
     });
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

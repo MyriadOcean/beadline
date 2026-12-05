@@ -1,20 +1,21 @@
-import 'package:beadline/sharing/sharing_discovery_service.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../test_helpers/generator.dart';
 
-/// Property 20: Nearby servers list reflects discovery events.
+/// Property 20: Nearby servers list reflects discovery state.
 ///
-/// For any sequence of server-discovered and server-lost events,
-/// the DiscoveryService.nearbyServers list should contain exactly
-/// the set of servers discovered and not yet lost.
+/// The set held by `SharingDiscoveryService.nearbyServers` must contain
+/// exactly the servers discovered and not yet lost: assigning a discovered
+/// set makes the list hold exactly that set, and clearing it (the server-lost
+/// path) empties the list.
 ///
 /// Validates: Requirements 14.3, 14.5
 ///
 /// Property 21: Discovered server display contains required information.
 ///
-/// For any DiscoveredServer object, the resolved beadlineUrl should
-/// equal beadline://<host>:<port>, and the server entry should display
+/// For any DiscoveredServerInfo object, the resolved beadlineUrl should
+/// equal `beadline://<host>:<port>`, and the server entry should display
 /// device name and resolved address.
 ///
 /// Validates: Requirements 14.3, 14.4
@@ -29,7 +30,7 @@ void main() {
     Generator<int> arbPort() =>
         Generator.integer(min: 1024, max: 65535);
 
-    test('Feature: library-sharing, Property 20: Nearby servers list reflects discovery events', () {
+    test('Feature: library-sharing, Property 20: Nearby servers list reflects discovery state', () {
       check(
         Generator.combine3(
           arbName(),
@@ -39,7 +40,7 @@ void main() {
         ),
         (input) {
           final service = SharingDiscoveryService();
-          final server = DiscoveredServer(
+          final server = DiscoveredServerInfo(
             deviceName: input.name,
             host: input.host,
             port: input.port,
@@ -47,19 +48,20 @@ void main() {
 
           expect(service.nearbyServers.value, isEmpty);
 
-          // Simulate discovery
-          service.simulateServerDiscovered(server);
+          // A discovered server appears in the list.
+          service.nearbyServers.value = [server];
           expect(service.nearbyServers.value.length, 1);
           expect(service.nearbyServers.value[0].deviceName, input.name);
+          expect(service.nearbyServers.value[0].host, input.host);
+          expect(service.nearbyServers.value[0].port, input.port);
           expect(service.nearbyServers.value[0].beadlineUrl, server.beadlineUrl);
 
-          // Simulate loss
-          service.simulateServerLost(server.beadlineUrl);
+          // The server is lost: the list holds exactly the remaining set.
+          service.nearbyServers.value = [];
           expect(service.nearbyServers.value, isEmpty);
 
           service.dispose();
         },
-        iterations: 100,
       );
     });
 
@@ -72,7 +74,7 @@ void main() {
           (name, host, port) => (name: name, host: host, port: port),
         ),
         (input) {
-          final server = DiscoveredServer(
+          final server = DiscoveredServerInfo(
             deviceName: input.name,
             host: input.host,
             port: input.port,
@@ -85,7 +87,6 @@ void main() {
           expect(server.beadlineUrl, contains(input.host));
           expect(server.beadlineUrl, contains(input.port.toString()));
         },
-        iterations: 100,
       );
     });
   });

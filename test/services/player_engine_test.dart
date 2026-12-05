@@ -5,13 +5,18 @@ import 'package:beadline/models/playback_preferences.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source.dart';
 import 'package:beadline/models/source_collection.dart';
+import 'package:beadline/models/source_origin.dart';
 import 'package:beadline/player/platform_media_player.dart';
 import 'package:beadline/player/player_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../models/test_generators.dart';
+import 'fake_playback_policy.dart';
 
 void main() {
+  // The Rust policy is not loadable under `flutter test`; the oracle mirrors
+  // the rules pinned by `crates/beadline-core/src/playback.rs`.
+  PlayerEngine.policyFactory = () => const FakePlaybackPolicy();
   group('PlayerEngine Property Tests', () {
     late PlayerEngine engine;
 
@@ -113,45 +118,47 @@ void main() {
     // loaded must reload (or clear) the active display source accordingly.
     // **Validates: display-mode requirements**
     group('Display mode source filtering', () {
-      test('disabled clears the active source; re-enabling restores it',
-          () async {
-        final engine = PlayerEngine();
-        try {
-          final unit = SongUnit(
-            id: 'display-mode-toggle',
-            metadata: TestGenerators.randomMetadata(),
-            sources: SourceCollection(
-              audioSources: [TestGenerators.randomAudioSource()],
-              accompanimentSources: [],
-              displaySources: [TestGenerators.randomDisplaySource()],
-            ),
-            preferences: PlaybackPreferences.defaults(),
-          );
+      test(
+        'disabled clears the active source; re-enabling restores it',
+        () async {
+          final engine = PlayerEngine();
+          try {
+            final unit = SongUnit(
+              id: 'display-mode-toggle',
+              metadata: TestGenerators.randomMetadata(),
+              sources: SourceCollection(
+                audioSources: [TestGenerators.randomAudioSource()],
+                accompanimentSources: [],
+                displaySources: [TestGenerators.randomDisplaySource()],
+              ),
+              preferences: PlaybackPreferences.defaults(),
+            );
 
-          await engine.play(unit);
-          expect(engine.currentState.activeDisplaySource, isNotNull);
+            await engine.play(unit);
+            expect(engine.currentState.activeDisplaySource, isNotNull);
 
-          // Disable: the stale source must leave the state, not linger.
-          engine.setDisplayMode(DisplayMode.disabled);
-          await pumpEventQueue();
-          expect(
-            engine.currentState.activeDisplaySource,
-            isNull,
-            reason: 'disabled mode must drop the active display source',
-          );
+            // Disable: the stale source must leave the state, not linger.
+            engine.setDisplayMode(DisplayMode.disabled);
+            await pumpEventQueue();
+            expect(
+              engine.currentState.activeDisplaySource,
+              isNull,
+              reason: 'disabled mode must drop the active display source',
+            );
 
-          // Re-enable: the source must come back via reload.
-          engine.setDisplayMode(DisplayMode.enabled);
-          await pumpEventQueue();
-          expect(
-            engine.currentState.activeDisplaySource,
-            isNotNull,
-            reason: 're-enabling display mode must restore the source',
-          );
-        } finally {
-          await engine.dispose();
-        }
-      });
+            // Re-enable: the source must come back via reload.
+            engine.setDisplayMode(DisplayMode.enabled);
+            await pumpEventQueue();
+            expect(
+              engine.currentState.activeDisplaySource,
+              isNotNull,
+              reason: 're-enabling display mode must restore the source',
+            );
+          } finally {
+            await engine.dispose();
+          }
+        },
+      );
 
       test('imageOnly filters video sources out', () async {
         final engine = PlayerEngine();
@@ -875,16 +882,114 @@ void main() {
       },
     );
   });
+
+  group('Cast source selection', () {
+    test(
+      'loadOnly(openPlayers: false) selects without opening local media',
+      () async {
+        final engine = PlayerEngine();
+        final display = TestGenerators.randomDisplaySource(priority: 0);
+        final audio = TestGenerators.randomAudioSource(priority: 0);
+        final unit = SongUnit(
+          id: 'cast-select',
+          metadata: TestGenerators.randomMetadata(),
+          sources: SourceCollection(
+            audioSources: [audio],
+            accompanimentSources: const [],
+            displaySources: [display],
+            hoverSources: const [],
+          ),
+          preferences: PlaybackPreferences.defaults(),
+        );
+
+        await engine.loadOnly(
+          unit,
+          seekPosition: const Duration(seconds: 2),
+          openPlayers: false,
+        );
+
+        expect(engine.localPlayersLoaded, isFalse);
+        expect(engine.currentState.status, PlaybackStatus.paused);
+        expect(engine.currentState.currentUnit?.id, unit.id);
+        expect(engine.currentState.activeDisplaySource?.id, display.id);
+        expect(engine.currentState.position, const Duration(seconds: 2));
+        await engine.dispose();
+      },
+    );
+  });
+
+  group('Single-player routing', () {
+    test('a video hosts a separate audio file and owns the clock', () async {
+      final audioPlayer = _SelectiveFailPlayer({});
+      final videoPlayer = _ExternalHostPlayer();
+      final engine = PlayerEngine(
+        audioPlayer: audioPlayer,
+        videoPlayer: videoPlayer,
+      );
+
+      final video = DisplaySource(
+        id: 'video-1',
+        origin: const LocalFileOrigin('/tmp/movie.mp4'),
+        priority: 0,
+        displayType: DisplayType.video,
+        duration: const Duration(minutes: 4),
+        offset: const Duration(seconds: -7),
+      );
+      final audio = AudioSource(
+        id: 'audio-1',
+        origin: const LocalFileOrigin('/tmp/song.flac'),
+        priority: 0,
+        format: AudioFormat.flac,
+        duration: const Duration(minutes: 4),
+      );
+
+      final unit = SongUnit(
+        id: 'unit-1',
+        metadata: TestGenerators.randomMetadata(),
+        sources: SourceCollection(
+          displaySources: [video],
+          audioSources: [audio],
+        ),
+        preferences: PlaybackPreferences.defaults(),
+      );
+
+      await engine.play(unit);
+
+      // The audio file went onto the video player's clock, with the delay that
+      // maps audio content 0 onto the song timeline (a - d = 0 - (-7s)).
+      expect(videoPlayer.attachedUris, ['/tmp/song.flac']);
+      expect(videoPlayer.lastDelay, const Duration(seconds: 7));
+      // The video owns playback: it is unmuted, the separate player is silent.
+      expect(videoPlayer.lastVolume, 1.0);
+      expect(audioPlayer.lastVolume, 0.0);
+
+      // Song position = video position + display offset: 10s of video is 3s
+      // of song; the duration stays the authoritative audio's.
+      videoPlayer.emit(
+        const MediaPlayerState(
+          status: PlaybackStatus.playing,
+          position: Duration(seconds: 10),
+          duration: Duration(minutes: 4),
+        ),
+      );
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.currentState.position, const Duration(seconds: 3));
+      expect(engine.currentState.duration, const Duration(minutes: 4));
+
+      await engine.dispose();
+    });
+  });
 }
 
-/// Test player that fails to load any source whose id is in [failIds].
-class _SelectiveFailPlayer implements PlatformMediaPlayer {
-  _SelectiveFailPlayer(this.failIds);
-
-  final Set<String> failIds;
+/// Video player mock with the optional external-track capability.
+class _ExternalHostPlayer implements PlatformMediaPlayer, ExternalAudioHost {
   final StreamController<MediaPlayerState> _stateController =
       StreamController<MediaPlayerState>.broadcast();
   MediaPlayerState _state = const MediaPlayerState();
+
+  final List<String> attachedUris = [];
+  Duration? lastDelay;
+  double lastVolume = 1.0;
 
   @override
   Stream<MediaPlayerState> get stateStream => _stateController.stream;
@@ -897,6 +1002,107 @@ class _SelectiveFailPlayer implements PlatformMediaPlayer {
 
   @override
   Duration get duration => _state.duration;
+
+  @override
+  bool get isPlaying => _state.status == PlaybackStatus.playing;
+
+  @override
+  void clearError() {
+    _state = MediaPlayerState(status: _state.status);
+  }
+
+  @override
+  Future<void> load(Source source) async {
+    _state = MediaPlayerState(
+      status: PlaybackStatus.stopped,
+      duration: source.getDuration() ?? const Duration(minutes: 3),
+    );
+  }
+
+  @override
+  Future<void> play() async =>
+      _state = _state.copyWith(status: PlaybackStatus.playing);
+
+  @override
+  Future<void> pause() async {}
+
+  @override
+  Future<void> resume() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> seekTo(Duration position) async {
+    _state = _state.copyWith(position: position);
+  }
+
+  @override
+  Future<void> setVolume(double volume) async {
+    lastVolume = volume;
+  }
+
+  @override
+  Future<void> dispose() async {
+    await _stateController.close();
+  }
+
+  @override
+  Future<bool> attachExternalAudio(
+    String pathOrUrl, {
+    Duration delay = Duration.zero,
+  }) async {
+    attachedUris.add(pathOrUrl);
+    lastDelay = delay;
+    return true;
+  }
+
+  @override
+  Future<void> selectEmbeddedAudio() async {
+    lastDelay = Duration.zero;
+  }
+
+  @override
+  Future<void> setAudioDelay(Duration delay) async {
+    lastDelay = delay;
+  }
+
+  void emit(MediaPlayerState state) {
+    _state = state;
+    _stateController.add(state);
+  }
+}
+
+/// Test player that fails to load any source whose id is in [failIds].
+class _SelectiveFailPlayer implements PlatformMediaPlayer {
+  _SelectiveFailPlayer(this.failIds);
+
+  final Set<String> failIds;
+  final StreamController<MediaPlayerState> _stateController =
+      StreamController<MediaPlayerState>.broadcast();
+  MediaPlayerState _state = const MediaPlayerState();
+  double lastVolume = 1.0;
+
+  @override
+  Stream<MediaPlayerState> get stateStream => _stateController.stream;
+
+  @override
+  MediaPlayerState get currentState => _state;
+
+  @override
+  Duration get position => _state.position;
+
+  @override
+  Duration get duration => _state.duration;
+
+  @override
+  void clearError() {
+    _state = MediaPlayerState(
+      status: _state.status,
+      position: _state.position,
+      duration: _state.duration,
+    );
+  }
 
   @override
   bool get isPlaying => _state.status == PlaybackStatus.playing;
@@ -928,7 +1134,9 @@ class _SelectiveFailPlayer implements PlatformMediaPlayer {
   Future<void> seekTo(Duration position) async {}
 
   @override
-  Future<void> setVolume(double volume) async {}
+  Future<void> setVolume(double volume) async {
+    lastVolume = volume;
+  }
 
   @override
   Future<void> dispose() async {}

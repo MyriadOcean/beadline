@@ -56,7 +56,7 @@ void main() {
         // Find the written file
         final files = await subDir.list().toList();
         final entryPointFile = files.whereType<File>().firstWhere(
-          (f) => p.basename(f.path).startsWith('.beadline-'),
+          (f) => p.basename(f.path).startsWith(EntryPointFile.filePrefix),
         );
 
         // Read and parse the entry point file
@@ -206,7 +206,7 @@ void main() {
           // Find and read the file directly as JSON
           final files = await subDir.list().toList();
           final entryPointFile = files.whereType<File>().firstWhere(
-            (f) => p.basename(f.path).startsWith('.beadline-'),
+            (f) => p.basename(f.path).startsWith(EntryPointFile.filePrefix),
           );
 
           final content = await entryPointFile.readAsString();
@@ -361,7 +361,7 @@ void main() {
         // Find and read the file
         final files = await subDir.list().toList();
         final entryPointFile = files.whereType<File>().firstWhere(
-          (f) => p.basename(f.path).startsWith('.beadline-'),
+          (f) => p.basename(f.path).startsWith(EntryPointFile.filePrefix),
         );
 
         final content = await entryPointFile.readAsString();
@@ -441,7 +441,7 @@ void main() {
       // Find and read the file
       final files = await subDir.list().toList();
       final entryPointFile = files.whereType<File>().firstWhere(
-        (f) => p.basename(f.path).startsWith('.beadline-'),
+        (f) => p.basename(f.path).startsWith(EntryPointFile.filePrefix),
       );
 
       final content = await entryPointFile.readAsString();

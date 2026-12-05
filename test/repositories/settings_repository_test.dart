@@ -1,18 +1,27 @@
 import 'dart:math';
 
+import 'package:beadline/data/file_system_service.dart';
+import 'package:beadline/data/settings_storage.dart';
 import 'package:beadline/models/app_settings.dart';
-import 'package:beadline/models/lyrics_mode.dart';
+import 'package:beadline/models/configuration_mode.dart';
+import 'package:beadline/settings/settings_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-/// In-memory storage for testing settings persistence
-class InMemorySettingsStorage {
+/// In-memory [SettingsStorage] for testing settings persistence.
+///
+/// Extends the real [SettingsStorage] so it can be handed to the real
+/// [SettingsRepository]; directory operations are simulated in memory for the
+/// library-migration property tests.
+class InMemorySettingsStorage extends SettingsStorage {
   AppSettings? _settings;
   final Map<String, List<String>> _directories = {};
 
+  @override
   Future<AppSettings> loadSettings() async {
     return _settings ?? AppSettings.defaults();
   }
 
+  @override
   Future<void> saveSettings(AppSettings settings) async {
     _settings = settings;
   }
@@ -21,6 +30,10 @@ class InMemorySettingsStorage {
     _settings = null;
     _directories.clear();
   }
+
+  /// The snapshot last handed to [saveSettings], bypassing the repository's
+  /// cache — used to prove reads and disk agree.
+  AppSettings? get rawSettings => _settings;
 
   // File system simulation
   Future<bool> directoryExists(String path) async {
@@ -69,23 +82,28 @@ class SettingsTestGenerators {
     );
   }
 
-  static LyricsMode randomLyricsMode() {
-    return LyricsMode.values[_random.nextInt(LyricsMode.values.length)];
-  }
-
   static String randomThemeMode() {
     const modes = ['light', 'dark', 'system'];
     return modes[_random.nextInt(modes.length)];
+  }
+
+  static ConfigurationMode randomConfigMode() {
+    return ConfigurationMode.values[_random.nextInt(
+      ConfigurationMode.values.length,
+    )];
   }
 
   static AppSettings randomSettings() {
     return AppSettings(
       libraryPath: randomPath(),
       metadataWriteBack: _random.nextBool(),
-      lyricsMode: randomLyricsMode(),
-      ktvMode: _random.nextBool(),
       themeMode: randomThemeMode(),
       languageCode: _random.nextBool() ? _randomString(2) : null,
+      username: _randomString(6),
+      primaryColorSeed: _random.nextBool() ? _random.nextInt(0xFFFFFF) : null,
+      configMode: randomConfigMode(),
+      autoDiscoverAudioFiles: _random.nextBool(),
+      nameAutoSearch: _random.nextBool(),
     );
   }
 }
@@ -93,12 +111,15 @@ class SettingsTestGenerators {
 void main() {
   group('Settings Repository Property Tests', () {
     late InMemorySettingsStorage storage;
+    late SettingsRepository repository;
 
     setUp(() {
       storage = InMemorySettingsStorage();
+      repository = SettingsRepository(storage, FileSystemService());
     });
 
     tearDown(() {
+      repository.dispose();
       storage.clear();
     });
 
@@ -114,10 +135,10 @@ void main() {
           final settings = SettingsTestGenerators.randomSettings();
 
           // Save settings
-          await storage.saveSettings(settings);
+          await repository.saveSettings(settings);
 
           // Immediately retrieve
-          final retrieved = await storage.loadSettings();
+          final retrieved = await repository.loadSettings();
 
           // Verify all fields match
           expect(retrieved.libraryPath, equals(settings.libraryPath));
@@ -125,10 +146,16 @@ void main() {
             retrieved.metadataWriteBack,
             equals(settings.metadataWriteBack),
           );
-          expect(retrieved.lyricsMode, equals(settings.lyricsMode));
-          expect(retrieved.ktvMode, equals(settings.ktvMode));
           expect(retrieved.themeMode, equals(settings.themeMode));
           expect(retrieved.languageCode, equals(settings.languageCode));
+          expect(retrieved.username, equals(settings.username));
+          expect(retrieved.primaryColorSeed, equals(settings.primaryColorSeed));
+          expect(retrieved.configMode, equals(settings.configMode));
+          expect(
+            retrieved.autoDiscoverAudioFiles,
+            equals(settings.autoDiscoverAudioFiles),
+          );
+          expect(retrieved.nameAutoSearch, equals(settings.nameAutoSearch));
         }
       },
     );
@@ -140,36 +167,39 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           // Start with default settings
-          var settings = AppSettings.defaults();
-          await storage.saveSettings(settings);
+          await repository.saveSettings(AppSettings.defaults());
 
           // Update library path
           final newPath = SettingsTestGenerators.randomPath();
-          settings = settings.copyWith(libraryPath: newPath);
-          await storage.saveSettings(settings);
-          var retrieved = await storage.loadSettings();
+          await repository.updateSetting(
+            value: newPath,
+            updater: (s, v) => s.copyWith(libraryPath: v),
+          );
+          var retrieved = await repository.loadSettings();
           expect(retrieved.libraryPath, equals(newPath));
 
           // Update metadata write-back
-          final newWriteBack = !settings.metadataWriteBack;
-          settings = settings.copyWith(metadataWriteBack: newWriteBack);
-          await storage.saveSettings(settings);
-          retrieved = await storage.loadSettings();
+          final newWriteBack = !retrieved.metadataWriteBack;
+          await repository.setMetadataWriteBack(newWriteBack);
+          retrieved = await repository.loadSettings();
           expect(retrieved.metadataWriteBack, equals(newWriteBack));
+          expect(retrieved.libraryPath, equals(newPath));
 
-          // Update lyrics mode
-          final newLyricsMode = SettingsTestGenerators.randomLyricsMode();
-          settings = settings.copyWith(lyricsMode: newLyricsMode);
-          await storage.saveSettings(settings);
-          retrieved = await storage.loadSettings();
-          expect(retrieved.lyricsMode, equals(newLyricsMode));
+          // Update theme mode
+          final newThemeMode = SettingsTestGenerators.randomThemeMode();
+          await repository.setThemeMode(newThemeMode);
+          retrieved = await repository.loadSettings();
+          expect(retrieved.themeMode, equals(newThemeMode));
 
-          // Update KTV mode
-          final newKtvMode = !settings.ktvMode;
-          settings = settings.copyWith(ktvMode: newKtvMode);
-          await storage.saveSettings(settings);
-          retrieved = await storage.loadSettings();
-          expect(retrieved.ktvMode, equals(newKtvMode));
+          // Update username
+          final newUsername = 'user_$i';
+          await repository.setUsername(newUsername);
+          retrieved = await repository.loadSettings();
+          expect(retrieved.username, equals(newUsername));
+
+          // Earlier writes survive later ones.
+          expect(retrieved.themeMode, equals(newThemeMode));
+          expect(retrieved.username, equals(newUsername));
         }
       },
     );
@@ -197,16 +227,19 @@ void main() {
           }
 
           // Save initial settings with old path
-          var settings = AppSettings.defaults().copyWith(libraryPath: oldPath);
-          await storage.saveSettings(settings);
+          await repository.saveSettings(
+            AppSettings.defaults().copyWith(libraryPath: oldPath),
+          );
 
           // Simulate library migration
           await storage.copyDirectory(oldPath, newPath);
           await storage.deleteDirectory(oldPath);
 
           // Update settings with new path
-          settings = settings.copyWith(libraryPath: newPath);
-          await storage.saveSettings(settings);
+          await repository.updateSetting(
+            value: newPath,
+            updater: (s, v) => s.copyWith(libraryPath: v),
+          );
 
           // Verify old location is empty
           expect(
@@ -239,7 +272,7 @@ void main() {
           }
 
           // Verify settings reflect new path
-          final retrieved = await storage.loadSettings();
+          final retrieved = await repository.loadSettings();
           expect(retrieved.libraryPath, equals(newPath));
         }
       },
@@ -252,16 +285,17 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           // Start with empty library path
-          var settings = AppSettings.defaults();
-          await storage.saveSettings(settings);
+          await repository.saveSettings(AppSettings.defaults());
 
           // Change to new path
           final newPath = SettingsTestGenerators.randomPath();
-          settings = settings.copyWith(libraryPath: newPath);
-          await storage.saveSettings(settings);
+          await repository.updateSetting(
+            value: newPath,
+            updater: (s, v) => s.copyWith(libraryPath: v),
+          );
 
           // Verify settings are updated
-          final retrieved = await storage.loadSettings();
+          final retrieved = await repository.loadSettings();
           expect(retrieved.libraryPath, equals(newPath));
         }
       },
@@ -280,12 +314,15 @@ void main() {
           storage.addFileToDirectory(path, 'test.json');
 
           // Save settings with path
-          var settings = AppSettings.defaults().copyWith(libraryPath: path);
-          await storage.saveSettings(settings);
+          await repository.saveSettings(
+            AppSettings.defaults().copyWith(libraryPath: path),
+          );
 
           // "Change" to same path
-          settings = settings.copyWith(libraryPath: path);
-          await storage.saveSettings(settings);
+          await repository.updateSetting(
+            value: path,
+            updater: (s, v) => s.copyWith(libraryPath: v),
+          );
 
           // Verify directory still exists with files
           expect(await storage.directoryExists(path), isTrue);
@@ -299,15 +336,17 @@ void main() {
     test('Property 41 (default values): Default settings are valid', () async {
       final defaults = AppSettings.defaults();
 
-      await storage.saveSettings(defaults);
-      final retrieved = await storage.loadSettings();
+      await repository.saveSettings(defaults);
+      final retrieved = await repository.loadSettings();
 
       expect(retrieved.libraryPath, equals(''));
       expect(retrieved.metadataWriteBack, isFalse);
-      expect(retrieved.lyricsMode, equals(LyricsMode.off));
-      expect(retrieved.ktvMode, isFalse);
       expect(retrieved.themeMode, equals('system'));
       expect(retrieved.languageCode, isNull);
+      expect(retrieved.username, equals('User'));
+      expect(retrieved.configMode, equals(ConfigurationMode.centralized));
+      expect(retrieved.libraryLocations, isEmpty);
+      expect(retrieved.onlineProviders, isEmpty);
     });
 
     test('Property 41 (equality): Settings equality works correctly', () async {
@@ -318,15 +357,102 @@ void main() {
         final settings2 = AppSettings(
           libraryPath: settings1.libraryPath,
           metadataWriteBack: settings1.metadataWriteBack,
-          lyricsMode: settings1.lyricsMode,
-          ktvMode: settings1.ktvMode,
           themeMode: settings1.themeMode,
           languageCode: settings1.languageCode,
+          username: settings1.username,
+          primaryColorSeed: settings1.primaryColorSeed,
+          configMode: settings1.configMode,
+          autoDiscoverAudioFiles: settings1.autoDiscoverAudioFiles,
+          nameAutoSearch: settings1.nameAutoSearch,
         );
 
         expect(settings1, equals(settings2));
         expect(settings1.hashCode, equals(settings2.hashCode));
       }
+    });
+  });
+
+  /// The repository is the app's single settings cache and the only emitter
+  /// of [SettingsUpdated]; the whole UI refresh path hangs off both.
+  group('SettingsRepository', () {
+    late InMemorySettingsStorage storage;
+    late SettingsRepository repository;
+
+    setUp(() {
+      storage = InMemorySettingsStorage();
+      repository = SettingsRepository(storage, FileSystemService());
+    });
+
+    tearDown(() {
+      repository.dispose();
+      storage.clear();
+    });
+
+    test('saveSettings emits SettingsUpdated carrying the saved snapshot',
+        () async {
+      final events = <SettingsEvent>[];
+      final sub = repository.events.listen(events.add);
+      addTearDown(sub.cancel);
+
+      final settings = AppSettings.defaults().copyWith(username: 'Nana');
+      await repository.saveSettings(settings);
+      await pumpEventQueue();
+
+      expect(events, hasLength(1));
+      final updated = events.single;
+      expect(updated, isA<SettingsUpdated>());
+      expect((updated as SettingsUpdated).settings.username, equals('Nana'));
+    });
+
+    test('loadSettings serves the just-written snapshot, not the disk one',
+        () async {
+      // Fill the cache.
+      await repository.loadSettings();
+
+      await repository.saveSettings(
+        AppSettings.defaults().copyWith(username: 'before'),
+      );
+      await repository.saveSettings(
+        AppSettings.defaults().copyWith(username: 'after'),
+      );
+
+      // Reads must reflect the last write even though the first snapshot is
+      // the one that was cached on the initial load.
+      expect((await repository.loadSettings()).username, equals('after'));
+      expect(storage.rawSettings?.username, equals('after'));
+    });
+
+    test('a write through the repository preserves fields set elsewhere',
+        () async {
+      await repository.loadSettings();
+      await repository.saveSettings(
+        AppSettings.defaults().copyWith(username: 'keepme'),
+      );
+
+      await repository.setThemeMode('dark');
+
+      final s = await repository.loadSettings();
+      expect(s.username, equals('keepme'));
+      expect(s.themeMode, equals('dark'));
+    });
+
+    test('resetToFactory emits SettingsUpdated and clears the cache view',
+        () async {
+      await repository.saveSettings(
+        AppSettings.defaults().copyWith(username: 'Nana'),
+      );
+
+      final events = <SettingsEvent>[];
+      final sub = repository.events.listen(events.add);
+      addTearDown(sub.cancel);
+
+      await repository.resetToFactory();
+      await pumpEventQueue();
+
+      expect(events, hasLength(1));
+      expect(events.single, isA<SettingsUpdated>());
+      final s = await repository.loadSettings();
+      expect(s.username, equals('User'));
     });
   });
 }

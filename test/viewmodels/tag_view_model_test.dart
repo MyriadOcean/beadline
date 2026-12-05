@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:beadline/app/providers.dart';
 import 'package:beadline/data/playback_state_storage.dart';
 import 'package:beadline/library/entry_point_file_service.dart';
 import 'package:beadline/library/library_repository.dart';
@@ -8,15 +9,19 @@ import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/models/library_location.dart';
 import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
-import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/models/tag.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
 import 'package:beadline/settings/settings_repository.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_repository.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
+
+import 'tag_test_support.dart';
 
 /// Test generators
 class ViewModelTestGenerators {
@@ -73,7 +78,7 @@ class ViewModelTestGenerators {
   }
 
   static Tag randomTag({TagType? type}) {
-    return Tag(
+    return makeTag(
       id: _uuid.v4(),
       name: validTagName(),
       type: type ?? TagType.user,
@@ -340,7 +345,7 @@ class MockTagRepository implements TagRepository {
     }
 
     final id = _storage.generateId();
-    final tag = Tag(id: id, name: name, type: TagType.user, parentId: parentId);
+    final tag = makeTag(id: id, name: name, type: TagType.user, parentId: parentId);
 
     _storage.add(tag);
     _eventController.add(TagCreated(tag));
@@ -353,7 +358,7 @@ class MockTagRepository implements TagRepository {
     if (existing != null) return existing;
 
     final id = _storage.generateId();
-    final tag = Tag(
+    final tag = makeTag(
       id: id,
       name: name,
       type: TagType.automatic,
@@ -453,7 +458,7 @@ class MockTagRepository implements TagRepository {
     for (final name in BuiltInTags.all) {
       if (_storage.getByName(name) == null) {
         final id = _storage.generateId();
-        final tag = Tag(id: id, name: name);
+        final tag = makeTag(id: id, name: name);
         _storage.add(tag);
       }
     }
@@ -496,18 +501,35 @@ class MockTagRepository implements TagRepository {
     bool isQueue = false,
   }) async {
     final id = _storage.generateId();
-    final metadata = PlaylistMetadata.empty(isQueue: isQueue);
-    final tag = Tag(
+    final metadata = testMetadata(isQueue: isQueue);
+    final tag = makeTag(
       id: id,
       name: name,
       type: TagType.user,
       parentId: parentId,
-      playlistMetadata: metadata,
+      metadata: metadata,
       isGroup: isGroup,
     );
     _storage.add(tag);
     _eventController.add(TagCreated(tag));
     return tag;
+  }
+
+  @override
+  Future<Tag?> getCollectionTag(String collectionId) async =>
+      _storage.get(collectionId);
+
+  @override
+  Future<List<Tag>> getCollections({
+    bool includeGroups = true,
+    bool includeQueues = true,
+  }) async {
+    return _storage.getAll().where((t) {
+      if (!t.isCollection) return false;
+      if (!includeGroups && t.isGroup) return false;
+      if (!includeQueues && t.isActiveQueue) return false;
+      return true;
+    }).toList();
   }
 
   @override
@@ -526,7 +548,7 @@ class MockSettingsRepo implements SettingsRepository {
   Future<String> getActiveQueueId() async => _activeQueueId;
 
   @override
-  Future<void> setActiveQueueId(String queueId) async {
+  Future<void> setActiveQueueId(String queueId, {String? roomId}) async {
     _activeQueueId = queueId;
   }
 
@@ -561,6 +583,7 @@ void main() {
     late MockTagRepository tagRepository;
     late MockSettingsRepo settingsRepository;
     late MockPlaybackStorage playbackStorage;
+    late ProviderContainer container;
     late TagNotifier viewModel;
 
     setUp(() async {
@@ -572,26 +595,31 @@ void main() {
       playbackStorage = MockPlaybackStorage();
 
       // Create default queue
-      final defaultQueue = Tag(
+      final defaultQueue = makeTag(
         id: 'default',
         name: 'Default',
         type: TagType.user,
-        playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+        metadata: testMetadata().copyWith(currentIndex: 0),
       );
       tagStorage.add(defaultQueue);
 
-      viewModel = TagNotifier(
-        tagRepository: tagRepository,
-        libraryRepository: libraryRepository,
-        settingsRepository: settingsRepository,
-        playbackStateStorage: playbackStorage,
+      container = ProviderContainer(
+        overrides: [
+          tagRepositoryProvider.overrideWithValue(tagRepository),
+          libraryRepositoryProvider.overrideWithValue(libraryRepository),
+          settingsRepositoryProvider.overrideWithValue(settingsRepository),
+          playbackStateStorageProvider.overrideWithValue(playbackStorage),
+          sharingClientProvider.overrideWithValue(SharingClient()),
+          playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+        ],
       );
+      viewModel = container.read(tagViewModelProvider.notifier);
 
-      await Future.delayed(const Duration(milliseconds: 50));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
     });
 
     tearDown(() {
-      viewModel.dispose();
+      container.dispose();
       libraryRepository.dispose();
       tagRepository.dispose();
       songUnitStorage.clear();
@@ -913,9 +941,14 @@ void main() {
 
     test('Selection: notifyListeners called on toggle and clear', () {
       var notifyCount = 0;
-      viewModel
-        ..addListener(() => notifyCount++)
-        ..toggleSelection('a');
+      // Riverpod notifiers have no `addListener`; observing the provider
+      // through the container is the equivalent subscription.
+      final subscription = container.listen(
+        tagViewModelProvider,
+        (_, _) => notifyCount++,
+      );
+
+      viewModel.toggleSelection('a');
       expect(notifyCount, 1);
 
       viewModel.toggleSelection('b');
@@ -923,6 +956,7 @@ void main() {
 
       viewModel.clearSelection();
       expect(notifyCount, 3);
+      subscription.close();
     });
 
     // ========================================================================
@@ -934,16 +968,16 @@ void main() {
       () async {
         tagStorage
           // Add built-in tag
-          ..add(const Tag(id: 'bi1', name: 'name'))
+          ..add(makeTag(id: 'bi1', name: 'name'))
           // Add automatic tag
           ..add(
-            const Tag(id: 'auto1', name: 'user:alice', type: TagType.automatic),
+            makeTag(id: 'auto1', name: 'user:alice', type: TagType.automatic),
           )
           // Add user tag (non-group)
-          ..add(const Tag(id: 'u1', name: 'rock', type: TagType.user))
+          ..add(makeTag(id: 'u1', name: 'rock', type: TagType.user))
           // Add user tag that is a group
           ..add(
-            const Tag(
+            makeTag(
               id: 'g1',
               name: 'my-group',
               type: TagType.user,
@@ -951,9 +985,9 @@ void main() {
             ),
           )
           // Add another user tag (non-group)
-          ..add(const Tag(id: 'u2', name: 'jazz', type: TagType.user));
+          ..add(makeTag(id: 'u2', name: 'jazz', type: TagType.user));
 
-        await viewModel.loadTags();
+        await viewModel.loadAllTags();
 
         final panelTags = viewModel.getTagPanelTags();
         final panelIds = panelTags.map((t) => t.id).toSet();
@@ -991,9 +1025,9 @@ void main() {
       () async {
         tagStorage
           // Only built-in and automatic tags (plus the default queue from setUp)
-          ..add(const Tag(id: 'bi1', name: 'artist'))
+          ..add(makeTag(id: 'bi1', name: 'artist'))
           ..add(
-            const Tag(
+            makeTag(
               id: 'auto1',
               name: 'playlist:main',
               type: TagType.automatic,
@@ -1001,7 +1035,7 @@ void main() {
           )
           // User tag but is a group
           ..add(
-            const Tag(
+            makeTag(
               id: 'g1',
               name: 'group1',
               type: TagType.user,
@@ -1009,7 +1043,7 @@ void main() {
             ),
           );
 
-        await viewModel.loadTags();
+        await viewModel.loadAllTags();
 
         final panelTags = viewModel.getTagPanelTags();
         // Default queue is a collection, so it should be excluded too
@@ -1023,27 +1057,27 @@ void main() {
         tagStorage
           // User collection (playlist) - not a group, but IS a collection - should be excluded
           ..add(
-            Tag(
+            makeTag(
               id: 'pl1',
               name: 'My Playlist',
               type: TagType.user,
-              playlistMetadata: PlaylistMetadata.empty(),
+              metadata: testMetadata(),
             ),
           )
           // User collection that IS a group - should be excluded
           ..add(
-            Tag(
+            makeTag(
               id: 'grp1',
               name: 'Sub Group',
               type: TagType.user,
-              playlistMetadata: PlaylistMetadata.empty(),
+              metadata: testMetadata(),
               isGroup: true,
             ),
           )
           // Pure user tag (no playlistMetadata) - should be included
-          ..add(const Tag(id: 'u1', name: 'rock', type: TagType.user));
+          ..add(makeTag(id: 'u1', name: 'rock', type: TagType.user));
 
-        await viewModel.loadTags();
+        await viewModel.loadAllTags();
 
         final panelTags = viewModel.getTagPanelTags();
         final panelIds = panelTags.map((t) => t.id).toSet();
@@ -1067,7 +1101,7 @@ void main() {
     );
 
     test('getTagPanelTags: reflects newly created and deleted tags', () async {
-      await viewModel.loadTags();
+      await viewModel.loadAllTags();
       expect(
         viewModel.getTagPanelTags().where((t) => t.name == 'new-tag'),
         isEmpty,
@@ -1076,7 +1110,7 @@ void main() {
       // Create a new user tag
       await viewModel.createTag('new-tag');
       // Wait for event propagation
-      await Future.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
       final afterCreate = viewModel.getTagPanelTags();
       expect(
@@ -1088,7 +1122,7 @@ void main() {
       // Delete it
       final newTag = afterCreate.firstWhere((t) => t.name == 'new-tag');
       await viewModel.deleteTag(newTag.id);
-      await Future.delayed(const Duration(milliseconds: 20));
+      await Future<void>.delayed(const Duration(milliseconds: 20));
 
       final afterDelete = viewModel.getTagPanelTags();
       expect(
@@ -1146,4 +1180,12 @@ void main() {
       },
     );
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

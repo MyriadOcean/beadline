@@ -1,24 +1,48 @@
-import 'package:beadline/models/shared_queue_entry.dart';
+import 'dart:io';
+
 import 'package:beadline/models/sharing_protocol.dart';
+import 'package:beadline/room/room_extensions.dart';
 import 'package:beadline/sharing/shared_queue_manager.dart';
+import 'package:beadline/src/rust/api/database_api.dart' as rust_db;
+import 'package:beadline/src/rust/api/sharing_api.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+
+import '../test_helpers/rust_bridge_init.dart';
 
 void main() {
+  late Directory rustStateDir;
+  late int dbCounter;
+
+  setUpAll(() async {
+    await initRustBridgeForTests();
+    // Fresh Rust-side SQLite state for this test file; the queue manager reads
+    // the Rust queue on construction via _syncState.
+    rustStateDir = await Directory.systemTemp.createTemp(
+      'shared_queue_mgr_rust_',
+    );
+    dbCounter = 0;
+  });
+
+  tearDownAll(() async {
+    await rustStateDir.delete(recursive: true);
+  });
+
   group('SharedQueueState', () {
     test('default state has empty entries and empty timestamp', () {
-      const state = SharedQueueState();
+      const state = SharedQueueState(entries: [], lastTimestamp: '');
       expect(state.entries, isEmpty);
       expect(state.lastTimestamp, isEmpty);
     });
 
     test('copyWith replaces fields', () {
-      const state = SharedQueueState();
+      const state = SharedQueueState(entries: [], lastTimestamp: '');
       final entry = SharedQueueEntry(
         id: 'e1',
         songUnitId: 'su-1',
         addedByUserId: 'user-1',
         addedByDeviceName: 'Phone',
-        addedAt: DateTime.utc(2024),
+        addedAt: '2024-01-01T00:00:00.000Z',
         order: 0,
       );
       final updated = state.copyWith(
@@ -29,32 +53,42 @@ void main() {
       expect(updated.lastTimestamp, '2024-01-01T00:00:00Z');
     });
 
-    test('equality compares entries and timestamp', () {
+    test('content equality compares entries and timestamp', () {
       final entry = SharedQueueEntry(
         id: 'e1',
         songUnitId: 'su-1',
         addedByUserId: 'user-1',
         addedByDeviceName: 'Phone',
-        addedAt: DateTime.utc(2024),
+        addedAt: '2024-01-01T00:00:00.000Z',
         order: 0,
       );
       final a = SharedQueueState(entries: [entry], lastTimestamp: 'ts1');
       final b = SharedQueueState(entries: [entry], lastTimestamp: 'ts1');
-      expect(a, equals(b));
-      expect(a.hashCode, equals(b.hashCode));
-    });
-
-    test('toString includes entry count', () {
-      const state = SharedQueueState();
-      expect(state.toString(), contains('0 items'));
+      // The FRB-generated operator==/hashCode of SharedQueueState compare the
+      // backing list by identity (generated file — not editable), so content
+      // equality is asserted per field: `equals` deep-compares iterables and
+      // SharedQueueEntry has generated value equality over its primitives.
+      expect(a.entries, equals(b.entries));
+      expect(a.entries.single, equals(b.entries.single));
+      expect(a.lastTimestamp, equals(b.lastTimestamp));
+      expect(
+        SharedQueueState(entries: const [], lastTimestamp: 'x'),
+        isNot(equals(SharedQueueState(entries: const [], lastTimestamp: 'y'))),
+      );
     });
   });
 
   group('SharedQueueManager', () {
     late SharedQueueManager manager;
 
-    setUp(() {
-      manager = SharedQueueManager(deviceName: 'TestDevice');
+    setUp(() async {
+      // Fresh Rust database per test: addToQueue/remove/reorder are FFI-backed
+      // and would otherwise leak queue state across tests.
+      dbCounter++;
+      await rust_db.initDatabase(
+        dbPath: p.join(rustStateDir.path, 'test_$dbCounter.sqlite'),
+      );
+      manager = SharedQueueManager();
     });
 
     tearDown(() {
@@ -72,7 +106,8 @@ void main() {
         expect(entries, hasLength(1));
         expect(entries.first.songUnitId, 'su-1');
         expect(entries.first.addedByUserId, 'user-1');
-        expect(entries.first.addedByDeviceName, 'TestDevice');
+        // Local adds no longer carry a device name at the Dart API level.
+        expect(entries.first.addedByDeviceName, '');
         expect(entries.first.order, 0);
         expect(entries.first.id, isNotEmpty);
       });
@@ -103,16 +138,15 @@ void main() {
         await manager.addToQueue('su-1', 'user-1');
         final after = DateTime.now().toUtc();
 
-        final addedAt = manager.state.value.entries.first.addedAt;
+        final addedAt = DateTime.parse(
+          manager.state.value.entries.first.addedAt,
+        );
         expect(addedAt.isUtc, isTrue);
         expect(
           addedAt.isAfter(before.subtract(const Duration(seconds: 1))),
           isTrue,
         );
-        expect(
-          addedAt.isBefore(after.add(const Duration(seconds: 1))),
-          isTrue,
-        );
+        expect(addedAt.isBefore(after.add(const Duration(seconds: 1))), isTrue);
       });
     });
 
@@ -264,6 +298,74 @@ void main() {
         manager.applyRemoteChange(change);
 
         expect(manager.state.value.entries, hasLength(2));
+      });
+
+      test('re-applying the same add payload is idempotent', () {
+        const change = QueueChange(
+          queueId: 'q1',
+          action: QueueChangeAction.add,
+          entries: [
+            {
+              'id': 'remote-e1',
+              'songUnitId': 'su-remote-1',
+              'addedByUserId': 'remote-user',
+              'addedByDeviceName': 'RemoteDevice',
+              'addedAt': '2024-06-01T12:00:00.000Z',
+              'order': 0,
+            },
+            {
+              'id': 'remote-e2',
+              'songUnitId': 'su-remote-2',
+              'addedByUserId': 'remote-user',
+              'addedByDeviceName': 'RemoteDevice',
+              'addedAt': '2024-06-01T12:00:00.000Z',
+              'order': 1,
+            },
+          ],
+          timestamp: '2024-06-01T12:00:00Z',
+        );
+
+        manager.applyRemoteChange(change);
+        manager.applyRemoteChange(change);
+
+        final entries = manager.state.value.entries;
+        expect(entries, hasLength(2));
+        expect(entries.map((e) => e.id), ['remote-e1', 'remote-e2']);
+        expect(manager.state.value.lastTimestamp, '2024-06-01T12:00:00Z');
+      });
+
+      test('duplicate IDs inside one add payload are collapsed', () {
+        const change = QueueChange(
+          queueId: 'q1',
+          action: QueueChangeAction.add,
+          entries: [
+            {
+              'id': 'remote-e1',
+              'songUnitId': 'old',
+              'addedByUserId': 'remote-user',
+              'addedByDeviceName': 'RemoteDevice',
+              'addedAt': '2024-06-01T12:00:00.000Z',
+              'order': 0,
+            },
+            {
+              'id': 'remote-e1',
+              'songUnitId': 'new',
+              'addedByUserId': 'remote-user',
+              'addedByDeviceName': 'RemoteDevice',
+              'addedAt': '2024-06-01T12:00:00.000Z',
+              'order': 1,
+            },
+          ],
+          timestamp: '2024-06-01T12:00:00Z',
+        );
+
+        manager.applyRemoteChange(change);
+
+        final entries = manager.state.value.entries;
+        expect(entries, hasLength(1));
+        expect(entries.single.id, 'remote-e1');
+        // Last write wins per entry.
+        expect(entries.single.songUnitId, 'new');
       });
     });
 

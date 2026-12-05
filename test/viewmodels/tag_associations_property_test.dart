@@ -11,16 +11,21 @@ library;
 
 import 'dart:math';
 
+import 'package:beadline/app/providers.dart';
 import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/models/tag.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'shuffle_locks_property_test.dart';
+import 'tag_test_support.dart';
 
 // ============================================================================
 // Generators for tag association tests
@@ -82,17 +87,26 @@ class TagAssociationTestContext {
 
     // Create default queue so TagNotifier initializes properly
     tagStorage.add(
-      const Tag(id: 'default', name: 'Default Queue', type: TagType.user),
+      makeTag(id: 'default', name: 'Default Queue', type: TagType.user),
     );
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        // `SharingClient` only wires up ValueNotifiers/streams, so it is safe
+        // to build directly; the connection manager would need real IO.
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        // `PlayerNotifier.build()` pulls in the real player engine.
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
   }
 
+  late final ProviderContainer container;
   late final InMemorySongUnitStorage songUnitStorage;
   late final InMemoryTagStorage tagStorage;
   late final MockLibraryRepository libraryRepo;
@@ -102,7 +116,7 @@ class TagAssociationTestContext {
   late final TagNotifier viewModel;
 
   void dispose() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -129,7 +143,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = TagAssociationTestContext();
-        await Future.delayed(const Duration(milliseconds: 5));
+        await Future<void>.delayed(const Duration(milliseconds: 5));
 
         // Generate random song unit and tag
         final su = await TagAssociationGenerators.createSongUnit(
@@ -184,7 +198,7 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           final ctx = TagAssociationTestContext();
-          await Future.delayed(const Duration(milliseconds: 5));
+          await Future<void>.delayed(const Duration(milliseconds: 5));
 
           // Create a tag
           final tagName = TagAssociationGenerators.uniqueTagName();
@@ -243,7 +257,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = TagAssociationTestContext();
-        await Future.delayed(const Duration(milliseconds: 5));
+        await Future<void>.delayed(const Duration(milliseconds: 5));
 
         final originalName = TagAssociationGenerators.uniqueTagName();
         final newName = TagAssociationGenerators.uniqueTagName();
@@ -310,7 +324,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = TagAssociationTestContext();
-        await Future.delayed(const Duration(milliseconds: 5));
+        await Future<void>.delayed(const Duration(milliseconds: 5));
 
         // Create a parent tag
         final parentName = TagAssociationGenerators.uniqueTagName();
@@ -377,4 +391,12 @@ void main() {
       }
     });
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

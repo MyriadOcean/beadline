@@ -2,35 +2,26 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:beadline/data/settings_storage.dart';
-import 'package:beadline/models/app_settings.dart';
-import 'package:beadline/models/beadline_url.dart';
-import 'package:beadline/models/metadata.dart';
-import 'package:beadline/models/playback_preferences.dart';
-import 'package:beadline/models/sharing_permissions.dart';
-import 'package:beadline/models/sharing_protocol.dart';
 import 'package:beadline/models/sharing_session.dart';
-import 'package:beadline/models/song_unit.dart';
-import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/sharing/sharing_server.dart';
-import 'package:beadline/sharing/sharing_settings_manager.dart';
+import 'package:beadline/room/room_content.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
+import 'package:beadline/src/rust/api/sharing_api.dart' as rust;
 import 'package:flutter_test/flutter_test.dart';
 
-/// Stub [SettingsStorage] that uses a temporary directory for persistence.
-class _TestSettingsStorage extends SettingsStorage {
-  _TestSettingsStorage(this._directory);
+import '../test_helpers/rust_bridge_init.dart';
 
-  final Directory _directory;
+Map<String, dynamic> _songJson(String id) => {
+  'id': id,
+  'metadata': {'title': id},
+  'sources': <String, dynamic>{},
+  'preferences': <String, dynamic>{},
+};
 
-  @override
-  Future<AppSettings> loadSettings() async => AppSettings.defaults();
-
-  @override
-  Future<void> saveSettings(AppSettings settings) async {}
-
-  @override
-  Future<String> getSettingsDirectoryPath() async => _directory.path;
-}
+Map<String, dynamic> _hostContentJson(List<String> ids) => {
+  'songs': ids.map(_songJson).toList(),
+  'playlists': <dynamic>[],
+  'tags': <dynamic>[],
+};
 
 /// Wraps a [WebSocket] with a message queue so that multiple reads work.
 class _TestClient {
@@ -46,6 +37,7 @@ class _TestClient {
         }
       },
       onDone: () => _done = true,
+      onError: (_) => _done = true,
     );
   }
 
@@ -53,9 +45,16 @@ class _TestClient {
   final List<SharingMessage> _messages = [];
   bool _done = false;
 
+  bool get isDone => _done;
+
   /// Send a [SharingMessage] to the server.
   void send(SharingMessage message) {
     _ws.add(jsonEncode(message.toJson()));
+  }
+
+  /// Send a raw JSON string to the server.
+  void sendRaw(String raw) {
+    _ws.add(raw);
   }
 
   /// Wait for the next message, with a timeout.
@@ -75,46 +74,117 @@ class _TestClient {
     return _messages.removeAt(0);
   }
 
+  /// Wait for the next message of type [T], skipping other messages.
+  Future<T> nextOfType<T extends SharingMessage>({
+    Duration timeout = const Duration(seconds: 5),
+  }) async {
+    final deadline = DateTime.now().add(timeout);
+    while (true) {
+      for (var i = 0; i < _messages.length; i++) {
+        final msg = _messages[i];
+        if (msg is T) {
+          _messages.removeAt(i);
+          return msg;
+        }
+      }
+      if (_done) {
+        throw StateError(
+          'WebSocket closed without receiving $T '
+          '(saw ${_messages.map((m) => m.type).toList()})',
+        );
+      }
+      if (DateTime.now().isAfter(deadline)) {
+        throw TimeoutException(
+          'No $T received within $timeout '
+          '(saw ${_messages.map((m) => m.type).toList()})',
+        );
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
   Future<void> close() async {
     await _ws.close();
   }
 }
 
 void main() {
+  setUpAll(initRustBridgeForTests);
+
   group('SharingServer', () {
     late SharingServer server;
-    late SharingSettingsManager settingsManager;
-    late Directory tempDir;
 
-    setUp(() async {
-      tempDir =
-          await Directory.systemTemp.createTemp('sharing_server_test_');
-      settingsManager = SharingSettingsManager(_TestSettingsStorage(tempDir));
-      server = SharingServer(settingsManager: settingsManager);
+    setUp(() {
+      server = SharingServer();
     });
 
     tearDown(() async {
       await server.stop();
-      server.dispose();
-      if (tempDir.existsSync()) {
-        await tempDir.delete(recursive: true);
-      }
     });
 
-    /// Connect to the server and send a handshake, returning a [_TestClient].
+    int portOf(SharingServer s) => int.parse(s.beadlineUrl!.split(':').last);
+
+    /// The Rust session table — the authoritative source (the Dart shell's
+    /// `activeSessions` list is never populated by the FFI layer).
+    Future<List<Map<String, dynamic>>> activeSessions() async {
+      final json = await rust.getActiveSessionsJson();
+      return (jsonDecode(json) as List).cast<Map<String, dynamic>>();
+    }
+
+    /// Connect a raw WebSocket client and complete the handshake.
+    ///
+    /// The access code is sent as `access_code`: the Rust protocol struct
+    /// has no serde rename, so that is the only field name its parser reads.
+    /// (The Dart [HandshakeRequest] class emits `accessCode` — a wire-name
+    /// mismatch reported separately; no production path sends handshakes
+    /// through the Dart class.)
     Future<_TestClient> connectClient(
       String deviceName,
-      String deviceId,
-    ) async {
-      final port = BeadlineUrl.parse(server.beadlineUrl!).port;
-      final ws = await WebSocket.connect('ws://127.0.0.1:$port');
-      final client = _TestClient(ws)
-        ..send(HandshakeRequest(
-          version: protocolVersion,
+      String deviceId, {
+      String? accessCode,
+    }) async {
+      final ws = await WebSocket.connect('ws://127.0.0.1:${portOf(server)}/ws');
+      final handshake = Map<String, dynamic>.from(
+        HandshakeRequest(
+          version: '1.0',
           deviceName: deviceName,
           deviceId: deviceId,
-        ));
+        ).toJson(),
+      );
+      if (accessCode != null) {
+        handshake['access_code'] = accessCode;
+      }
+      final client = _TestClient(ws)..sendRaw(jsonEncode(handshake));
       return client;
+    }
+
+    /// Poll until [activeSessions] satisfies [condition], or time out.
+    Future<void> waitForSessions(
+      bool Function(List<Map<String, dynamic>>) condition, {
+      Duration timeout = const Duration(seconds: 3),
+    }) async {
+      final deadline = DateTime.now().add(timeout);
+      while (true) {
+        final sessions = await activeSessions();
+        if (condition(sessions)) return;
+        if (DateTime.now().isAfter(deadline)) {
+          throw TimeoutException(
+            'Session condition not met within $timeout: $sessions',
+          );
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+    }
+
+    /// Wait until the client's socket is closed by the server.
+    Future<void> waitForClose(_TestClient client) async {
+      final deadline = DateTime.now().add(const Duration(seconds: 3));
+      while (!client.isDone) {
+        if (DateTime.now().isAfter(deadline)) {
+          throw TimeoutException('Server did not close the connection');
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -129,22 +199,33 @@ void main() {
       test('start binds to the given port', () async {
         await server.start(port: 0);
         expect(server.isRunning, isTrue);
-        expect(server.beadlineUrl, isNotNull);
         expect(server.beadlineUrl, startsWith('beadline://'));
+        expect(portOf(server), greaterThan(0));
       });
 
       test('stop shuts down the server', () async {
         await server.start(port: 0);
+        final port = portOf(server);
         await server.stop();
         expect(server.isRunning, isFalse);
         expect(server.beadlineUrl, isNull);
+        // A stopped server refuses new connections.
+        await expectLater(
+          WebSocket.connect('ws://127.0.0.1:$port/ws'),
+          throwsA(isA<SocketException>()),
+        );
       });
 
-      test('start is idempotent when already running', () async {
+      test('rapid stop then start rebinds and serves', () async {
         await server.start(port: 0);
-        final firstUrl = server.beadlineUrl;
-        await server.start(port: 0); // should be a no-op
-        expect(server.beadlineUrl, equals(firstUrl));
+        await server.stop();
+        await server.start(port: 0);
+        expect(server.isRunning, isTrue);
+
+        final client = await connectClient('TestDevice', 'dev-1');
+        final ack = await client.nextOfType<HandshakeAck>();
+        expect(ack.sessionToken, isNotEmpty);
+        await client.close();
       });
 
       test('stop is safe when not running', () async {
@@ -154,118 +235,83 @@ void main() {
 
       test('activeSessions is empty initially', () async {
         await server.start(port: 0);
-        expect(server.activeSessions, isEmpty);
+        expect(await activeSessions(), isEmpty);
       });
     });
 
     // -----------------------------------------------------------------------
-    // Connection approval Deny
+    // Access-code gating (the live connection gate)
     // -----------------------------------------------------------------------
-    group('connection approval - deny', () {
-      test('denies connection when no approval callback is set', () async {
+    group('access code', () {
+      test('open room (no code set) admits any handshake', () async {
         await server.start(port: 0);
 
-        final events = <SharingServerEvent>[];
-        server.events.listen(events.add);
-
         final client = await connectClient('TestDevice', 'dev-1');
-        final response = await client.nextMessage();
-
-        expect(response, isA<ConnectionDenied>());
-        expect((response as ConnectionDenied).reason, equals('access_denied'));
-
-        // Wait for event propagation.
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        expect(events.whereType<ConnectionDeniedEvent>(), isNotEmpty);
-
-        await client.close();
-      });
-
-      test('denies connection when approval callback returns deny', () async {
-        await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.deny;
-
-        final client = await connectClient('TestDevice', 'dev-1');
-        final response = await client.nextMessage();
-
-        expect(response, isA<ConnectionDenied>());
-        expect(server.activeSessions, isEmpty);
-
-        await client.close();
-      });
-    });
-
-    // -----------------------------------------------------------------------
-    // Connection approval Allow Once
-    // -----------------------------------------------------------------------
-    group('connection approval - allow once', () {
-      test('approves connection and sends HandshakeAck', () async {
-        await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
-
-        final events = <SharingServerEvent>[];
-        server.events.listen(events.add);
-
-        final client = await connectClient('TestDevice', 'dev-1');
-        final response = await client.nextMessage();
-
-        expect(response, isA<HandshakeAck>());
-        final ack = response as HandshakeAck;
-        expect(ack.version, equals(protocolVersion));
+        final ack = await client.nextOfType<HandshakeAck>();
+        expect(ack.version, equals('1.0'));
         expect(ack.sessionToken, isNotEmpty);
 
-        // Wait for event propagation.
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-        expect(server.activeSessions, hasLength(1));
-        expect(server.activeSessions.first.deviceName, equals('TestDevice'));
-        expect(events.whereType<ClientConnectedEvent>(), isNotEmpty);
-
-        // Allow Once should NOT persist the device.
-        final isAllowed = await settingsManager.isDeviceAllowed('dev-1');
-        expect(isAllowed, isFalse);
+        await waitForSessions((s) => s.length == 1);
+        final sessions = await activeSessions();
+        expect(sessions.single['device_name'], equals('TestDevice'));
+        expect(sessions.single['device_id'], equals('dev-1'));
 
         await client.close();
       });
-    });
 
-    // -----------------------------------------------------------------------
-    // Connection approval Always Allow
-    // -----------------------------------------------------------------------
-    group('connection approval - always allow', () {
-      test('approves and persists device', () async {
+      test('wrong access code is denied with reason wrong_code', () async {
         await server.start(port: 0);
-        server.onApprovalRequested =
-            (_, _) async => ApprovalResult.alwaysAllow;
+        await rust.setRoomAccessCode(code: 'correct-code');
 
-        final client = await connectClient('TestDevice', 'dev-1');
-        final response = await client.nextMessage();
-
-        expect(response, isA<HandshakeAck>());
-
-        // Always Allow should persist the device.
-        final isAllowed = await settingsManager.isDeviceAllowed('dev-1');
-        expect(isAllowed, isTrue);
-
-        await client.close();
-      });
-
-      test('auto-approves already-allowed device without callback', () async {
-        // Pre-add device to allowed list.
-        await settingsManager.addAllowedDevice(
-          deviceId: 'dev-1',
-          deviceName: 'TestDevice',
+        final client = await connectClient(
+          'TestDevice',
+          'dev-1',
+          accessCode: 'wrong-code',
         );
+        final denied = await client.nextOfType<ConnectionDenied>();
+        expect(denied.reason, equals('wrong_code'));
+        await waitForClose(client);
+        expect(await activeSessions(), isEmpty);
 
+        await client.close();
+      });
+
+      test('missing access code is denied when a code is required', () async {
         await server.start(port: 0);
-        // No approval callback should still approve.
+        await rust.setRoomAccessCode(code: 'correct-code');
 
         final client = await connectClient('TestDevice', 'dev-1');
-        final response = await client.nextMessage();
+        final denied = await client.nextOfType<ConnectionDenied>();
+        expect(denied.reason, equals('wrong_code'));
+        await waitForClose(client);
 
-        expect(response, isA<HandshakeAck>());
+        await client.close();
+      });
 
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect(server.activeSessions, hasLength(1));
+      test('correct access code is admitted', () async {
+        await server.start(port: 0);
+        await rust.setRoomAccessCode(code: 'correct-code');
+
+        final client = await connectClient(
+          'TestDevice',
+          'dev-1',
+          accessCode: 'correct-code',
+        );
+        final ack = await client.nextOfType<HandshakeAck>();
+        expect(ack.sessionToken, isNotEmpty);
+        await waitForSessions((s) => s.length == 1);
+
+        await client.close();
+      });
+
+      test('clearing the code reopens the room', () async {
+        await server.start(port: 0);
+        await rust.setRoomAccessCode(code: 'correct-code');
+        await rust.clearRoomAccessCode();
+
+        final client = await connectClient('TestDevice', 'dev-1');
+        final ack = await client.nextOfType<HandshakeAck>();
+        expect(ack.sessionToken, isNotEmpty);
 
         await client.close();
       });
@@ -277,139 +323,326 @@ void main() {
     group('session management', () {
       test('removes session when client disconnects', () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
-
-        final events = <SharingServerEvent>[];
-        server.events.listen(events.add);
 
         final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
-
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect(server.activeSessions, hasLength(1));
+        await client.nextOfType<HandshakeAck>();
+        await waitForSessions((s) => s.length == 1);
 
         await client.close();
-        // Wait for disconnect event.
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-
-        expect(server.activeSessions, isEmpty);
-        expect(events.whereType<ClientDisconnectedEvent>(), isNotEmpty);
+        await waitForSessions((s) => s.isEmpty);
       });
 
       test('supports multiple concurrent sessions', () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
 
         final client1 = await connectClient('Device1', 'dev-1');
-        await client1.nextMessage(); // HandshakeAck
+        await client1.nextOfType<HandshakeAck>();
 
         final client2 = await connectClient('Device2', 'dev-2');
-        await client2.nextMessage(); // HandshakeAck
+        await client2.nextOfType<HandshakeAck>();
 
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect(server.activeSessions, hasLength(2));
+        await waitForSessions((s) => s.length == 2);
 
         await client1.close();
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-        expect(server.activeSessions, hasLength(1));
-        expect(server.activeSessions.first.deviceName, equals('Device2'));
+        await waitForSessions((s) => s.length == 1);
+        final remaining = await activeSessions();
+        expect(remaining.single['device_name'], equals('Device2'));
 
         await client2.close();
       });
+    });
 
-      test('stop disconnects all clients', () async {
+    // -----------------------------------------------------------------------
+    // Participant roster
+    // -----------------------------------------------------------------------
+    group('participant roster', () {
+      test('new client receives participant_list containing itself', () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
+
+        final client = await connectClient('TestDevice', 'dev-1');
+        await client.nextOfType<HandshakeAck>();
+
+        final list = await client.nextOfType<ParticipantList>();
+        expect(list.participantsJson, hasLength(1));
+        final self = list.participantsJson.single;
+        expect(self['deviceId'], equals('dev-1'));
+        expect(self['deviceName'], equals('TestDevice'));
+        expect(self['role'], equals('participant'));
+        expect(self['permissions'], isA<Map<String, dynamic>>());
+
+        await client.close();
+      });
+
+      test('second join notifies the first client', () async {
+        await server.start(port: 0);
 
         final client1 = await connectClient('Device1', 'dev-1');
-        await client1.nextMessage();
+        await client1.nextOfType<HandshakeAck>();
+        // The server announces the join to the joining client itself too.
+        final selfJoin = await client1.nextOfType<ParticipantJoined>();
+        expect(selfJoin.deviceId, equals('dev-1'));
+        await client1.nextOfType<ParticipantList>();
 
         final client2 = await connectClient('Device2', 'dev-2');
-        await client2.nextMessage();
+        await client2.nextOfType<HandshakeAck>();
 
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect(server.activeSessions, hasLength(2));
+        final joined = await client1.nextOfType<ParticipantJoined>();
+        expect(joined.deviceId, equals('dev-2'));
+        expect(joined.deviceName, equals('Device2'));
 
-        await server.stop();
-        expect(server.activeSessions, isEmpty);
+        // The roster refresh for existing guests lists both participants.
+        final roster = await client1.nextOfType<ParticipantList>();
+        final ids = roster.participantsJson.map((p) => p['deviceId']);
+        expect(ids, containsAll(['dev-1', 'dev-2']));
+
+        await client1.close();
+        await client2.close();
       });
-    });
 
-    // -----------------------------------------------------------------------
-    // Catalog serving
-    // -----------------------------------------------------------------------
-    group('catalog serving', () {
-      test('responds to CatalogRequest with empty list when no provider',
+      test(
+          'updateServerPermissions pushes refreshed roster with effective '
+          'grants', () async {
+        await server.start(port: 0);
+
+        final client = await connectClient('TestDevice', 'dev-1');
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
+
+        await rust.updateServerPermissions(
+          permissionsJson: jsonEncode({
+            'default': {'canAddToQueue': false},
+            'overrides': <String, dynamic>{},
+          }),
+        );
+
+        final roster = await client.nextOfType<ParticipantList>();
+        final self = roster.participantsJson.singleWhere(
+          (p) => p['deviceId'] == 'dev-1',
+        );
+        final permissions = self['permissions'] as Map<String, dynamic>;
+        expect(permissions['canAddToQueue'], isFalse);
+        // Untouched grants keep their defaults.
+        expect(permissions['canControlPlayback'], isTrue);
+
+        await client.close();
+      });
+
+      test('guest content policy derives canProvideLibrary in the roster',
           () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
-
-        final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
-
-        // Send CatalogRequest.
-        client.send(const CatalogRequest());
-
-        final response = await client.nextMessage();
-        expect(response, isA<CatalogResponse>());
-        expect((response as CatalogResponse).songUnits, isEmpty);
-
-        await client.close();
-      });
-
-      test('responds to CatalogRequest with filtered catalog', () async {
-        await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
-
-        // Set up permissions: only location 'loc-1' is shared.
-        await settingsManager.setPermissions(
-          const SharingPermissions(
-            libraryLocationPermissions: {'loc-1': true, 'loc-2': false},
-          ),
+        await rust.updateServerPermissions(
+          permissionsJson: jsonEncode({
+            'guestContentPolicy': 'enabled',
+            'default': <String, dynamic>{},
+            'overrides': <String, dynamic>{},
+          }),
         );
 
-        // Provide a catalog with Song Units from different locations.
-        server.catalogProvider = () async => [
-              _makeSongUnit('su-1', 'loc-1'),
-              _makeSongUnit('su-2', 'loc-2'),
-              _makeSongUnit('su-3', 'loc-1'),
-            ];
-
         final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
+        await client.nextOfType<HandshakeAck>();
+        final enabledRoster = await client.nextOfType<ParticipantList>();
+        final enabledPermissions = enabledRoster.participantsJson.singleWhere(
+              (p) => p['deviceId'] == 'dev-1',
+            )['permissions']
+            as Map<String, dynamic>;
+        expect(enabledPermissions['canProvideLibrary'], isTrue);
 
-        client.send(const CatalogRequest());
+        await rust.updateServerPermissions(
+          permissionsJson: jsonEncode({
+            'guestContentPolicy': 'disabled',
+            'default': <String, dynamic>{},
+            'overrides': <String, dynamic>{},
+          }),
+        );
+        final disabledRoster = await client.nextOfType<ParticipantList>();
+        final disabledPermissions = disabledRoster.participantsJson.singleWhere(
+              (p) => p['deviceId'] == 'dev-1',
+            )['permissions']
+            as Map<String, dynamic>;
+        expect(disabledPermissions['canProvideLibrary'], isFalse);
 
-        final response = await client.nextMessage();
-        expect(response, isA<CatalogResponse>());
-        final catalog = (response as CatalogResponse).songUnits;
-        // Only Song Units from loc-1 should be included.
-        expect(catalog, hasLength(2));
-        final ids = catalog.map((su) => su['id']).toList();
-        expect(ids, containsAll(['su-1', 'su-3']));
-        expect(ids, isNot(contains('su-2')));
+        await rust.updateServerPermissions(
+          permissionsJson: jsonEncode({
+            'guestContentPolicy': 'custom',
+            'default': {'canProvideLibrary': false},
+            'overrides': {
+              'dev-1': {'canProvideLibrary': true},
+            },
+          }),
+        );
+        final customRoster = await client.nextOfType<ParticipantList>();
+        final customPermissions = customRoster.participantsJson.singleWhere(
+              (p) => p['deviceId'] == 'dev-1',
+            )['permissions']
+            as Map<String, dynamic>;
+        expect(customPermissions['canProvideLibrary'], isTrue);
 
         await client.close();
       });
     });
 
     // -----------------------------------------------------------------------
-    // Heartbeat wiring
+    // Catalog and state snapshots
     // -----------------------------------------------------------------------
-    group('heartbeat', () {
-      test('session is created with connected state', () async {
+    group('room content and snapshots', () {
+      test('updateHostContentJson pushes the merged content to clients',
+          () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
 
         final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
+        // Join snapshot: empty room content.
+        await client.nextOfType<RoomContentMessage>();
 
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-        expect(server.activeSessions, hasLength(1));
-        expect(
-          server.activeSessions.first.connectionState,
-          equals(ConnectionState.connected),
+        await server.updateHostContentJson(
+          jsonEncode(_hostContentJson(['su-1', 'su-2'])),
         );
+
+        final content = await client.nextOfType<RoomContentMessage>();
+        final ids = content.content.songs.map((song) => song.id).toList();
+        expect(ids, containsAll(['su-1', 'su-2']));
+
+        await client.close();
+      });
+
+      test('RoomContentRequest re-serves the stored content', () async {
+        await server.start(port: 0);
+        await server.updateHostContentJson(
+          jsonEncode(_hostContentJson(['su-1'])),
+        );
+
+        final client = await connectClient('TestDevice', 'dev-1');
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
+        // Join snapshot: the stored content arrives without a request.
+        final join = await client.nextOfType<RoomContentMessage>();
+        expect(join.content.songs, hasLength(1));
+
+        client.send(const RoomContentRequestMessage());
+        final content = await client.nextOfType<RoomContentMessage>();
+        expect(content.content.songs, hasLength(1));
+        expect(content.content.songs.single.id, equals('su-1'));
+
+        await client.close();
+      });
+
+      test('RoomContentRequest with no host content returns an empty room',
+          () async {
+        await server.start(port: 0);
+
+        final client = await connectClient('TestDevice', 'dev-1');
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
+        // Join snapshot is always sent, even for an empty room.
+        final join = await client.nextOfType<RoomContentMessage>();
+        expect(join.content.songs, isEmpty);
+
+        client.send(const RoomContentRequestMessage());
+        final content = await client.nextOfType<RoomContentMessage>();
+        expect(content.content.songs, isEmpty);
+
+        await client.close();
+      });
+
+      test('chunked provider catalog is reassembled and merged', () async {
+        await server.start(port: 0);
+        await rust.updateServerPermissions(
+          permissionsJson: jsonEncode({
+            'guestContentPolicy': 'enabled',
+            'default': <String, dynamic>{},
+            'overrides': <String, dynamic>{},
+          }),
+        );
+
+        final client = await connectClient('ProviderGuest', 'provider-dev');
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
+        await client.nextOfType<RoomContentMessage>(); // empty join snapshot
+
+        client.sendRaw(
+          jsonEncode({
+            'type': 'provider_catalog_chunk',
+            'transferId': 't1',
+            'index': 0,
+            'total': 2,
+            'providerUrl': 'http://10.0.0.2:19000',
+            'shareSongs': true,
+            'sharePlaylists': true,
+            'songs': [_songJson('p-1')],
+            'playlists': <dynamic>[],
+            'tags': <dynamic>[],
+          }),
+        );
+        client.sendRaw(
+          jsonEncode({
+            'type': 'provider_catalog_chunk',
+            'transferId': 't1',
+            'index': 1,
+            'total': 2,
+            'providerUrl': 'http://10.0.0.2:19000',
+            'shareSongs': true,
+            'sharePlaylists': true,
+            'songs': [_songJson('p-2')],
+            'playlists': [
+              {
+                'id': 'p-1',
+                'name': 'Provided',
+                'items': [
+                  {'songUnitId': 'p-1', 'order': 0},
+                ],
+              },
+            ],
+            'tags': [
+              {'id': 't-1', 'name': 'provider-tag', 'tagType': 'user'},
+            ],
+          }),
+        );
+
+        final content = await client.nextOfType<RoomContentMessage>();
+        expect(content.content.providers.single.deviceId, 'provider-dev');
+        expect(
+          content.content.songs.map((song) => song.id),
+          containsAll(['p-1', 'p-2']),
+        );
+        expect(content.content.playlists.single.name, 'Provided');
+        expect(content.content.tags.single.name, 'provider-tag');
+
+        await client.close();
+      });
+
+      test('queue and playback snapshots are pushed to connected clients',
+          () async {
+        await server.start(port: 0);
+
+        final client = await connectClient('TestDevice', 'dev-1');
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
+
+        await server.updateQueueJson(
+          jsonEncode({
+            'type': 'queue_sync',
+            'queueId': 'main',
+            'entries': <dynamic>[],
+          }),
+        );
+        final queue = await client.nextOfType<QueueSync>();
+        expect(queue.queueId, equals('main'));
+
+        await server.updatePlaybackJson(
+          jsonEncode({
+            'type': 'playback_sync',
+            'songUnitId': 'su-1',
+            'positionMs': 1000,
+            'durationMs': 180000,
+            'isPlaying': true,
+            'queueIndex': 0,
+            'timestamp': '2026-01-01T00:00:00Z',
+          }),
+        );
+        final playback = await client.nextOfType<PlaybackSync>();
+        expect(playback.songUnitId, equals('su-1'));
+        expect(playback.isPlaying, isTrue);
 
         await client.close();
       });
@@ -421,57 +654,33 @@ void main() {
     group('session mode', () {
       test('startListenTogether broadcasts mode change', () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
 
         final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
 
         await server.startListenTogether();
 
-        final msg = await client.nextMessage();
-        expect(msg, isA<SessionModeChange>());
-        expect(
-          (msg as SessionModeChange).mode,
-          equals(SessionMode.listenTogether),
-        );
-
-        await client.close();
-      });
-
-      test('startKtvSession broadcasts mode change', () async {
-        await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
-
-        final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
-
-        await server.startKtvSession();
-
-        final msg = await client.nextMessage();
-        expect(msg, isA<SessionModeChange>());
-        expect((msg as SessionModeChange).mode, equals(SessionMode.normal));
+        final msg = await client.nextOfType<SessionModeChange>();
+        expect(msg.mode, equals(SessionMode.listenTogether));
 
         await client.close();
       });
 
       test('endSessionMode broadcasts normal mode', () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
 
         final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
 
         await server.startListenTogether();
-        await client.nextMessage(); // listenTogether mode change
+        await client.nextOfType<SessionModeChange>();
 
         await server.endSessionMode();
 
-        final msg = await client.nextMessage();
-        expect(msg, isA<SessionModeChange>());
-        expect(
-          (msg as SessionModeChange).mode,
-          equals(SessionMode.normal),
-        );
+        final msg = await client.nextOfType<SessionModeChange>();
+        expect(msg.mode, equals(SessionMode.normal));
 
         await client.close();
       });
@@ -483,23 +692,59 @@ void main() {
     group('broadcast', () {
       test('broadcast sends message to all connected clients', () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
 
         final client1 = await connectClient('Device1', 'dev-1');
-        await client1.nextMessage(); // HandshakeAck
+        await client1.nextOfType<HandshakeAck>();
+        await client1.nextOfType<ParticipantList>();
+        await client1.nextOfType<RoomContentMessage>();
 
         final client2 = await connectClient('Device2', 'dev-2');
-        await client2.nextMessage(); // HandshakeAck
+        await client2.nextOfType<HandshakeAck>();
+        await client2.nextOfType<ParticipantList>();
+        await client2.nextOfType<RoomContentMessage>();
 
-        await Future<void>.delayed(const Duration(milliseconds: 50));
+        await waitForSessions((s) => s.length == 2);
 
-        server.broadcast(const CatalogUpdate(songUnits: []));
+        server.broadcast(RoomContentMessage(RoomContent(revision: 42)));
 
-        final msg1 = await client1.nextMessage();
-        final msg2 = await client2.nextMessage();
+        final msg1 = await client1.nextOfType<RoomContentMessage>();
+        final msg2 = await client2.nextOfType<RoomContentMessage>();
+        expect(msg1.content.revision, 42);
+        expect(msg2.content.revision, 42);
 
-        expect(msg1, isA<CatalogUpdate>());
-        expect(msg2, isA<CatalogUpdate>());
+        await client1.close();
+        await client2.close();
+      });
+
+      test('broadcastExcept excludes only the named session', () async {
+        await server.start(port: 0);
+
+        final client1 = await connectClient('Device1', 'dev-1');
+        final ack1 = await client1.nextOfType<HandshakeAck>();
+        await client1.nextOfType<ParticipantList>();
+        await client1.nextOfType<RoomContentMessage>();
+
+        final client2 = await connectClient('Device2', 'dev-2');
+        await client2.nextOfType<HandshakeAck>();
+        await client2.nextOfType<ParticipantList>();
+        await client2.nextOfType<RoomContentMessage>();
+
+        await waitForSessions((s) => s.length == 2);
+
+        server.broadcastExcept(
+          ack1.sessionToken,
+          RoomContentMessage(RoomContent(revision: 42)),
+        );
+
+        // client2 receives it; client1 (the excluded token) does not.
+        final msg2 = await client2.nextOfType<RoomContentMessage>();
+        expect(msg2.content.revision, 42);
+        await expectLater(
+          client1.nextOfType<RoomContentMessage>(
+            timeout: const Duration(milliseconds: 400),
+          ),
+          throwsA(isA<TimeoutException>()),
+        );
 
         await client1.close();
         await client2.close();
@@ -507,117 +752,39 @@ void main() {
     });
 
     // -----------------------------------------------------------------------
-    // Permission change notification
+    // Guest messages reach the host layer
     // -----------------------------------------------------------------------
-    group('permission change notification', () {
-      test('notifyPermissionsChanged broadcasts CatalogUpdate to all clients',
+    group('guest to host wiring', () {
+      test('guest QueueChange reaches the host onQueueChange callback',
           () async {
+        final changes = <QueueChange>[];
+        server = SharingServer(onQueueChange: changes.add);
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
 
-        // Set up permissions: only location 'loc-1' is shared.
-        await settingsManager.setPermissions(
-          const SharingPermissions(
-            libraryLocationPermissions: {'loc-1': true, 'loc-2': false},
+        final client = await connectClient('Guest', 'guest-1');
+        await client.nextOfType<HandshakeAck>();
+        await client.nextOfType<ParticipantList>();
+
+        client.send(
+          const QueueChange(
+            queueId: 'main',
+            action: QueueChangeAction.add,
+            entries: [
+              {'id': 'su-1'},
+            ],
+            timestamp: '2026-01-01T00:00:00Z',
           ),
         );
 
-        // Provide a catalog with Song Units from different locations.
-        server.catalogProvider = () async => [
-              _makeSongUnit('su-1', 'loc-1'),
-              _makeSongUnit('su-2', 'loc-2'),
-              _makeSongUnit('su-3', 'loc-1'),
-            ];
-
-        final client1 = await connectClient('Device1', 'dev-1');
-        await client1.nextMessage(); // HandshakeAck
-
-        final client2 = await connectClient('Device2', 'dev-2');
-        await client2.nextMessage(); // HandshakeAck
-
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-
-        // Trigger permission change notification.
-        await server.notifyPermissionsChanged();
-
-        // Both clients should receive a CatalogUpdate with only permitted
-        // Song Units.
-        final msg1 = await client1.nextMessage();
-        final msg2 = await client2.nextMessage();
-
-        expect(msg1, isA<CatalogUpdate>());
-        expect(msg2, isA<CatalogUpdate>());
-
-        final update1 = msg1 as CatalogUpdate;
-        final update2 = msg2 as CatalogUpdate;
-
-        // Only Song Units from loc-1 should be included.
-        expect(update1.songUnits, hasLength(2));
-        expect(update2.songUnits, hasLength(2));
-
-        final ids1 = update1.songUnits.map((su) => su['id']).toList();
-        expect(ids1, containsAll(['su-1', 'su-3']));
-        expect(ids1, isNot(contains('su-2')));
-      });
-
-      test('notifyPermissionsChanged sends empty list when no provider',
-          () async {
-        await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
-
-        final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
-
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-
-        await server.notifyPermissionsChanged();
-
-        final msg = await client.nextMessage();
-        expect(msg, isA<CatalogUpdate>());
-        expect((msg as CatalogUpdate).songUnits, isEmpty);
-
-        await client.close();
-      });
-
-      test('notifyPermissionsChanged reflects updated permissions', () async {
-        await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
-
-        server.catalogProvider = () async => [
-              _makeSongUnit('su-1', 'loc-1'),
-              _makeSongUnit('su-2', 'loc-2'),
-            ];
-
-        // Initially share both locations.
-        await settingsManager.setPermissions(
-          const SharingPermissions(
-            libraryLocationPermissions: {'loc-1': true, 'loc-2': true},
-          ),
-        );
-
-        final client = await connectClient('TestDevice', 'dev-1');
-        await client.nextMessage(); // HandshakeAck
-
-        await Future<void>.delayed(const Duration(milliseconds: 50));
-
-        await server.notifyPermissionsChanged();
-        final msg1 = await client.nextMessage();
-        expect(msg1, isA<CatalogUpdate>());
-        expect((msg1 as CatalogUpdate).songUnits, hasLength(2));
-
-        // Now unshare loc-2.
-        await settingsManager.setPermissions(
-          const SharingPermissions(
-            libraryLocationPermissions: {'loc-1': true, 'loc-2': false},
-          ),
-        );
-
-        await server.notifyPermissionsChanged();
-        final msg2 = await client.nextMessage();
-        expect(msg2, isA<CatalogUpdate>());
-        final update = msg2 as CatalogUpdate;
-        expect(update.songUnits, hasLength(1));
-        expect(update.songUnits.first['id'], equals('su-1'));
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (changes.isEmpty) {
+          if (DateTime.now().isAfter(deadline)) {
+            throw TimeoutException('onQueueChange not fired within 5s');
+          }
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+        }
+        expect(changes.single.action, equals(QueueChangeAction.add));
+        expect(changes.single.entries.single['id'], equals('su-1'));
 
         await client.close();
       });
@@ -627,66 +794,32 @@ void main() {
     // Invalid handshake
     // -----------------------------------------------------------------------
     group('invalid handshake', () {
-      test('rejects connection with invalid first message', () async {
+      test('non-handshake first message closes the connection silently',
+          () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
 
-        final port = BeadlineUrl.parse(server.beadlineUrl!).port;
-        final ws = await WebSocket.connect('ws://127.0.0.1:$port');
-        final client = _TestClient(ws)
-          ..send(const CatalogRequest());
+        final ws = await WebSocket.connect('ws://127.0.0.1:${portOf(server)}/ws');
+        final client = _TestClient(ws)..send(const RoomContentRequestMessage());
 
-        final response = await client.nextMessage();
-        expect(response, isA<ConnectionDenied>());
-        expect(
-          (response as ConnectionDenied).reason,
-          equals('invalid_handshake'),
-        );
+        await waitForClose(client);
+        // No response was sent and no session was created.
+        expect(await activeSessions(), isEmpty);
 
-        await client.close();
+        await ws.close();
       });
 
-      test('rejects connection with malformed JSON', () async {
+      test('malformed JSON first message closes the connection silently',
+          () async {
         await server.start(port: 0);
-        server.onApprovalRequested = (_, _) async => ApprovalResult.allowOnce;
 
-        final port = BeadlineUrl.parse(server.beadlineUrl!).port;
-        final ws = await WebSocket.connect('ws://127.0.0.1:$port');
+        final ws = await WebSocket.connect('ws://127.0.0.1:${portOf(server)}/ws');
+        final client = _TestClient(ws)..sendRaw('not json at all');
 
-        ws.add('not json at all');
-
-        // The server should send ConnectionDenied and close.
-        // Wait for the server to process the malformed message.
-        await Future<void>.delayed(const Duration(milliseconds: 200));
-
-        // The server should have closed the connection.
-        // We can't easily read the response since the JSON parse failed
-        // on the server side. Just verify no session was created.
-        expect(server.activeSessions, isEmpty);
+        await waitForClose(client);
+        expect(await activeSessions(), isEmpty);
 
         await ws.close();
       });
     });
   });
-}
-
-// ---------------------------------------------------------------------------
-// Test helpers
-// ---------------------------------------------------------------------------
-
-/// Create a minimal SongUnit for testing catalog filtering.
-SongUnit _makeSongUnit(String id, String locationId) {
-  return SongUnit(
-    id: id,
-    metadata: const Metadata(
-      title: 'Test Song',
-      artists: [],
-      album: '',
-      year: 0,
-      duration: Duration(seconds: 180),
-    ),
-    sources: const SourceCollection(),
-    preferences: const PlaybackPreferences(),
-    libraryLocationId: locationId,
-  );
 }

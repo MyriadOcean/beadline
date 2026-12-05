@@ -1,9 +1,11 @@
 import 'dart:io';
 
+import 'package:beadline/data/file_system_service.dart';
 import 'package:beadline/data/settings_storage.dart';
 import 'package:beadline/library/library_location_manager.dart';
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/library_location.dart';
+import 'package:beadline/settings/settings_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
@@ -28,12 +30,14 @@ class MockSettingsStorage extends SettingsStorage {
 
 void main() {
   late MockSettingsStorage mockStorage;
+  late SettingsRepository repository;
   late LibraryLocationManager manager;
   late Directory tempDir;
 
   setUp(() async {
     mockStorage = MockSettingsStorage();
-    manager = LibraryLocationManager(mockStorage);
+    repository = SettingsRepository(mockStorage, FileSystemService());
+    manager = LibraryLocationManager(repository, mockStorage);
 
     // Create a temporary directory for testing
     tempDir = await Directory.systemTemp.createTemp('library_location_test_');
@@ -63,6 +67,43 @@ void main() {
       expect(locations.length, equals(1));
       expect(locations.first.id, equals(location.id));
     });
+
+    /// Regression: the manager used to write settings straight to
+    /// `SettingsStorage` while `SettingsRepository` kept its own cache. After
+    /// a location was added, the repository still held the *previous*
+    /// snapshot, so the next unrelated write (e.g. a theme change) persisted
+    /// that stale snapshot and silently dropped the location. Routing both
+    /// through the repository keeps a single cache and emits `SettingsUpdated`.
+    test(
+      'an unrelated settings write does not erase a library location',
+      () async {
+        // App start: `SettingsNotifier` loads settings, filling the
+        // repository's cache with a snapshot that has no locations yet.
+        await repository.loadSettings();
+
+        final location = await manager.addLocation(
+          tempDir.path,
+          name: 'Keep Me',
+        );
+
+        // A different subsystem writes an unrelated setting through the same
+        // repository the app uses at runtime.
+        await repository.setThemeMode('dark');
+
+        final persisted = await repository.loadSettings();
+        expect(
+          persisted.libraryLocations.map((l) => l.id),
+          contains(location.id),
+          reason: 'settings written after a location add must not revert the '
+              'snapshot the location was written into',
+        );
+        expect(persisted.themeMode, equals('dark'));
+
+        // The manager reads through the same cache, so it agrees too.
+        final viaManager = await manager.getLocations();
+        expect(viaManager.map((l) => l.id), contains(location.id));
+      },
+    );
 
     test('addLocation throws for non-existent path', () async {
       final nonExistentPath = p.join(tempDir.path, 'non_existent_dir');

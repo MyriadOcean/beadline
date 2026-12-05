@@ -9,14 +9,17 @@ library;
 
 import 'dart:math';
 
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/models/tag.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/app/providers.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'shuffle_locks_property_test.dart';
+import 'tag_test_support.dart';
 
 // ============================================================================
 // Test context helper for bulk move tests
@@ -33,20 +36,25 @@ class BulkMoveTestContext {
 
     // Create default queue (active)
     tagStorage.add(
-      Tag(
+      makeTag(
         id: 'default',
         name: 'Default Queue',
         type: TagType.user,
-        playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+        metadata: testMetadata().copyWith(currentIndex: 0),
       ),
     );
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
   }
 
   late final InMemorySongUnitStorage songUnitStorage;
@@ -55,6 +63,7 @@ class BulkMoveTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
+  late final ProviderContainer container;
   late final TagNotifier viewModel;
 
   static const Uuid _uuid = Uuid();
@@ -85,9 +94,9 @@ class BulkMoveTestContext {
     final parentItems = parentTag?.playlistMetadata?.items ?? [];
     await tagRepo.addItemToCollection(
       parentId,
-      TagItem(
+      makeItem(
         id: _uuid.v4(),
-        type: TagItemType.collectionReference,
+        type: TagItemType.tagReference,
         targetId: group.id,
         order: parentItems.length,
       ),
@@ -105,7 +114,7 @@ class BulkMoveTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         group.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: songs[i].id as String,
@@ -128,7 +137,7 @@ class BulkMoveTestContext {
     final itemId = _uuid.v4();
     await tagRepo.addItemToCollection(
       collectionId,
-      TagItem(
+      makeItem(
         id: itemId,
         type: TagItemType.songUnit,
         targetId: song.id as String,
@@ -158,7 +167,7 @@ class BulkMoveTestContext {
   }
 
   void dispose() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -187,7 +196,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = BulkMoveTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
 
         // Use a standalone collection to avoid queue side effects
         final collection = await ctx.tagRepo.createCollection('Coll_$i');
@@ -279,7 +288,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = BulkMoveTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
 
         final collection = await ctx.tagRepo.createCollection('Coll_$i');
 
@@ -375,7 +384,7 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           final ctx = BulkMoveTestContext();
-          await Future.delayed(const Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
           final collection = await ctx.tagRepo.createCollection('Coll_$i');
 
@@ -436,7 +445,7 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           final ctx = BulkMoveTestContext();
-          await Future.delayed(const Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
           final collection = await ctx.tagRepo.createCollection('Coll_$i');
 
@@ -493,4 +502,12 @@ void main() {
       },
     );
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

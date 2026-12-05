@@ -9,14 +9,13 @@ library;
 
 import 'dart:math';
 
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/models/tag.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/models/tag_extensions.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 // Reuse mock infrastructure from shuffle_locks_property_test.dart
 import 'shuffle_locks_property_test.dart';
+import 'tag_test_support.dart';
 
 // ============================================================================
 // Test generators for persistence tests
@@ -49,7 +48,7 @@ class PersistenceTestGenerators {
     final items = <TagItem>[];
     for (var i = 0; i < songUnitIds.length; i++) {
       items.add(
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: songUnitIds[i],
@@ -102,11 +101,11 @@ void main() {
 
         // Create a queue tag with the random state
         final now = DateTime.now();
-        final queueTag = Tag(
+        final queueTag = makeTag(
           id: 'queue_$i',
           name: 'TestQueue_$i',
           type: TagType.user,
-          playlistMetadata: PlaylistMetadata(
+          metadata: testMetadata(
             isLocked: isLocked,
             displayOrder: displayOrder,
             items: items,
@@ -268,7 +267,7 @@ void main() {
             for (var s = 0; s < songs.length; s++) {
               await ctx.tagRepo.addItemToCollection(
                 collection.id,
-                TagItem(
+                makeItem(
                   id: const Uuid().v4(),
                   type: TagItemType.songUnit,
                   targetId: songs[s].id,

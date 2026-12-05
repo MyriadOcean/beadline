@@ -74,4 +74,42 @@ class Generator<T> {
       (rng) => mapper(a.generate(rng), b.generate(rng), c.generate(rng)),
     );
   }
+
+  /// Derives a generator by mapping every value of this generator.
+  Generator<R> map<R>(R Function(T value) mapper) =>
+      Generator<R>((rng) => mapper(generate(rng)));
+}
+
+/// Drop-in replacement for `fast_check`'s `check`: runs [body] against
+/// [iterations] values drawn from [generator].
+///
+/// Any [expect] failure inside [body] propagates and fails the enclosing
+/// test. The random source is seeded deterministically so a failing run is
+/// reproducible across re-runs.
+void check<T>(
+  Generator<T> generator,
+  void Function(T value) body, {
+  int iterations = 100,
+  int? seed,
+}) {
+  final random = Random(seed ?? 0xC0FFEE);
+  for (var i = 0; i < iterations; i++) {
+    body(generator.generate(random));
+  }
+}
+
+/// Like [check], but awaits an async property body per iteration.
+///
+/// [check] cannot await: its body's returned Future would be dropped and the
+/// iterations would race the test's completion.
+Future<void> checkAsync<T>(
+  Generator<T> generator,
+  Future<void> Function(T value) body, {
+  int iterations = 100,
+  int? seed,
+}) async {
+  final random = Random(seed ?? 0xC0FFEE);
+  for (var i = 0; i < iterations; i++) {
+    await body(generator.generate(random));
+  }
 }

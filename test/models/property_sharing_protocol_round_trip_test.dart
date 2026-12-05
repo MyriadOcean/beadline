@@ -8,6 +8,7 @@ import 'dart:math';
 
 import 'package:beadline/models/sharing_protocol.dart';
 import 'package:beadline/models/sharing_session.dart';
+import 'package:beadline/room/room_content.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Generator helpers for SharingMessage property tests.
@@ -100,9 +101,9 @@ class _Generators {
     return SessionMode.values[_random.nextInt(SessionMode.values.length)];
   }
 
-  /// Generate a random SharingMessage from one of the 15 variants.
+  /// Generate a random SharingMessage from one of the 23 variants.
   static SharingMessage randomMessage() {
-    final variant = _random.nextInt(15);
+    final variant = _random.nextInt(23);
     switch (variant) {
       case 0:
         return HandshakeRequest(
@@ -118,11 +119,15 @@ class _Generators {
       case 2:
         return ConnectionDenied(reason: randomString());
       case 3:
-        return const CatalogRequest();
+        return const RoomContentRequestMessage();
       case 4:
-        return CatalogResponse(songUnits: randomJsonMapList());
+        return RoomContentMessage(
+          RoomContent(revision: randomPositiveInt()),
+        );
       case 5:
-        return CatalogUpdate(songUnits: randomJsonMapList());
+        return RoomContentMessage(
+          RoomContent(revision: randomPositiveInt()),
+        );
       case 6:
         return QueueChange(
           queueId: randomString(),
@@ -139,7 +144,9 @@ class _Generators {
         return PlaybackSync(
           songUnitId: randomString(),
           positionMs: randomPositiveInt(),
+          durationMs: randomPositiveInt(),
           isPlaying: randomBool(),
+          queueIndex: randomPositiveInt(),
           timestamp: randomTimestamp(),
         );
       case 9:
@@ -154,15 +161,43 @@ class _Generators {
       case 12:
         return SessionModeChange(mode: randomSessionMode());
       case 13:
-        return PeerCatalogOffer(
-          peerId: randomString(),
-          songUnits: randomJsonMapList(),
-        );
+        return const QueueRequest();
       case 14:
-        return UnionLibraryUpdate(songUnits: randomJsonMapList());
+        return const PlaybackRequest();
+      case 15:
+        return CastStatusSync(
+          active: randomBool(),
+          deviceName: randomBool() ? randomString() : null,
+          phase: randomString(),
+          playerState: randomBool() ? randomString() : null,
+          positionMs: randomPositiveInt(),
+          durationMs: randomPositiveInt(),
+          isPlaying: randomBool(),
+          timestamp: randomTimestamp(),
+        );
+      case 16:
+        return RoomSettingsBroadcast(settingsJson: randomJsonMap());
+      case 17:
+        return SettingsChange(settingsJson: randomJsonMap());
+      case 18:
+        return PermissionsUpdate(
+          deviceId: randomString(),
+          permissionsJson: randomJsonMap(),
+        );
+      case 19:
+        return PlaybackRoutingUpdate(routingJson: randomJsonMap());
+      case 20:
+        return ParticipantJoined(
+          deviceId: randomString(),
+          deviceName: randomString(),
+        );
+      case 21:
+        return ParticipantLeft(deviceId: randomString());
+      case 22:
+        return ParticipantList(participantsJson: randomJsonMapList());
       default:
-        // Should never happen, but fallback to CatalogRequest
-        return const CatalogRequest();
+        // Should never happen, but fallback to a room content request.
+        return const RoomContentRequestMessage();
     }
   }
 }
@@ -229,7 +264,7 @@ void main() {
     // Ensure every variant is exercised at least once by generating each
     // variant deterministically.
     test(
-      'Property 18: All 15 message variants survive round-trip',
+      'Property 18: All 23 message variants survive round-trip',
       () {
         final messages = <SharingMessage>[
           HandshakeRequest(
@@ -242,9 +277,15 @@ void main() {
             sessionToken: _Generators.randomString(),
           ),
           ConnectionDenied(reason: _Generators.randomString()),
-          const CatalogRequest(),
-          CatalogResponse(songUnits: _Generators.randomJsonMapList()),
-          CatalogUpdate(songUnits: _Generators.randomJsonMapList()),
+          const RoomContentRequestMessage(),
+          const QueueRequest(),
+          const PlaybackRequest(),
+          RoomContentMessage(
+            RoomContent(revision: _Generators.randomPositiveInt()),
+          ),
+          RoomContentMessage(
+            RoomContent(revision: _Generators.randomPositiveInt()),
+          ),
           QueueChange(
             queueId: _Generators.randomString(),
             action: _Generators.randomQueueChangeAction(),
@@ -258,6 +299,18 @@ void main() {
           PlaybackSync(
             songUnitId: _Generators.randomString(),
             positionMs: _Generators.randomPositiveInt(),
+            durationMs: _Generators.randomPositiveInt(),
+            isPlaying: _Generators.randomBool(),
+            queueIndex: _Generators.randomPositiveInt(),
+            timestamp: _Generators.randomTimestamp(),
+          ),
+          CastStatusSync(
+            active: _Generators.randomBool(),
+            deviceName: _Generators.randomString(),
+            phase: _Generators.randomString(),
+            playerState: _Generators.randomString(),
+            positionMs: _Generators.randomPositiveInt(),
+            durationMs: _Generators.randomPositiveInt(),
             isPlaying: _Generators.randomBool(),
             timestamp: _Generators.randomTimestamp(),
           ),
@@ -268,11 +321,27 @@ void main() {
           Heartbeat(timestamp: _Generators.randomTimestamp()),
           HeartbeatAck(timestamp: _Generators.randomTimestamp()),
           SessionModeChange(mode: _Generators.randomSessionMode()),
-          PeerCatalogOffer(
-            peerId: _Generators.randomString(),
-            songUnits: _Generators.randomJsonMapList(),
+          RoomSettingsBroadcast(
+            settingsJson: _Generators.randomJsonMap(),
           ),
-          UnionLibraryUpdate(songUnits: _Generators.randomJsonMapList()),
+          SettingsChange(
+            settingsJson: _Generators.randomJsonMap(),
+          ),
+          PermissionsUpdate(
+            deviceId: _Generators.randomString(),
+            permissionsJson: _Generators.randomJsonMap(),
+          ),
+          PlaybackRoutingUpdate(
+            routingJson: _Generators.randomJsonMap(),
+          ),
+          ParticipantJoined(
+            deviceId: _Generators.randomString(),
+            deviceName: _Generators.randomString(),
+          ),
+          ParticipantLeft(deviceId: _Generators.randomString()),
+          ParticipantList(
+            participantsJson: _Generators.randomJsonMapList(),
+          ),
         ];
 
         // Also test PlaybackAction with null positionMs

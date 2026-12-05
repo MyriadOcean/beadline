@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:beadline/data/file_system_service.dart';
 import 'package:beadline/data/settings_storage.dart';
 import 'package:beadline/library/discovery_service.dart';
 import 'package:beadline/library/entry_point_file_service.dart';
@@ -9,10 +10,13 @@ import 'package:beadline/library/library_repository.dart';
 import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/entry_point_file.dart';
+import 'package:beadline/settings/settings_repository.dart';
+import 'package:beadline/src/rust/api/database_api.dart' as rust_db;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 
 import '../models/test_generators.dart';
+import '../test_helpers/rust_bridge_init.dart';
 
 /// Mock SettingsStorage for testing
 class MockSettingsStorage extends SettingsStorage {
@@ -33,6 +37,8 @@ class MockSettingsStorage extends SettingsStorage {
 
 void main() {
   late Directory tempDir;
+  late Directory rustStateDir;
+  late int dbCounter;
   late MockSettingsStorage mockSettingsStorage;
   late LibraryLocationManager libraryLocationManager;
   late LibraryRepository libraryRepository;
@@ -40,13 +46,36 @@ void main() {
   late EntryPointFileService entryPointFileService;
   late DiscoveryService discoveryService;
 
+  setUpAll(() async {
+    await initRustBridgeForTests();
+    // Shared root for Rust-side state (SQLite database + tag directories).
+    // The tag directory is latched on first use inside Rust and cannot be
+    // re-pointed per test, so it must outlive individual tests.
+    rustStateDir =
+        await Directory.systemTemp.createTemp('discovery_test_rust_');
+    dbCounter = 0;
+  });
+
+  tearDownAll(() async {
+    await rustStateDir.delete(recursive: true);
+  });
+
   setUp(() async {
     tempDir = await Directory.systemTemp.createTemp('discovery_test_');
     mockSettingsStorage = MockSettingsStorage();
-    libraryLocationManager = LibraryLocationManager(mockSettingsStorage);
+    libraryLocationManager = LibraryLocationManager(
+      SettingsRepository(mockSettingsStorage, FileSystemService()),
+      mockSettingsStorage,
+    );
     libraryRepository = LibraryRepository();
     pathResolver = PathResolver([]);
     entryPointFileService = EntryPointFileService(pathResolver);
+    // The Song Unit repository is Rust-backed (SQLite): give every test a
+    // fresh database so counts and imports never leak across tests.
+    dbCounter++;
+    await rust_db.initDatabase(
+      dbPath: p.join(rustStateDir.path, 'test_$dbCounter.sqlite'),
+    );
   });
 
   tearDown(() async {

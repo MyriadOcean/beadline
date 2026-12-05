@@ -2,8 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:beadline/app/providers.dart';
+import 'package:beadline/library/library_view_model.dart';
 import 'package:beadline/main.dart' as app;
+import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/player/display_screen.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/tags/tag_view_model.dart';
 import 'package:beadline/views/home_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -130,20 +134,34 @@ void main() {
       await _seedFixtures();
       app.main([]);
 
-      // Library tab → play the seeded song.
-      await waitFor(tester, find.byIcon(Icons.library_music_outlined));
-      await tester.tap(find.byIcon(Icons.library_music_outlined).first);
-      await waitFor(tester, find.text('Fullscreen Test'));
-      await tester.tap(find.text('Fullscreen Test').first);
-      await tester.pump(const Duration(seconds: 1));
-
-      // Back to the home tab so the display surface is visible/tappable.
-      await tester.tap(find.byIcon(Icons.home_outlined).first);
-      await tester.pump(const Duration(seconds: 1));
+      // Wait for the home shell, then start the seeded song through the same
+      // player view-model path the library uses. Tapping the library tile adds
+      // to the queue and only auto-plays when it was the first entry, which is
+      // orthogonal to what this test verifies (fullscreen keeps the stream).
+      await waitFor(tester, find.byType(HomePage));
 
       final container = ProviderScope.containerOf(
         tester.element(find.byType(HomePage)),
       );
+
+      SongUnit? song;
+      for (var i = 0; i < 240 && song == null; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+        final units = container.read(libraryViewModelProvider).songUnits;
+        for (final unit in units) {
+          if (unit.metadata.title == 'Fullscreen Test') {
+            song = unit;
+            break;
+          }
+        }
+      }
+      expect(song, isNotNull, reason: 'seeded song should be in the library');
+
+      final tagVM = container.read(tagViewModelProvider.notifier);
+      await tagVM.loadActiveQueue();
+      await tagVM.requestSong(song!.id);
+      await container.read(playerViewModelProvider.notifier).play(song);
+
       final engine = container.read(playerEngineProvider);
 
       // Wait for real playback to start (media_kit open + decode).

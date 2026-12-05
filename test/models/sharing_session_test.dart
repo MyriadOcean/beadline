@@ -127,7 +127,7 @@ void main() {
 
       test('different mode means not equal', () {
         final a = createSession();
-        final b = createSession();
+        final b = createSession(mode: SessionMode.listenTogether);
         expect(a, isNot(b));
       });
 
@@ -172,14 +172,13 @@ void main() {
   });
 
   group('SessionMode', () {
-    test('has exactly three values', () {
-      expect(SessionMode.values.length, 3);
+    test('has exactly two values', () {
+      expect(SessionMode.values.length, 2);
     });
 
     test('contains expected values', () {
       expect(SessionMode.values, contains(SessionMode.normal));
       expect(SessionMode.values, contains(SessionMode.listenTogether));
-      expect(SessionMode.values, contains(SessionMode.normal));
     });
   });
 

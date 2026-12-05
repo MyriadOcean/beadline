@@ -1,3 +1,4 @@
+import 'package:beadline/i18n/translations.g.dart';
 import 'package:beadline/models/source.dart';
 import 'package:beadline/models/source_origin.dart';
 import 'package:beadline/views/widgets/video_removal_prompt.dart';
@@ -23,12 +24,14 @@ void main() {
   );
 
   Widget buildTestApp({required Future<void> Function(BuildContext) onTap}) {
-    return MaterialApp(
-      home: Builder(
-        builder: (context) => Scaffold(
-          body: ElevatedButton(
-            onPressed: () => onTap(context),
-            child: const Text('Show Dialog'),
+    return TranslationProvider(
+      child: MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: ElevatedButton(
+              onPressed: () => onTap(context),
+              child: const Text('Show Dialog'),
+            ),
           ),
         ),
       ),
@@ -48,7 +51,7 @@ void main() {
       await tester.tap(find.text('Show Dialog'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Remove Video Source'), findsOneWidget);
+      expect(find.text('Remove Display Source'), findsOneWidget);
       expect(find.textContaining('My Video'), findsOneWidget);
       expect(find.textContaining('Audio from My Video'), findsOneWidget);
     });

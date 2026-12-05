@@ -13,14 +13,17 @@ library;
 
 import 'dart:math';
 
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/models/tag.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/app/providers.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'shuffle_locks_property_test.dart';
+import 'tag_test_support.dart';
 
 // ============================================================================
 // Test context helper for group operations
@@ -37,20 +40,25 @@ class GroupTestContext {
 
     // Create default queue (active)
     tagStorage.add(
-      Tag(
+      makeTag(
         id: 'default',
         name: 'Default Queue',
         type: TagType.user,
-        playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+        metadata: testMetadata().copyWith(currentIndex: 0),
       ),
     );
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
   }
 
   late final InMemorySongUnitStorage songUnitStorage;
@@ -59,6 +67,7 @@ class GroupTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
+  late final ProviderContainer container;
   late final TagNotifier viewModel;
 
   static const Uuid _uuid = Uuid();
@@ -86,10 +95,10 @@ class GroupTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
-          targetId: songs[i].id,
+          targetId: songs[i].id as String,
           order: i,
         ),
       );
@@ -116,7 +125,7 @@ class GroupTestContext {
   }
 
   void dispose() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -145,7 +154,7 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           final ctx = GroupTestContext();
-          await Future.delayed(const Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
           // Create a playlist with 1-8 songs
           final songCount = 1 + GroupTestContext._random.nextInt(8);
@@ -198,7 +207,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = GroupTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
 
         // Create a playlist with 1-5 songs and add to queue
         final songCount = 1 + GroupTestContext._random.nextInt(5);
@@ -253,7 +262,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = GroupTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
 
         // Create a group within the queue
         final group = await ctx.viewModel.createCollection(
@@ -268,7 +277,7 @@ void main() {
         final addedIds = <String>[];
 
         for (final song in songs) {
-          await ctx.viewModel.addSongUnitToCollection(group.id, song.id);
+          await ctx.viewModel.addSongUnitToCollection(group.id, song.id as String);
           addedIds.add(song.id as String);
 
           // Verify the song is present after each addition
@@ -306,7 +315,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = GroupTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
 
         // Create a group
         final group = await ctx.viewModel.createCollection(
@@ -321,7 +330,7 @@ void main() {
         final expectedOrder = <String>[];
 
         for (final song in songs) {
-          await ctx.viewModel.addSongUnitToCollection(group.id, song.id);
+          await ctx.viewModel.addSongUnitToCollection(group.id, song.id as String);
           expectedOrder.add(song.id as String);
         }
 
@@ -352,7 +361,7 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           final ctx = GroupTestContext();
-          await Future.delayed(const Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
           // Create a parent collection
           final parent = await ctx.tagRepo.createCollection('Parent_$i');
@@ -443,7 +452,7 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           final ctx = GroupTestContext();
-          await Future.delayed(const Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
           // Create two groups
           final groupA = await ctx.viewModel.createCollection(
@@ -461,14 +470,14 @@ void main() {
           final songCountA = 2 + GroupTestContext._random.nextInt(4);
           final songsA = await ctx.createSongs(songCountA, prefix: 'A');
           for (final song in songsA) {
-            await ctx.viewModel.addSongUnitToCollection(groupA.id, song.id);
+            await ctx.viewModel.addSongUnitToCollection(groupA.id, song.id as String);
           }
 
           // Add 0-3 songs to group B
           final songCountB = GroupTestContext._random.nextInt(4);
           final songsB = await ctx.createSongs(songCountB, prefix: 'B');
           for (final song in songsB) {
-            await ctx.viewModel.addSongUnitToCollection(groupB.id, song.id);
+            await ctx.viewModel.addSongUnitToCollection(groupB.id, song.id as String);
           }
 
           // Pick a random song from group A to move
@@ -483,7 +492,7 @@ void main() {
 
           // Move: remove from A, add to B
           await ctx.viewModel.removeFromCollection(groupA.id, itemToRemove.id);
-          await ctx.viewModel.addSongUnitToCollection(groupB.id, songToMove.id);
+          await ctx.viewModel.addSongUnitToCollection(groupB.id, songToMove.id as String);
 
           // Verify song is no longer in group A
           final groupAIdsAfter = await ctx.getSongUnitIds(groupA.id);
@@ -520,4 +529,12 @@ void main() {
       },
     );
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

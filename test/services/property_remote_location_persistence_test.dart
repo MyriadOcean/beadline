@@ -7,10 +7,12 @@ library;
 import 'dart:io';
 import 'dart:math';
 
+import 'package:beadline/data/file_system_service.dart';
 import 'package:beadline/data/settings_storage.dart';
 import 'package:beadline/models/app_settings.dart';
 import 'package:beadline/models/beadline_url.dart';
 import 'package:beadline/library/library_location_manager.dart';
+import 'package:beadline/settings/settings_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Stub [SettingsStorage] that uses a temporary directory for persistence.
@@ -136,7 +138,13 @@ void main() {
     Future<(LibraryLocationManager, Directory)> createManager() async {
       final subDir = await tempDir.createTemp('iter_');
       final storage = _TestSettingsStorage(subDir);
-      return (LibraryLocationManager(storage), subDir);
+      return (
+        LibraryLocationManager(
+          SettingsRepository(storage, FileSystemService()),
+          storage,
+        ),
+        subDir,
+      );
     }
 
     test(

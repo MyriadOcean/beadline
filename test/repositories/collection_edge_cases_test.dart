@@ -1,7 +1,13 @@
+import 'dart:io';
+
+import 'package:beadline/src/rust/api/database_api.dart' as rust_db;
 import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:beadline/tags/tag_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+
+import '../test_helpers/rust_bridge_init.dart';
 
 // =============================================================================
 // Reuse the mock helpers from reference_resolution_property_test.dart
@@ -45,7 +51,8 @@ class TestContext {
   TagItem songUnitItem(String targetId, {int order = 0}) {
     return TagItem(
       id: _uuid.v4(),
-      type: TagItemType.songUnit,
+      itemType: TagItemType.songUnit,
+      inheritLock: false,
       targetId: targetId,
       order: order,
     );
@@ -54,7 +61,8 @@ class TestContext {
   TagItem collectionRefItem(String targetId, {int order = 0}) {
     return TagItem(
       id: _uuid.v4(),
-      type: TagItemType.collectionReference,
+      itemType: TagItemType.tagReference,
+      inheritLock: false,
       targetId: targetId,
       order: order,
     );
@@ -72,6 +80,28 @@ class TestContext {
 }
 
 void main() {
+  late Directory rustStateDir;
+  late int dbCounter;
+
+  setUpAll(() async {
+    await initRustBridgeForTests();
+    // TagRepository is Rust-backed (SQLite): give every test a fresh database
+    // so collection/tag state never leaks across tests.
+    rustStateDir = await Directory.systemTemp.createTemp('coll_edge_rust_');
+    dbCounter = 0;
+  });
+
+  tearDownAll(() async {
+    await rustStateDir.delete(recursive: true);
+  });
+
+  setUp(() async {
+    dbCounter++;
+    await rust_db.initDatabase(
+      dbPath: p.join(rustStateDir.path, 'test_$dbCounter.sqlite'),
+    );
+  });
+
   // ===========================================================================
   // Task 2.5: Unit tests for edge cases
   // Validates: Requirements 11.5, 15.3, 15.4, 15.5
@@ -320,7 +350,7 @@ void main() {
         libraryRepository: ctx.libraryRepo,
       );
       expect(resolved.length, equals(1));
-      expect((resolved[0] as MockSongUnit).id, equals(su.id));
+      expect(resolved[0], equals(su.id));
     });
 
     test('maxDepth=1 only resolves direct items', () async {
@@ -352,7 +382,7 @@ void main() {
         libraryRepository: ctx.libraryRepo,
       );
       expect(resolved.length, equals(1));
-      expect((resolved[0] as MockSongUnit).id, equals(directSu.id));
+      expect(resolved[0], equals(directSu.id));
     });
 
     test('maxDepth=0 returns empty immediately', () async {
@@ -391,7 +421,7 @@ void main() {
         libraryRepository: ctx.libraryRepo,
       );
       expect(resolved.length, equals(1));
-      expect((resolved[0] as MockSongUnit).id, equals(su.id));
+      expect(resolved[0], equals(su.id));
     });
 
     test('default maxDepth=10 does NOT resolve 10 levels deep', () async {
@@ -452,7 +482,7 @@ void main() {
           libraryRepository: ctx.libraryRepo,
         );
         expect(resolved.length, equals(1));
-        expect((resolved[0] as MockSongUnit).id, equals(su.id));
+        expect(resolved[0], equals(su.id));
       },
     );
   });
@@ -557,7 +587,7 @@ void main() {
         libraryRepository: ctx.libraryRepo,
       );
       expect(resolved.length, equals(1));
-      expect((resolved[0] as MockSongUnit).id, equals(su.id));
+      expect(resolved[0], equals(su.id));
     });
 
     test(
@@ -581,7 +611,7 @@ void main() {
           libraryRepository: ctx.libraryRepo,
         );
         expect(resolved.length, equals(1));
-        expect((resolved[0] as MockSongUnit).id, equals(su.id));
+        expect(resolved[0], equals(su.id));
       },
     );
 
@@ -596,7 +626,7 @@ void main() {
         final items = await ctx.repository.getCollectionItems(coll);
         expect(items.length, equals(1));
         expect(items[0].targetId, equals(su.id));
-        expect(items[0].type, equals(TagItemType.songUnit));
+        expect(items[0].itemType, equals(TagItemType.songUnit));
       },
     );
 
@@ -607,8 +637,10 @@ void main() {
 
       await ctx.repository.addItemToCollection(coll, item);
 
-      // Remove the only item
-      await ctx.repository.removeItemFromCollection(coll, item.id);
+      // The repository assigns the stored item ID on insert (the client-side
+      // TagItem ID is not persisted), so resolve it the way the UI does.
+      final stored = (await ctx.repository.getCollectionItems(coll)).single;
+      await ctx.repository.removeItemFromCollection(coll, stored.id);
 
       // Collection should now have no items (metadata cleared)
       final items = await ctx.repository.getCollectionItems(coll);
@@ -625,14 +657,14 @@ void main() {
           ctx.songUnitItem('non_existent_song_id'),
         );
 
-        final resolved = await ctx.repository.resolveContent(
-          coll,
-          libraryRepository: ctx.libraryRepo,
-        );
+        final resolved = await ctx.repository.resolveContent(coll);
         expect(
           resolved,
-          isEmpty,
-          reason: 'Missing song unit should be skipped during resolution',
+          equals(['non_existent_song_id']),
+          reason:
+              'Structural resolution is registry-agnostic: existence filtering '
+              'happens at hydration (ItemCrudMixin.resolveContent drops songs '
+              'the library does not know)',
         );
       },
     );

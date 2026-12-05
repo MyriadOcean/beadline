@@ -1,9 +1,14 @@
+import 'dart:io';
 import 'dart:math';
 
+import 'package:beadline/src/rust/api/database_api.dart' as rust_db;
 import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:beadline/tags/tag_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+
+import '../test_helpers/rust_bridge_init.dart';
 
 /// Test generators for collection property tests
 class CollectionTestGenerators {
@@ -29,7 +34,8 @@ class CollectionTestGenerators {
   static TagItem songUnitItem(String targetId, {int order = 0}) {
     return TagItem(
       id: _uuid.v4(),
-      type: TagItemType.songUnit,
+      itemType: TagItemType.songUnit,
+      inheritLock: false,
       targetId: targetId,
       order: order,
     );
@@ -47,6 +53,28 @@ class CollectionTestGenerators {
 }
 
 void main() {
+  late Directory rustStateDir;
+  late int dbCounter;
+
+  setUpAll(() async {
+    await initRustBridgeForTests();
+    // TagRepository is Rust-backed (SQLite): give every test a fresh database
+    // so collection/tag state never leaks across tests.
+    rustStateDir = await Directory.systemTemp.createTemp('coll_ops_rust_');
+    dbCounter = 0;
+  });
+
+  tearDownAll(() async {
+    await rustStateDir.delete(recursive: true);
+  });
+
+  setUp(() async {
+    dbCounter++;
+    await rust_db.initDatabase(
+      dbPath: p.join(rustStateDir.path, 'test_$dbCounter.sqlite'),
+    );
+  });
+
   group('Collection Operations Property Tests (Task 2.2)', () {
     late TagRepository repository;
 
@@ -392,7 +420,6 @@ void main() {
 
           final count = CollectionTestGenerators.randomInt(2, 8);
           final songUnitIds = CollectionTestGenerators.uniqueSongUnitIds(count);
-          final itemIds = <String>[];
 
           for (var j = 0; j < count; j++) {
             final item = CollectionTestGenerators.songUnitItem(
@@ -400,13 +427,19 @@ void main() {
               order: j,
             );
             await repository.addItemToCollection(queue.id, item);
-            itemIds.add(item.id);
           }
 
           // Pick a random item to remove
           final removeIndex = CollectionTestGenerators.randomInt(0, count - 1);
-          final removedItemId = itemIds[removeIndex];
           final removedSongUnitId = songUnitIds[removeIndex];
+
+          // The repository assigns item IDs on insert (the client-side TagItem
+          // ID is not persisted), so resolve the stored row the way the UI
+          // does: look it up by its target song unit.
+          final storedItems = await repository.getCollectionItems(queue.id);
+          final removedItemId = storedItems
+              .firstWhere((item) => item.targetId == removedSongUnitId)
+              .id;
 
           // Remove it
           await repository.removeItemFromCollection(queue.id, removedItemId);

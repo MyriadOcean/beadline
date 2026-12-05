@@ -9,14 +9,17 @@ library;
 
 import 'dart:math';
 
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/models/tag.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/app/providers.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'shuffle_locks_property_test.dart';
+import 'tag_test_support.dart';
 
 // ============================================================================
 // Test context helper for collection isolation tests
@@ -33,22 +36,31 @@ class CollectionIsolationTestContext {
 
     // Create default queue (active)
     tagStorage.add(
-      Tag(
+      makeTag(
         id: 'default',
         name: 'Default Queue',
         type: TagType.user,
-        playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+        metadata: testMetadata().copyWith(currentIndex: 0),
       ),
     );
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        // `SharingClient` only wires up ValueNotifiers/streams, so it is safe
+        // to build directly; the connection manager would need real IO.
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        // `PlayerNotifier.build()` pulls in the real player engine.
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
   }
 
+  late final ProviderContainer container;
   late final InMemorySongUnitStorage songUnitStorage;
   late final InMemoryTagStorage tagStorage;
   late final MockLibraryRepository libraryRepo;
@@ -82,7 +94,7 @@ class CollectionIsolationTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: songs[i].id as String,
@@ -115,7 +127,7 @@ class CollectionIsolationTestContext {
   }
 
   void dispose() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -146,7 +158,7 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           final ctx = CollectionIsolationTestContext();
-          await Future.delayed(const Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
           // Create a playlist with 1-8 songs
           final songCount =
@@ -155,7 +167,7 @@ void main() {
           final playlist = await ctx.createPlaylistWithSongs(songs);
 
           // Get playlist's TagItem IDs and target IDs before adding to queue
-          final TagItemIds = await ctx.getTagItemIds(playlist.id);
+          final playlistTagItemIds = await ctx.getTagItemIds(playlist.id);
           final playlistTargetIds = await ctx.getSongUnitTargetIds(playlist.id);
 
           // Add playlist to queue
@@ -179,7 +191,7 @@ void main() {
           final groupItemIds = await ctx.getTagItemIds(group.id);
           for (final groupItemId in groupItemIds) {
             expect(
-              TagItemIds.contains(groupItemId),
+              playlistTagItemIds.contains(groupItemId),
               isFalse,
               reason:
                   'Iteration $i: group TagItem ID "$groupItemId" '
@@ -199,7 +211,7 @@ void main() {
           // 4. Item counts should match
           expect(
             groupItemIds.length,
-            equals(TagItemIds.length),
+            equals(playlistTagItemIds.length),
             reason:
                 'Iteration $i: group should have same number of items as playlist',
           );
@@ -226,7 +238,7 @@ void main() {
 
       for (var i = 0; i < iterations; i++) {
         final ctx = CollectionIsolationTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
+        await Future<void>.delayed(const Duration(milliseconds: 10));
 
         // Create a playlist with 3-8 songs (need at least 3 for reorder + remove)
         final songCount = 3 + CollectionIsolationTestContext._random.nextInt(6);
@@ -282,7 +294,7 @@ void main() {
         final extraSong = (await ctx.createSongs(1, prefix: 'Extra_$i')).first;
         await ctx.tagRepo.addItemToCollection(
           playlist.id,
-          TagItem(
+          makeItem(
             id: const Uuid().v4(),
             type: TagItemType.songUnit,
             targetId: extraSong.id as String,
@@ -347,4 +359,12 @@ void main() {
       }
     });
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

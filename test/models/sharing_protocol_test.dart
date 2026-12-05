@@ -1,5 +1,7 @@
 import 'package:beadline/models/sharing_protocol.dart';
 import 'package:beadline/models/sharing_session.dart';
+import 'package:beadline/models/song_unit.dart';
+import 'package:beadline/room/room_content.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -109,61 +111,64 @@ void main() {
     });
   });
 
-  group('CatalogRequest', () {
+  group('RoomContentRequestMessage', () {
     test('fromJson round-trip', () {
-      const original = CatalogRequest();
+      const original = RoomContentRequestMessage();
       final restored = SharingMessage.fromJson(original.toJson());
-      expect(restored, isA<CatalogRequest>());
+      expect(restored, isA<RoomContentRequestMessage>());
       expect(restored, original);
     });
 
     test('toJson only contains type', () {
-      const msg = CatalogRequest();
-      expect(msg.toJson(), {'type': 'catalog_request'});
+      const msg = RoomContentRequestMessage();
+      expect(msg.toJson(), {'type': 'room_content_request'});
     });
   });
 
-  group('CatalogResponse', () {
+  group('RoomContentMessage', () {
     test('fromJson round-trip', () {
-      const original = CatalogResponse(songUnits: [
-        {'id': 'su-001', 'title': 'Song A'},
-        {'id': 'su-002', 'title': 'Song B'},
-      ]);
+      final original = RoomContentMessage(
+        RoomContent(
+          revision: 7,
+          songs: [
+            SongUnit.fromJson({
+              'id': 'su-001',
+              'metadata': {'title': 'Song A'},
+              'sources': <String, dynamic>{},
+              'preferences': <String, dynamic>{},
+            }),
+          ],
+          playlists: const [
+            RoomPlaylist(
+              id: 'p-1',
+              name: 'List',
+              items: [RoomPlaylistItem(songUnitId: 'su-001', order: 0)],
+            ),
+          ],
+        ),
+      );
       final restored = SharingMessage.fromJson(original.toJson());
-      expect(restored, isA<CatalogResponse>());
+      expect(restored, isA<RoomContentMessage>());
       expect(restored, original);
+      expect(
+        (restored as RoomContentMessage).content.playlists.single.name,
+        'List',
+      );
     });
 
-    test('empty songUnits list', () {
-      const original = CatalogResponse(songUnits: []);
+    test('empty content round-trips', () {
+      final original = RoomContentMessage(RoomContent(revision: 0));
       final restored = SharingMessage.fromJson(original.toJson());
-      expect(restored, isA<CatalogResponse>());
-      expect(restored, original);
+      expect(restored, isA<RoomContentMessage>());
+      expect((restored as RoomContentMessage).content.isEmpty, isTrue);
     });
 
-    test('equality', () {
-      const a = CatalogResponse(songUnits: [
-        {'id': 'su-001'},
-      ]);
-      const b = CatalogResponse(songUnits: [
-        {'id': 'su-001'},
-      ]);
-      const c = CatalogResponse(songUnits: [
-        {'id': 'su-002'},
-      ]);
+    test('equality is revision-based', () {
+      final a = RoomContentMessage(RoomContent(revision: 3));
+      final b = RoomContentMessage(RoomContent(revision: 3));
+      final c = RoomContentMessage(RoomContent(revision: 4));
       expect(a, b);
       expect(a, isNot(c));
-    });
-  });
-
-  group('CatalogUpdate', () {
-    test('fromJson round-trip', () {
-      const original = CatalogUpdate(songUnits: [
-        {'id': 'su-003', 'title': 'Song C'},
-      ]);
-      final restored = SharingMessage.fromJson(original.toJson());
-      expect(restored, isA<CatalogUpdate>());
-      expect(restored, original);
     });
   });
 
@@ -240,7 +245,9 @@ void main() {
       const original = PlaybackSync(
         songUnitId: 'su-001',
         positionMs: 45000,
+        durationMs: 180000,
         isPlaying: true,
+        queueIndex: 0,
         timestamp: '2025-01-15T10:30:00Z',
       );
       final restored = SharingMessage.fromJson(original.toJson());
@@ -252,19 +259,25 @@ void main() {
       const a = PlaybackSync(
         songUnitId: 'su-001',
         positionMs: 45000,
+        durationMs: 180000,
         isPlaying: true,
+        queueIndex: 0,
         timestamp: '2025-01-15T10:30:00Z',
       );
       const b = PlaybackSync(
         songUnitId: 'su-001',
         positionMs: 45000,
+        durationMs: 180000,
         isPlaying: true,
+        queueIndex: 0,
         timestamp: '2025-01-15T10:30:00Z',
       );
       const c = PlaybackSync(
         songUnitId: 'su-001',
         positionMs: 46000,
+        durationMs: 180000,
         isPlaying: true,
+        queueIndex: 0,
         timestamp: '2025-01-15T10:30:00Z',
       );
       expect(a, b);
@@ -341,51 +354,16 @@ void main() {
     });
   });
 
-  group('PeerCatalogOffer', () {
-    test('fromJson round-trip', () {
-      const original = PeerCatalogOffer(
-        peerId: 'peer-abc',
-        songUnits: [
-          {'id': 'su-001', 'originUser': 'user-1'},
-          {'id': 'su-002', 'originUser': 'user-1'},
-        ],
-      );
-      final restored = SharingMessage.fromJson(original.toJson());
-      expect(restored, isA<PeerCatalogOffer>());
-      expect(restored, original);
-    });
-
-    test('empty songUnits', () {
-      const original = PeerCatalogOffer(peerId: 'peer-abc', songUnits: []);
-      final restored = SharingMessage.fromJson(original.toJson());
-      expect(restored, original);
-    });
-  });
-
-  group('UnionLibraryUpdate', () {
-    test('fromJson round-trip', () {
-      const original = UnionLibraryUpdate(songUnits: [
-        {'id': 'su-001', 'originUser': 'user-1'},
-        {'id': 'su-002', 'originUser': 'user-2'},
-      ]);
-      final restored = SharingMessage.fromJson(original.toJson());
-      expect(restored, isA<UnionLibraryUpdate>());
-      expect(restored, original);
-    });
-  });
-
   group('all message types dispatch correctly', () {
     final allMessages = <SharingMessage>[
       const HandshakeRequest(version: '1.0', deviceName: 'Phone', deviceId: 'id1'),
       const HandshakeAck(version: '1.0', sessionToken: 'tok-1'),
       const ConnectionDenied(reason: 'access_denied'),
-      const CatalogRequest(),
-      const CatalogResponse(songUnits: [
-        {'id': 'su-001'},
-      ]),
-      const CatalogUpdate(songUnits: [
-        {'id': 'su-001'},
-      ]),
+      const RoomContentRequestMessage(),
+      const QueueRequest(),
+      const PlaybackRequest(),
+      RoomContentMessage(RoomContent(revision: 1)),
+      RoomContentMessage(RoomContent(revision: 2)),
       const QueueChange(
         queueId: 'q-1',
         action: QueueChangeAction.add,
@@ -400,18 +378,40 @@ void main() {
       const PlaybackSync(
         songUnitId: 'su-001',
         positionMs: 0,
+        durationMs: 0,
         isPlaying: false,
+        queueIndex: 0,
+        timestamp: '2025-01-15T10:30:00Z',
+      ),
+      const CastStatusSync(
+        active: true,
+        deviceName: 'Living Room TV',
+        phase: 'playing',
+        playerState: 'PLAYING',
+        positionMs: 1000,
+        durationMs: 180000,
+        isPlaying: true,
         timestamp: '2025-01-15T10:30:00Z',
       ),
       const PlaybackAction(action: PlaybackActionType.play),
       const Heartbeat(timestamp: '2025-01-15T10:30:00Z'),
       const HeartbeatAck(timestamp: '2025-01-15T10:30:00Z'),
       const SessionModeChange(mode: SessionMode.normal),
-      const PeerCatalogOffer(peerId: 'peer-1', songUnits: []),
-      const UnionLibraryUpdate(songUnits: []),
+      const RoomSettingsBroadcast(settingsJson: {'lyricMode': 'screen'}),
+      const SettingsChange(settingsJson: {'volume': 80}),
+      const PermissionsUpdate(
+        deviceId: 'dev-1',
+        permissionsJson: {'canControlPlayback': true},
+      ),
+      const PlaybackRoutingUpdate(routingJson: {'device': 'tv'}),
+      const ParticipantJoined(deviceId: 'dev-1', deviceName: 'Phone'),
+      const ParticipantLeft(deviceId: 'dev-1'),
+      const ParticipantList(participantsJson: [
+        {'deviceId': 'dev-1'},
+      ]),
     ];
 
-    test('all 15 message types round-trip through SharingMessage.fromJson',
+    test('all 23 message types round-trip through SharingMessage.fromJson',
         () {
       for (final msg in allMessages) {
         final json = msg.toJson();
@@ -425,10 +425,10 @@ void main() {
       }
     });
 
-    test('all 15 message types are covered', () {
-      expect(allMessages.length, 15);
+    test('all 22 message types are covered', () {
+      expect(allMessages.length, 23);
       final types = allMessages.map((m) => m.runtimeType).toSet();
-      expect(types.length, 15, reason: 'Duplicate message types in test list');
+      expect(types.length, 22, reason: 'Duplicate message types in test list');
     });
   });
 }

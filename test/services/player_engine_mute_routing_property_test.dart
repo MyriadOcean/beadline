@@ -22,6 +22,7 @@ import 'package:beadline/player/player_engine.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../models/test_generators.dart';
+import 'fake_playback_policy.dart';
 
 /// A mock media player that tracks volume changes for verification.
 class _VolumeTrackingMockPlayer implements PlatformMediaPlayer {
@@ -42,6 +43,16 @@ class _VolumeTrackingMockPlayer implements PlatformMediaPlayer {
 
   @override
   MediaPlayerState get currentState => _currentState;
+
+  @override
+  void clearError() {
+    _currentState = MediaPlayerState(
+      status: _currentState.status,
+      position: _currentState.position,
+      duration: _currentState.duration,
+    );
+    _stateController.add(_currentState);
+  }
 
   @override
   Duration get position => _currentState.position;
@@ -117,6 +128,9 @@ class _VolumeTrackingMockPlayer implements PlatformMediaPlayer {
 }
 
 void main() {
+  // The Rust policy is not loadable under `flutter test`; the oracle mirrors
+  // the rules pinned by `crates/beadline-core/src/playback.rs`.
+  PlayerEngine.policyFactory = () => const FakePlaybackPolicy();
   group('PlayerEngine Property Tests - Video Mute Routing', () {
     // ========================================================================
     // Feature: video-audio-extraction, Property 6: Video mute routing invariant

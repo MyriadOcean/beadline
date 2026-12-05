@@ -9,14 +9,18 @@
 /// **Validates: Requirements 6.2, 6.3, 7.4, 8.2, 12.1**
 library;
 
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/models/tag.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/app/providers.dart';
+import 'package:beadline/models/song_unit.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'shuffle_locks_property_test.dart';
+import 'tag_test_support.dart';
 
 const _uuid = Uuid();
 
@@ -27,38 +31,47 @@ void main() {
   late MockTagRepository tagRepo;
   late MockSettingsRepository settingsRepo;
   late MockPlaybackStateStorage playbackStorage;
+  late ProviderContainer container;
   late TagNotifier viewModel;
 
   setUp(() async {
     songUnitStorage = InMemorySongUnitStorage();
     tagStorage = InMemoryTagStorage();
     libraryRepo = MockLibraryRepository(songUnitStorage);
-    tagRepo = MockTagRepository(tagStorage);
+    tagRepo = _LockSyncingTagRepository(tagStorage);
     settingsRepo = MockSettingsRepository();
     playbackStorage = MockPlaybackStateStorage();
 
     // Create the default queue
     tagStorage.add(
-      Tag(
+      makeTag(
         id: 'default',
         name: 'Default Queue',
         type: TagType.user,
-        playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+        metadata: testMetadata().copyWith(currentIndex: 0),
       ),
     );
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        // `SharingClient` only wires up ValueNotifiers/streams, so it is safe
+        // to build directly; the connection manager would need real IO.
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        // `PlayerNotifier.build()` pulls in the real player engine.
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
 
-    await Future.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
   });
 
   tearDown(() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -72,7 +85,7 @@ void main() {
   group('Groups in Queue', () {
     test('Create a group in the queue, add songs, verify structure', () async {
       // Create songs in library
-      final songs = <dynamic>[];
+      final songs = <SongUnit>[];
       for (var i = 0; i < 4; i++) {
         final song = ShuffleTestGenerators.makeSongUnit(title: 'QueueSong_$i');
         await libraryRepo.addSongUnit(song);
@@ -112,7 +125,7 @@ void main() {
       expect(
         queueItems.any(
           (item) =>
-              item.type == TagItemType.collectionReference &&
+              item.type == TagItemType.tagReference &&
               item.targetId == group.id,
         ),
         isTrue,
@@ -145,14 +158,14 @@ void main() {
       var items = queueTag!.playlistMetadata!.items;
       expect(items.length, equals(2));
       expect(items[0].type, equals(TagItemType.songUnit));
-      expect(items[1].type, equals(TagItemType.collectionReference));
+      expect(items[1].type, equals(TagItemType.tagReference));
 
       // Reorder: move group reference to position 0
       await viewModel.reorderCollection('default', 1, 0);
 
       queueTag = await tagRepo.getTag('default');
       items = queueTag!.playlistMetadata!.items;
-      expect(items[0].type, equals(TagItemType.collectionReference));
+      expect(items[0].type, equals(TagItemType.tagReference));
       expect(items[0].targetId, equals(group.id));
       expect(items[1].type, equals(TagItemType.songUnit));
     });
@@ -184,8 +197,8 @@ void main() {
     });
 
     test('Multiple groups in queue maintain independent state', () async {
-      final songsA = <dynamic>[];
-      final songsB = <dynamic>[];
+      final songsA = <SongUnit>[];
+      final songsB = <SongUnit>[];
       for (var i = 0; i < 2; i++) {
         final a = ShuffleTestGenerators.makeSongUnit(title: 'GroupA_$i');
         final b = ShuffleTestGenerators.makeSongUnit(title: 'GroupB_$i');
@@ -239,7 +252,7 @@ void main() {
     test(
       'Create groups within a playlist, add songs, verify structure',
       () async {
-        final songs = <dynamic>[];
+        final songs = <SongUnit>[];
         for (var i = 0; i < 6; i++) {
           final song = ShuffleTestGenerators.makeSongUnit(title: 'PLSong_$i');
           await libraryRepo.addSongUnit(song);
@@ -281,18 +294,18 @@ void main() {
         await viewModel.addCollectionReference(playlist.id, chorus.id);
 
         // Verify playlist structure
-        final TagItems = await tagRepo.getCollectionItems(playlist.id);
-        expect(TagItems.length, equals(2));
+        final tagItems = await tagRepo.getCollectionItems(playlist.id);
+        expect(tagItems.length, equals(2));
         expect(
-          TagItems[0].type,
-          equals(TagItemType.collectionReference),
+          tagItems[0].type,
+          equals(TagItemType.tagReference),
         );
-        expect(TagItems[0].targetId, equals(verse.id));
+        expect(tagItems[0].targetId, equals(verse.id));
         expect(
-          TagItems[1].type,
-          equals(TagItemType.collectionReference),
+          tagItems[1].type,
+          equals(TagItemType.tagReference),
         );
-        expect(TagItems[1].targetId, equals(chorus.id));
+        expect(tagItems[1].targetId, equals(chorus.id));
 
         // Verify each group has correct songs
         final verseItems = await tagRepo.getCollectionItems(verse.id);
@@ -409,7 +422,7 @@ void main() {
   // ==========================================================================
   group('Lock Inheritance', () {
     test('Locked playlist creates locked group in queue', () async {
-      final songs = <dynamic>[];
+      final songs = <SongUnit>[];
       for (var i = 0; i < 3; i++) {
         final song = ShuffleTestGenerators.makeSongUnit(title: 'Locked_$i');
         await libraryRepo.addSongUnit(song);
@@ -421,7 +434,7 @@ void main() {
       for (var i = 0; i < songs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: songs[i].id,
@@ -458,7 +471,7 @@ void main() {
       final playlist = await tagRepo.createCollection('Unlocked PL');
       await tagRepo.addItemToCollection(
         playlist.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: song.id,
@@ -486,7 +499,7 @@ void main() {
         final playlist = await tagRepo.createCollection('Indep PL');
         await tagRepo.addItemToCollection(
           playlist.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: song.id,
@@ -519,7 +532,7 @@ void main() {
       final playlist = await tagRepo.createCollection('Override PL');
       await tagRepo.addItemToCollection(
         playlist.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: song.id,
@@ -551,7 +564,7 @@ void main() {
       final lockedPL = await tagRepo.createCollection('Locked');
       await tagRepo.addItemToCollection(
         lockedPL.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: songA.id,
@@ -563,7 +576,7 @@ void main() {
       final unlockedPL = await tagRepo.createCollection('Unlocked');
       await tagRepo.addItemToCollection(
         unlockedPL.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: songB.id,
@@ -586,7 +599,7 @@ void main() {
   group('Shuffle with Locked Groups', () {
     test('Shuffle keeps locked group songs contiguous and in order', () async {
       // Create locked group songs
-      final lockedSongs = <dynamic>[];
+      final lockedSongs = <SongUnit>[];
       for (var i = 0; i < 3; i++) {
         final song = ShuffleTestGenerators.makeSongUnit(title: 'Locked_$i');
         await libraryRepo.addSongUnit(song);
@@ -594,7 +607,7 @@ void main() {
       }
 
       // Create loose songs
-      final looseSongs = <dynamic>[];
+      final looseSongs = <SongUnit>[];
       for (var i = 0; i < 5; i++) {
         final song = ShuffleTestGenerators.makeSongUnit(title: 'Loose_$i');
         await libraryRepo.addSongUnit(song);
@@ -606,7 +619,7 @@ void main() {
       for (var i = 0; i < lockedSongs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: lockedSongs[i].id,
@@ -624,7 +637,7 @@ void main() {
         await viewModel.requestSong(song.id);
       }
 
-      final lockedSongIds = lockedSongs.map((s) => s.id as String).toList();
+      final lockedSongIds = lockedSongs.map((s) => s.id).toList();
 
       // Shuffle multiple times and verify invariant each time
       for (var attempt = 0; attempt < 5; attempt++) {
@@ -638,7 +651,7 @@ void main() {
         for (final item in queueItems) {
           if (item.type == TagItemType.songUnit) {
             resolvedIds.add(item.targetId);
-          } else if (item.type == TagItemType.collectionReference) {
+          } else if (item.type == TagItemType.tagReference) {
             final refTag = await tagRepo.getTag(item.targetId);
             if (refTag != null && refTag.isCollection) {
               for (final refItem in refTag.playlistMetadata!.items) {
@@ -695,7 +708,7 @@ void main() {
       final playlist = await tagRepo.createCollection('Lock State PL');
       await tagRepo.addItemToCollection(
         playlist.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: song1.id,
@@ -723,9 +736,9 @@ void main() {
 
     test('Shuffle with multiple locked and unlocked groups', () async {
       // Create songs for two locked groups and loose songs
-      final lockedA = <dynamic>[];
-      final lockedB = <dynamic>[];
-      final loose = <dynamic>[];
+      final lockedA = <SongUnit>[];
+      final lockedB = <SongUnit>[];
+      final loose = <SongUnit>[];
 
       for (var i = 0; i < 3; i++) {
         final a = ShuffleTestGenerators.makeSongUnit(title: 'LockedA_$i');
@@ -745,7 +758,7 @@ void main() {
       for (var i = 0; i < 3; i++) {
         await tagRepo.addItemToCollection(
           plA.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: lockedA[i].id,
@@ -754,7 +767,7 @@ void main() {
         );
         await tagRepo.addItemToCollection(
           plB.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: lockedB[i].id,
@@ -773,8 +786,8 @@ void main() {
         await viewModel.requestSong(s.id);
       }
 
-      final lockedAIds = lockedA.map((s) => s.id as String).toList();
-      final lockedBIds = lockedB.map((s) => s.id as String).toList();
+      final lockedAIds = lockedA.map((s) => s.id).toList();
+      final lockedBIds = lockedB.map((s) => s.id).toList();
 
       for (var attempt = 0; attempt < 5; attempt++) {
         await viewModel.shuffle('default');
@@ -786,7 +799,7 @@ void main() {
         for (final item in queueItems) {
           if (item.type == TagItemType.songUnit) {
             resolvedIds.add(item.targetId);
-          } else if (item.type == TagItemType.collectionReference) {
+          } else if (item.type == TagItemType.tagReference) {
             final refTag = await tagRepo.getTag(item.targetId);
             if (refTag != null && refTag.isCollection) {
               for (final refItem in refTag.playlistMetadata!.items) {
@@ -839,7 +852,7 @@ void main() {
     });
 
     test('Shuffle with unlocked group does not preserve its order', () async {
-      final songs = <dynamic>[];
+      final songs = <SongUnit>[];
       for (var i = 0; i < 4; i++) {
         final song = ShuffleTestGenerators.makeSongUnit(title: 'UG_$i');
         await libraryRepo.addSongUnit(song);
@@ -851,7 +864,7 @@ void main() {
       for (var i = 0; i < songs.length; i++) {
         await tagRepo.addItemToCollection(
           playlist.id,
-          TagItem(
+          makeItem(
             id: _uuid.v4(),
             type: TagItemType.songUnit,
             targetId: songs[i].id,
@@ -887,4 +900,52 @@ void main() {
       expect(groupItems.length, equals(4));
     });
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
+}
+
+/// The shared [MockTagRepository] (defined in `shuffle_locks_property_test.dart`,
+/// which must not be edited) predates the FRB migration: its
+/// `setCollectionLock` only updated `metadata.isLocked`, while the FRB [Tag]
+/// exposes `isLocked` as a real field and Rust's `save_collection_metadata`
+/// keeps the tag row's `is_locked` column in sync with `metadata.isLocked`.
+/// This subclass restores that behaviour for these tests.
+class _LockSyncingTagRepository extends MockTagRepository {
+  _LockSyncingTagRepository(super.tagStorage);
+
+  @override
+  Future<void> setCollectionLock(String collectionId, bool isLocked) async {
+    final tag = await getTag(collectionId);
+    if (tag == null || !tag.isCollection) {
+      throw StateError('Not a collection');
+    }
+    final metadata = tag.playlistMetadata!;
+    await updateTag(
+      tag.copyWith(
+        isLocked: isLocked,
+        metadata: metadata.copyWith(
+          isLocked: isLocked,
+          updatedAt: DateTime.now(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<void> updateCollectionMetadata(
+    String collectionId,
+    TagMetadata metadata,
+  ) async {
+    final tag = await getTag(collectionId);
+    if (tag == null || !tag.isCollection) return;
+    await updateTag(
+      tag.copyWith(isLocked: metadata.isLocked, metadata: metadata),
+    );
+  }
 }

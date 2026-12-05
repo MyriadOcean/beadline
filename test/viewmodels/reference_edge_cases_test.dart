@@ -8,15 +8,17 @@
 /// **Validates: Requirements 11.1, 11.5, 11.7, 15.3**
 library;
 
-import 'package:beadline/src/rust/api/tag_api.dart';
-import 'package:beadline/models/tag.dart';
+import 'package:beadline/app/providers.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
 
 // Reuse mock infrastructure from shuffle_locks_property_test.dart
 import 'shuffle_locks_property_test.dart';
+import 'tag_test_support.dart';
 
 /// Test context for reference edge case tests.
 class ReferenceTestContext {
@@ -30,22 +32,31 @@ class ReferenceTestContext {
 
     // Create default queue
     tagStorage.add(
-      Tag(
+      makeTag(
         id: 'default',
         name: 'Default Queue',
         type: TagType.user,
-        playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+        metadata: testMetadata().copyWith(currentIndex: 0),
       ),
     );
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        // `SharingClient` only wires up ValueNotifiers/streams, so it is safe
+        // to build directly; the connection manager would need real IO.
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        // `PlayerNotifier.build()` pulls in the real player engine.
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
   }
 
+  late final ProviderContainer container;
   late final InMemorySongUnitStorage songUnitStorage;
   late final InMemoryTagStorage tagStorage;
   late final MockLibraryRepository libraryRepo;
@@ -55,7 +66,7 @@ class ReferenceTestContext {
   late final TagNotifier viewModel;
 
   void dispose() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -84,7 +95,7 @@ void main() {
         'playlist can reference another playlist (collection →collection)',
         () async {
           // Wait for async init
-          await Future.delayed(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
 
           final playlistA = await ctx.viewModel.createCollection('Playlist A');
           final playlistB = await ctx.viewModel.createCollection('Playlist B');
@@ -106,7 +117,7 @@ void main() {
           expect(updatedA!.playlistMetadata!.items.length, equals(1));
           expect(
             updatedA.playlistMetadata!.items[0].type,
-            equals(TagItemType.collectionReference),
+            equals(TagItemType.tagReference),
           );
           expect(
             updatedA.playlistMetadata!.items[0].targetId,
@@ -116,7 +127,7 @@ void main() {
       );
 
       test('playlist can reference a group', () async {
-        await Future.delayed(const Duration(milliseconds: 20));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
         final playlist = await ctx.viewModel.createCollection('My Playlist');
         final group = await ctx.viewModel.createCollection(
@@ -142,13 +153,13 @@ void main() {
         expect(updated!.playlistMetadata!.items.length, equals(1));
         expect(
           updated.playlistMetadata!.items[0].type,
-          equals(TagItemType.collectionReference),
+          equals(TagItemType.tagReference),
         );
         expect(updated.playlistMetadata!.items[0].targetId, equals(group.id));
       });
 
       test('queue can reference a playlist', () async {
-        await Future.delayed(const Duration(milliseconds: 20));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
         final playlist = await ctx.viewModel.createCollection('Ref Playlist');
 
@@ -164,7 +175,7 @@ void main() {
         final queue = await ctx.tagRepo.getTag('default');
         expect(queue, isNotNull);
         final refItems = queue!.playlistMetadata!.items
-            .where((i) => i.type == TagItemType.collectionReference)
+            .where((i) => i.type == TagItemType.tagReference)
             .toList();
         expect(refItems.length, equals(1));
         expect(refItems[0].targetId, equals(playlist.id));
@@ -177,7 +188,7 @@ void main() {
 
     group('Circular reference prevention', () {
       test('A references B, then B tries to reference A →prevented', () async {
-        await Future.delayed(const Duration(milliseconds: 20));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
         final collA = await ctx.viewModel.createCollection('Collection A');
         final collB = await ctx.viewModel.createCollection('Collection B');
@@ -204,7 +215,7 @@ void main() {
       test(
         'self-reference prevention: A tries to reference itself →prevented',
         () async {
-          await Future.delayed(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
 
           final collA = await ctx.viewModel.createCollection('Self Ref');
 
@@ -228,7 +239,7 @@ void main() {
       test(
         'indirect circular: A→B→C, C tries to reference A →prevented',
         () async {
-          await Future.delayed(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
 
           final collA = await ctx.viewModel.createCollection('A');
           final collB = await ctx.viewModel.createCollection('B');
@@ -257,10 +268,10 @@ void main() {
       test(
         'wouldCreateCircularReference returns true for self-reference',
         () async {
-          await Future.delayed(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
 
           final coll = await ctx.viewModel.createCollection('Test');
-          final result = await ctx.viewModel.wouldCreateCircularReference(
+          final result = await ctx.tagRepo.wouldCreateCircularReference(
             coll.id,
             coll.id,
           );
@@ -271,13 +282,13 @@ void main() {
       test(
         'wouldCreateCircularReference returns false for non-circular',
         () async {
-          await Future.delayed(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
 
           final collA = await ctx.viewModel.createCollection('A');
           final collB = await ctx.viewModel.createCollection('B');
 
           // No references exist, so A→B is not circular
-          final result = await ctx.viewModel.wouldCreateCircularReference(
+          final result = await ctx.tagRepo.wouldCreateCircularReference(
             collA.id,
             collB.id,
           );
@@ -294,7 +305,7 @@ void main() {
       test(
         'reference to non-existent collection ID is handled gracefully',
         () async {
-          await Future.delayed(const Duration(milliseconds: 20));
+          await Future<void>.delayed(const Duration(milliseconds: 20));
 
           final playlist = await ctx.viewModel.createCollection('My Playlist');
 
@@ -311,7 +322,7 @@ void main() {
           // target existence, only circularity)
           final updated = await ctx.tagRepo.getTag(playlist.id);
           final refItems = updated!.playlistMetadata!.items
-              .where((i) => i.type == TagItemType.collectionReference)
+              .where((i) => i.type == TagItemType.tagReference)
               .toList();
           expect(refItems.length, equals(1));
           expect(refItems[0].targetId, equals('non_existent_id'));
@@ -328,7 +339,7 @@ void main() {
       );
 
       test('reference to a non-collection tag is handled gracefully', () async {
-        await Future.delayed(const Duration(milliseconds: 20));
+        await Future<void>.delayed(const Duration(milliseconds: 20));
 
         final playlist = await ctx.viewModel.createCollection('My Playlist');
 
@@ -343,7 +354,7 @@ void main() {
         // The reference item should be added
         final updated = await ctx.tagRepo.getTag(playlist.id);
         final refItems = updated!.playlistMetadata!.items
-            .where((i) => i.type == TagItemType.collectionReference)
+            .where((i) => i.type == TagItemType.tagReference)
             .toList();
         expect(refItems.length, equals(1));
         expect(refItems[0].targetId, equals(plainTag.id));
@@ -357,6 +368,38 @@ void main() {
               'Resolving a reference to a non-collection tag should return empty',
         );
       });
+
+      test(
+        'song unit deleted from the library is skipped during resolution',
+        () async {
+          await Future<void>.delayed(const Duration(milliseconds: 20));
+
+          final playlist = await ctx.viewModel.createCollection('My Playlist');
+          final song = ShuffleTestGenerators.makeSongUnit(title: 'Ghost Song');
+          await ctx.libraryRepo.addSongUnit(song);
+          await ctx.viewModel.addSongUnitToCollection(playlist.id, song.id);
+
+          // The song disappears from the library after being added; the stale
+          // item must not surface in the resolved content.
+          await ctx.libraryRepo.deleteSongUnit(song.id);
+
+          final resolved = await ctx.viewModel.resolveContent(playlist.id);
+          expect(
+            resolved,
+            isEmpty,
+            reason: 'Resolving should drop song units the library no longer '
+                'knows (hydration-layer filter in ItemCrudMixin.resolveContent)',
+          );
+        },
+      );
     });
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

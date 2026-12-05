@@ -8,13 +8,17 @@ library;
 
 import 'dart:math';
 
-import 'package:beadline/models/playlist_metadata.dart';
-import 'package:beadline/models/tag.dart';
+import 'package:beadline/app/providers.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_view_model.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:uuid/uuid.dart';
 
 import 'shuffle_locks_property_test.dart';
+import 'tag_test_support.dart';
 
 // ============================================================================
 // Test generators for tag panel filter tests
@@ -34,28 +38,28 @@ class TagPanelFilterGenerators {
   static bool randomBool() => _random.nextBool();
 
   /// Generate a random tag with random type and isGroup.
-  /// If the tag is a group, it gets PlaylistMetadata (groups are collections).
+  /// If the tag is a group, it gets TagMetadata (groups are collections).
   static Tag randomTag({String? id}) {
     final tagId = id ?? _uuid.v4();
     final type = randomTagType();
     final isGroup = randomBool();
     final name = 'Tag_${tagId.substring(0, 8)}';
 
-    // Groups must be collections (have PlaylistMetadata)
-    PlaylistMetadata? metadata;
+    // Groups must be collections (have TagMetadata)
+    TagMetadata? metadata;
     if (isGroup) {
-      metadata = PlaylistMetadata.empty();
+      metadata = testMetadata();
     } else if (randomBool()) {
       // Some non-group tags may also be collections
-      metadata = PlaylistMetadata.empty();
+      metadata = testMetadata();
     }
 
-    return Tag(
+    return makeTag(
       id: tagId,
       name: name,
       type: type,
       isGroup: isGroup,
-      playlistMetadata: metadata,
+      metadata: metadata,
     );
   }
 
@@ -87,20 +91,25 @@ class TagPanelFilterTestContext {
 
     // Create default queue (required by TagNotifier)
     tagStorage.add(
-      Tag(
+      makeTag(
         id: 'default',
         name: 'Default Queue',
         type: TagType.user,
-        playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+        metadata: testMetadata().copyWith(currentIndex: 0),
       ),
     );
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
   }
 
   late final InMemorySongUnitStorage songUnitStorage;
@@ -109,6 +118,7 @@ class TagPanelFilterTestContext {
   late final MockTagRepository tagRepo;
   late final MockSettingsRepository settingsRepo;
   late final MockPlaybackStateStorage playbackStorage;
+  late final ProviderContainer container;
   late final TagNotifier viewModel;
 
   /// Load a set of tags into the storage and refresh the ViewModel.
@@ -116,11 +126,11 @@ class TagPanelFilterTestContext {
     for (final tag in tags) {
       tagStorage.add(tag);
     }
-    await viewModel.loadTags();
+    await viewModel.loadAllTags();
   }
 
   void dispose() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -150,7 +160,7 @@ void main() {
 
         for (var i = 0; i < iterations; i++) {
           final ctx = TagPanelFilterTestContext();
-          await Future.delayed(const Duration(milliseconds: 10));
+          await Future<void>.delayed(const Duration(milliseconds: 10));
 
           // Generate a random set of tags
           final tags = TagPanelFilterGenerators.randomTagSet();
@@ -165,11 +175,11 @@ void main() {
           // that have type == user and isGroup == false and isCollection == false
           final allTagsInSystem = [
             ...tags,
-            Tag(
+            makeTag(
               id: 'default',
               name: 'Default Queue',
               type: TagType.user,
-              playlistMetadata: PlaylistMetadata.empty().copyWith(
+              metadata: testMetadata().copyWith(
                 currentIndex: 0,
               ),
             ),
@@ -260,4 +270,12 @@ void main() {
       },
     );
   });
+}
+
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }

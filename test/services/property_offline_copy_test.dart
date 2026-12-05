@@ -47,7 +47,7 @@ void main() {
           final collection = SourceCollection(audioSources: sources);
           final remoteUnit = RemoteSongUnit(
             id: input.remoteId,
-            metadata: const Metadata(title: 'Test'),
+            metadata: const Metadata(title: 'Test', artists: [], album: '', duration: Duration.zero),
             sources: collection,
             originUserId: 'user-1',
             originServerUrl: 'beadline://server',

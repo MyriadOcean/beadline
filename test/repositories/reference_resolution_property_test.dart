@@ -1,9 +1,14 @@
+import 'dart:io';
 import 'dart:math';
 
+import 'package:beadline/src/rust/api/database_api.dart' as rust_db;
 import 'package:beadline/src/rust/api/tag_api.dart';
 import 'package:beadline/tags/tag_repository.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
 import 'package:uuid/uuid.dart';
+
+import '../test_helpers/rust_bridge_init.dart';
 
 // =============================================================================
 // Mock helpers for reference resolution property tests
@@ -62,7 +67,8 @@ class RefTestGenerators {
   static TagItem songUnitItem(String targetId, {int order = 0}) {
     return TagItem(
       id: _uuid.v4(),
-      type: TagItemType.songUnit,
+      itemType: TagItemType.songUnit,
+      inheritLock: false,
       targetId: targetId,
       order: order,
     );
@@ -71,7 +77,8 @@ class RefTestGenerators {
   static TagItem collectionRefItem(String targetId, {int order = 0}) {
     return TagItem(
       id: _uuid.v4(),
-      type: TagItemType.collectionReference,
+      itemType: TagItemType.tagReference,
+      inheritLock: false,
       targetId: targetId,
       order: order,
     );
@@ -101,6 +108,28 @@ class TestContext {
 }
 
 void main() {
+  late Directory rustStateDir;
+  late int dbCounter;
+
+  setUpAll(() async {
+    await initRustBridgeForTests();
+    // TagRepository is Rust-backed (SQLite): give every test a fresh database
+    // so collection/tag state never leaks across tests.
+    rustStateDir = await Directory.systemTemp.createTemp('ref_res_rust_');
+    dbCounter = 0;
+  });
+
+  tearDownAll(() async {
+    await rustStateDir.delete(recursive: true);
+  });
+
+  setUp(() async {
+    dbCounter++;
+    await rust_db.initDatabase(
+      dbPath: p.join(rustStateDir.path, 'test_$dbCounter.sqlite'),
+    );
+  });
+
   group('Reference Resolution Property Tests (Task 2.4)', () {
     // ========================================================================
     // Feature: queue-playlist-system, Property 28: Reference Semantics
@@ -191,9 +220,7 @@ void main() {
           );
 
           // Verify the new song IDs are present in the resolved content
-          final resolvedIds = afterMod
-              .map((su) => (su as MockSongUnit).id)
-              .toSet();
+          final resolvedIds = afterMod.toSet();
           for (final newId in newSongIds) {
             expect(
               resolvedIds,

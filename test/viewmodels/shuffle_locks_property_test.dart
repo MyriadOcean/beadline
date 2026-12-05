@@ -1,17 +1,19 @@
-/// Task 4.2: Property tests for shuffle with locks
+/// Shared test infrastructure for collection / queue property tests.
 ///
-/// Properties tested:
-/// - Property 21: Locked Collection Shuffle Integrity
-/// - Property 22: Unlocked Song Unit Shuffle
-/// - Property 26: Locked Group Position Randomization
-/// - Property 27: Shuffle Preserves Lock State
+/// This file used to also host Properties 21, 22, 26 and 27 (shuffle with
+/// locks). Those asserted against `MockTagRepository`, so they verified the
+/// mock rather than the product, and have moved to Rust where the shuffle,
+/// deduplicate and deep-copy implementations actually live:
+/// `crates/beadline-tags/tests/property_collection_shuffle.rs`.
 ///
-/// **Validates: Requirements 7.4, 7.5, 12.1, 12.2, 12.3, 12.4, 12.6**
+/// What remains — the mocks, generators and `ShuffleTestContext` — is imported
+/// by 11 other test files.
 library;
 
 import 'dart:async';
 import 'dart:math';
 
+import 'package:beadline/app/providers.dart';
 import 'package:beadline/data/playback_state_storage.dart';
 import 'package:beadline/library/entry_point_file_service.dart';
 import 'package:beadline/library/library_repository.dart';
@@ -19,16 +21,18 @@ import 'package:beadline/library/path_resolver.dart';
 import 'package:beadline/models/library_location.dart';
 import 'package:beadline/models/metadata.dart';
 import 'package:beadline/models/playback_preferences.dart';
-import 'package:beadline/models/playlist_metadata.dart';
 import 'package:beadline/models/song_unit.dart';
 import 'package:beadline/models/source_collection.dart';
-import 'package:beadline/models/tag.dart';
+import 'package:beadline/models/tag_extensions.dart';
+import 'package:beadline/player/player_view_model.dart';
 import 'package:beadline/settings/settings_repository.dart';
-import 'package:beadline/src/rust/api/tag_api.dart';
+import 'package:beadline/sharing/sharing_layer.dart';
 import 'package:beadline/tags/tag_repository.dart';
 import 'package:beadline/tags/tag_view_model.dart';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
+
+import 'tag_test_support.dart';
 
 // ============================================================================
 // Test generators
@@ -234,7 +238,7 @@ class MockTagRepository implements TagRepository {
   @override
   Future<Tag> createTag(String name, {String? parentId}) async {
     final id = _storage.generateId();
-    final tag = Tag(id: id, name: name, type: TagType.user, parentId: parentId);
+    final tag = makeTag(id: id, name: name, type: TagType.user, parentId: parentId);
     _storage.add(tag);
     _eventController.add(TagCreated(tag));
     return tag;
@@ -245,7 +249,7 @@ class MockTagRepository implements TagRepository {
     final existing = _storage.getByName(name);
     if (existing != null) return existing;
     final id = _storage.generateId();
-    final tag = Tag(
+    final tag = makeTag(
       id: id,
       name: name,
       type: TagType.automatic,
@@ -324,7 +328,7 @@ class MockTagRepository implements TagRepository {
     for (final name in BuiltInTags.all) {
       if (_storage.getByName(name) == null) {
         final id = _storage.generateId();
-        _storage.add(Tag(id: id, name: name));
+        _storage.add(makeTag(id: id, name: name));
       }
     }
   }
@@ -346,13 +350,13 @@ class MockTagRepository implements TagRepository {
     bool isQueue = false,
   }) async {
     final id = _storage.generateId();
-    final metadata = PlaylistMetadata.empty(isQueue: isQueue);
-    final tag = Tag(
+    final metadata = testMetadata(isQueue: isQueue);
+    final tag = makeTag(
       id: id,
       name: name,
       type: TagType.user,
       parentId: parentId,
-      playlistMetadata: metadata,
+      metadata: metadata,
       isGroup: isGroup,
     );
     _storage.add(tag);
@@ -369,7 +373,7 @@ class MockTagRepository implements TagRepository {
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
+      metadata: metadata.copyWith(
         items: [...metadata.items, item],
         updatedAt: DateTime.now(),
       ),
@@ -390,7 +394,7 @@ class MockTagRepository implements TagRepository {
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
+      metadata: metadata.copyWith(
         items: metadata.items.where((i) => i.id != itemId).toList(),
         updatedAt: DateTime.now(),
       ),
@@ -408,10 +412,11 @@ class MockTagRepository implements TagRepository {
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final metadata = tag.playlistMetadata!;
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
+      metadata: metadata.copyWith(
         isLocked: isLocked,
         updatedAt: DateTime.now(),
       ),
+      isLocked: isLocked,
     );
     _storage.add(updated);
     _eventController.add(TagUpdated(updated));
@@ -446,7 +451,7 @@ class MockTagRepository implements TagRepository {
       items[i] = items[i].copyWith(order: i);
     }
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
+      metadata: metadata.copyWith(
         items: items,
         updatedAt: DateTime.now(),
       ),
@@ -464,7 +469,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final updated = tag.copyWith(
-      playlistMetadata: tag.playlistMetadata!.copyWith(
+      metadata: tag.playlistMetadata!.copyWith(
         currentIndex: startIndex,
         playbackPositionMs: playbackPositionMs,
         wasPlaying: true,
@@ -479,7 +484,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) throw StateError('Not a collection');
     final updated = tag.copyWith(
-      playlistMetadata: tag.playlistMetadata!.copyWith(
+      metadata: tag.playlistMetadata!.copyWith(
         currentIndex: -1,
         playbackPositionMs: 0,
         wasPlaying: false,
@@ -499,7 +504,7 @@ class MockTagRepository implements TagRepository {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) return;
     final updated = tag.copyWith(
-      playlistMetadata: tag.playlistMetadata!.copyWith(
+      metadata: tag.playlistMetadata!.copyWith(
         currentIndex: currentIndex,
         playbackPositionMs: playbackPositionMs,
         wasPlaying: wasPlaying,
@@ -516,7 +521,6 @@ class MockTagRepository implements TagRepository {
     return tag.playlistMetadata?.items ?? [];
   }
 
-  @override
   Future<List<TagItem>> getTagItems(String playlistId) async =>
       getCollectionItems(playlistId);
   @override
@@ -555,7 +559,7 @@ class MockTagRepository implements TagRepository {
       if (item != null) reordered.add(item.copyWith(order: i));
     }
     final updated = tag.copyWith(
-      playlistMetadata: metadata.copyWith(
+      metadata: metadata.copyWith(
         items: reordered,
         updatedAt: DateTime.now(),
       ),
@@ -564,7 +568,6 @@ class MockTagRepository implements TagRepository {
     _eventController.add(TagUpdated(updated));
   }
 
-  @override
   Future<void> reorderTagItems(
     String playlistId,
     List<String> itemIds,
@@ -629,7 +632,7 @@ class MockTagRepository implements TagRepository {
     final metadata = tag.playlistMetadata;
     if (metadata == null) return false;
     for (final item in metadata.items) {
-      if (item.type == TagItemType.collectionReference) {
+      if (item.type == TagItemType.tagReference) {
         if (item.targetId == searchForId) return true;
         if (await _checkCircular(item.targetId, searchForId, visited)) {
           return true;
@@ -664,14 +667,145 @@ class MockTagRepository implements TagRepository {
   @override
   Future<void> updateCollectionMetadata(
     String collectionId,
-    PlaylistMetadata metadata,
+    TagMetadata metadata,
   ) async {
     final tag = _storage.get(collectionId);
     if (tag == null || !tag.isCollection) return;
-    final updated = tag.copyWith(playlistMetadata: metadata);
+    final updated = tag.copyWith(
+      metadata: metadata,
+      isLocked: metadata.isLocked,
+    );
     _storage.add(updated);
     _eventController.add(TagUpdated(updated));
   }
+
+  // ---------------------------------------------------------------------------
+  // Members that moved to Rust (`collection_repository.rs`). The in-memory mock
+  // reimplements them so the Dart property tests can still exercise the
+  // ViewModel plumbing that calls them.
+  // ---------------------------------------------------------------------------
+
+  /// Mirrors `rust_collection::shuffle_collection`: locked group references are
+  /// kept as contiguous blocks, everything else is shuffled, then the current
+  /// song is moved to the front.
+  @override
+  Future<void> shuffleCollection(
+    String collectionId, {
+    String? currentSongId,
+  }) async {
+    final tag = _storage.get(collectionId);
+    final metadata = tag?.metadata;
+    if (tag == null || metadata == null || metadata.items.length <= 1) return;
+
+    final rng = Random();
+    final lockedBlocks = <List<TagItem>>[];
+    final unlocked = <TagItem>[];
+    for (final item in metadata.items) {
+      if (item.itemType == TagItemType.tagReference) {
+        final ref = _storage.get(item.targetId);
+        if (ref != null && ref.isLocked) {
+          lockedBlocks.add([item]);
+          continue;
+        }
+      }
+      unlocked.add(item);
+    }
+
+    unlocked.shuffle(rng);
+    lockedBlocks.shuffle(rng);
+
+    final result = List<TagItem>.from(unlocked);
+    for (final block in lockedBlocks) {
+      final pos = result.isEmpty ? 0 : rng.nextInt(result.length + 1);
+      result.insertAll(pos, block);
+    }
+
+    if (currentSongId != null) {
+      final idx = result.indexWhere((i) => i.targetId == currentSongId);
+      if (idx > 0) {
+        final item = result.removeAt(idx);
+        result.insert(0, item);
+      }
+    }
+
+    final renumbered = <TagItem>[];
+    for (var i = 0; i < result.length; i++) {
+      renumbered.add(result[i].copyWith(order: i));
+    }
+    await updateCollectionMetadata(
+      collectionId,
+      metadata.copyWith(items: renumbered, updatedAt: DateTime.now()),
+    );
+  }
+
+  /// Removes duplicate entries, keeping the first occurrence of each
+  /// (itemType, targetId). Returns how many were removed.
+  @override
+  Future<int> deduplicateCollection(String collectionId) async {
+    final tag = _storage.get(collectionId);
+    final metadata = tag?.metadata;
+    if (tag == null || metadata == null) return 0;
+
+    final seen = <String>{};
+    final kept = <TagItem>[];
+    var removed = 0;
+    for (final item in metadata.items) {
+      final key = '${item.itemType}:${item.targetId}';
+      if (seen.add(key)) {
+        kept.add(item);
+      } else {
+        removed++;
+      }
+    }
+    if (removed == 0) return 0;
+
+    final renumbered = <TagItem>[];
+    for (var i = 0; i < kept.length; i++) {
+      renumbered.add(kept[i].copyWith(order: i));
+    }
+    await updateCollectionMetadata(
+      collectionId,
+      metadata.copyWith(items: renumbered, updatedAt: DateTime.now()),
+    );
+    return removed;
+  }
+
+  /// Appends [sourceId]'s items to [targetId]. Nested groups are copied only
+  /// one level deep (the tests that reach this use flat collections).
+  @override
+  Future<int> deepCopyCollection(
+    String sourceId,
+    String targetId, {
+    int maxDepth = 10,
+  }) async {
+    final source = _storage.get(sourceId);
+    final target = _storage.get(targetId);
+    final sourceMeta = source?.metadata;
+    final targetMeta = target?.metadata;
+    if (sourceMeta == null || targetMeta == null) return 0;
+
+    var songCount = 0;
+    final added = <TagItem>[];
+    for (final item in sourceMeta.items) {
+      if (item.itemType == TagItemType.songUnit) songCount++;
+      added.add(item.copyWith(id: _storage.generateId()));
+    }
+    await updateCollectionMetadata(
+      targetId,
+      targetMeta.copyWith(
+        items: [...targetMeta.items, ...added],
+        updatedAt: DateTime.now(),
+      ),
+    );
+    return songCount;
+  }
+
+  @override
+  Future<List<TagItem>> getPlaylistItems(String id) => getCollectionItems(id);
+
+  @override
+  Future<void> reorderPlaylistItems(String id, List<String> ids) =>
+      reorderCollectionItems(id, ids);
 
   @override
   void dispose() => _eventController.close();
@@ -682,7 +816,7 @@ class MockSettingsRepository implements SettingsRepository {
   @override
   Future<String> getActiveQueueId() async => _activeQueueId;
   @override
-  Future<void> setActiveQueueId(String queueId) async =>
+  Future<void> setActiveQueueId(String queueId, {String? roomId}) async =>
       _activeQueueId = queueId;
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -720,22 +854,31 @@ class ShuffleTestContext {
 
     // Create default queue
     tagStorage.add(
-      Tag(
+      makeTag(
         id: 'default',
         name: 'Default Queue',
         type: TagType.user,
-        playlistMetadata: PlaylistMetadata.empty().copyWith(currentIndex: 0),
+        metadata: testMetadata(currentIndex: 0),
       ),
     );
 
-    viewModel = TagNotifier(
-      tagRepository: tagRepo,
-      libraryRepository: libraryRepo,
-      settingsRepository: settingsRepo,
-      playbackStateStorage: playbackStorage,
+    container = ProviderContainer(
+      overrides: [
+        tagRepositoryProvider.overrideWithValue(tagRepo),
+        libraryRepositoryProvider.overrideWithValue(libraryRepo),
+        settingsRepositoryProvider.overrideWithValue(settingsRepo),
+        playbackStateStorageProvider.overrideWithValue(playbackStorage),
+        // `SharingClient` only wires up ValueNotifiers/streams, so it is safe
+        // to build directly; the connection manager would need real IO.
+        sharingClientProvider.overrideWithValue(SharingClient()),
+        // `PlayerNotifier.build()` pulls in the real player engine.
+        playerViewModelProvider.overrideWith(_FakePlayerNotifier.new),
+      ],
     );
+    viewModel = container.read(tagViewModelProvider.notifier);
   }
 
+  late final ProviderContainer container;
   late final InMemorySongUnitStorage songUnitStorage;
   late final InMemoryTagStorage tagStorage;
   late final MockLibraryRepository libraryRepo;
@@ -756,7 +899,7 @@ class ShuffleTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: songs[i].id,
@@ -780,7 +923,7 @@ class ShuffleTestContext {
     for (var i = 0; i < songs.length; i++) {
       await tagRepo.addItemToCollection(
         playlist.id,
-        TagItem(
+        makeItem(
           id: _uuid.v4(),
           type: TagItemType.songUnit,
           targetId: songs[i].id,
@@ -823,7 +966,7 @@ class ShuffleTestContext {
     for (final item in items) {
       if (item.type == TagItemType.songUnit) {
         result.add(item.targetId);
-      } else if (item.type == TagItemType.collectionReference) {
+      } else if (item.type == TagItemType.tagReference) {
         final refTag = await tagRepo.getTag(item.targetId);
         if (refTag != null && refTag.isCollection) {
           for (final refItem in refTag.playlistMetadata!.items) {
@@ -838,7 +981,7 @@ class ShuffleTestContext {
   }
 
   void dispose() {
-    viewModel.dispose();
+    container.dispose();
     libraryRepo.dispose();
     tagRepo.dispose();
     songUnitStorage.clear();
@@ -850,315 +993,21 @@ class ShuffleTestContext {
 // Property tests
 // ============================================================================
 
-void main() {
-  group('Shuffle with Locks Property Tests (Task 4.2)', () {
-    // ========================================================================
-    // Feature: queue-playlist-system, Property 21: Locked Collection Shuffle Integrity
-    // **Validates: Requirements 7.4, 7.8, 12.2, 12.5**
-    //
-    // For any queue containing locked collections, shuffling should keep all
-    // song units within each locked collection contiguous and in their
-    // original order.
-    // ========================================================================
-    test(
-      'Property 21: Locked Collection Shuffle Integrity - '
-      'locked groups remain contiguous and in original order after shuffle',
-      () async {
-        const iterations = 100;
+// The four properties that used to run here — 21, 22, 26 and 27 — asserted
+// against `MockTagRepository.shuffleCollection`, an in-memory copy of the
+// real algorithm. They therefore proved the mock, not the product.
+//
+// Shuffle / deduplicate / deep-copy are Rust, so the coverage now lives with
+// them: `crates/beadline-tags/tests/property_collection_shuffle.rs`, run
+// against a real SQLite database. Everything below is the shared test
+// infrastructure that 11 other test files import.
+void main() {}
 
-        for (var i = 0; i < iterations; i++) {
-          final ctx = ShuffleTestContext();
-          await Future.delayed(const Duration(milliseconds: 10));
 
-          // Create a locked group with 2-5 songs
-          final lockedCount = ShuffleTestGenerators.randomInt(2, 5);
-          final lockedSongs = await ctx.createSongs(
-            lockedCount,
-            prefix: 'Locked',
-          );
-          final lockedSongIds = lockedSongs.map((s) => s.id).toList();
-          await ctx.createLockedGroupInQueue(lockedSongs);
-
-          // Add 3-6 loose songs
-          final looseCount = ShuffleTestGenerators.randomInt(3, 6);
-          final looseSongs = await ctx.createSongs(looseCount, prefix: 'Loose');
-          for (final song in looseSongs) {
-            await ctx.addLooseSong(song);
-          }
-
-          // Shuffle
-          await ctx.viewModel.shuffle('default');
-
-          // Resolve the queue and find locked song positions
-          final resolvedIds = await ctx.resolveQueueSongIds();
-
-          final lockedPositions = <int>[];
-          for (var j = 0; j < resolvedIds.length; j++) {
-            if (lockedSongIds.contains(resolvedIds[j])) {
-              lockedPositions.add(j);
-            }
-          }
-
-          // Verify all locked songs are present
-          expect(
-            lockedPositions.length,
-            equals(lockedCount),
-            reason: 'Iteration $i: all locked songs should be present',
-          );
-
-          // Verify contiguity
-          for (var j = 1; j < lockedPositions.length; j++) {
-            expect(
-              lockedPositions[j],
-              equals(lockedPositions[j - 1] + 1),
-              reason: 'Iteration $i: locked songs must be contiguous',
-            );
-          }
-
-          // Verify original order within the locked group
-          final lockedInQueue = lockedPositions
-              .map((pos) => resolvedIds[pos])
-              .toList();
-          expect(
-            lockedInQueue,
-            equals(lockedSongIds),
-            reason: 'Iteration $i: locked songs must maintain original order',
-          );
-
-          ctx.dispose();
-        }
-      },
-    );
-
-    // ========================================================================
-    // Feature: queue-playlist-system, Property 22: Unlocked Song Unit Shuffle
-    // **Validates: Requirements 7.5, 12.3**
-    //
-    // For any queue with unlocked song units, shuffling should randomize
-    // their positions. Since shuffle is random, we verify that across
-    // multiple shuffles at least one produces a different order, and that
-    // the set of items is always preserved.
-    // ========================================================================
-    test('Property 22: Unlocked Song Unit Shuffle - '
-        'unlocked songs are randomized and set is preserved', () async {
-      const iterations = 100;
-
-      for (var i = 0; i < iterations; i++) {
-        final ctx = ShuffleTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
-
-        // Create 5-8 loose songs (no locked groups)
-        final songCount = ShuffleTestGenerators.randomInt(5, 8);
-        final songs = await ctx.createSongs(songCount, prefix: 'Unlocked');
-        final originalIds = songs.map((s) => s.id).toSet();
-
-        for (final song in songs) {
-          await ctx.addLooseSong(song);
-        }
-
-        // Get original order
-        final originalOrder = await ctx.resolveQueueSongIds();
-
-        // Shuffle multiple times and check:
-        // 1. Set is always preserved
-        // 2. At least one shuffle produces a different order
-        var foundDifferentOrder = false;
-
-        for (var attempt = 0; attempt < 10; attempt++) {
-          await ctx.viewModel.shuffle('default');
-          final shuffledIds = await ctx.resolveQueueSongIds();
-
-          // Set must be preserved
-          expect(
-            shuffledIds.toSet(),
-            equals(originalIds),
-            reason:
-                'Iteration $i, attempt $attempt: set of songs must be preserved',
-          );
-
-          // Check if order changed
-          if (!_listEquals(shuffledIds, originalOrder)) {
-            foundDifferentOrder = true;
-          }
-        }
-
-        // With 5+ items and 10 attempts, the probability of never changing
-        // order is astronomically low (1/n!)^10
-        expect(
-          foundDifferentOrder,
-          isTrue,
-          reason:
-              'Iteration $i: shuffle should produce a different order '
-              'at least once across 10 attempts with $songCount songs',
-        );
-
-        ctx.dispose();
-      }
-    });
-
-    // ========================================================================
-    // Feature: queue-playlist-system, Property 26: Locked Group Position Randomization
-    // **Validates: Requirements 12.4**
-    //
-    // For any queue with multiple locked groups, shuffling should randomize
-    // the positions of the groups as units. We verify that across multiple
-    // shuffles, the relative positions of locked groups change at least once.
-    // ========================================================================
-    test('Property 26: Locked Group Position Randomization - '
-        'locked groups are repositioned as units during shuffle', () async {
-      const iterations = 100;
-
-      for (var i = 0; i < iterations; i++) {
-        final ctx = ShuffleTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
-
-        // Create 2-3 locked groups with 2-3 songs each
-        final groupCount = ShuffleTestGenerators.randomInt(2, 3);
-        final groupSongIds = <List<String>>[];
-
-        for (var g = 0; g < groupCount; g++) {
-          final count = ShuffleTestGenerators.randomInt(2, 3);
-          final songs = await ctx.createSongs(count, prefix: 'Group$g');
-          groupSongIds.add(songs.map((s) => s.id).toList());
-          await ctx.createLockedGroupInQueue(songs);
-        }
-
-        // Add 3-5 loose songs to give room for position changes
-        final looseSongs = await ctx.createSongs(
-          ShuffleTestGenerators.randomInt(3, 5),
-          prefix: 'Loose',
-        );
-        for (final song in looseSongs) {
-          await ctx.addLooseSong(song);
-        }
-
-        // Record initial group start positions
-        final initialIds = await ctx.resolveQueueSongIds();
-        final initialGroupStarts = <int>[];
-        for (final gIds in groupSongIds) {
-          final startPos = initialIds.indexOf(gIds.first);
-          initialGroupStarts.add(startPos);
-        }
-
-        // Shuffle multiple times and check if group positions change
-        var foundDifferentPositions = false;
-
-        for (var attempt = 0; attempt < 15; attempt++) {
-          await ctx.viewModel.shuffle('default');
-          final shuffledIds = await ctx.resolveQueueSongIds();
-
-          final currentGroupStarts = <int>[];
-          for (final gIds in groupSongIds) {
-            final startPos = shuffledIds.indexOf(gIds.first);
-            currentGroupStarts.add(startPos);
-          }
-
-          if (!_listEquals(
-            currentGroupStarts.map((e) => e.toString()).toList(),
-            initialGroupStarts.map((e) => e.toString()).toList(),
-          )) {
-            foundDifferentPositions = true;
-            break;
-          }
-        }
-
-        expect(
-          foundDifferentPositions,
-          isTrue,
-          reason:
-              'Iteration $i: locked group positions should change '
-              'at least once across 15 shuffle attempts',
-        );
-
-        ctx.dispose();
-      }
-    });
-
-    // ========================================================================
-    // Feature: queue-playlist-system, Property 27: Shuffle Preserves Lock State
-    // **Validates: Requirements 12.6**
-    //
-    // For any queue with locked and unlocked collections, shuffling should
-    // not change any lock states.
-    // ========================================================================
-    test('Property 27: Shuffle Preserves Lock State - '
-        'lock states are unchanged after shuffle', () async {
-      const iterations = 100;
-
-      for (var i = 0; i < iterations; i++) {
-        final ctx = ShuffleTestContext();
-        await Future.delayed(const Duration(milliseconds: 10));
-
-        // Create a mix of locked and unlocked groups
-        final lockedGroupIds = <String>[];
-        final unlockedGroupIds = <String>[];
-
-        // 1-2 locked groups
-        final lockedCount = ShuffleTestGenerators.randomInt(1, 2);
-        for (var g = 0; g < lockedCount; g++) {
-          final songs = await ctx.createSongs(
-            ShuffleTestGenerators.randomInt(2, 3),
-            prefix: 'Locked$g',
-          );
-          final groupId = await ctx.createLockedGroupInQueue(songs);
-          lockedGroupIds.add(groupId);
-        }
-
-        // 1-2 unlocked groups
-        final unlockedCount = ShuffleTestGenerators.randomInt(1, 2);
-        for (var g = 0; g < unlockedCount; g++) {
-          final songs = await ctx.createSongs(
-            ShuffleTestGenerators.randomInt(2, 3),
-            prefix: 'Unlocked$g',
-          );
-          final groupId = await ctx.createUnlockedGroupInQueue(songs);
-          unlockedGroupIds.add(groupId);
-        }
-
-        // Add some loose songs
-        final looseSongs = await ctx.createSongs(
-          ShuffleTestGenerators.randomInt(2, 4),
-          prefix: 'Loose',
-        );
-        for (final song in looseSongs) {
-          await ctx.addLooseSong(song);
-        }
-
-        // Record lock states before shuffle
-        final lockStatesBefore = <String, bool>{};
-        for (final gId in [...lockedGroupIds, ...unlockedGroupIds]) {
-          final tag = await ctx.tagRepo.getTag(gId);
-          lockStatesBefore[gId] = tag!.isLocked;
-        }
-
-        // Shuffle multiple times
-        for (var attempt = 0; attempt < 5; attempt++) {
-          await ctx.viewModel.shuffle('default');
-
-          // Verify lock states are unchanged
-          for (final gId in [...lockedGroupIds, ...unlockedGroupIds]) {
-            final tag = await ctx.tagRepo.getTag(gId);
-            expect(
-              tag!.isLocked,
-              equals(lockStatesBefore[gId]),
-              reason:
-                  'Iteration $i, attempt $attempt: '
-                  'lock state of group $gId should not change after shuffle',
-            );
-          }
-        }
-
-        ctx.dispose();
-      }
-    });
-  });
-}
-
-/// Helper to compare two lists for equality.
-bool _listEquals<T>(List<T> a, List<T> b) {
-  if (a.length != b.length) return false;
-  for (var i = 0; i < a.length; i++) {
-    if (a[i] != b[i]) return false;
-  }
-  return true;
+/// Replaces the real [PlayerNotifier], whose `build()` pulls in the player
+/// engine (audio/video platform channels). Nothing in these tests drives
+/// playback through it.
+class _FakePlayerNotifier extends PlayerNotifier {
+  @override
+  PlayerState build() => const PlayerState();
 }
