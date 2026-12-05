@@ -75,7 +75,7 @@ pub async fn init_database(db_path: String) -> Result<(), String> {
 }
 
 async fn read_schema_version(conn: &DatabaseConnection) -> Result<String, String> {
-    conn.query_one(Statement::from_string(
+    conn.query_one_raw(Statement::from_string(
         DbBackend::Sqlite,
         "SELECT version FROM schema_info LIMIT 1".to_owned(),
     ))
@@ -87,21 +87,21 @@ async fn read_schema_version(conn: &DatabaseConnection) -> Result<String, String
 }
 
 async fn write_schema_version(conn: &DatabaseConnection) -> Result<(), String> {
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         "CREATE TABLE IF NOT EXISTS schema_info (version TEXT NOT NULL)".to_owned(),
     ))
     .await
     .map_err(|e| e.to_string())?;
 
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         "DELETE FROM schema_info".to_owned(),
     ))
     .await
     .map_err(|e| e.to_string())?;
 
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         format!(
             "INSERT INTO schema_info (version) VALUES ('{}')",
@@ -115,7 +115,7 @@ async fn write_schema_version(conn: &DatabaseConnection) -> Result<(), String> {
 }
 
 async fn drop_all_tables(conn: &DatabaseConnection) -> Result<(), String> {
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         "PRAGMA foreign_keys = OFF".to_owned(),
     ))
@@ -129,7 +129,7 @@ async fn drop_all_tables(conn: &DatabaseConnection) -> Result<(), String> {
         "song_units",
         "tags",
     ] {
-        conn.execute(Statement::from_string(
+        conn.execute_raw(Statement::from_string(
             DbBackend::Sqlite,
             format!("DROP TABLE IF EXISTS {}", table),
         ))

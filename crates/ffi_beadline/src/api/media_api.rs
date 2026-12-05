@@ -39,7 +39,7 @@ pub fn extract_media_metadata(file_path: String) -> Option<LoftyMetadata> {
             t.title().map(|s| s.to_string()),
             t.artist().map(|s| s.to_string()),
             t.album().map(|s| s.to_string()),
-            t.year(),
+            t.date().map(|ts| ts.year as u32),
         )
     } else {
         (None, None, None, None)

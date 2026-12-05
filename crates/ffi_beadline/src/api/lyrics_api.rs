@@ -24,14 +24,6 @@ pub fn serialize_to_blrc(doc: LyricsDocument) -> String {
     beadline_lyrics::serialize::serialize(&doc)
 }
 
-/// Convert lyrics text (LRC/BLRC auto-detected) to an ASS karaoke script
-/// with `video_offset_ms` applied to the cue timings, for burning into
-/// transcoded video frames (Android FFmpegKit path). Returns `None` when
-/// the lyrics contain no timed lines.
-pub fn lyrics_to_ass(content: String, video_offset_ms: i64) -> Result<Option<String>, String> {
-    beadline_cast::lyrics::lyrics_to_ass(&content, video_offset_ms).map_err(|e| e.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
