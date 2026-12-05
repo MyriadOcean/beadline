@@ -163,9 +163,8 @@ dependency_overrides:
   # stringification). Drop this override when upstream ships a Gradle 9 build.
   irondash_engine_context:
     path: third_party/irondash_engine_context
-  # Android release builds routed legacy preferences through the JNI path in
-  # shared_preferences_android 2.5.x and failed at runtime:
+  # 2.5.x routes the legacy backend through Pigeon/JNI and release builds hit
   #   NoSuchMethodError ... SharedPreferencesApiRegistrar.getAll(...)
-  # 2.4.23 is the last method-channel implementation; the parent package
-  # allows ^2.3.4. It also removes the jni/jni_flutter Android plugins.
-  shared_preferences_android: 2.4.23
+  # 2.4.28 is the last non-JNI 2.4.x release and already migrated to Built-in
+  # Kotlin (2.4.24), which AGP 9 requires. The parent package allows ^2.3.4.
+  shared_preferences_android: 2.4.28
