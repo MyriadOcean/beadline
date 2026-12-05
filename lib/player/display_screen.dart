@@ -1,42 +1,67 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
 
-import 'package:beadline/player/player_engine.dart' show PlayerEngine;
+import 'package:beadline/app/providers.dart' show playerEngineProvider;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:media_kit/media_kit.dart' hide PlayerState;
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart'
+    show PlatformInt64Util;
+import 'package:irondash_engine_context/irondash_engine_context.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../i18n/translations.g.dart';
+import '../models/lyric_font.dart';
 import '../models/lyrics_extensions.dart';
 import '../models/source.dart';
 import '../models/source_origin.dart';
+import '../room/room_state.dart' show getRoomSync;
 import '../sharing/room_view_model.dart';
 import '../src/rust/api/cast_api.dart';
+import '../src/rust/api/lyrics_layer_api.dart';
 import '../src/rust/api/sharing_api.dart';
 import 'cast_view_model.dart';
-import 'lyrics_widgets.dart' show RollingLyricsWidget, ScreenLyricsWidget;
 import 'player_view_model.dart';
+
+/// The pixel geometry of a lyric layer.
+///
+/// `width × height` is the texture; `frameHeight` is the height the lyric
+/// layout is authored against (the video's pixel height), so the layer is a
+/// uniform scale of what a cast burns in.
+class _LayerGeometry {
+  const _LayerGeometry(this.width, this.height, this.frameHeight);
+
+  final int width;
+  final int height;
+  final int frameHeight;
+
+  bool get valid => width > 0 && height > 0;
+
+  @override
+  bool operator ==(Object other) =>
+      other is _LayerGeometry &&
+      other.width == width &&
+      other.height == height &&
+      other.frameHeight == frameHeight;
+
+  @override
+  int get hashCode => Object.hash(width, height, frameHeight);
+}
 
 /// Display screen widget for video/image rendering.
 ///
-/// Uses the shared media_kit [Player] owned by [PlayerEngine]
-/// (exposed via [PlayerNotifier.videoNativePlayer]) so that
-/// volume / mute routing from PlayerEngine affects rendered video.
+/// The picture is mpv's (hardware decode, its own clock); the lyric layer is
+/// the Rust renderer's, overlaid as a premultiplied transparent texture. Both
+/// use the same document, font and style a cast burns in.
 class DisplayScreen extends StatefulWidget {
   const DisplayScreen({
     super.key,
     required this.viewModel,
     required this.notifier,
     this.lyrics,
-    this.lyricsMode = LyricsMode.off,
     this.displayMode = DisplayMode.enabled,
-    this.enableProgress = false,
-    this.countdownDotSize = 20,
-    this.countdownThreshold = 5,
-    this.countdownDisplaySeconds = 3,
-    this.nextLyricPreviewThreshold = 10,
-    this.lyricFadeDelay = 3,
     this.isFullscreen = false,
     this.onToggleFullscreen,
   });
@@ -44,14 +69,7 @@ class DisplayScreen extends StatefulWidget {
   final PlayerState viewModel;
   final PlayerNotifier notifier;
   final LyricsDocument? lyrics;
-  final LyricsMode lyricsMode;
   final DisplayMode displayMode;
-  final bool enableProgress;
-  final double countdownDotSize;
-  final int countdownThreshold;
-  final int countdownDisplaySeconds;
-  final int nextLyricPreviewThreshold;
-  final int lyricFadeDelay;
   final bool isFullscreen;
   final VoidCallback? onToggleFullscreen;
 
@@ -62,40 +80,82 @@ class DisplayScreen extends StatefulWidget {
 class _DisplayScreenState extends State<DisplayScreen> {
   VideoController? _videoController;
 
+  LyricsLayerSession? _layer;
+  int? _layerTextureId;
+  LyricsDocument? _layerDoc;
+  LyricStyle? _layerStyle;
+  String? _layerFontFamily;
+  int _layerWidth = 0;
+  int _layerHeight = 0;
+  int _layerFrameHeight = 0;
+  bool _startingLayer = false;
+  bool _layerScheduled = false;
+  Timer? _resizeDebounce;
+  int _lastClockMs = -1;
+
+  Uint8List? _fontData;
+  String? _fontFamily;
+
   @override
   void initState() {
     super.initState();
-
-    // Display mode is managed through settings/room layer.
-
     _ensureVideoController();
   }
 
   @override
   void didUpdateWidget(DisplayScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Recreate the video controller whenever the configuration that governs
-    // whether the [Video] widget is actually mounted in the tree changes
-    // (display mode, native player identity, or active video source id).
-    // Keeping a stale controller around after the [Video] widget has been
-    // unmounted leaves a render surface that media_kit has torn down, which
-    // manifests as a black screen when the user switches back from image-only
-    // mode to enabled mode.
-    if (_videoController != null &&
-        (widget.displayMode != oldWidget.displayMode ||
-            !identical(
-              widget.notifier.videoNativePlayer,
-              oldWidget.notifier.videoNativePlayer,
-            ) ||
-            _videoSourceId(widget) != _videoSourceId(oldWidget))) {
+    final sourceChanged = _videoSourceId(widget) != _videoSourceId(oldWidget);
+    final playerChanged = !identical(
+      widget.notifier.videoNativePlayer,
+      oldWidget.notifier.videoNativePlayer,
+    );
+    // Keep the video output across video→video source switches: it is bound
+    // to the native player, not the media, and `rect` follows the new video.
+    // Recreating it forces a second media open (and a play/pause blink).
+    if (widget.displayMode != oldWidget.displayMode ||
+        playerChanged ||
+        !_shouldRenderVideo()) {
       _videoController = null;
     }
+    if (sourceChanged ||
+        widget.displayMode != oldWidget.displayMode ||
+        playerChanged) {
+      _stopLayer();
+    }
     _ensureVideoController();
+
+    final session = _layer;
+    if (session == null) return;
+
+    // Lyrics arrive after the source (restored playback), or a new document.
+    final lyrics = widget.lyrics ?? widget.viewModel.currentLyrics;
+    if (!identical(lyrics, _layerDoc)) {
+      _layerDoc = lyrics;
+      lyricsLayerSetDocument(session: session, doc: lyrics);
+      _lastClockMs = -1;
+    }
+
+    // A face change is a rebuild: the renderer parses the font per session.
+    final family = resolveLyricFontFamily(
+      getRoomSync().settings.lyricFontFamily,
+    );
+    if (family != _layerFontFamily) {
+      _stopLayer(); // the build restarts it with the new face
+      return;
+    }
+
+    final style = _currentStyle();
+    if (style != _layerStyle) {
+      _layerStyle = style;
+      lyricsLayerSetStyle(session: session, style: style);
+      _lastClockMs = -1;
+    }
+
+    _syncClock();
   }
 
   /// The id of the currently active video display source (if any).
-  /// Used to detect that the underlying video has been swapped, in which
-  /// case the [VideoController] must be rebuilt.
   static String? _videoSourceId(DisplayScreen w) {
     final src = w.viewModel.activeDisplaySource;
     return src is DisplaySource && src.displayType == DisplayType.video
@@ -103,22 +163,15 @@ class _DisplayScreenState extends State<DisplayScreen> {
         : null;
   }
 
-  /// Whether the [Video] widget will actually be rendered in the current
-  /// build, i.e. we are in [DisplayMode.enabled] (not image-only/disabled/
-  /// hidden) and the active source is a video source.
   bool _shouldRenderVideo() {
     if (widget.displayMode != DisplayMode.enabled) return false;
     final src = widget.viewModel.activeDisplaySource;
     return src is DisplaySource && src.displayType == DisplayType.video;
   }
 
-  /// Ensure the video controller exists and matches the current render
-  /// configuration. Uses the shared Player from PlayerEngine.
+  /// Create the media_kit video output for the current source.
   void _ensureVideoController() {
-    final shouldRender = _shouldRenderVideo();
-    if (!shouldRender) {
-      // The [Video] widget is not going to be mounted; drop any stale
-      // controller so the next time we do render it we get a fresh surface.
+    if (!_shouldRenderVideo()) {
       if (_videoController != null) {
         _videoController = null;
         if (mounted) setState(() {});
@@ -126,27 +179,191 @@ class _DisplayScreenState extends State<DisplayScreen> {
       return;
     }
     final nativePlayer = widget.notifier.videoNativePlayer;
-    if (nativePlayer == null) return;
-    if (_videoController != null) return;
+    if (nativePlayer == null || _videoController != null) return;
 
     _videoController = VideoController(nativePlayer);
 
-    // media_kit only routes frames to a video output that was registered
-    // when the media was opened. If this controller is attached AFTER the
-    // media was already opened (app-launch restore that completed before
-    // this widget built, or switching back from image-only mode), no frames
-    // reach the texture and the screen stays black. Re-open the media so
-    // it renders into the fresh controller. The engine no-ops if no media
-    // is open yet.
+    // media_kit only routes frames to a video output registered when the
+    // media was opened; re-open at the current position so a restored session
+    // or a return from image-only mode gets a picture.
     unawaited(widget.notifier.refreshDisplaySurface());
 
-    if (mounted) {
-      setState(() {});
+    if (mounted) setState(() {});
+  }
+
+  LyricStyle _currentStyle() {
+    final settings = getRoomSync().settings;
+    return LyricStyle(
+      lyricsMode: settings.lyricsMode.name,
+      enableProgress: settings.enableLyricsProgress,
+      fadeDelayS: PlatformInt64Util.from(settings.lyricFadeDelay),
+      previewThresholdS: PlatformInt64Util.from(
+        settings.nextLyricPreviewThreshold,
+      ),
+      countdownThresholdS: PlatformInt64Util.from(settings.countdownThreshold),
+      countdownDisplayS: PlatformInt64Util.from(
+        settings.countdownDisplaySeconds,
+      ),
+      countdownDotSize: settings.countdownDotSize,
+    );
+  }
+
+  Future<Uint8List> _loadFont(String family) async {
+    if (_fontFamily == family && _fontData != null) return _fontData!;
+    final asset = lyricFontAssetFor(family);
+    final data = asset == null
+        ? Uint8List(0)
+        : (await rootBundle.load(asset)).buffer.asUint8List();
+    _fontFamily = family;
+    _fontData = data;
+    return data;
+  }
+
+  /// Layer geometry for the current display box.
+  ///
+  /// The layer never exceeds the source's pixel size and never goes below the
+  /// widget's physical pixels, so text sharpness tracks the video. Growing the
+  /// window re-rasterizes; shrinking keeps the larger texture (downscaling is
+  /// crisp). For images and placeholders the whole box is the frame.
+  _LayerGeometry _geometryForBox(Size logical, {required bool video}) {
+    if (logical.width <= 0 || logical.height <= 0) {
+      return const _LayerGeometry(1, 1, 1);
     }
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final boxW = (logical.width * dpr).round().clamp(1, 1 << 16);
+    final boxH = (logical.height * dpr).round().clamp(1, 1 << 16);
+    if (!video) return _LayerGeometry(boxW, boxH, boxH);
+
+    final params = widget.notifier.videoNativePlayer?.state.videoParams;
+    final videoW = params?.dw ?? params?.w ?? boxW;
+    final videoH = params?.dh ?? params?.h ?? boxH;
+    if (videoW <= 0 || videoH <= 0) {
+      return _LayerGeometry(boxW, boxH, boxH);
+    }
+    final scale = math.min(1.0, math.min(boxW / videoW, boxH / videoH));
+    return _LayerGeometry(
+      math.max(1, (videoW * scale).round()),
+      math.max(1, (videoH * scale).round()),
+      videoH,
+    );
+  }
+
+  void _scheduleLayer(_LayerGeometry geo) {
+    if (!geo.valid || _layerScheduled || _startingLayer) return;
+    _layerScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _layerScheduled = false;
+      if (mounted) _ensureLayer(geo);
+    });
+  }
+
+  void _ensureLayer(_LayerGeometry geo) {
+    if (!mounted || !geo.valid) return;
+    if (_layer == null) {
+      unawaited(_startLayer(geo));
+      return;
+    }
+    // A larger texture is never worse, so only growing re-rasterizes.
+    if (geo.width <= _layerWidth &&
+        geo.height <= _layerHeight &&
+        geo.frameHeight == _layerFrameHeight) {
+      return;
+    }
+    _resizeDebounce?.cancel();
+    _resizeDebounce = Timer(const Duration(milliseconds: 150), () {
+      final session = _layer;
+      if (session == null || !mounted) return;
+      lyricsLayerResize(
+        session: session,
+        width: geo.width,
+        height: geo.height,
+        frameHeight: geo.frameHeight,
+      );
+      setState(() {
+        _layerWidth = geo.width;
+        _layerHeight = geo.height;
+        _layerFrameHeight = geo.frameHeight;
+      });
+    });
+  }
+
+  Future<void> _startLayer(_LayerGeometry geo) async {
+    if (_startingLayer || !mounted) return;
+    _startingLayer = true;
+    try {
+      final family = resolveLyricFontFamily(
+        getRoomSync().settings.lyricFontFamily,
+      );
+      final fontData = await _loadFont(family);
+      if (!mounted) return;
+      final style = _currentStyle();
+      final doc = widget.lyrics ?? widget.viewModel.currentLyrics;
+      final info = ProviderScope.containerOf(
+        context,
+        listen: false,
+      ).read(playerEngineProvider).currentDisplaySource();
+      final handle = await EngineContext.instance.getEngineHandle();
+      final session = lyricsLayerStart(
+        engineHandle: handle,
+        doc: doc,
+        fontData: fontData,
+        style: style,
+        lyricOffsetMs: info?.lyricOffsetMs ?? 0,
+        width: geo.width,
+        height: geo.height,
+        frameHeight: geo.frameHeight,
+      );
+      if (!mounted) {
+        lyricsLayerStop(session: session);
+        return;
+      }
+      setState(() {
+        _layer = session;
+        _layerTextureId = lyricsLayerTextureId(session: session);
+        _layerDoc = doc;
+        _layerStyle = style;
+        _layerFontFamily = family;
+        _layerWidth = geo.width;
+        _layerHeight = geo.height;
+        _layerFrameHeight = geo.frameHeight;
+        _lastClockMs = widget.viewModel.position.inMilliseconds;
+      });
+      lyricsLayerSetClock(session: session, positionMs: _lastClockMs);
+    } catch (e) {
+      debugPrint('[display] lyric layer failed: $e');
+    } finally {
+      _startingLayer = false;
+    }
+  }
+
+  void _syncClock() {
+    final session = _layer;
+    if (session == null) return;
+    final ms = widget.viewModel.position.inMilliseconds;
+    if (ms == _lastClockMs) return;
+    _lastClockMs = ms;
+    lyricsLayerSetClock(session: session, positionMs: ms);
+  }
+
+  void _stopLayer() {
+    _resizeDebounce?.cancel();
+    final layer = _layer;
+    _layer = null;
+    _layerTextureId = null;
+    _layerDoc = null;
+    _layerStyle = null;
+    _layerFontFamily = null;
+    _layerWidth = 0;
+    _layerHeight = 0;
+    _layerFrameHeight = 0;
+    _lastClockMs = -1;
+    if (layer != null) lyricsLayerStop(session: layer);
   }
 
   @override
   void dispose() {
+    _resizeDebounce?.cancel();
+    _stopLayer();
     super.dispose();
   }
 
@@ -164,20 +381,7 @@ class _DisplayScreenState extends State<DisplayScreen> {
           color: Colors.black,
           child: Stack(
             fit: StackFit.expand,
-            children: [
-              _buildDisplayContent(context, activeSource),
-
-              // During an active cast session the TV renders the lyrics
-              // (burned-in karaoke or its text track); the local overlay is
-              // suppressed so no stale, frozen line lingers on the phone.
-              Consumer(
-                builder: (context, ref, _) {
-                  final cast = ref.watch(castViewModelProvider);
-                  if (cast.isActive) return const SizedBox.shrink();
-                  return _buildLyricsOverlay(context);
-                },
-              ),
-            ],
+            children: [_buildDisplayContent(context, activeSource)],
           ),
         ),
       ),
@@ -398,25 +602,12 @@ class _DisplayScreenState extends State<DisplayScreen> {
     }
   }
 
-  Widget _buildCleanBackground(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Container(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            theme.colorScheme.surfaceContainerHighest,
-            theme.colorScheme.surfaceContainer,
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildVideoPlayer(BuildContext context, DisplaySource source) {
-    if (_videoController == null) {
+    final controller = _videoController;
+    final hasLyrics =
+        (widget.lyrics ?? widget.viewModel.currentLyrics)?.lines.isNotEmpty ??
+        false;
+    if (controller == null) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -436,14 +627,48 @@ class _DisplayScreenState extends State<DisplayScreen> {
     }
 
     return Center(
-      child: SizedBox(
-        width: MediaQuery.of(context).size.width,
-        height: MediaQuery.of(context).size.width * 9.0 / 16.0,
-        // Use [Video] widget to display video output.
-        child: Video(
-          controller: _videoController!,
-          controls: (state) => const SizedBox.shrink(),
-        ),
+      child: ValueListenableBuilder<Rect?>(
+        valueListenable: controller.rect,
+        builder: (context, rect, _) {
+          final aspect = rect != null && rect.height > 0
+              ? rect.width / rect.height
+              : 16 / 9;
+          return AspectRatio(
+            aspectRatio: aspect,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                _scheduleLayer(
+                  _geometryForBox(constraints.biggest, video: true),
+                );
+                return ValueListenableBuilder(
+                  valueListenable: widget.notifier.displayFreezeFrame,
+                  builder: (context, freeze, _) => Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Video(
+                        controller: controller,
+                        controls: (_) => const SizedBox.shrink(),
+                      ),
+                      // Only mount the layer when there are lyric lines: an
+                      // empty layer has nothing to draw and adds a texture
+                      // sample to every frame.
+                      if (hasLyrics && _layerTextureId != null)
+                        Texture(textureId: _layerTextureId!),
+                      if (freeze != null)
+                        Positioned.fill(
+                          child: RawImage(
+                            image: freeze,
+                            fit: BoxFit.cover,
+                            filterQuality: FilterQuality.low,
+                          ),
+                        ),
+                    ],
+                  ),
+                );
+              },
+            ),
+          );
+        },
       ),
     );
   }
@@ -499,7 +724,18 @@ class _DisplayScreenState extends State<DisplayScreen> {
         );
     }
 
-    return Center(child: imageWidget);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        _scheduleLayer(_geometryForBox(constraints.biggest, video: false));
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Center(child: imageWidget),
+            if (_layerTextureId != null) Texture(textureId: _layerTextureId!),
+          ],
+        );
+      },
+    );
   }
 
   Widget _buildImageError(BuildContext context, DisplaySource source) {
@@ -517,56 +753,6 @@ class _DisplayScreenState extends State<DisplayScreen> {
             style: const TextStyle(color: Colors.white70),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildLyricsOverlay(BuildContext context) {
-    if (widget.lyricsMode == LyricsMode.off ||
-        widget.lyricsMode == LyricsMode.floating) {
-      return const SizedBox.shrink();
-    }
-
-    final lyrics = widget.lyrics ?? widget.viewModel.currentLyrics;
-
-    if (lyrics == null || lyrics.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    final audioPosition = widget.viewModel.position;
-
-    final activeHoverSource = widget.viewModel.activeHoverSource;
-
-    final lyricsOffset = (activeHoverSource is HoverSource)
-        ? activeHoverSource.offset
-        : Duration.zero;
-
-    final lyricsPosition = audioPosition - lyricsOffset;
-
-    if (widget.lyricsMode == LyricsMode.rolling) {
-      return Positioned.fill(
-        child: IgnorePointer(
-          child: RollingLyricsWidget(lyrics: lyrics, position: lyricsPosition),
-        ),
-      );
-    }
-
-    // screen mode
-    return Positioned(
-      left: 0,
-      right: 0,
-      bottom: 0,
-      child: IgnorePointer(
-        child: ScreenLyricsWidget(
-          lyrics: lyrics,
-          position: lyricsPosition,
-          enableProgress: widget.enableProgress,
-          countdownDotSize: widget.countdownDotSize,
-          countdownThreshold: widget.countdownThreshold,
-          countdownDisplaySeconds: widget.countdownDisplaySeconds,
-          nextLyricPreviewThreshold: widget.nextLyricPreviewThreshold,
-          lyricFadeDelay: widget.lyricFadeDelay,
-        ),
       ),
     );
   }

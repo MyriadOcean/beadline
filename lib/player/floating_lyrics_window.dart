@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../i18n/translations.g.dart';
+import '../models/lyric_font.dart';
 import '../models/lyrics_extensions.dart';
 import 'desktop_window_manager.dart' as desktop;
 
@@ -24,6 +25,8 @@ class FloatingLyricsWindow extends StatefulWidget {
     this.isVisible = true,
     this.onClose,
     this.initialPosition = const Offset(100, 100),
+    this.isForCapture = false,
+    this.fontFamily = kBundledLyricFontFamily,
   });
 
   final LyricsDocument? lyrics;
@@ -31,6 +34,19 @@ class FloatingLyricsWindow extends StatefulWidget {
   final bool isVisible;
   final VoidCallback? onClose;
   final Offset initialPosition;
+
+  /// Typeface for every glyph, used for both measuring and painting.
+  ///
+  /// Must match what the cast renderer draws or requirement 1 (identical
+  /// display) fails on the typeface alone.
+  final String fontFamily;
+
+  /// Capture variant: keeps the exact visual (rounded cyan box, current and
+  /// next line) but drops the interactive chrome (drag gesture, drag handle,
+  /// font-size / close buttons) so frames rasterized for cast recording show
+  /// only the lyric layer — mirroring `isForCapture` on the other lyric
+  /// widgets.
+  final bool isForCapture;
 
   @override
   State<FloatingLyricsWindow> createState() => _FloatingLyricsWindowState();
@@ -60,7 +76,14 @@ class _FloatingLyricsWindowState extends State<FloatingLyricsWindow> {
     final textPainter = TextPainter(
       text: TextSpan(
         text: text.isEmpty ? String.fromCharCode(0x266A) : text,
-        style: TextStyle(fontSize: _fontSize, fontWeight: FontWeight.bold),
+        // Measured with the same face the `Text` widgets below paint with —
+        // otherwise the window is sized to one glyph advance and drawn with
+        // another, and the floating mode clips or under-fills.
+        style: TextStyle(
+          fontFamily: widget.fontFamily,
+          fontSize: _fontSize,
+          fontWeight: FontWeight.bold,
+        ),
       ),
       maxLines: 1,
       textDirection: TextDirection.ltr,
@@ -82,80 +105,96 @@ class _FloatingLyricsWindowState extends State<FloatingLyricsWindow> {
       (screenSize.height - windowHeight).clamp(0.0, double.infinity),
     );
 
+    final window = Material(
+      elevation: 16,
+      borderRadius: BorderRadius.circular(12),
+      color: Colors.transparent,
+      child: Container(
+        width: windowWidth,
+        height: windowHeight,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.85),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: Colors.cyan.withValues(alpha: 0.5),
+            width: 2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.cyan.withValues(alpha: 0.3),
+              blurRadius: 20,
+              spreadRadius: 2,
+            ),
+          ],
+        ),
+        child: Stack(
+          children: [
+            // Lyrics content
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 60, 12),
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    _buildLyricsText(text, isCurrentLine: true),
+                    if (nextText.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      _buildLyricsText(nextText, isCurrentLine: false),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (!widget.isForCapture) ...[
+              // Control buttons (top right)
+              Positioned(top: 4, right: 4, child: _buildControls()),
+              // Drag handle (top left)
+              const Positioned(
+                top: 8,
+                left: 8,
+                child: Icon(
+                  Icons.drag_indicator,
+                  size: 20,
+                  color: Colors.white24,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+
     return Positioned(
       left: clampedX,
       top: clampedY,
-      child: GestureDetector(
-        onPanUpdate: (details) {
-          setState(() {
-            _position = Offset(
-              _position.dx + details.delta.dx,
-              _position.dy + details.delta.dy,
-            );
-          });
-        },
-        child: Material(
-          elevation: 16,
-          borderRadius: BorderRadius.circular(12),
-          color: Colors.transparent,
-          child: Container(
-            width: windowWidth,
-            height: windowHeight,
-            decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: 0.85),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: Colors.cyan.withValues(alpha: 0.5),
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.cyan.withValues(alpha: 0.3),
-                  blurRadius: 20,
-                  spreadRadius: 2,
-                ),
-              ],
+      child: widget.isForCapture
+          ? window
+          : GestureDetector(
+              onPanUpdate: (details) {
+                setState(() {
+                  _position = Offset(
+                    _position.dx + details.delta.dx,
+                    _position.dy + details.delta.dy,
+                  );
+                });
+              },
+              child: window,
             ),
-            child: Stack(
-              children: [
-                // Lyrics content
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 60, 12),
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        _buildLyricsText(text, isCurrentLine: true),
-                        if (nextText.isNotEmpty) ...[
-                          const SizedBox(height: 8),
-                          _buildLyricsText(nextText, isCurrentLine: false),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-                // Control buttons (top right)
-                Positioned(top: 4, right: 4, child: _buildControls()),
-                // Drag handle (top left)
-                const Positioned(
-                  top: 8,
-                  left: 8,
-                  child: Icon(
-                    Icons.drag_indicator,
-                    size: 20,
-                    color: Colors.white24,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
   Widget _buildLyricsText(String text, {required bool isCurrentLine}) {
+    // This window paints with `Text` only — no `RichText` — so one
+    // `DefaultTextStyle` puts every glyph on the bundled face. Each `Text`
+    // merges its own style on top, keeping its colour, size and shadows.
+    return DefaultTextStyle(
+      style: TextStyle(fontFamily: widget.fontFamily),
+      child: _lyricsText(text, isCurrentLine: isCurrentLine),
+    );
+  }
+
+  Widget _lyricsText(String text, {required bool isCurrentLine}) {
     if (widget.lyrics == null || widget.lyrics!.isEmpty) {
       return Text(
         t.lyrics.noLyrics,

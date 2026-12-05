@@ -1,6 +1,13 @@
 import 'package:flutter/material.dart';
+import '../../models/lyric_font.dart';
 import '../../models/lyrics_extensions.dart'
-    show LyricLine, LyricWord, LyricsDocument, parseHexColor, blendColors;
+    show
+        LyricLine,
+        LyricLineTiming,
+        LyricWord,
+        LyricsDocument,
+        parseHexColor,
+        blendColors;
 
 /// Renders a single lyric line with progress fill, channel colors,
 /// and per-word timing support.
@@ -18,7 +25,10 @@ class LyricLineWidget extends StatelessWidget {
     this.maxWidth = 800,
     this.lyrics,
     this.simulateProgress = false,
+    this.forCapture = false,
+    this.fontFamily = kBundledLyricFontFamily,
   });
+
 
   final String text;
   final LyricLine? line;
@@ -36,6 +46,20 @@ class LyricLineWidget extends StatelessWidget {
   /// Whether line-level simulated progress should fill zero-duration words.
   final bool simulateProgress;
 
+  /// Reserved for background control in the lyrics widget tree. Text rendering
+  /// is always identical between capture and in-app to ensure pixel-identical
+  /// lyric overlay frames.
+  final bool forCapture;
+
+  /// Typeface for every glyph this line draws.
+  ///
+  /// `RichText` does NOT inherit `DefaultTextStyle`, so the family has to be
+  /// handed to each `RichText` explicitly (via the root `TextSpan`) and baked
+  /// into each standalone [Text]'s style — otherwise the per-word spans fall
+  /// back to the platform font while the rest of the line uses the bundled
+  /// one, which is precisely the split requirement 1 forbids.
+  final String fontFamily;
+
   @override
   Widget build(BuildContext context) {
     if (text.isEmpty) return const SizedBox(height: 36);
@@ -48,13 +72,12 @@ class LyricLineWidget extends StatelessWidget {
         line!.words.isNotEmpty &&
         line!.words.any((w) => w.channels.isNotEmpty);
 
-    final hasWordTiming =
-        line != null &&
-        line!.words.isNotEmpty &&
-        line!.words.any((w) => w.duration > Duration.zero);
-
+    // Unified rendering: the same code path runs for both in-app display
+    // and offscreen capture. This eliminates visual differences between the
+    // two by construction.
     Widget textWidget;
-    if (hasWordTiming && position != null && line != null && lyrics != null) {
+    if (line != null && line!.words.isNotEmpty &&
+        position != null && lyrics != null) {
       textWidget = _buildPerWordTimed(
         doneC,
         pendC,
@@ -65,8 +88,6 @@ class LyricLineWidget extends StatelessWidget {
     } else if (progress != null) {
       textWidget = _buildUniformGradientFromProgress(doneC, pendC);
     } else {
-      // No timing, no progress — render as a single color.
-      // If position has passed the line start, it's done; otherwise pending.
       final lineDone =
           position != null && line != null && position! >= line!.start;
       final color = lineDone ? doneC : pendC;
@@ -74,9 +95,11 @@ class LyricLineWidget extends StatelessWidget {
       textWidget = Text(
         text,
         style: TextStyle(
+          fontFamily: fontFamily,
           color: color,
           fontSize: fontSize,
           fontWeight: weight,
+          decoration: TextDecoration.none,
           shadows: const [
             Shadow(blurRadius: 4, color: Colors.black54, offset: Offset(1, 1)),
           ],
@@ -100,8 +123,22 @@ class LyricLineWidget extends StatelessWidget {
   }
 
   // -------------------------------------------------------------------------
-  // Uniform gradient (no per-word timing) — old behavior
+  // Uniform gradient (no per-word timing) — ShaderMask hard cutoff
   // -------------------------------------------------------------------------
+
+  /// Every span in this widget must resolve to [fontFamily].
+  ///
+  /// `RichText` does not read `DefaultTextStyle` and this Flutter version has
+  /// no `RichText.textStyle`, so the family has to be carried on the root
+  /// [TextSpan]. Child spans inherit it: `TextSpan` merges its own style onto
+  /// the parent's, so they win on the properties they set (colour, size,
+  /// weight) while keeping one face across the whole line.
+  Widget _rich(List<InlineSpan> spans) => RichText(
+        text: TextSpan(
+          style: TextStyle(fontFamily: fontFamily),
+          children: spans,
+        ),
+      );
 
   Widget _buildUniformGradientFromProgress(Color doneC, Color pendC) {
     final p = progress!.clamp(0.0, 1.0);
@@ -114,9 +151,11 @@ class LyricLineWidget extends StatelessWidget {
       child: Text(
         text,
         style: TextStyle(
+          fontFamily: fontFamily,
           color: Colors.white,
           fontSize: fontSize,
           fontWeight: FontWeight.bold,
+          decoration: TextDecoration.none,
         ),
       ),
     );
@@ -141,6 +180,7 @@ class LyricLineWidget extends StatelessWidget {
             color: wDone,
             fontSize: fontSize,
             fontWeight: FontWeight.bold,
+            decoration: TextDecoration.none,
           ),
         ),
       );
@@ -150,7 +190,8 @@ class LyricLineWidget extends StatelessWidget {
           style: TextStyle(
             color: wPend,
             fontSize: fontSize,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.bold,
+            decoration: TextDecoration.none,
           ),
         ),
       );
@@ -160,19 +201,19 @@ class LyricLineWidget extends StatelessWidget {
       final p = progress!.clamp(0.0, 1.0);
       return Stack(
         children: [
-          RichText(text: TextSpan(children: pendingSpans)),
+          _rich(pendingSpans),
           ShaderMask(
             shaderCallback: (bounds) => LinearGradient(
               colors: const [Colors.white, Colors.transparent],
               stops: [p, p],
             ).createShader(bounds),
             blendMode: BlendMode.dstIn,
-            child: RichText(text: TextSpan(children: doneSpans)),
+            child: _rich(doneSpans),
           ),
         ],
       );
     }
-    return RichText(text: TextSpan(children: pendingSpans));
+    return _rich(pendingSpans);
   }
 
   // -------------------------------------------------------------------------
@@ -194,8 +235,6 @@ class LyricLineWidget extends StatelessWidget {
     if (totalVisibleChars == 0) totalVisibleChars = 1;
 
     var charOffset = 0;
-    var activeCharPos = -1.0;
-    var anyDone = false;
 
     for (var i = 0; i < words.length; i++) {
       final w = words[i];
@@ -208,7 +247,8 @@ class LyricLineWidget extends StatelessWidget {
           style: TextStyle(
             color: wPend,
             fontSize: fontSize,
-            fontWeight: FontWeight.w500,
+            fontWeight: FontWeight.bold,
+            decoration: TextDecoration.none,
           ),
         ),
       );
@@ -219,7 +259,6 @@ class LyricLineWidget extends StatelessWidget {
       if (w.duration > Duration.zero) {
         // Word has explicit timing — use per-word position
         if (pos >= wordEnd) {
-          anyDone = true;
           doneSpans.add(
             TextSpan(
               text: w.text,
@@ -227,14 +266,11 @@ class LyricLineWidget extends StatelessWidget {
                 color: wDone,
                 fontSize: fontSize,
                 fontWeight: FontWeight.bold,
+                decoration: TextDecoration.none,
               ),
             ),
           );
         } else if (pos >= wordStart) {
-          final intraP =
-              ((pos - wordStart).inMicroseconds / w.duration.inMicroseconds)
-                  .clamp(0.0, 1.0);
-          activeCharPos = charOffset + w.text.length * intraP;
           doneSpans.add(
             TextSpan(
               text: w.text,
@@ -242,6 +278,7 @@ class LyricLineWidget extends StatelessWidget {
                 color: wDone,
                 fontSize: fontSize,
                 fontWeight: FontWeight.bold,
+                decoration: TextDecoration.none,
               ),
             ),
           );
@@ -253,6 +290,7 @@ class LyricLineWidget extends StatelessWidget {
                 color: Colors.transparent,
                 fontSize: fontSize,
                 fontWeight: FontWeight.bold,
+                decoration: TextDecoration.none,
               ),
             ),
           );
@@ -263,7 +301,6 @@ class LyricLineWidget extends StatelessWidget {
           final charStartFrac = charOffset / totalVisibleChars;
           final charEndFrac = (charOffset + w.text.length) / totalVisibleChars;
           if (lineProgress >= charEndFrac) {
-            anyDone = true;
             doneSpans.add(
               TextSpan(
                 text: w.text,
@@ -271,13 +308,11 @@ class LyricLineWidget extends StatelessWidget {
                   color: wDone,
                   fontSize: fontSize,
                   fontWeight: FontWeight.bold,
+                  decoration: TextDecoration.none,
                 ),
               ),
             );
           } else if (lineProgress > charStartFrac) {
-            final frac =
-                (lineProgress - charStartFrac) / (charEndFrac - charStartFrac);
-            activeCharPos = charOffset + w.text.length * frac;
             doneSpans.add(
               TextSpan(
                 text: w.text,
@@ -285,6 +320,7 @@ class LyricLineWidget extends StatelessWidget {
                   color: wDone,
                   fontSize: fontSize,
                   fontWeight: FontWeight.bold,
+                  decoration: TextDecoration.none,
                 ),
               ),
             );
@@ -296,13 +332,13 @@ class LyricLineWidget extends StatelessWidget {
                   color: Colors.transparent,
                   fontSize: fontSize,
                   fontWeight: FontWeight.bold,
+                  decoration: TextDecoration.none,
                 ),
               ),
             );
           }
         } else {
           // No line progress — zero-duration word is immediately done
-          anyDone = true;
           doneSpans.add(
             TextSpan(
               text: w.text,
@@ -310,6 +346,7 @@ class LyricLineWidget extends StatelessWidget {
                 color: wDone,
                 fontSize: fontSize,
                 fontWeight: FontWeight.bold,
+                decoration: TextDecoration.none,
               ),
             ),
           );
@@ -318,20 +355,25 @@ class LyricLineWidget extends StatelessWidget {
       charOffset += w.text.length;
     }
 
-    final stop = activeCharPos >= 0
-        ? (activeCharPos / totalVisibleChars).clamp(0.0, 1.0)
-        : (anyDone ? 1.0 : 0.0);
+    // One implementation of the karaoke stop, shared with the cast renderer
+    // (`beadline_lyrics::timeline::word_stop`) and with the parity test. This
+    // used to be a third copy of the same accumulators, kept inside build().
+    final stop = line!.wordStopAt(
+      pos,
+      enableProgress: simulateProgress,
+      lineProgress: lineProgress,
+    );
 
     return Stack(
       children: [
-        RichText(text: TextSpan(children: pendingSpans)),
+        _rich(pendingSpans),
         ShaderMask(
           shaderCallback: (bounds) => LinearGradient(
             colors: const [Colors.white, Colors.transparent],
             stops: [stop, stop],
           ).createShader(bounds),
           blendMode: BlendMode.dstIn,
-          child: RichText(text: TextSpan(children: doneSpans)),
+          child: _rich(doneSpans),
         ),
       ],
     );

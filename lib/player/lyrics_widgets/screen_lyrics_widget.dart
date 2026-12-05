@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../models/lyric_font.dart';
 import '../../models/lyrics_extensions.dart';
 import 'lyric_line_widget.dart';
 
@@ -11,21 +12,32 @@ class ScreenLyricsWidget extends StatelessWidget {
     required this.lyrics,
     required this.position,
     this.enableProgress = false,
+    this.isForCapture = false,
     this.countdownDotSize = 20,
     this.countdownThreshold = 5,
     this.countdownDisplaySeconds = 3,
     this.nextLyricPreviewThreshold = 10,
     this.lyricFadeDelay = 3,
+    this.fontFamily = kBundledLyricFontFamily,
   });
 
   final LyricsDocument? lyrics;
   final Duration position;
   final bool enableProgress;
+
+  /// When true, omit the dark gradient background so the rendered PNG has a
+  /// fully transparent backdrop — used by the off-screen lyric frame capture.
+  final bool isForCapture;
+
   final double countdownDotSize;
   final int countdownThreshold;
   final int countdownDisplaySeconds;
   final int nextLyricPreviewThreshold;
   final int lyricFadeDelay;
+
+  /// Typeface for every glyph. Must match what the cast renderer draws or
+  /// requirement 1 (identical display) fails on the typeface alone.
+  final String fontFamily;
 
   @override
   Widget build(BuildContext context) {
@@ -71,31 +83,23 @@ class ScreenLyricsWidget extends StatelessWidget {
         : effectiveCurrentLine;
     final leftIsCurrent = currentIsLeft;
 
-    // Compute progress
+    // Compute progress — one rule, in `LyricLineTiming`, shared with the
+    // screen, rolling and floating layouts and with the cast renderer.
     double? leftProgress;
     double? rightProgress;
     final adj = position + (lyrics?.metadata.offset ?? Duration.zero);
     final activeLine = leftIsCurrent ? leftLine : rightLine;
     final activeNext = leftIsCurrent ? rightLine : leftLine;
-    final hasTiming =
-        activeLine?.duration != null ||
-        (activeLine?.words.any((w) => w.duration > Duration.zero) ?? false);
-    final hasWords = activeLine?.words.isNotEmpty ?? false;
-    final shouldProgress = hasTiming || (enableProgress && hasWords);
-    if (shouldProgress && activeLine != null) {
-      final total =
-          activeLine.duration ??
-          (activeNext != null
-              ? activeNext.start - activeLine.start
-              : const Duration(seconds: 5));
-      if (total > Duration.zero) {
-        final p =
-            (adj - activeLine.start).inMicroseconds / total.inMicroseconds;
-        if (leftIsCurrent) {
-          leftProgress = p.clamp(0.0, 1.0);
-        } else {
-          rightProgress = p.clamp(0.0, 1.0);
-        }
+    final activeSweep = activeLine?.lineSweepAt(
+      adj,
+      activeNext,
+      enableProgress: enableProgress,
+    );
+    if (activeSweep != null) {
+      if (leftIsCurrent) {
+        leftProgress = activeSweep;
+      } else {
+        rightProgress = activeSweep;
       }
     }
 
@@ -130,13 +134,15 @@ class ScreenLyricsWidget extends StatelessWidget {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Colors.transparent, Colors.black.withValues(alpha: 0.8)],
-        ),
-      ),
+      decoration: isForCapture
+          ? null
+          : BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Colors.transparent, Colors.black.withValues(alpha: 0.8)],
+              ),
+            ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -153,6 +159,7 @@ class ScreenLyricsWidget extends StatelessWidget {
                 ? countdownWidget
                 : null,
             simulateProgress: enableProgress,
+            forCapture: isForCapture,
           ),
           const SizedBox(height: 4),
           _buildSlot(
@@ -168,6 +175,7 @@ class ScreenLyricsWidget extends StatelessWidget {
                 ? countdownWidget
                 : null,
             simulateProgress: enableProgress,
+            forCapture: isForCapture,
           ),
           // Dots below when next line preview is not shown
           if (countdownWidget != null && !showNextPreview)
@@ -199,6 +207,7 @@ class ScreenLyricsWidget extends StatelessWidget {
     required double fontSize,
     Widget? countdown,
     bool simulateProgress = false,
+    bool forCapture = false,
   }) {
     final isLeft = alignment == Alignment.centerLeft;
     return Column(
@@ -233,6 +242,8 @@ class ScreenLyricsWidget extends StatelessWidget {
             fontSize: fontSize,
             alignment: alignment,
             simulateProgress: simulateProgress,
+            forCapture: forCapture,
+            fontFamily: fontFamily,
           ),
         ),
       ],
