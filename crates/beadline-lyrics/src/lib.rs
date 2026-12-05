@@ -1,7 +1,10 @@
+pub mod color;
 pub mod error;
 pub mod model;
 pub mod parser;
+pub mod scene;
 pub mod serialize;
+pub mod timeline;
 pub mod traits;
 pub mod util;
 

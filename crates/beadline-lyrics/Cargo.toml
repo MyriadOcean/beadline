@@ -7,12 +7,9 @@ edition = "2021"
 thiserror = { workspace = true }
 serde = { workspace = true }
 chrono = { workspace = true }
-toml = "0.8"
+toml = "1.1"
 regex = "1"
 nom = "8"
-
-[dev-dependencies]
-proptest = { workspace = true }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
