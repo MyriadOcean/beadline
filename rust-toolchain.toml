@@ -2,4 +2,4 @@
 # `cargo metadata` call at the start of `flutter_rust_bridge_codegen`).
 # The Native Assets hook reads the crate-level file for its target list.
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"

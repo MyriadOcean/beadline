@@ -60,3 +60,5 @@ app.*.map.json
 # Nix / direnv
 .direnv/
 result
+# Kotlin compiler session files
+/android/.kotlin/

@@ -140,7 +140,7 @@
         ];
 
         androidToolchain = lib.optionals isLinux (with pkgsAndroid; [
-          jdk17
+          jdk21
           androidSdk
         ]);
 
@@ -235,7 +235,7 @@
           // lib.optionalAttrs isLinux {
             ANDROID_HOME = "${androidSdk}/libexec/android-sdk";
             ANDROID_SDK_ROOT = "${androidSdk}/libexec/android-sdk";
-            JAVA_HOME = "${pkgsAndroid.jdk17}";
+            JAVA_HOME = "${pkgsAndroid.jdk21}";
           });
 
         # Convenience alias: `nix develop#android` is the same shell (SDK included on Linux).
