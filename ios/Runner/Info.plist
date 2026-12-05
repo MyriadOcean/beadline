@@ -58,7 +58,16 @@
 		<key>NSAppleMusicUsageDescription</key>
 		<string>Beadline needs access to your music library to play and manage your music files.</string>
 		<key>NSLocalNetworkUsageDescription</key>
-		<string>Beadline uses your local network to discover and connect to nearby Beadline servers for collaborative music playback and library sharing.</string>
+		<string>Beadline uses your local network to discover and connect to nearby cast devices (TVs and KTV room screens) and Beadline servers for collaborative music playback and library sharing.</string>
+		<key>NSBonjourServices</key>
+		<array>
+			<string>_leboremote._tcp</string>
+			<string>_lelink._tcp</string>
+			<string>_lyra-mdns._tcp</string>
+			<string>_airkan._tcp</string>
+			<string>_mi-connect._tcp</string>
+			<string>_airplay._tcp</string>
+		</array>
 		<key>UILaunchStoryboardName</key>
 		<string>LaunchScreen</string>
 		<key>UIMainStoryboardFile</key>

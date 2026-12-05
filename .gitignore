@@ -43,6 +43,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
+
+# NDK-provided native libs are copied in by the copyCxxSharedLibs gradle hook
+# (android/app/build.gradle.kts); this dir must stay empty — never re-add them
+/android/app/src/main/jniLibs/
 
 # Rust
 /target/
@@ -50,3 +55,8 @@ app.*.map.json
 # AI
 .kiro
 .claude
+.commandcode
+
+# Nix / direnv
+.direnv/
+result

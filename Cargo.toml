@@ -4,7 +4,7 @@ resolver = "2"
 
 [workspace.dependencies]
 chrono = { version = "0.4", features = ["serde"] }
-sea-orm = { version = "1.1" }
+sea-orm = { version = "2.0" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
@@ -19,6 +19,46 @@ tracing-log = "0.2"
 [profile.dev]
 opt-level = 0
 debug = true
+
+# rav1d is a decode loop: at opt-level 0 it is many times slower than it
+# needs to be and dominates every debug test that decodes AV1 — including
+# the end-to-end test's requirement-5 RTF assertion (which holds even in
+# debug). Decoders are the classic case for per-package overrides.
+[profile.dev.package.rav1d]
+opt-level = 3
+
+# Same argument, for the picture path. Every frame is colour conversion,
+# lyric compositing, an RGBA→BGRA upload and an encoder call; at opt-level 0
+# the 1080p NVENC path measured 34 ms/frame (an RTX 4070 encoding slower than
+# real time) against 4 ms with optimisation. Kept per-package so the rest of
+# the workspace still compiles fast for debugging.
+[profile.dev.package.beadline-picture]
+opt-level = 3
+
+# The software H.264 codec is the display/cast decode loop. At opt-level 0 a
+# 1080p frame takes ~75 ms — 13 fps, less than a quarter of real time, so the
+# in-app picture falls behind the audio and never catches up. Same per-package
+# argument as the picture crates above.
+[profile.dev.package.openh264]
+opt-level = 3
+
+[profile.dev.package.openh264-sys2]
+opt-level = 3
+
+[profile.dev.package.beadline-capture]
+opt-level = 3
+
+[profile.dev.package.beadline-mux]
+opt-level = 3
+
+[profile.dev.package.beadline-lyrics]
+opt-level = 3
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.ab_glyph]
+opt-level = 3
 
 [profile.release]
 opt-level = 3

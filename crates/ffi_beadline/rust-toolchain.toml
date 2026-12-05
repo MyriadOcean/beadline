@@ -1,0 +1,25 @@
+[toolchain]
+# native_toolchain_rust requires an exact channel version/date for reproducible
+# build hooks. 1.93.1 (the FRB 2.13.0 template default) is too old for this
+# workspace: sea-orm 2.0.4 / sqlx 0.9.0 require rustc >= 1.94.0.
+channel = "1.100.0"
+components = ["rustfmt"]
+targets = [
+  # Linux desktop
+  "x86_64-unknown-linux-gnu",
+  "aarch64-unknown-linux-gnu",
+  # Windows desktop
+  "x86_64-pc-windows-msvc",
+  "aarch64-pc-windows-msvc",
+  # macOS desktop
+  "x86_64-apple-darwin",
+  "aarch64-apple-darwin",
+  # iOS device + simulators
+  "aarch64-apple-ios",
+  "aarch64-apple-ios-sim",
+  "x86_64-apple-ios",
+  # Android: android/app/build.gradle.kts only packages arm64-v8a and x86_64
+  # (armv7 is intentionally excluded; rav1d cannot build for it).
+  "aarch64-linux-android",
+  "x86_64-linux-android",
+]

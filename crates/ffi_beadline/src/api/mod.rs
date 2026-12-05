@@ -1,10 +1,14 @@
 pub mod cast_api;
 pub mod collection_api;
 pub mod database_api;
+pub mod display_api;
 pub mod evaluator_api;
+pub mod export_api;
 pub mod lyrics_api;
+pub mod lyrics_layer_api;
 pub mod media_api;
 pub mod parser_api;
+pub mod playback_policy_api;
 pub mod sharing_api;
 pub mod simple;
 pub mod song_unit_api;

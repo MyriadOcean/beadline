@@ -4,16 +4,15 @@
 
 list(APPEND FLUTTER_PLUGIN_LIST
   desktop_multi_window
-  ffmpeg_kit_flutter_new
+  irondash_engine_context
   media_kit_libs_linux
-  media_kit_video
   screen_retriever_linux
   url_launcher_linux
+  media_kit_video
   window_manager
 )
 
 list(APPEND FLUTTER_FFI_PLUGIN_LIST
-  ffi_beadline
   jni
 )
 

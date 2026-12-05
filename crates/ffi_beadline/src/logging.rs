@@ -44,7 +44,7 @@ pub fn init_tracing() {
     let filter =
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new(default_level));
 
-    // Desktop: bridge third-party `log` records (cast-sender, ...) into
+    // Desktop: bridge third-party `log` records into
     // `tracing`. Mobile: FRB has already installed a platform `log` logger
     // (logcat/oslog); there we bridge tracing events INTO `log` instead
     // (see `LogBridgeLayer` below). Never both — they would echo-loop.

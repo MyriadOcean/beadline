@@ -8,6 +8,10 @@
             "name": "beadline",
             "request": "launch",
             "type": "dart",
+            "env": {
+                "BEADLINE_SAVE_OVERLAY_VIDEO": "1",
+                "BEADLINE_DEBUG_BURN_IN": "1"
+            },
             "flutterMode": "debug"
         },
         {
@@ -21,38 +25,6 @@
             "request": "launch",
             "type": "dart",
             "flutterMode": "release"
-        },
-        {
-            "name": "rust_builder",
-            "cwd": "rust_builder",
-            "request": "launch",
-            "type": "dart"
-        },
-        {
-            "name": "rust_builder (profile mode)",
-            "cwd": "rust_builder",
-            "request": "launch",
-            "type": "dart",
-            "flutterMode": "profile"
-        },
-        {
-            "name": "rust_builder (release mode)",
-            "cwd": "rust_builder",
-            "request": "launch",
-            "type": "dart",
-            "flutterMode": "release"
-        },
-        {
-            "name": "build_tool",
-            "cwd": "rust_builder\\cargokit\\build_tool",
-            "request": "launch",
-            "type": "dart"
-        },
-        {
-            "name": "build_tool",
-            "cwd": "build\\ffi_beadline\\build\\build_tool",
-            "request": "launch",
-            "type": "dart"
         }
     ]
 }

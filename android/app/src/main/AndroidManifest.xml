@@ -25,17 +25,33 @@
     <!-- Internet for online sources -->
     <uses-permission android:name="android.permission.INTERNET" />
     
-    <!-- LAN discovery: allow multicast for UDP broadcast (peer discovery) -->
+    <!-- LAN discovery: SSDP (UDP 1900) and mDNS (UDP 5353) need a multicast lock -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     
     <application
         android:label="beadline"
         android:name="${applicationName}"
-        android:icon="@mipmap/ic_launcher">
-        <!-- Use audio_service's AudioServiceActivity for media button routing -->
+        android:icon="@mipmap/ic_launcher"
+        android:enableOnBackInvokedCallback="false">
+        <!-- enableOnBackInvokedCallback="false": opt out of Android 16+
+             (targetSdk 36) predictive back, which dispatches back events
+             to OnBackInvokedCallback instead of onBackPressed and has known
+             incompatibilities with go_router/PopScope root handling. Back
+             navigation is owned by AppBackButtonDispatcher, which pops the
+             go_router stack, then HomePage tab history, then backgrounds the
+             app, so the legacy dispatch path keeps behavior deterministic. -->
+        <!-- Launcher = OUR MainActivity, which extends audio_service's
+             AudioServiceActivity — so media button routing / background audio
+             behave exactly as before, while the app's own activity hooks now
+             run: onStart/onStop own the multicast lock UDP discovery needs
+             when the screen is off.
+             Declaring the library activity directly instead of the subclass
+             left all of that dead (Option A decision, recorded in
+             .opencode/memory/anchored_summary.md). -->
         <activity
-            android:name="com.ryanheise.audioservice.AudioServiceActivity"
+            android:name="com.example.beadline.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:taskAffinity=""
@@ -53,6 +69,37 @@
             </intent-filter>
         </activity>
         
+        <!-- DIAGNOSTIC ONLY, not a deliverable: hardware MediaCodec survey.
+             Deliberately activity-independent (works with no UI up and before
+             any activity exists — do not move this into an Activity hook).
+             The DUMP permission
+             means adb shell can send the broadcast while ordinary apps
+             cannot; exact intent syntax is documented in
+             HwSurveyReceiver.kt. -->
+        <receiver
+            android:name="com.example.beadline.HwSurveyReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.example.beadline.action.HW_SURVEY" />
+                <action android:name="com.example.beadline.action.HW_CODEC_LIST" />
+                <action android:name="com.example.beadline.action.HW_CONV_SELFTEST" />
+            </intent-filter>
+        </receiver>
+
+        <!-- DIAGNOSTIC ONLY, not a deliverable: in-app picture-pipeline A/B
+             (hardware vs software cast path). Same activity-independent
+             pattern and DUMP permission as HwSurveyReceiver above; exact
+             intent syntax is documented in HwPipelineReceiver.kt. -->
+        <receiver
+            android:name="com.example.beadline.HwPipelineReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="com.example.beadline.action.HW_PIPELINE" />
+            </intent-filter>
+        </receiver>
+
         <!-- audio_service foreground service -->
         <service android:name="com.ryanheise.audioservice.AudioService"
             android:foregroundServiceType="mediaPlayback"
@@ -61,6 +108,17 @@
                 <action android:name="android.media.browse.MediaBrowserService" />
             </intent-filter>
         </service>
+
+        <!-- Cast foreground service: keeps the Rust HLS producer, media server
+             and DLNA poller alive while beadline is backgrounded. The local
+             player is paused during a cast, so audio_service (which stops its
+             foreground service on pause by default) cannot be the owner of
+             this lifetime. Phone-side only; the TV stays a black box. -->
+        <service
+            android:name=".CastForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback"
+            android:stopWithTask="false" />
         
         <!-- audio_service media button receiver -->
         <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver"

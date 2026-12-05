@@ -1,0 +1,20 @@
+# NVENC wiring for Linux desktop builds.
+#
+# `nvidia-video-codec-sdk` needs the NVIDIA driver's *unversioned* encode
+# libraries (`libnvidia-encode.so`, `libnvcuvid.so`) at build time, and the
+# resulting binary needs them at run time. NixOS keeps them in
+# /run/opengl-driver/lib, which is neither a default search path nor a
+# candidate the crate's build script probes, so both are wired here instead
+# of relying on a shell export (a stale direnv environment, or a launcher
+# that does not inherit the shell, would otherwise break the build).
+#
+# `force = false`: a real NVIDIA_VIDEO_CODEC_SDK_PATH always wins.
+#
+# On a distro where the driver installs into /usr, the build script finds the
+# libraries on its own; the rpath below simply points at a path that does not
+# exist and is ignored.
+[env]
+NVIDIA_VIDEO_CODEC_SDK_PATH = { value = "/run/opengl-driver", force = false }
+
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-C", "link-arg=-Wl,-rpath,/run/opengl-driver/lib"]

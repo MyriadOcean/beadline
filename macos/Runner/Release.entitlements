@@ -6,6 +6,11 @@
 	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
+	<!-- The cast media server binds a TCP port, and SSDP discovery binds UDP
+	     1900 (including the unicast NOTIFY listener). The Debug profile already
+	     has this entitlement; Release needs it too or cast is unreachable. -->
+	<key>com.apple.security.network.server</key>
+	<true/>
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
 	<key>com.apple.security.files.downloads.read-write</key>

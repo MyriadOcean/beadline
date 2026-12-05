@@ -12,19 +12,31 @@ beadline-tags = { path = "../beadline-tags" }
 beadline-lyrics = { path = "../beadline-lyrics" }
 beadline-sharing = { path = "../beadline-sharing" }
 beadline-cast = { path = "../beadline-cast" }
+beadline-capture = { path = "../beadline-capture" }
+beadline-picture = { path = "../beadline-picture" }
 chrono = { workspace = true }
 sea-orm = { workspace = true, features = ["sqlx-sqlite", "runtime-tokio"] }
 serde_json = { workspace = true }
 tokio = { workspace = true }
+uuid = { workspace = true }
 
-flutter_rust_bridge = { version = "=2.12.0", features = ["chrono"] }
-cast-sender = { path = "../cast-sender" }
+flutter_rust_bridge = { version = "=2.13.0", features = ["chrono"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true }
 tracing-appender = { workspace = true }
 tracing-log = { workspace = true }
-lofty = "0.22"
+lofty = "0.25"
 local-ip-address = "0.6"
+irondash_texture = "0.5.0"
+irondash_engine_context = "0.5.0"
+
+# Diagnostic-only in-app hardware survey (see `src/hw_survey_jni.rs`): raw
+# JNI vtable access without pulling the `jni` crate into the app.
+# Pinned to 0.3: jni-sys 0.4 moved the JNI function pointers into versioned
+# sub-structs (`v1_1`/`v1_2`/`v1_4`/`v1_6`/`v9`), so the flat-field access in
+# hw_survey_jni.rs / hw_pipeline_jni.rs only compiles against the 0.3 API.
+[target.'cfg(target_os = "android")'.dependencies]
+jni-sys = "0.3.1"
 
 [features]
 skip_frb = []
@@ -34,3 +46,10 @@ proptest = { workspace = true }
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+# Desktop GPU encode on NVIDIA. Linux-only: Android uses MediaCodec, and
+# other targets keep the software encoder. Requires the NVIDIA driver's
+# encode libraries at build time (`NVIDIA_VIDEO_CODEC_SDK_PATH`, set by the
+# dev shell when the driver is present).
+[target.'cfg(target_os = "linux")'.dependencies]
+beadline-picture = { path = "../beadline-picture", features = ["nvenc"] }

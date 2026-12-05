@@ -1,5 +1,8 @@
 {
     "$schema": "https://opencode.ai/config.json",
+    "instructions": [
+        ".opencode/instructions/cast-requirements.md"
+    ],
     "lsp": true,
     "formatter": true,
     "watcher": {
@@ -22,7 +25,7 @@
     "command": {
         "codegen": {
             "description": "Regenerate Flutter Rust Bridge bindings",
-            "template": "Run the command: 'flutter_rust_bridge_codegen generate' to synchronize the Dart and Rust interfaces."
+            "template": "Run the command: '$env:Path = \"D:\\flutter\\bin;\" + $env:Path; flutter_rust_bridge_codegen generate' to synchronize the Dart and Rust interfaces. NOTE: flutter_rust_bridge_codegen is a cargo-installed binary, NOT dart run. It requires flutter on PATH."
         },
         "slang": {
             "description": "Regenerate internationalization and translation files using Slang",
