@@ -112,6 +112,24 @@ class SettingsRepository {
     await _fileSystem.deleteDirectory(oldPath, recursive: true);
   }
 
+  /// Guest consent: share this device's songs with the current room.
+  Future<void> setProviderShareSongs(bool value) async {
+    await updateSetting(
+      value: value,
+      updater: (settings, value) =>
+          settings.copyWith(providerShareSongs: value),
+    );
+  }
+
+  /// Guest consent: share this device's playlists with the current room.
+  Future<void> setProviderSharePlaylists(bool value) async {
+    await updateSetting(
+      value: value,
+      updater: (settings, value) =>
+          settings.copyWith(providerSharePlaylists: value),
+    );
+  }
+
   /// Set metadata write-back setting
   Future<void> setMetadataWriteBack(bool enabled) async {
     await updateSetting(
@@ -150,6 +168,16 @@ class SettingsRepository {
       value: colorSeed,
       updater: (settings, value) => settings.copyWith(primaryColorSeed: value),
     );
+  }
+
+
+  /// Pin the cast media HTTP server to a fixed TCP port, or `0` for
+  /// automatic (ephemeral, or `BEADLINE_CAST_PORT` when set). Needed only when
+  /// a host firewall drops inbound on unlisted ports — an ephemeral port
+  /// changes every run, so the renderer can never be allow-listed.
+  Future<void> setCastMediaPort(int port) async {
+    final current = await loadSettings();
+    await saveSettings(current.copyWith(castMediaPort: port));
   }
 
   /// Change configuration mode with migration

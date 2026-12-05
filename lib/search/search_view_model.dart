@@ -10,9 +10,12 @@ import '../models/dart_suggestion.dart';
 import '../models/online_provider_config.dart';
 import '../models/song_unit.dart';
 import '../models/source.dart';
+import '../room/room_content_cache.dart';
 import '../settings/settings_repository.dart';
+import '../sharing/room_view_model.dart';
 import '../src/rust/api/evaluator_api.dart' as rust_evaluator;
 import '../src/rust/api/parser_api.dart' as rust_parser;
+import '../src/rust/api/sharing_api.dart' show searchRoomContent;
 import '../src/rust/api/suggestion_api.dart' as rust_suggestion;
 import 'search_repository.dart';
 
@@ -321,7 +324,7 @@ class SearchNotifier extends Notifier<SearchState> {
     await addToHistory(state.queryText);
     try {
       state = state.copyWith(isSearching: true, currentPage: 0);
-      final r = await _repo.searchSongUnitsByText(q);
+      final r = await _searchSongUnits(q);
       state = state.copyWith(
         songUnitResults: r.items,
         totalSongUnitCount: r.totalCount,
@@ -337,7 +340,7 @@ class SearchNotifier extends Notifier<SearchState> {
     try {
       state = state.copyWith(isSearching: true);
       final np = state.currentPage + 1;
-      final r = await _repo.searchSongUnitsByText(state.queryText, page: np);
+      final r = await _searchSongUnits(state.queryText, page: np);
       state = state.copyWith(
         songUnitResults: [...state.songUnitResults, ...r.items],
         currentPage: np,
@@ -346,6 +349,50 @@ class SearchNotifier extends Notifier<SearchState> {
     } catch (e) {
       state = state.copyWith(error: e.toString(), isSearching: false);
     }
+  }
+
+  /// Room content is the search source whenever this device is a guest or a
+  /// host with enabled providers. Rust evaluates the query; Dart only maps the
+  /// returned ids back to the content snapshot.
+  Future<SearchResult<SongUnit>> _searchSongUnits(
+    String query, {
+    int page = 0,
+  }) async {
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    final content = ref.read(roomContentProvider);
+    final useRoomContent =
+        roomVM.isViewingRemoteCatalog || content.providers.isNotEmpty;
+    if (!useRoomContent) {
+      return _repo.searchSongUnitsByText(query, page: page);
+    }
+    if (content.songs.isEmpty) {
+      // The join snapshot has not arrived yet (or the room is empty). Never
+      // fall back to the guest's local DB: those songs are not room content.
+      return SearchResult(
+        items: const [],
+        totalCount: 0,
+        page: page,
+        pageSize: _pageSize,
+      );
+    }
+
+    final ids = await searchRoomContent(
+      queryText: query,
+      nameAutoSearch: true,
+      preferClient: roomVM.isViewingRemoteCatalog,
+    );
+    final songs = ids.map(content.songById).whereType<SongUnit>().toList();
+    final start = page * _pageSize;
+    final end = (start + _pageSize).clamp(0, songs.length);
+    final items = start < songs.length
+        ? songs.sublist(start, end)
+        : <SongUnit>[];
+    return SearchResult(
+      items: items,
+      totalCount: songs.length,
+      page: page,
+      pageSize: _pageSize,
+    );
   }
 
   // --- Source search ---
@@ -496,7 +543,10 @@ class SearchNotifier extends Notifier<SearchState> {
     state = const SearchState();
   }
 
-  void clearError() => state = state.copyWith();
+  // `copyWith()` with no arguments keeps every field as-is, so it does NOT
+  // clear a nullable field. The banner's `onDismiss` calls this, so without
+  // `error: null` a search error could never be dismissed.
+  void clearError() => state = state.copyWith(error: null);
 
   Future<bool> _getNameAutoSearch() async {
     try {

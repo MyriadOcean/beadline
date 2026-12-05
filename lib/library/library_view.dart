@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -6,15 +7,14 @@ import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../app/providers.dart';
 import '../i18n/translations.g.dart';
 import 'import_export_service.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_item.dart';
 import '../models/library_location.dart';
-import '../models/sharing_protocol.dart';
 import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
+import '../player/export_video_page.dart';
 import '../player/player_view_model.dart';
 import '../settings/settings_view_model.dart';
 import '../sharing/room_view_model.dart';
@@ -221,25 +221,6 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     });
   }
 
-  void _sendToSharedQueue(SongUnit songUnit) {
-    try {
-      final client = ref.read(sharingClientProvider);
-      client.send(
-        QueueChange(
-          queueId: 'shared-queue',
-          action: QueueChangeAction.add,
-          entries: [
-            {
-              'id': 'q-${songUnit.id}-${DateTime.now().millisecondsSinceEpoch}',
-              'songUnitId': songUnit.id,
-            },
-          ],
-          timestamp: DateTime.now().toUtc().toIso8601String(),
-        ),
-      );
-    } catch (_) {}
-  }
-
   void _handleItemAction(
     BuildContext context,
     SongUnit songUnit,
@@ -259,9 +240,20 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
       return;
     }
 
-    // Remote device: send to shared queue instead of playing locally
-    if (!roomVM.canPlayLocally) {
-      _sendToSharedQueue(songUnit);
+    // Export reads local files, so it is handled before the remote-device
+    // branch — a controller device has nothing to export.
+    if (action == 'export_video') {
+      if (songUnit.isRemote) return;
+      context.push(ExportVideoPage.route, extra: songUnit);
+      return;
+    }
+
+    // Remote device: queue it on the host instead of playing locally.
+    // Only the queue/play actions map to a remote add — other actions
+    // (edit/delete/…) must not silently become queue additions.
+    if (!roomVM.canPlayLocally &&
+        (action == 'play' || action == 'add_to_queue')) {
+      unawaited(roomVM.addToRemoteQueue(songUnit.id));
       safeSnackBar(
         context,
         SnackBar(
@@ -435,7 +427,11 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
     final playerViewModel = ref.read(playerViewModelProvider.notifier);
     final roomVM = ref.read(roomViewModelProvider.notifier);
 
-    final allSongUnits = libraryViewModel.songUnits
+    // Resolve selection from the *displayed* list, which is local items plus
+    // the host catalog for a guest. `libraryViewModel.songUnits` only holds
+    // the local library, so selected remote items used to resolve to nothing.
+    final allSongUnits = mergeRemoteItems(ref, libraryViewModel.libraryItems)
+        .map((item) => item.songUnit)
         .where((s) => _selectedIds.contains(s.id))
         .toList();
 
@@ -444,10 +440,22 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
 
     if (allSongUnits.isEmpty) return;
 
-    if (!roomVM.canPlayLocally) {
-      for (final song in allSongUnits) {
-        _sendToSharedQueue(song);
+    if (!roomVM.canAddToQueue) {
+      if (mounted) {
+        safeSnackBar(
+          context,
+          SnackBar(content: Text(context.t.room.addDisabled)),
+        );
       }
+      return;
+    }
+
+    if (!roomVM.canPlayLocally) {
+      unawaited(
+        roomVM.addSongsToRemoteQueue(
+          allSongUnits.map((song) => song.id).toList(),
+        ),
+      );
       if (mounted) {
         safeSnackBar(
           context,
@@ -850,25 +858,21 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
         : songUnit.id;
     final defaultFileName = '${sanitizedTitle}_$hash.zip';
 
-    final outputPath = await FilePicker.platform.saveFile(
+    final bytes = await libraryViewModel.exportSongUnitToBytes(id);
+    if (bytes == null) return;
+
+    final uri = await FilePicker.saveFile(
       dialogTitle: 'Export Song Unit',
       fileName: defaultFileName,
-      type: FileType.custom,
-      allowedExtensions: ['zip'],
+      bytes: bytes,
     );
 
-    if (outputPath == null) return;
-
-    final file = await libraryViewModel.exportSongUnit(
-      id,
-      outputPath: outputPath,
-    );
-    if (file != null && context.mounted) {
+    if (uri != null && context.mounted) {
       safeSnackBar(
         context,
         SnackBar(
           content: Text(
-            context.t.library.exportedTo.replaceAll('{path}', file.path),
+            context.t.library.exportedTo.replaceAll('{path}', uri.path),
           ),
         ),
       );
@@ -896,25 +900,23 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
           'batch_export_${_selectedIds.length}_songs_$timestamp.zip';
     }
 
-    final outputPath = await FilePicker.platform.saveFile(
+    final bytes = await libraryViewModel.exportSongUnitsToBytes(
+      _selectedIds.toList(),
+    );
+    if (bytes == null) return;
+
+    final uri = await FilePicker.saveFile(
       dialogTitle: 'Export Selected Song Units',
       fileName: defaultFileName,
-      type: FileType.custom,
-      allowedExtensions: ['zip'],
+      bytes: bytes,
     );
 
-    if (outputPath == null) return;
-
-    final file = await libraryViewModel.exportSongUnits(
-      _selectedIds.toList(),
-      outputPath: outputPath,
-    );
-    if (file != null && mounted) {
+    if (uri != null && mounted) {
       safeSnackBar(
         context,
         SnackBar(
           content: Text(
-            'Exported ${_selectedIds.length} song(s) to ${file.path}',
+            'Exported ${_selectedIds.length} song(s) to ${uri.path}',
           ),
         ),
       );
@@ -932,15 +934,15 @@ class _LibraryViewState extends ConsumerState<LibraryView> {
   }
 
   Future<void> _importSongUnits(BuildContext context) async {
-    final result = await FilePicker.platform.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
       dialogTitle: 'Select ZIP file to import',
     );
 
-    if (result == null || result.files.isEmpty) return;
+    if (files.isEmpty) return;
 
-    final filePath = result.files.single.path;
+    final filePath = files.single.path;
     if (filePath == null) return;
 
     final viewModel = ref.read(libraryViewModelProvider.notifier);

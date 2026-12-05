@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'entry_point_file.dart';
@@ -9,13 +9,14 @@ part of 'entry_point_file.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
 /// @nodoc
 mixin _$SourceReference {
 
- String get id; String get sourceType; String get originType; String get path; int get priority; Map<String, dynamic> get metadata;
+
 /// Create a copy of SourceReference
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -26,16 +27,21 @@ $SourceReferenceCopyWith<SourceReference> get copyWith => _$SourceReferenceCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SourceReference&&(identical(other.id, id) || other.id == id)&&(identical(other.sourceType, sourceType) || other.sourceType == sourceType)&&(identical(other.originType, originType) || other.originType == originType)&&(identical(other.path, path) || other.path == path)&&(identical(other.priority, priority) || other.priority == priority)&&const DeepCollectionEquality().equals(other.metadata, metadata));
+  final _this = this as SourceReference;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SourceReference&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.sourceType, _this.sourceType) || other.sourceType == _this.sourceType)&&(identical(other.originType, _this.originType) || other.originType == _this.originType)&&(identical(other.path, _this.path) || other.path == _this.path)&&(identical(other.priority, _this.priority) || other.priority == _this.priority)&&const DeepCollectionEquality().equals(other.metadata, _this.metadata));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,sourceType,originType,path,priority,const DeepCollectionEquality().hash(metadata));
+int get hashCode {
+  final _this = this as SourceReference;
+  return Object.hash(runtimeType,_this.id,_this.sourceType,_this.originType,_this.path,_this.priority,const DeepCollectionEquality().hash(_this.metadata));
+}
 
 @override
 String toString() {
-  return 'SourceReference(id: $id, sourceType: $sourceType, originType: $originType, path: $path, priority: $priority, metadata: $metadata)';
+  final _this = this as SourceReference;
+  return 'SourceReference(id: ${_this.id}, sourceType: ${_this.sourceType}, originType: ${_this.originType}, path: ${_this.path}, priority: ${_this.priority}, metadata: ${_this.metadata})';
 }
 
 
@@ -206,7 +212,7 @@ case _:
 /// @nodoc
 mixin _$EntryPointFile {
 
- int get version; String get songUnitId; String get name; Metadata get metadata; List<SourceReference> get sources; List<String> get tagIds; List<String> get tagNames; PlaybackPreferences? get playbackPreferences; DateTime get createdAt; DateTime get modifiedAt;
+
 /// Create a copy of EntryPointFile
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -217,16 +223,21 @@ $EntryPointFileCopyWith<EntryPointFile> get copyWith => _$EntryPointFileCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is EntryPointFile&&(identical(other.version, version) || other.version == version)&&(identical(other.songUnitId, songUnitId) || other.songUnitId == songUnitId)&&(identical(other.name, name) || other.name == name)&&(identical(other.metadata, metadata) || other.metadata == metadata)&&const DeepCollectionEquality().equals(other.sources, sources)&&const DeepCollectionEquality().equals(other.tagIds, tagIds)&&const DeepCollectionEquality().equals(other.tagNames, tagNames)&&(identical(other.playbackPreferences, playbackPreferences) || other.playbackPreferences == playbackPreferences)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.modifiedAt, modifiedAt) || other.modifiedAt == modifiedAt));
+  final _this = this as EntryPointFile;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is EntryPointFile&&(identical(other.version, _this.version) || other.version == _this.version)&&(identical(other.songUnitId, _this.songUnitId) || other.songUnitId == _this.songUnitId)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.metadata, _this.metadata) || other.metadata == _this.metadata)&&const DeepCollectionEquality().equals(other.sources, _this.sources)&&const DeepCollectionEquality().equals(other.tagIds, _this.tagIds)&&const DeepCollectionEquality().equals(other.tagNames, _this.tagNames)&&(identical(other.playbackPreferences, _this.playbackPreferences) || other.playbackPreferences == _this.playbackPreferences)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.modifiedAt, _this.modifiedAt) || other.modifiedAt == _this.modifiedAt));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,version,songUnitId,name,metadata,const DeepCollectionEquality().hash(sources),const DeepCollectionEquality().hash(tagIds),const DeepCollectionEquality().hash(tagNames),playbackPreferences,createdAt,modifiedAt);
+int get hashCode {
+  final _this = this as EntryPointFile;
+  return Object.hash(runtimeType,_this.version,_this.songUnitId,_this.name,_this.metadata,const DeepCollectionEquality().hash(_this.sources),const DeepCollectionEquality().hash(_this.tagIds),const DeepCollectionEquality().hash(_this.tagNames),_this.playbackPreferences,_this.createdAt,_this.modifiedAt);
+}
 
 @override
 String toString() {
-  return 'EntryPointFile(version: $version, songUnitId: $songUnitId, name: $name, metadata: $metadata, sources: $sources, tagIds: $tagIds, tagNames: $tagNames, playbackPreferences: $playbackPreferences, createdAt: $createdAt, modifiedAt: $modifiedAt)';
+  final _this = this as EntryPointFile;
+  return 'EntryPointFile(version: ${_this.version}, songUnitId: ${_this.songUnitId}, name: ${_this.name}, metadata: ${_this.metadata}, sources: ${_this.sources}, tagIds: ${_this.tagIds}, tagNames: ${_this.tagNames}, playbackPreferences: ${_this.playbackPreferences}, createdAt: ${_this.createdAt}, modifiedAt: ${_this.modifiedAt})';
 }
 
 
@@ -241,7 +252,7 @@ $Res call({
 });
 
 
-
+$MetadataCopyWith<$Res> get metadata;$PlaybackPreferencesCopyWith<$Res>? get playbackPreferences;
 
 }
 /// @nodoc
@@ -269,7 +280,28 @@ as DateTime,modifiedAt: null == modifiedAt ? _self.modifiedAt : modifiedAt // ig
 as DateTime,
   ));
 }
+/// Create a copy of EntryPointFile
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$MetadataCopyWith<$Res> get metadata {
+  
+  return $MetadataCopyWith<$Res>(_self.metadata, (value) {
+    return _then(_self.copyWith(metadata: value));
+  });
+}/// Create a copy of EntryPointFile
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PlaybackPreferencesCopyWith<$Res>? get playbackPreferences {
+    if (_self.playbackPreferences == null) {
+    return null;
+  }
 
+  return $PlaybackPreferencesCopyWith<$Res>(_self.playbackPreferences!, (value) {
+    return _then(_self.copyWith(playbackPreferences: value));
+  });
+}
 }
 
 

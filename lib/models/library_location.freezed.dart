@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'library_location.dart';
@@ -9,6 +9,7 @@ part of 'library_location.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $LibraryLocationCopyWith<LibraryLocation> get copyWith => _$LibraryLocationCopyW
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryLocation&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.rootPath, rootPath) || other.rootPath == rootPath)&&(identical(other.isDefault, isDefault) || other.isDefault == isDefault)&&(identical(other.addedAt, addedAt) || other.addedAt == addedAt)&&(identical(other.isAccessible, isAccessible) || other.isAccessible == isAccessible)&&(identical(other.configMode, configMode) || other.configMode == configMode));
+  final _this = this as LibraryLocation;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryLocation&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.rootPath, _this.rootPath) || other.rootPath == _this.rootPath)&&(identical(other.isDefault, _this.isDefault) || other.isDefault == _this.isDefault)&&(identical(other.addedAt, _this.addedAt) || other.addedAt == _this.addedAt)&&(identical(other.isAccessible, _this.isAccessible) || other.isAccessible == _this.isAccessible)&&(identical(other.configMode, _this.configMode) || other.configMode == _this.configMode));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,rootPath,isDefault,addedAt,isAccessible,configMode);
+int get hashCode {
+  final _this = this as LibraryLocation;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.rootPath,_this.isDefault,_this.addedAt,_this.isAccessible,_this.configMode);
+}
 
 @override
 String toString() {
-  return 'LibraryLocation(id: $id, name: $name, rootPath: $rootPath, isDefault: $isDefault, addedAt: $addedAt, isAccessible: $isAccessible, configMode: $configMode)';
+  final _this = this as LibraryLocation;
+  return 'LibraryLocation(id: ${_this.id}, name: ${_this.name}, rootPath: ${_this.rootPath}, isDefault: ${_this.isDefault}, addedAt: ${_this.addedAt}, isAccessible: ${_this.isAccessible}, configMode: ${_this.configMode})';
 }
 
 
@@ -66,7 +72,7 @@ class _$LibraryLocationCopyWithImpl<$Res>
 /// Create a copy of LibraryLocation
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? rootPath = null,Object? isDefault = null,Object? addedAt = null,Object? isAccessible = null,Object? configMode = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(LibraryLocation(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,rootPath: null == rootPath ? _self.rootPath : rootPath // ignore: cast_nullable_to_non_nullable
@@ -239,16 +245,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryLocation&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.rootPath, rootPath) || other.rootPath == rootPath)&&(identical(other.isDefault, isDefault) || other.isDefault == isDefault)&&(identical(other.addedAt, addedAt) || other.addedAt == addedAt)&&(identical(other.isAccessible, isAccessible) || other.isAccessible == isAccessible)&&(identical(other.configMode, configMode) || other.configMode == configMode));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryLocation&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.rootPath, rootPath) || other.rootPath == rootPath)&&(identical(other.isDefault, isDefault) || other.isDefault == isDefault)&&(identical(other.addedAt, addedAt) || other.addedAt == addedAt)&&(identical(other.isAccessible, isAccessible) || other.isAccessible == isAccessible)&&(identical(other.configMode, configMode) || other.configMode == configMode));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,rootPath,isDefault,addedAt,isAccessible,configMode);
+int get hashCode {
+    return Object.hash(runtimeType,id,name,rootPath,isDefault,addedAt,isAccessible,configMode);
+}
 
 @override
 String toString() {
-  return 'LibraryLocation(id: $id, name: $name, rootPath: $rootPath, isDefault: $isDefault, addedAt: $addedAt, isAccessible: $isAccessible, configMode: $configMode)';
+    return 'LibraryLocation(id: $id, name: $name, rootPath: $rootPath, isDefault: $isDefault, addedAt: $addedAt, isAccessible: $isAccessible, configMode: $configMode)';
 }
 
 

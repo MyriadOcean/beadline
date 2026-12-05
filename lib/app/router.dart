@@ -1,4 +1,8 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -17,17 +21,47 @@ import '../sharing/room_settings_view.dart';
 import '../tags/tag_management_view.dart';
 import '../views/home_page.dart';
 import 'providers.dart';
+import '../models/song_unit.dart';
+import '../player/export_video_page.dart';
 
 /// Create the app router with all route definitions.
 GoRouter createAppRouter(ProviderContainer container) {
+  final coordinator = container.read(appBackCoordinatorProvider);
+
   return GoRouter(
     initialLocation: '/',
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const HomePage()),
+      GoRoute(
+        path: '/',
+        builder: (_, _) => const HomePage(),
+        // Intercepts system back when the Navigator can't pop (root level).
+        // GoRouterDelegate.popRoute() calls maybePop() first; only when that
+        // returns false (nothing to pop) does it fall through to onExit.
+        // Nested routes are popped by maybePop() before onExit is ever checked.
+        //
+        // Return false → popRoute() returns true → back consumed, app stays.
+        // Return true  → popRoute() returns false → system closes the app.
+        onExit: (context, state) async {
+          // 1. Let the root page handle internal navigation (fullscreen, tab
+          //    history).  Returns true when the back press was consumed.
+          if (await coordinator.handleRootBack()) return false;
+
+          // 2. Nowhere left to go back to.  Background on mobile (audio
+          //    service keeps playing); on desktop just consume (never close).
+          if (Platform.isAndroid || Platform.isIOS) {
+            unawaited(SystemNavigator.pop());
+          }
+          return false;
+        },
+      ),
       GoRoute(path: '/library', builder: (_, _) => const LibraryView()),
       GoRoute(path: '/search', builder: (_, _) => const SearchView()),
       GoRoute(path: '/tags', builder: (_, _) => const TagManagementView()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsView()),
+      GoRoute(
+        path: ExportVideoPage.route,
+        builder: (_, state) => ExportVideoPage(unit: state.extra as SongUnit?),
+      ),
       GoRoute(
         path: '/song-unit-editor',
         builder: (_, state) =>

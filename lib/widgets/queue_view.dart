@@ -20,26 +20,16 @@ class QueueView extends ConsumerStatefulWidget {
 
 class QueueViewState extends ConsumerState<QueueView> {
   final ScrollController _queueScrollController = ScrollController();
+  final GlobalKey<CollectionListViewState> _collectionListViewKey =
+      GlobalKey<CollectionListViewState>();
 
   /// Scroll the queue list to make the currently playing song visible.
   void scrollToCurrentSong() {
     final tagVM = ref.read(tagViewModelProvider.notifier);
     final currentIndex = tagVM.currentIndex;
-    if (currentIndex < 0 || !_queueScrollController.hasClients) return;
-
-    const estimatedItemHeight = 60.0;
-    final targetOffset = currentIndex * estimatedItemHeight;
-    final viewportHeight = _queueScrollController.position.viewportDimension;
-    final centeredOffset =
-        (targetOffset - viewportHeight / 2 + estimatedItemHeight / 2).clamp(
-          0.0,
-          _queueScrollController.position.maxScrollExtent,
-        );
-
-    _queueScrollController.animateTo(
-      centeredOffset,
-      duration: const Duration(milliseconds: 300),
-      curve: Curves.easeInOut,
+    if (currentIndex < 0) return;
+    unawaited(
+      _collectionListViewKey.currentState?.scrollToFlatIndex(currentIndex),
     );
   }
 
@@ -68,6 +58,7 @@ class QueueViewState extends ConsumerState<QueueView> {
             child: displayItems.isEmpty
                 ? _buildEmptyState(context)
                 : CollectionListView(
+                    key: _collectionListViewKey,
                     collectionId: tagVM.activeQueueId,
                     displayItems: displayItems,
                     tagViewModel: tagVM,
@@ -84,23 +75,13 @@ class QueueViewState extends ConsumerState<QueueView> {
                             }
                           : null,
                       onSongRemove: canRemove
-                          ? (songUnitId, groupId) async {
-                              final matches = displayItems
-                                  .where(
-                                    (d) =>
-                                        d.isSong &&
-                                        d.songUnit?.id == songUnitId,
-                                  )
-                                  .toList();
-                              final match = matches.length <= 1
-                                  ? matches.firstOrNull
-                                  : matches.firstWhere(
-                                      (d) => d.groupId == groupId,
-                                      orElse: () => matches.first,
-                                    );
-                              final flatIdx = match?.flatIndex ?? -1;
-                              if (flatIdx < 0) return;
-                              await roomVM.removeQueueEntry(flatIdx);
+                          ? (songUnitId, groupId, flatIndex) async {
+                              // The tile's flatIndex identifies this exact
+                              // row, including one of several copies of the
+                              // same song. Re-deriving it from songUnitId
+                              // removed the wrong row.
+                              if (flatIndex < 0) return;
+                              await roomVM.removeQueueEntry(flatIndex);
                             }
                           : null,
                       onReorder: canRearrange
@@ -132,9 +113,7 @@ class QueueViewState extends ConsumerState<QueueView> {
     // Guests see the queue-management entry only when the host granted
     // queue-management rights (remove/reorder).
     final canManageQueues =
-        !isGuest ||
-        roomVM.canRemoveFromQueue ||
-        roomVM.canRearrangeQueue;
+        !isGuest || roomVM.canRemoveFromQueue || roomVM.canRearrangeQueue;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -181,8 +160,7 @@ class QueueViewState extends ConsumerState<QueueView> {
     // Guests only see items the host granted them and that have a remote
     // route; deduplicate goes through the host and is gated by the
     // remove-from-queue permission.
-    final canToggleRemoveAfterPlay =
-        !isGuest || roomVM.canUseRemoveAfterPlay;
+    final canToggleRemoveAfterPlay = !isGuest || roomVM.canUseRemoveAfterPlay;
     final canShuffle = !isGuest || roomVM.canShuffleQueue;
     final canClear = !isGuest || roomVM.canRemoveFromQueue;
     final canDeduplicate = !isGuest || roomVM.canRemoveFromQueue;

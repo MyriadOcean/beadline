@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../i18n/translations.g.dart';
 import '../models/song_unit.dart';
 import '../models/tag_extensions.dart';
+import '../sharing/room_view_model.dart';
 import '../tags/tag_view_model.dart';
 import 'cached_thumbnail.dart';
 
@@ -332,6 +333,9 @@ class LibraryListItem extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final tagViewModel = ref.watch(tagViewModelProvider);
+    // A guest sees the room's content, not its own library: local-only
+    // actions (edit/delete/playlist/export/promote) do not apply.
+    final roomOnly = !ref.read(roomViewModelProvider.notifier).canPlayLocally;
 
     return Row(
       children: [
@@ -432,7 +436,7 @@ class LibraryListItem extends ConsumerWidget {
                           dense: true,
                         ),
                       ),
-                      if (!songUnit.isTemporary)
+                      if (!roomOnly && !songUnit.isTemporary)
                         PopupMenuItem(
                           value: 'edit',
                           child: ListTile(
@@ -441,7 +445,7 @@ class LibraryListItem extends ConsumerWidget {
                             dense: true,
                           ),
                         ),
-                      if (songUnit.isTemporary)
+                      if (!roomOnly && songUnit.isTemporary)
                         PopupMenuItem(
                           value: 'promote',
                           child: ListTile(
@@ -452,7 +456,7 @@ class LibraryListItem extends ConsumerWidget {
                             dense: true,
                           ),
                         ),
-                      if (!songUnit.isTemporary)
+                      if (!roomOnly && !songUnit.isTemporary)
                         PopupMenuItem(
                           value: 'add_to_playlist',
                           child: ListTile(
@@ -463,7 +467,7 @@ class LibraryListItem extends ConsumerWidget {
                             dense: true,
                           ),
                         ),
-                      if (!songUnit.isTemporary)
+                      if (!roomOnly && !songUnit.isTemporary)
                         PopupMenuItem(
                           value: 'export',
                           child: ListTile(
@@ -474,17 +478,27 @@ class LibraryListItem extends ConsumerWidget {
                             dense: true,
                           ),
                         ),
-                      PopupMenuItem(
-                        value: 'delete',
-                        child: ListTile(
-                          leading: const Icon(Icons.delete, color: Colors.red),
-                          title: Text(
-                            context.t.common.delete,
-                            style: const TextStyle(color: Colors.red),
+                      if (!roomOnly)
+                        PopupMenuItem(
+                          value: 'export_video',
+                          child: ListTile(
+                            leading: const Icon(Icons.movie_creation_outlined),
+                            title: Text(context.t.export.title),
+                            dense: true,
                           ),
-                          dense: true,
                         ),
-                      ),
+                      if (!roomOnly)
+                        PopupMenuItem(
+                          value: 'delete',
+                          child: ListTile(
+                            leading: const Icon(Icons.delete, color: Colors.red),
+                            title: Text(
+                              context.t.common.delete,
+                              style: const TextStyle(color: Colors.red),
+                            ),
+                            dense: true,
+                          ),
+                        ),
                     ],
                   ),
             selected: isSelected,

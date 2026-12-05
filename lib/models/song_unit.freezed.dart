@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'song_unit.dart';
@@ -9,13 +9,14 @@ part of 'song_unit.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
 /// @nodoc
 mixin _$SongUnit {
 
- String get id; Metadata get metadata; SourceCollection get sources; List<String> get tagIds; PlaybackPreferences get preferences; String? get libraryLocationId; bool get isTemporary; DateTime? get discoveredAt; String? get originalFilePath;
+
 /// Create a copy of SongUnit
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -26,16 +27,21 @@ $SongUnitCopyWith<SongUnit> get copyWith => _$SongUnitCopyWithImpl<SongUnit>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SongUnit&&(identical(other.id, id) || other.id == id)&&(identical(other.metadata, metadata) || other.metadata == metadata)&&(identical(other.sources, sources) || other.sources == sources)&&const DeepCollectionEquality().equals(other.tagIds, tagIds)&&(identical(other.preferences, preferences) || other.preferences == preferences)&&(identical(other.libraryLocationId, libraryLocationId) || other.libraryLocationId == libraryLocationId)&&(identical(other.isTemporary, isTemporary) || other.isTemporary == isTemporary)&&(identical(other.discoveredAt, discoveredAt) || other.discoveredAt == discoveredAt)&&(identical(other.originalFilePath, originalFilePath) || other.originalFilePath == originalFilePath));
+  final _this = this as SongUnit;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SongUnit&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.metadata, _this.metadata) || other.metadata == _this.metadata)&&(identical(other.sources, _this.sources) || other.sources == _this.sources)&&const DeepCollectionEquality().equals(other.tagIds, _this.tagIds)&&(identical(other.preferences, _this.preferences) || other.preferences == _this.preferences)&&(identical(other.libraryLocationId, _this.libraryLocationId) || other.libraryLocationId == _this.libraryLocationId)&&(identical(other.isTemporary, _this.isTemporary) || other.isTemporary == _this.isTemporary)&&(identical(other.discoveredAt, _this.discoveredAt) || other.discoveredAt == _this.discoveredAt)&&(identical(other.originalFilePath, _this.originalFilePath) || other.originalFilePath == _this.originalFilePath));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,metadata,sources,const DeepCollectionEquality().hash(tagIds),preferences,libraryLocationId,isTemporary,discoveredAt,originalFilePath);
+int get hashCode {
+  final _this = this as SongUnit;
+  return Object.hash(runtimeType,_this.id,_this.metadata,_this.sources,const DeepCollectionEquality().hash(_this.tagIds),_this.preferences,_this.libraryLocationId,_this.isTemporary,_this.discoveredAt,_this.originalFilePath);
+}
 
 @override
 String toString() {
-  return 'SongUnit(id: $id, metadata: $metadata, sources: $sources, tagIds: $tagIds, preferences: $preferences, libraryLocationId: $libraryLocationId, isTemporary: $isTemporary, discoveredAt: $discoveredAt, originalFilePath: $originalFilePath)';
+  final _this = this as SongUnit;
+  return 'SongUnit(id: ${_this.id}, metadata: ${_this.metadata}, sources: ${_this.sources}, tagIds: ${_this.tagIds}, preferences: ${_this.preferences}, libraryLocationId: ${_this.libraryLocationId}, isTemporary: ${_this.isTemporary}, discoveredAt: ${_this.discoveredAt}, originalFilePath: ${_this.originalFilePath})';
 }
 
 
@@ -50,7 +56,7 @@ $Res call({
 });
 
 
-
+$MetadataCopyWith<$Res> get metadata;$SourceCollectionCopyWith<$Res> get sources;$PlaybackPreferencesCopyWith<$Res> get preferences;
 
 }
 /// @nodoc
@@ -77,7 +83,34 @@ as DateTime?,originalFilePath: freezed == originalFilePath ? _self.originalFileP
 as String?,
   ));
 }
-
+/// Create a copy of SongUnit
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$MetadataCopyWith<$Res> get metadata {
+  
+  return $MetadataCopyWith<$Res>(_self.metadata, (value) {
+    return _then(_self.copyWith(metadata: value));
+  });
+}/// Create a copy of SongUnit
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$SourceCollectionCopyWith<$Res> get sources {
+  
+  return $SourceCollectionCopyWith<$Res>(_self.sources, (value) {
+    return _then(_self.copyWith(sources: value));
+  });
+}/// Create a copy of SongUnit
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$PlaybackPreferencesCopyWith<$Res> get preferences {
+  
+  return $PlaybackPreferencesCopyWith<$Res>(_self.preferences, (value) {
+    return _then(_self.copyWith(preferences: value));
+  });
+}
 }
 
 

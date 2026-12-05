@@ -30,6 +30,10 @@ _AppSettings _$AppSettingsFromJson(Map<String, dynamic> json) => _AppSettings(
   autoDiscoverAudioFiles: json['autoDiscoverAudioFiles'] as bool? ?? false,
   nameAutoSearch: json['nameAutoSearch'] as bool? ?? true,
   activeRoomId: json['activeRoomId'] as String?,
+  providerShareSongs: json['providerShareSongs'] as bool? ?? false,
+  providerSharePlaylists: json['providerSharePlaylists'] as bool? ?? false,
+  castMediaPort:
+      (json['castMediaPort'] as num?)?.toInt() ?? kDefaultCastMediaPort,
 );
 
 Map<String, dynamic> _$AppSettingsToJson(
@@ -48,6 +52,9 @@ Map<String, dynamic> _$AppSettingsToJson(
   'autoDiscoverAudioFiles': instance.autoDiscoverAudioFiles,
   'nameAutoSearch': instance.nameAutoSearch,
   'activeRoomId': instance.activeRoomId,
+  'providerShareSongs': instance.providerShareSongs,
+  'providerSharePlaylists': instance.providerSharePlaylists,
+  'castMediaPort': instance.castMediaPort,
 };
 
 const _$ConfigurationModeEnumMap = {

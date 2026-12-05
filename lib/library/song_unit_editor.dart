@@ -231,13 +231,12 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
 
   Future<void> _pickFile(SourceType type) async {
     final extensions = _vm.getFileExtensions(type);
-    final result = await FilePicker.platform.pickFiles(
+    final files = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: extensions,
-      allowMultiple: true,
     );
-    if (result != null && result.files.isNotEmpty) {
-      for (final file in result.files) {
+    if (files.isNotEmpty) {
+      for (final file in files) {
         if (file.path != null) {
           final showWarning = await _vm.addSource(
             type,
@@ -451,11 +450,10 @@ class _SongUnitEditorState extends ConsumerState<SongUnitEditor> {
   }
 
   Future<void> _pickThumbnail() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.image);
-    if (result != null &&
-        result.files.isNotEmpty &&
-        result.files.first.path != null) {
-      final filePath = result.files.first.path!;
+    final files = await FilePicker.pickFiles(type: FileType.image);
+    if (files.isNotEmpty &&
+        files.first.path != null) {
+      final filePath = files.first.path!;
       final fileName = filePath.split('/').last.split('\\').last;
       try {
         final bytes = await File(filePath).readAsBytes();

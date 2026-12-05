@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'playlist_metadata.dart';
@@ -9,6 +9,7 @@ part of 'playlist_metadata.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $PlaylistItemCopyWith<PlaylistItem> get copyWith => _$PlaylistItemCopyWithImpl<P
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlaylistItem&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.targetId, targetId) || other.targetId == targetId)&&(identical(other.order, order) || other.order == order)&&(identical(other.inheritLock, inheritLock) || other.inheritLock == inheritLock));
+  final _this = this as PlaylistItem;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlaylistItem&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.targetId, _this.targetId) || other.targetId == _this.targetId)&&(identical(other.order, _this.order) || other.order == _this.order)&&(identical(other.inheritLock, _this.inheritLock) || other.inheritLock == _this.inheritLock));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,type,targetId,order,inheritLock);
+int get hashCode {
+  final _this = this as PlaylistItem;
+  return Object.hash(runtimeType,_this.id,_this.type,_this.targetId,_this.order,_this.inheritLock);
+}
 
 @override
 String toString() {
-  return 'PlaylistItem(id: $id, type: $type, targetId: $targetId, order: $order, inheritLock: $inheritLock)';
+  final _this = this as PlaylistItem;
+  return 'PlaylistItem(id: ${_this.id}, type: ${_this.type}, targetId: ${_this.targetId}, order: ${_this.order}, inheritLock: ${_this.inheritLock})';
 }
 
 
@@ -66,7 +72,7 @@ class _$PlaylistItemCopyWithImpl<$Res>
 /// Create a copy of PlaylistItem
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? type = null,Object? targetId = null,Object? order = null,Object? inheritLock = null,}) {
-  return _then(_self.copyWith(
+  return _then(PlaylistItem(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
 as PlaylistItemType,targetId: null == targetId ? _self.targetId : targetId // ignore: cast_nullable_to_non_nullable
@@ -235,16 +241,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlaylistItem&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.targetId, targetId) || other.targetId == targetId)&&(identical(other.order, order) || other.order == order)&&(identical(other.inheritLock, inheritLock) || other.inheritLock == inheritLock));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlaylistItem&&(identical(other.id, id) || other.id == id)&&(identical(other.type, type) || other.type == type)&&(identical(other.targetId, targetId) || other.targetId == targetId)&&(identical(other.order, order) || other.order == order)&&(identical(other.inheritLock, inheritLock) || other.inheritLock == inheritLock));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,type,targetId,order,inheritLock);
+int get hashCode {
+    return Object.hash(runtimeType,id,type,targetId,order,inheritLock);
+}
 
 @override
 String toString() {
-  return 'PlaylistItem(id: $id, type: $type, targetId: $targetId, order: $order, inheritLock: $inheritLock)';
+    return 'PlaylistItem(id: $id, type: $type, targetId: $targetId, order: $order, inheritLock: $inheritLock)';
 }
 
 
@@ -303,16 +311,21 @@ $PlaylistMetadataCopyWith<PlaylistMetadata> get copyWith => _$PlaylistMetadataCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlaylistMetadata&&(identical(other.isLocked, isLocked) || other.isLocked == isLocked)&&(identical(other.displayOrder, displayOrder) || other.displayOrder == displayOrder)&&const DeepCollectionEquality().equals(other.items, items)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.currentIndex, currentIndex) || other.currentIndex == currentIndex)&&(identical(other.playbackPositionMs, playbackPositionMs) || other.playbackPositionMs == playbackPositionMs)&&(identical(other.wasPlaying, wasPlaying) || other.wasPlaying == wasPlaying)&&(identical(other.removeAfterPlay, removeAfterPlay) || other.removeAfterPlay == removeAfterPlay)&&(identical(other.isQueue, isQueue) || other.isQueue == isQueue));
+  final _this = this as PlaylistMetadata;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PlaylistMetadata&&(identical(other.isLocked, _this.isLocked) || other.isLocked == _this.isLocked)&&(identical(other.displayOrder, _this.displayOrder) || other.displayOrder == _this.displayOrder)&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.createdAt, _this.createdAt) || other.createdAt == _this.createdAt)&&(identical(other.updatedAt, _this.updatedAt) || other.updatedAt == _this.updatedAt)&&(identical(other.currentIndex, _this.currentIndex) || other.currentIndex == _this.currentIndex)&&(identical(other.playbackPositionMs, _this.playbackPositionMs) || other.playbackPositionMs == _this.playbackPositionMs)&&(identical(other.wasPlaying, _this.wasPlaying) || other.wasPlaying == _this.wasPlaying)&&(identical(other.removeAfterPlay, _this.removeAfterPlay) || other.removeAfterPlay == _this.removeAfterPlay)&&(identical(other.isQueue, _this.isQueue) || other.isQueue == _this.isQueue));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,isLocked,displayOrder,const DeepCollectionEquality().hash(items),createdAt,updatedAt,currentIndex,playbackPositionMs,wasPlaying,removeAfterPlay,isQueue);
+int get hashCode {
+  final _this = this as PlaylistMetadata;
+  return Object.hash(runtimeType,_this.isLocked,_this.displayOrder,const DeepCollectionEquality().hash(_this.items),_this.createdAt,_this.updatedAt,_this.currentIndex,_this.playbackPositionMs,_this.wasPlaying,_this.removeAfterPlay,_this.isQueue);
+}
 
 @override
 String toString() {
-  return 'PlaylistMetadata(isLocked: $isLocked, displayOrder: $displayOrder, items: $items, createdAt: $createdAt, updatedAt: $updatedAt, currentIndex: $currentIndex, playbackPositionMs: $playbackPositionMs, wasPlaying: $wasPlaying, removeAfterPlay: $removeAfterPlay, isQueue: $isQueue)';
+  final _this = this as PlaylistMetadata;
+  return 'PlaylistMetadata(isLocked: ${_this.isLocked}, displayOrder: ${_this.displayOrder}, items: ${_this.items}, createdAt: ${_this.createdAt}, updatedAt: ${_this.updatedAt}, currentIndex: ${_this.currentIndex}, playbackPositionMs: ${_this.playbackPositionMs}, wasPlaying: ${_this.wasPlaying}, removeAfterPlay: ${_this.removeAfterPlay}, isQueue: ${_this.isQueue})';
 }
 
 
@@ -341,7 +354,7 @@ class _$PlaylistMetadataCopyWithImpl<$Res>
 /// Create a copy of PlaylistMetadata
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? isLocked = null,Object? displayOrder = null,Object? items = null,Object? createdAt = null,Object? updatedAt = null,Object? currentIndex = null,Object? playbackPositionMs = null,Object? wasPlaying = null,Object? removeAfterPlay = null,Object? isQueue = null,}) {
-  return _then(_self.copyWith(
+  return _then(PlaylistMetadata(
 isLocked: null == isLocked ? _self.isLocked : isLocked // ignore: cast_nullable_to_non_nullable
 as bool,displayOrder: null == displayOrder ? _self.displayOrder : displayOrder // ignore: cast_nullable_to_non_nullable
 as int,items: null == items ? _self.items : items // ignore: cast_nullable_to_non_nullable
@@ -493,7 +506,7 @@ return $default(_that.isLocked,_that.displayOrder,_that.items,_that.createdAt,_t
 @JsonSerializable()
 
 class _PlaylistMetadata extends PlaylistMetadata {
-  const _PlaylistMetadata({required this.isLocked, required this.displayOrder, required final  List<PlaylistItem> items, required this.createdAt, required this.updatedAt, this.currentIndex = -1, this.playbackPositionMs = 0, this.wasPlaying = false, this.removeAfterPlay = false, this.isQueue = false}): _items = items,super._();
+  const _PlaylistMetadata({required this.isLocked, required this.displayOrder, required  List<PlaylistItem> items, required this.createdAt, required this.updatedAt, this.currentIndex = -1, this.playbackPositionMs = 0, this.wasPlaying = false, this.removeAfterPlay = false, this.isQueue = false}): _items = items,super._();
   factory _PlaylistMetadata.fromJson(Map<String, dynamic> json) => _$PlaylistMetadataFromJson(json);
 
 @override final  bool isLocked;
@@ -526,16 +539,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlaylistMetadata&&(identical(other.isLocked, isLocked) || other.isLocked == isLocked)&&(identical(other.displayOrder, displayOrder) || other.displayOrder == displayOrder)&&const DeepCollectionEquality().equals(other._items, _items)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.currentIndex, currentIndex) || other.currentIndex == currentIndex)&&(identical(other.playbackPositionMs, playbackPositionMs) || other.playbackPositionMs == playbackPositionMs)&&(identical(other.wasPlaying, wasPlaying) || other.wasPlaying == wasPlaying)&&(identical(other.removeAfterPlay, removeAfterPlay) || other.removeAfterPlay == removeAfterPlay)&&(identical(other.isQueue, isQueue) || other.isQueue == isQueue));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _PlaylistMetadata&&(identical(other.isLocked, isLocked) || other.isLocked == isLocked)&&(identical(other.displayOrder, displayOrder) || other.displayOrder == displayOrder)&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.createdAt, createdAt) || other.createdAt == createdAt)&&(identical(other.updatedAt, updatedAt) || other.updatedAt == updatedAt)&&(identical(other.currentIndex, currentIndex) || other.currentIndex == currentIndex)&&(identical(other.playbackPositionMs, playbackPositionMs) || other.playbackPositionMs == playbackPositionMs)&&(identical(other.wasPlaying, wasPlaying) || other.wasPlaying == wasPlaying)&&(identical(other.removeAfterPlay, removeAfterPlay) || other.removeAfterPlay == removeAfterPlay)&&(identical(other.isQueue, isQueue) || other.isQueue == isQueue));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,isLocked,displayOrder,const DeepCollectionEquality().hash(_items),createdAt,updatedAt,currentIndex,playbackPositionMs,wasPlaying,removeAfterPlay,isQueue);
+int get hashCode {
+    return Object.hash(runtimeType,isLocked,displayOrder,const DeepCollectionEquality().hash(_items),createdAt,updatedAt,currentIndex,playbackPositionMs,wasPlaying,removeAfterPlay,isQueue);
+}
 
 @override
 String toString() {
-  return 'PlaylistMetadata(isLocked: $isLocked, displayOrder: $displayOrder, items: $items, createdAt: $createdAt, updatedAt: $updatedAt, currentIndex: $currentIndex, playbackPositionMs: $playbackPositionMs, wasPlaying: $wasPlaying, removeAfterPlay: $removeAfterPlay, isQueue: $isQueue)';
+    return 'PlaylistMetadata(isLocked: $isLocked, displayOrder: $displayOrder, items: $items, createdAt: $createdAt, updatedAt: $updatedAt, currentIndex: $currentIndex, playbackPositionMs: $playbackPositionMs, wasPlaying: $wasPlaying, removeAfterPlay: $removeAfterPlay, isQueue: $isQueue)';
 }
 
 

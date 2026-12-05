@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' hide UndoManager;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../app/back_navigation.dart';
+import '../app/providers.dart';
 import '../i18n/translations.g.dart';
 import '../library/library_view.dart';
 import '../library/library_view_model.dart';
@@ -41,6 +43,10 @@ class HomePage extends ConsumerStatefulWidget {
 
 class HomePageState extends ConsumerState<HomePage> {
   NavDestination _currentDestination = NavDestination.home;
+
+  /// Cached for [dispose]: `ref` must not be used once the widget is
+  /// deactivated/unmounted.
+  late final AppBackCoordinator _backCoordinator;
 
   // Navigation history for back button (tracks tab switches)
   final List<NavDestination> _navigationHistory = [NavDestination.home];
@@ -93,12 +99,31 @@ class HomePageState extends ConsumerState<HomePage> {
   @override
   void initState() {
     super.initState();
+    _backCoordinator = ref.read(appBackCoordinatorProvider);
     // Set up auto-advance callback and restore state after first frame
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      // The root GoRoute.onExit consults this handler while
+      // HomePage is the root route (see router.dart).
+      _backCoordinator.setRootBackHandler(_handleSystemRootBack);
       _setupAutoAdvance();
       _setupPlaybackPositionUpdater();
       _restorePlaybackState();
     });
+  }
+
+  /// System back pressed while HomePage is the root route: walk the internal
+  /// navigation (fullscreen display, then tab history). Returns true when the
+  /// press was consumed; false when there is nowhere left to go (the caller
+  /// then backgrounds the app).
+  Future<bool> _handleSystemRootBack() async {
+    // Exit fullscreen display first.
+    if (_isFullscreen) {
+      toggleFullscreen();
+      return true;
+    }
+    // Then walk the tab history.
+    if (_navigateBack()) return true;
+    return false;
   }
 
   /// Restore playback state when HomePage is ready
@@ -141,6 +166,7 @@ class HomePageState extends ConsumerState<HomePage> {
 
   @override
   void dispose() {
+    _backCoordinator.setRootBackHandler(null);
     _controlsHideTimer?.cancel();
     _playbackPositionTimer?.cancel();
     super.dispose();
@@ -194,109 +220,81 @@ class HomePageState extends ConsumerState<HomePage> {
   Widget build(BuildContext context) {
     final isMobile = MediaQuery.of(context).size.width < 600;
 
-    // If fullscreen, show only display screen with overlay controls
+    // If fullscreen, show only display screen with overlay controls.
+    // (System back during fullscreen is handled by the router-layer back
+    // dispatcher, which defers to _handleSystemRootBack -> toggleFullscreen.)
     if (_isFullscreen) {
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) {
-          if (didPop) return;
-          // Exit fullscreen instead of exiting app
-          toggleFullscreen();
-        },
-        child: KeyboardListener(
-          focusNode: FocusNode()..requestFocus(),
-          autofocus: true,
-          onKeyEvent: (event) {
-            if (event is KeyDownEvent &&
-                event.logicalKey == LogicalKeyboardKey.escape) {
-              toggleFullscreen();
-            }
-          },
-          child: Scaffold(
-            body: GestureDetector(
-              onTap: _toggleFullscreenControls,
-              child: Stack(
-                children: [
-                  _buildDisplaySection(context),
-                  // Top control bar (exit fullscreen)
-                  if (_showFullscreenControls)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: _buildFullscreenTopBar(context),
-                    ),
-                  // Bottom control panel
-                  if (_showFullscreenControls)
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
-                      child: _buildBottomControlPanel(context),
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
-    }
-
-    // Mobile layout with bottom navigation - handle back button properly
-    if (isMobile) {
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) async {
-          if (didPop) return;
-
-          // Try going back in tab history first
-          if (_navigateBack()) return;
-
-          // At root tab, minimize app (keeps service alive for background playback)
-          unawaited(SystemNavigator.pop());
+      return KeyboardListener(
+        focusNode: FocusNode()..requestFocus(),
+        autofocus: true,
+        onKeyEvent: (event) {
+          if (event is KeyDownEvent &&
+              event.logicalKey == LogicalKeyboardKey.escape) {
+            toggleFullscreen();
+          }
         },
         child: Scaffold(
-          body: SafeArea(
+          body: GestureDetector(
+            onTap: _toggleFullscreenControls,
             child: Stack(
               children: [
-                Column(
-                  children: [
-                    // Error banner if any
-                    _buildErrorBanner(context),
-                    // Main content
-                    Expanded(child: _buildMainContent(context)),
-                    // Bottom control panel
-                    _buildBottomControlPanel(context),
-                  ],
-                ),
-                // Floating lyrics overlay
-                _buildFloatingLyrics(context),
+                _buildDisplaySection(context),
+                // Top control bar (exit fullscreen)
+                if (_showFullscreenControls)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: _buildFullscreenTopBar(context),
+                  ),
+                // Bottom control panel
+                if (_showFullscreenControls)
+                  Positioned(
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    child: _buildBottomControlPanel(context),
+                  ),
               ],
             ),
           ),
-          bottomNavigationBar: _buildBottomNavigation(context),
         ),
       );
     }
 
-    // Desktop/tablet layout with side navigation
-    if (Platform.isAndroid || Platform.isIOS) {
-      // On mobile platforms, handle back button even in tablet layout
-      return PopScope(
-        canPop: false,
-        onPopInvokedWithResult: (didPop, result) async {
-          if (didPop) return;
-
-          // Try going back in tab history first
-          if (_navigateBack()) return;
-
-          // At root tab, minimize app
-          unawaited(SystemNavigator.pop());
-        },
-        child: Scaffold(
-          body: Stack(
-            children: [_buildBody(context), _buildFloatingLyrics(context)],
+    // Mobile layout with bottom navigation. System back navigation for the
+    // root route (tab history) is handled by the router-layer back
+    // dispatcher via _handleSystemRootBack.
+    if (isMobile) {
+      return Scaffold(
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  // Error banner if any
+                  _buildErrorBanner(context),
+                  // Main content
+                  Expanded(child: _buildMainContent(context)),
+                  // Bottom control panel
+                  _buildBottomControlPanel(context),
+                ],
+              ),
+              // Floating lyrics overlay
+              _buildFloatingLyrics(context),
+            ],
           ),
+        ),
+        bottomNavigationBar: _buildBottomNavigation(context),
+      );
+    }
+
+    // Desktop/tablet layout with side navigation. On mobile platforms the
+    // back button is also handled by the router-layer back dispatcher.
+    if (Platform.isAndroid || Platform.isIOS) {
+      return Scaffold(
+        body: Stack(
+          children: [_buildBody(context), _buildFloatingLyrics(context)],
         ),
       );
     }
@@ -659,14 +657,7 @@ class HomePageState extends ConsumerState<HomePage> {
       viewModel: playerVM,
       notifier: playerNotifier,
       lyrics: playerVM.currentLyrics,
-      lyricsMode: settingsNotifier.lyricsMode,
       displayMode: settingsNotifier.displayMode,
-      enableProgress: settingsNotifier.enableLyricsProgress,
-      countdownDotSize: settingsNotifier.countdownDotSize,
-      countdownThreshold: settingsNotifier.countdownThreshold,
-      countdownDisplaySeconds: settingsNotifier.countdownDisplaySeconds,
-      nextLyricPreviewThreshold: settingsNotifier.nextLyricPreviewThreshold,
-      lyricFadeDelay: settingsNotifier.lyricFadeDelay,
       isFullscreen: _isFullscreen,
       onToggleFullscreen: toggleFullscreen,
     );

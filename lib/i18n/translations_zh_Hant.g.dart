@@ -16,22 +16,22 @@ class TranslationsZhHant extends Translations with BaseTranslations<AppLocale, T
 	/// Constructing via the enum [AppLocale.build] is preferred.
 	TranslationsZhHant({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<AppLocale, Translations>? meta})
 		: assert(overrides == null, 'Set "translation_overrides: true" in order to enable this feature.'),
-		  $meta = meta ?? TranslationMetadata(
+		  _meta = meta ?? TranslationMetadata(
 		    locale: AppLocale.zhHant,
 		    overrides: overrides ?? {},
 		    cardinalResolver: cardinalResolver,
 		    ordinalResolver: ordinalResolver,
 		  ),
 		  super(cardinalResolver: cardinalResolver, ordinalResolver: ordinalResolver) {
-		super.$meta.setFlatMapFunction($meta.getTranslation); // copy base translations to super.$meta
-		$meta.setFlatMapFunction(_flatMapFunction);
+		_meta.setFlatMapFunction(_flatMapFunction);
 	}
 
 	/// Metadata for the translations of <zh-Hant>.
-	@override final TranslationMetadata<AppLocale, Translations> $meta;
+	final TranslationMetadata<AppLocale, Translations> _meta;
+	@override TranslationMetadata<AppLocale, Translations> get $meta => _meta;
 
 	/// Access flat map
-	@override dynamic operator[](String key) => $meta.getTranslation(key) ?? super.$meta.getTranslation(key);
+	@override dynamic operator[](String key) => _meta.getTranslation(key) ?? super[key];
 
 	late final TranslationsZhHant _root = this; // ignore: unused_field
 
@@ -70,6 +70,7 @@ class TranslationsZhHant extends Translations with BaseTranslations<AppLocale, T
 	@override late final Translations$home_page$zh_Hant home_page = Translations$home_page$zh_Hant.internal(_root);
 	@override late final Translations$song_unit_editor$zh_Hant song_unit_editor = Translations$song_unit_editor$zh_Hant.internal(_root);
 	@override late final Translations$room$zh_Hant room = Translations$room$zh_Hant.internal(_root);
+	@override late final Translations$export$zh_Hant export = Translations$export$zh_Hant.internal(_root);
 }
 
 // Path: common
@@ -237,6 +238,16 @@ class Translations$cast$zh_Hant extends Translations$cast$en {
 	@override String get searchAgain => '重新搜尋';
 	@override String get disconnect => '中斷連線';
 	@override String get mute => '靜音';
+	@override String get manualAddress => '電視位址（未搜到時）';
+	@override String get manualConnect => '直接連線';
+	@override String get smoothSwitch => '無縫切換來源';
+	@override String get smoothSwitchHint => '先播完上一個來源已緩衝的內容，再用新來源繼續合成——電視不重新載入。畫面尺寸或幀率不同時自動改為重新載入。';
+	@override String get smoothSongSwitch => '跨歌曲也無縫切換';
+	@override String get smoothSongSwitchHint => '先播完上一首已緩衝的內容，再用同一路流接著播下一首。電視上的歌名和封面會停留在上一首，直到下次重新載入。';
+	@override String get notificationTitle => '正在投屏';
+	@override String get notificationText => '正在背景維持電視畫面';
+	@override String get notificationChannel => '投屏';
+	@override String get notificationChannelDescription => '在背景保持投屏執行';
 }
 
 // Path: player
@@ -555,9 +566,9 @@ class Translations$settings$zh_Hant extends Translations$settings$en {
 	@override String get license => '授權條款';
 	@override String get licenseValue => 'GNU Affero 通用公共授權條款 v3.0 (AGPL-3.0)';
 	@override String get thirdPartyNotices => '第三方聲明';
-	@override String get thirdPartyNoticesValue => 'FFmpegKit (GPL-3.0)';
+	@override String get thirdPartyNoticesValue => 'None';
 	@override String get thirdPartyNoticesDialogTitle => '第三方軟體';
-	@override String get thirdPartyNoticesBody => '本應用內建 FFmpegKit（FFmpeg 8.1.2 完整 GPL 構建，含 x264、dav1d、libass、fontconfig）。FFmpeg 依 GNU 通用公共授權條款 v3.0 授權。\n\n原始碼與授權文本：\nhttps://ffmpeg.org\nhttps://github.com/arthenica/ffmpeg-kit';
+	@override String get thirdPartyNoticesBody => '本應用不包含需要單獨聲明的第三方庫。';
 	@override String get thirdPartyNoticesLink => '開啟 GPL-3.0 授權文本';
 	@override String get resetFactory => '恢復原廠設定';
 	@override String get resetFactoryHint => '將所有設定重設為預設值';
@@ -920,6 +931,23 @@ class Translations$room$zh_Hant extends Translations$room$en {
 	// Translations
 	@override String get title => '房間';
 	@override String get roomSettings => '房間設定';
+	@override String get roomPlaylistsEmpty => '主機尚未分享任何播放清單';
+	@override String get roomPlaylistEmpty => '此播放清單中沒有歌曲';
+	@override String get providedBy => '由 {name} 提供';
+	@override String get addPlaylistToQueue => '將播放清單加入佇列';
+	@override String get guestLibraries => '訪客曲庫';
+	@override String get guestLibrariesDesc => '允許訪客將他們本地的歌曲和播放清單分享到此房間。';
+	@override String get guestPolicyDisabled => '停用';
+	@override String get guestPolicyEnabled => '對所有訪客啟用';
+	@override String get guestPolicyCustom => '自訂（依訪客選擇）';
+	@override String get guestPolicyCustomDesc => '在參與者清單中為單一訪客啟用。';
+	@override String get permProvideLibrary => '分享其曲庫';
+	@override String get permProvideLibraryDesc => '允許此訪客分享歌曲和播放清單';
+	@override String get shareMyLibrary => '將此曲庫分享到房間';
+	@override String get shareSongs => '分享歌曲';
+	@override String get sharePlaylists => '分享播放清單';
+	@override String get sharingLibraryStatus => '已分享 {songs} 首歌曲和 {playlists} 個播放清單';
+	@override String get notSharingLibrary => '未分享你的曲庫';
 	@override String get sharedRoom => '共享房間';
 	@override String get myRoom => '我的房間';
 	@override String get renameRoom => '重新命名房間';
@@ -948,6 +976,8 @@ class Translations$room$zh_Hant extends Translations$room$en {
 	@override String get lyricsProgressDesc => '模擬每個字的填充進度';
 	@override String get countdownDotSize => '倒計時圓點大小';
 	@override String get countdownDotSizeDesc => '倒計時指示器圓點的直徑（像素）';
+	@override String get lyricFont => '歌詞字體';
+	@override String get lyricFontDesc => '螢幕與投屏畫面中歌詞使用的字體';
 	@override String get countdownThreshold => '圓點觸發閾值';
 	@override String get countdownThresholdDesc => '歌詞之間最小間隔（秒）以顯示倒計時圓點';
 	@override String get countdownDisplaySeconds => '倒計時顯示時長';
@@ -1014,8 +1044,52 @@ class Translations$room$zh_Hant extends Translations$room$en {
 	@override String get skipDisabled => '主機已停用略過';
 	@override String get playbackDisabled => '主機已停用播放控制';
 	@override String get addDisabled => '主機已停用將歌曲加入佇列。';
+	@override String get addHostOnly => '只能將主機媒體庫中的歌曲加入房間佇列。';
 	@override String get playlistsRestricted => '主機已限制播放清單存取。';
 	@override String get openLocation => '開啟位置';
+	@override String get castSection => '投放';
+	@override String get castMediaPort => '媒體伺服器連接埠';
+	@override String get castMediaPortAutomatic => '自動（暫時連接埠）';
+	@override String get castMediaPortPinned => '固定為連接埠 {port}';
+	@override String get castMediaPortHint => '1024–65535';
+	@override String get castMediaPortHelp => '除非防火牆阻擋電視取得媒體，否則保持自動。固定到防火牆放行的連接埠，並在防火牆中放行該連接埠的入站連線。';
+	@override String get castMediaPortInvalid => '請輸入 1 到 65535 之間的連接埠號';
+	@override String get castMediaPortSaved => '媒體連接埠已儲存 — 下次投放生效';
+}
+
+// Path: export
+class Translations$export$zh_Hant extends Translations$export$en {
+	Translations$export$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
+
+	final TranslationsZhHant _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => '匯出影片';
+	@override String get resolution => '解析度';
+	@override String get quality => '畫質';
+	@override String get sourceSize => '原始';
+	@override String get encoder => '編碼方式';
+	@override String get encoderAuto => '自動（有 GPU 時優先）';
+	@override String get encoderSoftware => '軟體';
+	@override String get encoderHardware => '硬體（失敗即報錯）';
+	@override String get previewHint => '點擊「產生預覽」查看成品';
+	@override String get renderPreview => '產生預覽';
+	@override String get renderingPreview => '正在產生預覽…';
+	@override String get export => '匯出';
+	@override String get exporting => '正在匯出…';
+	@override String get cancel => '取消';
+	@override String get save => '儲存到…';
+	@override String get savedTo => '已儲存';
+	@override String get failed => '匯出失敗';
+	@override String get noLocalSource => '這首歌沒有可匯出的本機影片來源。';
+	@override String get noLyrics => '這首歌沒有可燒錄的歌詞。';
+	@override String get lyricsOff => '歌詞顯示已關閉。';
+	@override String get noFont => '缺少歌詞字體。';
+	@override String get prepareFailed => '無法準備這首歌用於匯出。';
+	@override String get videoSource => '影片來源';
+	@override String get audioSource => '音訊來源';
+	@override String get lyricSource => '歌詞來源';
+	@override String get originalAudio => '原聲（影片音軌）';
 }
 
 // Path: library.actions
@@ -1274,6 +1348,16 @@ extension on TranslationsZhHant {
 			'cast.searchAgain' => '重新搜尋',
 			'cast.disconnect' => '中斷連線',
 			'cast.mute' => '靜音',
+			'cast.manualAddress' => '電視位址（未搜到時）',
+			'cast.manualConnect' => '直接連線',
+			'cast.smoothSwitch' => '無縫切換來源',
+			'cast.smoothSwitchHint' => '先播完上一個來源已緩衝的內容，再用新來源繼續合成——電視不重新載入。畫面尺寸或幀率不同時自動改為重新載入。',
+			'cast.smoothSongSwitch' => '跨歌曲也無縫切換',
+			'cast.smoothSongSwitchHint' => '先播完上一首已緩衝的內容，再用同一路流接著播下一首。電視上的歌名和封面會停留在上一首，直到下次重新載入。',
+			'cast.notificationTitle' => '正在投屏',
+			'cast.notificationText' => '正在背景維持電視畫面',
+			'cast.notificationChannel' => '投屏',
+			'cast.notificationChannelDescription' => '在背景保持投屏執行',
 			'player.noSongPlaying' => '未在播放',
 			'player.playerSettings' => '播放設定',
 			'player.source' => '源',
@@ -1543,9 +1627,9 @@ extension on TranslationsZhHant {
 			'settings.license' => '授權條款',
 			'settings.licenseValue' => 'GNU Affero 通用公共授權條款 v3.0 (AGPL-3.0)',
 			'settings.thirdPartyNotices' => '第三方聲明',
-			'settings.thirdPartyNoticesValue' => 'FFmpegKit (GPL-3.0)',
+			'settings.thirdPartyNoticesValue' => 'None',
 			'settings.thirdPartyNoticesDialogTitle' => '第三方軟體',
-			'settings.thirdPartyNoticesBody' => '本應用內建 FFmpegKit（FFmpeg 8.1.2 完整 GPL 構建，含 x264、dav1d、libass、fontconfig）。FFmpeg 依 GNU 通用公共授權條款 v3.0 授權。\n\n原始碼與授權文本：\nhttps://ffmpeg.org\nhttps://github.com/arthenica/ffmpeg-kit',
+			'settings.thirdPartyNoticesBody' => '本應用不包含需要單獨聲明的第三方庫。',
 			'settings.thirdPartyNoticesLink' => '開啟 GPL-3.0 授權文本',
 			'settings.resetFactory' => '恢復原廠設定',
 			'settings.resetFactoryHint' => '將所有設定重設為預設值',
@@ -1645,6 +1729,8 @@ extension on TranslationsZhHant {
 			'display.noSource' => '無畫面源',
 			'display.imageOnlyMode' => '僅圖像模式 — 視訊已隱藏',
 			'display.loading' => '載入中：{name}',
+			_ => null,
+		} ?? switch (path) {
 			'display.failedToLoad' => '載入失敗：{name}',
 			'lyrics.noLyrics' => '尚無歌詞',
 			'floatingLyrics.noLyrics' => '尚無歌詞',
@@ -1655,8 +1741,6 @@ extension on TranslationsZhHant {
 			'songPicker.noSongsInLibrary' => '音樂庫中沒有歌曲',
 			'songPicker.addSongs' => '新增歌曲',
 			'videoRemoval.title' => '移除畫面源',
-			_ => null,
-		} ?? switch (path) {
 			'videoRemoval.message' => '畫面源"{videoName}"包含已擷取的音訊源"{audioName}"。是否也要刪除音訊源？',
 			'videoRemoval.cancel' => '取消',
 			'videoRemoval.keepAudio' => '保留音訊',
@@ -1753,6 +1837,23 @@ extension on TranslationsZhHant {
 			'song_unit_editor.aliasHint' => 'title',
 			'room.title' => '房間',
 			'room.roomSettings' => '房間設定',
+			'room.roomPlaylistsEmpty' => '主機尚未分享任何播放清單',
+			'room.roomPlaylistEmpty' => '此播放清單中沒有歌曲',
+			'room.providedBy' => '由 {name} 提供',
+			'room.addPlaylistToQueue' => '將播放清單加入佇列',
+			'room.guestLibraries' => '訪客曲庫',
+			'room.guestLibrariesDesc' => '允許訪客將他們本地的歌曲和播放清單分享到此房間。',
+			'room.guestPolicyDisabled' => '停用',
+			'room.guestPolicyEnabled' => '對所有訪客啟用',
+			'room.guestPolicyCustom' => '自訂（依訪客選擇）',
+			'room.guestPolicyCustomDesc' => '在參與者清單中為單一訪客啟用。',
+			'room.permProvideLibrary' => '分享其曲庫',
+			'room.permProvideLibraryDesc' => '允許此訪客分享歌曲和播放清單',
+			'room.shareMyLibrary' => '將此曲庫分享到房間',
+			'room.shareSongs' => '分享歌曲',
+			'room.sharePlaylists' => '分享播放清單',
+			'room.sharingLibraryStatus' => '已分享 {songs} 首歌曲和 {playlists} 個播放清單',
+			'room.notSharingLibrary' => '未分享你的曲庫',
 			'room.sharedRoom' => '共享房間',
 			'room.myRoom' => '我的房間',
 			'room.renameRoom' => '重新命名房間',
@@ -1781,6 +1882,8 @@ extension on TranslationsZhHant {
 			'room.lyricsProgressDesc' => '模擬每個字的填充進度',
 			'room.countdownDotSize' => '倒計時圓點大小',
 			'room.countdownDotSizeDesc' => '倒計時指示器圓點的直徑（像素）',
+			'room.lyricFont' => '歌詞字體',
+			'room.lyricFontDesc' => '螢幕與投屏畫面中歌詞使用的字體',
 			'room.countdownThreshold' => '圓點觸發閾值',
 			'room.countdownThresholdDesc' => '歌詞之間最小間隔（秒）以顯示倒計時圓點',
 			'room.countdownDisplaySeconds' => '倒計時顯示時長',
@@ -1847,8 +1950,43 @@ extension on TranslationsZhHant {
 			'room.skipDisabled' => '主機已停用略過',
 			'room.playbackDisabled' => '主機已停用播放控制',
 			'room.addDisabled' => '主機已停用將歌曲加入佇列。',
+			'room.addHostOnly' => '只能將主機媒體庫中的歌曲加入房間佇列。',
 			'room.playlistsRestricted' => '主機已限制播放清單存取。',
 			'room.openLocation' => '開啟位置',
+			'room.castSection' => '投放',
+			'room.castMediaPort' => '媒體伺服器連接埠',
+			'room.castMediaPortAutomatic' => '自動（暫時連接埠）',
+			'room.castMediaPortPinned' => '固定為連接埠 {port}',
+			'room.castMediaPortHint' => '1024–65535',
+			'room.castMediaPortHelp' => '除非防火牆阻擋電視取得媒體，否則保持自動。固定到防火牆放行的連接埠，並在防火牆中放行該連接埠的入站連線。',
+			'room.castMediaPortInvalid' => '請輸入 1 到 65535 之間的連接埠號',
+			'room.castMediaPortSaved' => '媒體連接埠已儲存 — 下次投放生效',
+			'export.title' => '匯出影片',
+			'export.resolution' => '解析度',
+			'export.quality' => '畫質',
+			'export.sourceSize' => '原始',
+			'export.encoder' => '編碼方式',
+			'export.encoderAuto' => '自動（有 GPU 時優先）',
+			'export.encoderSoftware' => '軟體',
+			'export.encoderHardware' => '硬體（失敗即報錯）',
+			'export.previewHint' => '點擊「產生預覽」查看成品',
+			'export.renderPreview' => '產生預覽',
+			'export.renderingPreview' => '正在產生預覽…',
+			'export.export' => '匯出',
+			'export.exporting' => '正在匯出…',
+			'export.cancel' => '取消',
+			'export.save' => '儲存到…',
+			'export.savedTo' => '已儲存',
+			'export.failed' => '匯出失敗',
+			'export.noLocalSource' => '這首歌沒有可匯出的本機影片來源。',
+			'export.noLyrics' => '這首歌沒有可燒錄的歌詞。',
+			'export.lyricsOff' => '歌詞顯示已關閉。',
+			'export.noFont' => '缺少歌詞字體。',
+			'export.prepareFailed' => '無法準備這首歌用於匯出。',
+			'export.videoSource' => '影片來源',
+			'export.audioSource' => '音訊來源',
+			'export.lyricSource' => '歌詞來源',
+			'export.originalAudio' => '原聲（影片音軌）',
 			_ => null,
 		};
 	}

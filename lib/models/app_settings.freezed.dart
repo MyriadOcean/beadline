@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'app_settings.dart';
@@ -9,13 +9,23 @@ part of 'app_settings.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
 /// @nodoc
 mixin _$AppSettings {
 
- String get libraryPath; bool get metadataWriteBack; String get themeMode; String? get languageCode; String get username; int? get primaryColorSeed; ConfigurationMode get configMode; List<LibraryLocation> get libraryLocations; bool get isConfigured; List<OnlineProviderConfig> get onlineProviders; bool get autoDiscoverAudioFiles; bool get nameAutoSearch; String? get activeRoomId;
+ String get libraryPath; bool get metadataWriteBack; String get themeMode; String? get languageCode; String get username; int? get primaryColorSeed; ConfigurationMode get configMode; List<LibraryLocation> get libraryLocations; bool get isConfigured; List<OnlineProviderConfig> get onlineProviders; bool get autoDiscoverAudioFiles; bool get nameAutoSearch; String? get activeRoomId;/// Guest consent: share this device's songs with the current room when
+/// the host grants it. Device-local, never room settings.
+ bool get providerShareSongs;/// Guest consent: share this device's playlists (and their songs).
+ bool get providerSharePlaylists;/// Fixed TCP port the cast media HTTP server binds. `0` = automatic
+/// (ephemeral, or `BEADLINE_CAST_PORT` when set); otherwise the port is
+/// pinned. Defaults to [kDefaultCastMediaPort] so the port is stable and
+/// a firewall can allow-list it. Non-nullable so a real port (including
+/// the `0` sentinel) survives a JSON round-trip — a nullable field with a
+/// default cannot distinguish "absent" from an explicit "automatic".
+ int get castMediaPort;
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -28,16 +38,21 @@ $AppSettingsCopyWith<AppSettings> get copyWith => _$AppSettingsCopyWithImpl<AppS
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.libraryPath, libraryPath) || other.libraryPath == libraryPath)&&(identical(other.metadataWriteBack, metadataWriteBack) || other.metadataWriteBack == metadataWriteBack)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.languageCode, languageCode) || other.languageCode == languageCode)&&(identical(other.username, username) || other.username == username)&&(identical(other.primaryColorSeed, primaryColorSeed) || other.primaryColorSeed == primaryColorSeed)&&(identical(other.configMode, configMode) || other.configMode == configMode)&&const DeepCollectionEquality().equals(other.libraryLocations, libraryLocations)&&(identical(other.isConfigured, isConfigured) || other.isConfigured == isConfigured)&&const DeepCollectionEquality().equals(other.onlineProviders, onlineProviders)&&(identical(other.autoDiscoverAudioFiles, autoDiscoverAudioFiles) || other.autoDiscoverAudioFiles == autoDiscoverAudioFiles)&&(identical(other.nameAutoSearch, nameAutoSearch) || other.nameAutoSearch == nameAutoSearch)&&(identical(other.activeRoomId, activeRoomId) || other.activeRoomId == activeRoomId));
+  final _this = this as AppSettings;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppSettings&&(identical(other.libraryPath, _this.libraryPath) || other.libraryPath == _this.libraryPath)&&(identical(other.metadataWriteBack, _this.metadataWriteBack) || other.metadataWriteBack == _this.metadataWriteBack)&&(identical(other.themeMode, _this.themeMode) || other.themeMode == _this.themeMode)&&(identical(other.languageCode, _this.languageCode) || other.languageCode == _this.languageCode)&&(identical(other.username, _this.username) || other.username == _this.username)&&(identical(other.primaryColorSeed, _this.primaryColorSeed) || other.primaryColorSeed == _this.primaryColorSeed)&&(identical(other.configMode, _this.configMode) || other.configMode == _this.configMode)&&const DeepCollectionEquality().equals(other.libraryLocations, _this.libraryLocations)&&(identical(other.isConfigured, _this.isConfigured) || other.isConfigured == _this.isConfigured)&&const DeepCollectionEquality().equals(other.onlineProviders, _this.onlineProviders)&&(identical(other.autoDiscoverAudioFiles, _this.autoDiscoverAudioFiles) || other.autoDiscoverAudioFiles == _this.autoDiscoverAudioFiles)&&(identical(other.nameAutoSearch, _this.nameAutoSearch) || other.nameAutoSearch == _this.nameAutoSearch)&&(identical(other.activeRoomId, _this.activeRoomId) || other.activeRoomId == _this.activeRoomId)&&(identical(other.providerShareSongs, _this.providerShareSongs) || other.providerShareSongs == _this.providerShareSongs)&&(identical(other.providerSharePlaylists, _this.providerSharePlaylists) || other.providerSharePlaylists == _this.providerSharePlaylists)&&(identical(other.castMediaPort, _this.castMediaPort) || other.castMediaPort == _this.castMediaPort));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,libraryPath,metadataWriteBack,themeMode,languageCode,username,primaryColorSeed,configMode,const DeepCollectionEquality().hash(libraryLocations),isConfigured,const DeepCollectionEquality().hash(onlineProviders),autoDiscoverAudioFiles,nameAutoSearch,activeRoomId);
+int get hashCode {
+  final _this = this as AppSettings;
+  return Object.hash(runtimeType,_this.libraryPath,_this.metadataWriteBack,_this.themeMode,_this.languageCode,_this.username,_this.primaryColorSeed,_this.configMode,const DeepCollectionEquality().hash(_this.libraryLocations),_this.isConfigured,const DeepCollectionEquality().hash(_this.onlineProviders),_this.autoDiscoverAudioFiles,_this.nameAutoSearch,_this.activeRoomId,_this.providerShareSongs,_this.providerSharePlaylists,_this.castMediaPort);
+}
 
 @override
 String toString() {
-  return 'AppSettings(libraryPath: $libraryPath, metadataWriteBack: $metadataWriteBack, themeMode: $themeMode, languageCode: $languageCode, username: $username, primaryColorSeed: $primaryColorSeed, configMode: $configMode, libraryLocations: $libraryLocations, isConfigured: $isConfigured, onlineProviders: $onlineProviders, autoDiscoverAudioFiles: $autoDiscoverAudioFiles, nameAutoSearch: $nameAutoSearch, activeRoomId: $activeRoomId)';
+  final _this = this as AppSettings;
+  return 'AppSettings(libraryPath: ${_this.libraryPath}, metadataWriteBack: ${_this.metadataWriteBack}, themeMode: ${_this.themeMode}, languageCode: ${_this.languageCode}, username: ${_this.username}, primaryColorSeed: ${_this.primaryColorSeed}, configMode: ${_this.configMode}, libraryLocations: ${_this.libraryLocations}, isConfigured: ${_this.isConfigured}, onlineProviders: ${_this.onlineProviders}, autoDiscoverAudioFiles: ${_this.autoDiscoverAudioFiles}, nameAutoSearch: ${_this.nameAutoSearch}, activeRoomId: ${_this.activeRoomId}, providerShareSongs: ${_this.providerShareSongs}, providerSharePlaylists: ${_this.providerSharePlaylists}, castMediaPort: ${_this.castMediaPort})';
 }
 
 
@@ -48,7 +63,7 @@ abstract mixin class $AppSettingsCopyWith<$Res>  {
   factory $AppSettingsCopyWith(AppSettings value, $Res Function(AppSettings) _then) = _$AppSettingsCopyWithImpl;
 @useResult
 $Res call({
- String libraryPath, bool metadataWriteBack, String themeMode, String? languageCode, String username, int? primaryColorSeed, ConfigurationMode configMode, List<LibraryLocation> libraryLocations, bool isConfigured, List<OnlineProviderConfig> onlineProviders, bool autoDiscoverAudioFiles, bool nameAutoSearch, String? activeRoomId
+ String libraryPath, bool metadataWriteBack, String themeMode, String? languageCode, String username, int? primaryColorSeed, ConfigurationMode configMode, List<LibraryLocation> libraryLocations, bool isConfigured, List<OnlineProviderConfig> onlineProviders, bool autoDiscoverAudioFiles, bool nameAutoSearch, String? activeRoomId, bool providerShareSongs, bool providerSharePlaylists, int castMediaPort
 });
 
 
@@ -65,8 +80,8 @@ class _$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? libraryPath = null,Object? metadataWriteBack = null,Object? themeMode = null,Object? languageCode = freezed,Object? username = null,Object? primaryColorSeed = freezed,Object? configMode = null,Object? libraryLocations = null,Object? isConfigured = null,Object? onlineProviders = null,Object? autoDiscoverAudioFiles = null,Object? nameAutoSearch = null,Object? activeRoomId = freezed,}) {
-  return _then(_self.copyWith(
+@pragma('vm:prefer-inline') @override $Res call({Object? libraryPath = null,Object? metadataWriteBack = null,Object? themeMode = null,Object? languageCode = freezed,Object? username = null,Object? primaryColorSeed = freezed,Object? configMode = null,Object? libraryLocations = null,Object? isConfigured = null,Object? onlineProviders = null,Object? autoDiscoverAudioFiles = null,Object? nameAutoSearch = null,Object? activeRoomId = freezed,Object? providerShareSongs = null,Object? providerSharePlaylists = null,Object? castMediaPort = null,}) {
+  return _then(AppSettings(
 libraryPath: null == libraryPath ? _self.libraryPath : libraryPath // ignore: cast_nullable_to_non_nullable
 as String,metadataWriteBack: null == metadataWriteBack ? _self.metadataWriteBack : metadataWriteBack // ignore: cast_nullable_to_non_nullable
 as bool,themeMode: null == themeMode ? _self.themeMode : themeMode // ignore: cast_nullable_to_non_nullable
@@ -80,7 +95,10 @@ as bool,onlineProviders: null == onlineProviders ? _self.onlineProviders : onlin
 as List<OnlineProviderConfig>,autoDiscoverAudioFiles: null == autoDiscoverAudioFiles ? _self.autoDiscoverAudioFiles : autoDiscoverAudioFiles // ignore: cast_nullable_to_non_nullable
 as bool,nameAutoSearch: null == nameAutoSearch ? _self.nameAutoSearch : nameAutoSearch // ignore: cast_nullable_to_non_nullable
 as bool,activeRoomId: freezed == activeRoomId ? _self.activeRoomId : activeRoomId // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,providerShareSongs: null == providerShareSongs ? _self.providerShareSongs : providerShareSongs // ignore: cast_nullable_to_non_nullable
+as bool,providerSharePlaylists: null == providerSharePlaylists ? _self.providerSharePlaylists : providerSharePlaylists // ignore: cast_nullable_to_non_nullable
+as bool,castMediaPort: null == castMediaPort ? _self.castMediaPort : castMediaPort // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 
@@ -165,10 +183,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  String? activeRoomId)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  String? activeRoomId,  bool providerShareSongs,  bool providerSharePlaylists,  int castMediaPort)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.activeRoomId);case _:
+return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.activeRoomId,_that.providerShareSongs,_that.providerSharePlaylists,_that.castMediaPort);case _:
   return orElse();
 
 }
@@ -186,10 +204,10 @@ return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  String? activeRoomId)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  String? activeRoomId,  bool providerShareSongs,  bool providerSharePlaylists,  int castMediaPort)  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings():
-return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.activeRoomId);case _:
+return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.activeRoomId,_that.providerShareSongs,_that.providerSharePlaylists,_that.castMediaPort);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +224,10 @@ return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  String? activeRoomId)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String libraryPath,  bool metadataWriteBack,  String themeMode,  String? languageCode,  String username,  int? primaryColorSeed,  ConfigurationMode configMode,  List<LibraryLocation> libraryLocations,  bool isConfigured,  List<OnlineProviderConfig> onlineProviders,  bool autoDiscoverAudioFiles,  bool nameAutoSearch,  String? activeRoomId,  bool providerShareSongs,  bool providerSharePlaylists,  int castMediaPort)?  $default,) {final _that = this;
 switch (_that) {
 case _AppSettings() when $default != null:
-return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.activeRoomId);case _:
+return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.languageCode,_that.username,_that.primaryColorSeed,_that.configMode,_that.libraryLocations,_that.isConfigured,_that.onlineProviders,_that.autoDiscoverAudioFiles,_that.nameAutoSearch,_that.activeRoomId,_that.providerShareSongs,_that.providerSharePlaylists,_that.castMediaPort);case _:
   return null;
 
 }
@@ -221,7 +239,7 @@ return $default(_that.libraryPath,_that.metadataWriteBack,_that.themeMode,_that.
 
 @JsonSerializable(explicitToJson: true)
 class _AppSettings extends AppSettings {
-  const _AppSettings({required this.libraryPath, this.metadataWriteBack = false, this.themeMode = 'system', this.languageCode, this.username = 'User', this.primaryColorSeed, this.configMode = ConfigurationMode.centralized, final  List<LibraryLocation> libraryLocations = const [], this.isConfigured = false, final  List<OnlineProviderConfig> onlineProviders = const [], this.autoDiscoverAudioFiles = false, this.nameAutoSearch = true, this.activeRoomId}): _libraryLocations = libraryLocations,_onlineProviders = onlineProviders,super._();
+  const _AppSettings({required this.libraryPath, this.metadataWriteBack = false, this.themeMode = 'system', this.languageCode, this.username = 'User', this.primaryColorSeed, this.configMode = ConfigurationMode.centralized,  List<LibraryLocation> libraryLocations = const [], this.isConfigured = false,  List<OnlineProviderConfig> onlineProviders = const [], this.autoDiscoverAudioFiles = false, this.nameAutoSearch = true, this.activeRoomId, this.providerShareSongs = false, this.providerSharePlaylists = false, this.castMediaPort = kDefaultCastMediaPort}): _libraryLocations = libraryLocations,_onlineProviders = onlineProviders,super._();
   factory _AppSettings.fromJson(Map<String, dynamic> json) => _$AppSettingsFromJson(json);
 
 @override final  String libraryPath;
@@ -249,6 +267,18 @@ class _AppSettings extends AppSettings {
 @override@JsonKey() final  bool autoDiscoverAudioFiles;
 @override@JsonKey() final  bool nameAutoSearch;
 @override final  String? activeRoomId;
+/// Guest consent: share this device's songs with the current room when
+/// the host grants it. Device-local, never room settings.
+@override@JsonKey() final  bool providerShareSongs;
+/// Guest consent: share this device's playlists (and their songs).
+@override@JsonKey() final  bool providerSharePlaylists;
+/// Fixed TCP port the cast media HTTP server binds. `0` = automatic
+/// (ephemeral, or `BEADLINE_CAST_PORT` when set); otherwise the port is
+/// pinned. Defaults to [kDefaultCastMediaPort] so the port is stable and
+/// a firewall can allow-list it. Non-nullable so a real port (including
+/// the `0` sentinel) survives a JSON round-trip — a nullable field with a
+/// default cannot distinguish "absent" from an explicit "automatic".
+@override@JsonKey() final  int castMediaPort;
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
@@ -263,16 +293,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.libraryPath, libraryPath) || other.libraryPath == libraryPath)&&(identical(other.metadataWriteBack, metadataWriteBack) || other.metadataWriteBack == metadataWriteBack)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.languageCode, languageCode) || other.languageCode == languageCode)&&(identical(other.username, username) || other.username == username)&&(identical(other.primaryColorSeed, primaryColorSeed) || other.primaryColorSeed == primaryColorSeed)&&(identical(other.configMode, configMode) || other.configMode == configMode)&&const DeepCollectionEquality().equals(other._libraryLocations, _libraryLocations)&&(identical(other.isConfigured, isConfigured) || other.isConfigured == isConfigured)&&const DeepCollectionEquality().equals(other._onlineProviders, _onlineProviders)&&(identical(other.autoDiscoverAudioFiles, autoDiscoverAudioFiles) || other.autoDiscoverAudioFiles == autoDiscoverAudioFiles)&&(identical(other.nameAutoSearch, nameAutoSearch) || other.nameAutoSearch == nameAutoSearch)&&(identical(other.activeRoomId, activeRoomId) || other.activeRoomId == activeRoomId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _AppSettings&&(identical(other.libraryPath, libraryPath) || other.libraryPath == libraryPath)&&(identical(other.metadataWriteBack, metadataWriteBack) || other.metadataWriteBack == metadataWriteBack)&&(identical(other.themeMode, themeMode) || other.themeMode == themeMode)&&(identical(other.languageCode, languageCode) || other.languageCode == languageCode)&&(identical(other.username, username) || other.username == username)&&(identical(other.primaryColorSeed, primaryColorSeed) || other.primaryColorSeed == primaryColorSeed)&&(identical(other.configMode, configMode) || other.configMode == configMode)&&const DeepCollectionEquality().equals(other.libraryLocations, _libraryLocations)&&(identical(other.isConfigured, isConfigured) || other.isConfigured == isConfigured)&&const DeepCollectionEquality().equals(other.onlineProviders, _onlineProviders)&&(identical(other.autoDiscoverAudioFiles, autoDiscoverAudioFiles) || other.autoDiscoverAudioFiles == autoDiscoverAudioFiles)&&(identical(other.nameAutoSearch, nameAutoSearch) || other.nameAutoSearch == nameAutoSearch)&&(identical(other.activeRoomId, activeRoomId) || other.activeRoomId == activeRoomId)&&(identical(other.providerShareSongs, providerShareSongs) || other.providerShareSongs == providerShareSongs)&&(identical(other.providerSharePlaylists, providerSharePlaylists) || other.providerSharePlaylists == providerSharePlaylists)&&(identical(other.castMediaPort, castMediaPort) || other.castMediaPort == castMediaPort));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,libraryPath,metadataWriteBack,themeMode,languageCode,username,primaryColorSeed,configMode,const DeepCollectionEquality().hash(_libraryLocations),isConfigured,const DeepCollectionEquality().hash(_onlineProviders),autoDiscoverAudioFiles,nameAutoSearch,activeRoomId);
+int get hashCode {
+    return Object.hash(runtimeType,libraryPath,metadataWriteBack,themeMode,languageCode,username,primaryColorSeed,configMode,const DeepCollectionEquality().hash(_libraryLocations),isConfigured,const DeepCollectionEquality().hash(_onlineProviders),autoDiscoverAudioFiles,nameAutoSearch,activeRoomId,providerShareSongs,providerSharePlaylists,castMediaPort);
+}
 
 @override
 String toString() {
-  return 'AppSettings(libraryPath: $libraryPath, metadataWriteBack: $metadataWriteBack, themeMode: $themeMode, languageCode: $languageCode, username: $username, primaryColorSeed: $primaryColorSeed, configMode: $configMode, libraryLocations: $libraryLocations, isConfigured: $isConfigured, onlineProviders: $onlineProviders, autoDiscoverAudioFiles: $autoDiscoverAudioFiles, nameAutoSearch: $nameAutoSearch, activeRoomId: $activeRoomId)';
+    return 'AppSettings(libraryPath: $libraryPath, metadataWriteBack: $metadataWriteBack, themeMode: $themeMode, languageCode: $languageCode, username: $username, primaryColorSeed: $primaryColorSeed, configMode: $configMode, libraryLocations: $libraryLocations, isConfigured: $isConfigured, onlineProviders: $onlineProviders, autoDiscoverAudioFiles: $autoDiscoverAudioFiles, nameAutoSearch: $nameAutoSearch, activeRoomId: $activeRoomId, providerShareSongs: $providerShareSongs, providerSharePlaylists: $providerSharePlaylists, castMediaPort: $castMediaPort)';
 }
 
 
@@ -283,7 +315,7 @@ abstract mixin class _$AppSettingsCopyWith<$Res> implements $AppSettingsCopyWith
   factory _$AppSettingsCopyWith(_AppSettings value, $Res Function(_AppSettings) _then) = __$AppSettingsCopyWithImpl;
 @override @useResult
 $Res call({
- String libraryPath, bool metadataWriteBack, String themeMode, String? languageCode, String username, int? primaryColorSeed, ConfigurationMode configMode, List<LibraryLocation> libraryLocations, bool isConfigured, List<OnlineProviderConfig> onlineProviders, bool autoDiscoverAudioFiles, bool nameAutoSearch, String? activeRoomId
+ String libraryPath, bool metadataWriteBack, String themeMode, String? languageCode, String username, int? primaryColorSeed, ConfigurationMode configMode, List<LibraryLocation> libraryLocations, bool isConfigured, List<OnlineProviderConfig> onlineProviders, bool autoDiscoverAudioFiles, bool nameAutoSearch, String? activeRoomId, bool providerShareSongs, bool providerSharePlaylists, int castMediaPort
 });
 
 
@@ -300,7 +332,7 @@ class __$AppSettingsCopyWithImpl<$Res>
 
 /// Create a copy of AppSettings
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? libraryPath = null,Object? metadataWriteBack = null,Object? themeMode = null,Object? languageCode = freezed,Object? username = null,Object? primaryColorSeed = freezed,Object? configMode = null,Object? libraryLocations = null,Object? isConfigured = null,Object? onlineProviders = null,Object? autoDiscoverAudioFiles = null,Object? nameAutoSearch = null,Object? activeRoomId = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? libraryPath = null,Object? metadataWriteBack = null,Object? themeMode = null,Object? languageCode = freezed,Object? username = null,Object? primaryColorSeed = freezed,Object? configMode = null,Object? libraryLocations = null,Object? isConfigured = null,Object? onlineProviders = null,Object? autoDiscoverAudioFiles = null,Object? nameAutoSearch = null,Object? activeRoomId = freezed,Object? providerShareSongs = null,Object? providerSharePlaylists = null,Object? castMediaPort = null,}) {
   return _then(_AppSettings(
 libraryPath: null == libraryPath ? _self.libraryPath : libraryPath // ignore: cast_nullable_to_non_nullable
 as String,metadataWriteBack: null == metadataWriteBack ? _self.metadataWriteBack : metadataWriteBack // ignore: cast_nullable_to_non_nullable
@@ -315,7 +347,10 @@ as bool,onlineProviders: null == onlineProviders ? _self._onlineProviders : onli
 as List<OnlineProviderConfig>,autoDiscoverAudioFiles: null == autoDiscoverAudioFiles ? _self.autoDiscoverAudioFiles : autoDiscoverAudioFiles // ignore: cast_nullable_to_non_nullable
 as bool,nameAutoSearch: null == nameAutoSearch ? _self.nameAutoSearch : nameAutoSearch // ignore: cast_nullable_to_non_nullable
 as bool,activeRoomId: freezed == activeRoomId ? _self.activeRoomId : activeRoomId // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,providerShareSongs: null == providerShareSongs ? _self.providerShareSongs : providerShareSongs // ignore: cast_nullable_to_non_nullable
+as bool,providerSharePlaylists: null == providerSharePlaylists ? _self.providerSharePlaylists : providerSharePlaylists // ignore: cast_nullable_to_non_nullable
+as bool,castMediaPort: null == castMediaPort ? _self.castMediaPort : castMediaPort // ignore: cast_nullable_to_non_nullable
+as int,
   ));
 }
 

@@ -5,7 +5,6 @@ import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../app/providers.dart';
@@ -166,8 +165,9 @@ class SettingsSectionAbout extends ConsumerWidget {
       } catch (_) {}
 
       try {
-        final directory = await getApplicationDocumentsDirectory();
-        final dbFile = File(p.join(directory.path, 'beadline_tags.db'));
+        final settingsStorage = ref.read(settingsStorageProvider);
+        final appDataDir = await settingsStorage.getSettingsDirectoryPath();
+        final dbFile = File(p.join(appDataDir, 'beadline_tags.db'));
         if (dbFile.existsSync()) await dbFile.delete();
       } catch (_) {}
 

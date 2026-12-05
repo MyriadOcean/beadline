@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'library_view_model.dart';
@@ -9,6 +9,7 @@ part of 'library_view_model.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -24,23 +25,29 @@ $LibraryStateCopyWith<LibraryState> get copyWith => _$LibraryStateCopyWithImpl<L
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as LibraryState;
   properties
     ..add(DiagnosticsProperty('type', 'LibraryState'))
-    ..add(DiagnosticsProperty('songUnits', songUnits))..add(DiagnosticsProperty('libraryItems', libraryItems))..add(DiagnosticsProperty('isLoading', isLoading))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('operationProgress', operationProgress))..add(DiagnosticsProperty('isOperationInProgress', isOperationInProgress))..add(DiagnosticsProperty('hasInitialSync', hasInitialSync))..add(DiagnosticsProperty('pathToSongUnitId', pathToSongUnitId));
+    ..add(DiagnosticsProperty('songUnits', _this.songUnits))..add(DiagnosticsProperty('libraryItems', _this.libraryItems))..add(DiagnosticsProperty('isLoading', _this.isLoading))..add(DiagnosticsProperty('error', _this.error))..add(DiagnosticsProperty('operationProgress', _this.operationProgress))..add(DiagnosticsProperty('isOperationInProgress', _this.isOperationInProgress))..add(DiagnosticsProperty('hasInitialSync', _this.hasInitialSync))..add(DiagnosticsProperty('pathToSongUnitId', _this.pathToSongUnitId));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryState&&const DeepCollectionEquality().equals(other.songUnits, songUnits)&&const DeepCollectionEquality().equals(other.libraryItems, libraryItems)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error)&&(identical(other.operationProgress, operationProgress) || other.operationProgress == operationProgress)&&(identical(other.isOperationInProgress, isOperationInProgress) || other.isOperationInProgress == isOperationInProgress)&&(identical(other.hasInitialSync, hasInitialSync) || other.hasInitialSync == hasInitialSync)&&const DeepCollectionEquality().equals(other.pathToSongUnitId, pathToSongUnitId));
+  final _this = this as LibraryState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is LibraryState&&const DeepCollectionEquality().equals(other.songUnits, _this.songUnits)&&const DeepCollectionEquality().equals(other.libraryItems, _this.libraryItems)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.operationProgress, _this.operationProgress) || other.operationProgress == _this.operationProgress)&&(identical(other.isOperationInProgress, _this.isOperationInProgress) || other.isOperationInProgress == _this.isOperationInProgress)&&(identical(other.hasInitialSync, _this.hasInitialSync) || other.hasInitialSync == _this.hasInitialSync)&&const DeepCollectionEquality().equals(other.pathToSongUnitId, _this.pathToSongUnitId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(songUnits),const DeepCollectionEquality().hash(libraryItems),isLoading,error,operationProgress,isOperationInProgress,hasInitialSync,const DeepCollectionEquality().hash(pathToSongUnitId));
+int get hashCode {
+  final _this = this as LibraryState;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.songUnits),const DeepCollectionEquality().hash(_this.libraryItems),_this.isLoading,_this.error,_this.operationProgress,_this.isOperationInProgress,_this.hasInitialSync,const DeepCollectionEquality().hash(_this.pathToSongUnitId));
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'LibraryState(songUnits: $songUnits, libraryItems: $libraryItems, isLoading: $isLoading, error: $error, operationProgress: $operationProgress, isOperationInProgress: $isOperationInProgress, hasInitialSync: $hasInitialSync, pathToSongUnitId: $pathToSongUnitId)';
+  final _this = this as LibraryState;
+  return 'LibraryState(songUnits: ${_this.songUnits}, libraryItems: ${_this.libraryItems}, isLoading: ${_this.isLoading}, error: ${_this.error}, operationProgress: ${_this.operationProgress}, isOperationInProgress: ${_this.isOperationInProgress}, hasInitialSync: ${_this.hasInitialSync}, pathToSongUnitId: ${_this.pathToSongUnitId})';
 }
 
 
@@ -69,7 +76,7 @@ class _$LibraryStateCopyWithImpl<$Res>
 /// Create a copy of LibraryState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? songUnits = null,Object? libraryItems = null,Object? isLoading = null,Object? error = freezed,Object? operationProgress = freezed,Object? isOperationInProgress = null,Object? hasInitialSync = null,Object? pathToSongUnitId = null,}) {
-  return _then(_self.copyWith(
+  return _then(LibraryState(
 songUnits: null == songUnits ? _self.songUnits : songUnits // ignore: cast_nullable_to_non_nullable
 as List<SongUnit>,libraryItems: null == libraryItems ? _self.libraryItems : libraryItems // ignore: cast_nullable_to_non_nullable
 as List<LibraryItem>,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
@@ -219,7 +226,7 @@ return $default(_that.songUnits,_that.libraryItems,_that.isLoading,_that.error,_
 
 
 class _LibraryState extends LibraryState with DiagnosticableTreeMixin {
-  const _LibraryState({final  List<SongUnit> songUnits = const [], final  List<LibraryItem> libraryItems = const [], this.isLoading = false, this.error, this.operationProgress, this.isOperationInProgress = false, this.hasInitialSync = false, final  Map<String, String> pathToSongUnitId = const {}}): _songUnits = songUnits,_libraryItems = libraryItems,_pathToSongUnitId = pathToSongUnitId,super._();
+  const _LibraryState({ List<SongUnit> songUnits = const [],  List<LibraryItem> libraryItems = const [], this.isLoading = false, this.error, this.operationProgress, this.isOperationInProgress = false, this.hasInitialSync = false,  Map<String, String> pathToSongUnitId = const {}}): _songUnits = songUnits,_libraryItems = libraryItems,_pathToSongUnitId = pathToSongUnitId,super._();
   
 
  final  List<SongUnit> _songUnits;
@@ -258,23 +265,25 @@ _$LibraryStateCopyWith<_LibraryState> get copyWith => __$LibraryStateCopyWithImp
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-  properties
+    properties
     ..add(DiagnosticsProperty('type', 'LibraryState'))
     ..add(DiagnosticsProperty('songUnits', songUnits))..add(DiagnosticsProperty('libraryItems', libraryItems))..add(DiagnosticsProperty('isLoading', isLoading))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('operationProgress', operationProgress))..add(DiagnosticsProperty('isOperationInProgress', isOperationInProgress))..add(DiagnosticsProperty('hasInitialSync', hasInitialSync))..add(DiagnosticsProperty('pathToSongUnitId', pathToSongUnitId));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryState&&const DeepCollectionEquality().equals(other._songUnits, _songUnits)&&const DeepCollectionEquality().equals(other._libraryItems, _libraryItems)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error)&&(identical(other.operationProgress, operationProgress) || other.operationProgress == operationProgress)&&(identical(other.isOperationInProgress, isOperationInProgress) || other.isOperationInProgress == isOperationInProgress)&&(identical(other.hasInitialSync, hasInitialSync) || other.hasInitialSync == hasInitialSync)&&const DeepCollectionEquality().equals(other._pathToSongUnitId, _pathToSongUnitId));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _LibraryState&&const DeepCollectionEquality().equals(other.songUnits, _songUnits)&&const DeepCollectionEquality().equals(other.libraryItems, _libraryItems)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.error, error) || other.error == error)&&(identical(other.operationProgress, operationProgress) || other.operationProgress == operationProgress)&&(identical(other.isOperationInProgress, isOperationInProgress) || other.isOperationInProgress == isOperationInProgress)&&(identical(other.hasInitialSync, hasInitialSync) || other.hasInitialSync == hasInitialSync)&&const DeepCollectionEquality().equals(other.pathToSongUnitId, _pathToSongUnitId));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_songUnits),const DeepCollectionEquality().hash(_libraryItems),isLoading,error,operationProgress,isOperationInProgress,hasInitialSync,const DeepCollectionEquality().hash(_pathToSongUnitId));
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_songUnits),const DeepCollectionEquality().hash(_libraryItems),isLoading,error,operationProgress,isOperationInProgress,hasInitialSync,const DeepCollectionEquality().hash(_pathToSongUnitId));
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'LibraryState(songUnits: $songUnits, libraryItems: $libraryItems, isLoading: $isLoading, error: $error, operationProgress: $operationProgress, isOperationInProgress: $isOperationInProgress, hasInitialSync: $hasInitialSync, pathToSongUnitId: $pathToSongUnitId)';
+    return 'LibraryState(songUnits: $songUnits, libraryItems: $libraryItems, isLoading: $isLoading, error: $error, operationProgress: $operationProgress, isOperationInProgress: $isOperationInProgress, hasInitialSync: $hasInitialSync, pathToSongUnitId: $pathToSongUnitId)';
 }
 
 

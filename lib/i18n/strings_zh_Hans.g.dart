@@ -41,6 +41,7 @@ class TranslationsZhHans with BaseTranslations<AppLocale, Translations> implemen
 	@override late final Translations$nav$zh_Hans nav = Translations$nav$zh_Hans.internal(_root);
 	@override late final Translations$app$zh_Hans app = Translations$app$zh_Hans.internal(_root);
 	@override late final Translations$library$zh_Hans library = Translations$library$zh_Hans.internal(_root);
+	@override late final Translations$cast$zh_Hans cast = Translations$cast$zh_Hans.internal(_root);
 	@override late final Translations$player$zh_Hans player = Translations$player$zh_Hans.internal(_root);
 	@override late final Translations$queue$zh_Hans queue = Translations$queue$zh_Hans.internal(_root);
 	@override late final Translations$search$zh_Hans search = Translations$search$zh_Hans.internal(_root);
@@ -210,6 +211,32 @@ class Translations$library$zh_Hans implements Translations$library$en {
 	@override String get promoted => '已将 "{displayName}" 提升为歌曲单元';
 }
 
+// Path: cast
+class Translations$cast$zh_Hans implements Translations$cast$en {
+	Translations$cast$zh_Hans.internal(this._root);
+
+	final TranslationsZhHans _root; // ignore: unused_field
+
+	// Translations
+	@override String get cast => '投屏';
+	@override String get castToTv => '投屏到电视';
+	@override String get casting => '正在投屏';
+	@override String get hostCasting => '房主正在投屏';
+	@override String get connecting => '连接中…';
+	@override String get connected => '已连接';
+	@override String get loadingMedia => '正在加载媒体…';
+	@override String get playing => '播放中';
+	@override String get paused => '已暂停';
+	@override String get buffering => '缓冲中…';
+	@override String get error => '出错';
+	@override String get idle => '空闲';
+	@override String get searchingForDevices => '正在搜索设备…';
+	@override String get noDevicesFound => '未找到投屏设备。请确保电视/Chromecast 与设备连接同一 Wi-Fi 网络，然后重试。';
+	@override String get searchAgain => '重新搜索';
+	@override String get disconnect => '断开连接';
+	@override String get mute => '静音';
+}
+
 // Path: player
 class Translations$player$zh_Hans implements Translations$player$en {
 	Translations$player$zh_Hans.internal(this._root);
@@ -218,6 +245,7 @@ class Translations$player$zh_Hans implements Translations$player$en {
 
 	// Translations
 	@override String get noSongPlaying => '未在播放';
+	@override String get playerSettings => '播放设置';
 	@override String get source => '源';
 	@override String get display => '画面';
 	@override String get audio => '音频';
@@ -225,6 +253,7 @@ class Translations$player$zh_Hans implements Translations$player$en {
 	@override String get lyrics => '歌词';
 	@override String get fullscreen => '全屏';
 	@override String get exitFullscreen => '退出全屏 (ESC)';
+	@override String get volume => '音量';
 	@override String get selectSources => '选择源';
 	@override String get play => '播放';
 	@override String get pause => '暂停';
@@ -243,7 +272,6 @@ class Translations$queue$zh_Hans implements Translations$queue$en {
 
 	// Translations
 	@override String get title => '队列';
-	@override String get manage => '管理队列';
 	@override String get removeDuplicates => '移除重复';
 	@override String get shuffle => '随机排序';
 	@override String get removeAfterPlayOn => '播完移除：开';
@@ -251,7 +279,8 @@ class Translations$queue$zh_Hans implements Translations$queue$en {
 	@override String get clearQueue => '清空队列';
 	@override String get removedDuplicates => '已移除 {count} 个重复项';
 	@override String get noDuplicates => '未发现重复项';
-	@override String get manageQueues => '管理队列';
+	@override String get manageQueues => '切换队列';
+	@override String get queues => '队列';
 	@override String get queueContent => '队列内容';
 	@override String get backToQueues => '返回队列列表';
 	@override String get createQueue => '新建队列';
@@ -523,6 +552,11 @@ class Translations$settings$zh_Hans implements Translations$settings$en {
 	@override String get version => '版本';
 	@override String get license => '许可证';
 	@override String get licenseValue => 'GNU Affero 通用公共许可证 v3.0 (AGPL-3.0)';
+	@override String get thirdPartyNotices => '第三方声明';
+	@override String get thirdPartyNoticesValue => 'None';
+	@override String get thirdPartyNoticesDialogTitle => '第三方软件';
+	@override String get thirdPartyNoticesBody => '本应用不包含需要单独声明的第三方库。';
+	@override String get thirdPartyNoticesLink => '打开 GPL-3.0 许可文本';
 	@override String get resetFactory => '恢复出厂设置';
 	@override String get resetFactoryHint => '将所有设置重置为默认值';
 	@override String get system => '系统';
@@ -664,6 +698,7 @@ class Translations$display$zh_Hans implements Translations$display$en {
 
 	// Translations
 	@override String get noSource => '无画面源';
+	@override String get imageOnlyMode => '仅图像模式 — 视频已隐藏';
 	@override String get loading => '加载中：{name}';
 	@override String get failedToLoad => '加载失败：{name}';
 }
@@ -885,6 +920,9 @@ class Translations$room$zh_Hans implements Translations$room$en {
 	@override String get roomSettings => '房间设置';
 	@override String get sharedRoom => '共享房间';
 	@override String get myRoom => '我的房间';
+	@override String get renameRoom => '重命名房间';
+	@override String get renameRoomHint => '为此房间输入新名称';
+	@override String get roomRenamed => '房间已重命名';
 	@override String get localPrivate => '本地（私有）';
 	@override String get sharingOnLan => '正在局域网共享';
 	@override String get connectedAsParticipant => '已作为参与者连接';
@@ -916,6 +954,16 @@ class Translations$room$zh_Hans implements Translations$room$en {
 	@override String get nextLyricPreviewThresholdDesc => '歌词间隔超过此值时显示下一句歌词预览（秒）';
 	@override String get lyricFadeDelay => '歌词淡出延迟';
 	@override String get lyricFadeDelayDesc => '已完成的歌词行保持可见的秒数';
+	@override String get skipIntro => '跳过前奏';
+	@override String get skipIntroDesc => '播放时跳过前奏间奏';
+	@override String get skipBridge => '跳过间奏';
+	@override String get skipBridgeDesc => '播放时跳过间奏部分';
+	@override String get skipOutro => '跳过尾奏';
+	@override String get skipOutroDesc => '播放时跳过尾奏间奏';
+	@override String get breakKeepBeginning => '间奏保留开头';
+	@override String get breakKeepBeginningDesc => '间奏跳转前播放的秒数';
+	@override String get breakKeepEnd => '间奏保留结尾';
+	@override String get breakKeepEndDesc => '跳转到间奏结束前的秒数';
 	@override String get deviceRouting => '设备播放路由';
 	@override String get playbackOn => '播放设备';
 	@override String get routingHostOnly => '仅主机';
@@ -936,6 +984,18 @@ class Translations$room$zh_Hans implements Translations$room$en {
 	@override String get permSeekDesc => '允许在曲目内拖动进度';
 	@override String get manualConnection => '手动连接';
 	@override String get serverUrl => '服务器URL';
+	@override String get enterAccessCode => '输入访问密码';
+	@override String get accessCode => '访问密码';
+	@override String get accessCodeHint => '未设置密码时留空';
+	@override String get incorrectPassword => '访问密码错误，请向房主确认密码。';
+	@override String get roomRequiresCode => '该房间需要访问密码';
+	@override String get accessCodeNotSet => '未设置密码，任何人可加入';
+	@override String get accessCodeSet => '加入需要输入密码';
+	@override String get accessCodeSetAction => '设置';
+	@override String get accessCodeChange => '修改';
+	@override String get accessCodeClear => '清除密码';
+	@override String get accessCodeSaved => '访问密码已保存';
+	@override String get accessCodeCleared => '访问密码已清除';
 	@override String get connect => '连接';
 	@override String get connecting => '正在连接...';
 	@override String get nearbyRooms => '附近的房间';
@@ -1195,7 +1255,25 @@ extension on TranslationsZhHans {
 			'library.alreadyInPlaylist' => '已在播放列表中',
 			'library.createAndAdd' => '创建并添加',
 			'library.promoted' => '已将 "{displayName}" 提升为歌曲单元',
+			'cast.cast' => '投屏',
+			'cast.castToTv' => '投屏到电视',
+			'cast.casting' => '正在投屏',
+			'cast.hostCasting' => '房主正在投屏',
+			'cast.connecting' => '连接中…',
+			'cast.connected' => '已连接',
+			'cast.loadingMedia' => '正在加载媒体…',
+			'cast.playing' => '播放中',
+			'cast.paused' => '已暂停',
+			'cast.buffering' => '缓冲中…',
+			'cast.error' => '出错',
+			'cast.idle' => '空闲',
+			'cast.searchingForDevices' => '正在搜索设备…',
+			'cast.noDevicesFound' => '未找到投屏设备。请确保电视/Chromecast 与设备连接同一 Wi-Fi 网络，然后重试。',
+			'cast.searchAgain' => '重新搜索',
+			'cast.disconnect' => '断开连接',
+			'cast.mute' => '静音',
 			'player.noSongPlaying' => '未在播放',
+			'player.playerSettings' => '播放设置',
 			'player.source' => '源',
 			'player.display' => '画面',
 			'player.audio' => '音频',
@@ -1203,6 +1281,7 @@ extension on TranslationsZhHans {
 			'player.lyrics' => '歌词',
 			'player.fullscreen' => '全屏',
 			'player.exitFullscreen' => '退出全屏 (ESC)',
+			'player.volume' => '音量',
 			'player.selectSources' => '选择源',
 			'player.play' => '播放',
 			'player.pause' => '暂停',
@@ -1226,7 +1305,6 @@ extension on TranslationsZhHans {
 			'player.lyricsMode.floating' => '悬浮窗',
 			'player.lyricsMode.rolling' => '滚动显示',
 			'queue.title' => '队列',
-			'queue.manage' => '管理队列',
 			'queue.removeDuplicates' => '移除重复',
 			'queue.shuffle' => '随机排序',
 			'queue.removeAfterPlayOn' => '播完移除：开',
@@ -1234,7 +1312,8 @@ extension on TranslationsZhHans {
 			'queue.clearQueue' => '清空队列',
 			'queue.removedDuplicates' => '已移除 {count} 个重复项',
 			'queue.noDuplicates' => '未发现重复项',
-			'queue.manageQueues' => '管理队列',
+			'queue.manageQueues' => '切换队列',
+			'queue.queues' => '队列',
 			'queue.queueContent' => '队列内容',
 			'queue.backToQueues' => '返回队列列表',
 			'queue.createQueue' => '新建队列',
@@ -1461,6 +1540,11 @@ extension on TranslationsZhHans {
 			'settings.version' => '版本',
 			'settings.license' => '许可证',
 			'settings.licenseValue' => 'GNU Affero 通用公共许可证 v3.0 (AGPL-3.0)',
+			'settings.thirdPartyNotices' => '第三方声明',
+			'settings.thirdPartyNoticesValue' => 'None',
+			'settings.thirdPartyNoticesDialogTitle' => '第三方软件',
+			'settings.thirdPartyNoticesBody' => '本应用不包含需要单独声明的第三方库。',
+			'settings.thirdPartyNoticesLink' => '打开 GPL-3.0 许可文本',
 			'settings.resetFactory' => '恢复出厂设置',
 			'settings.resetFactoryHint' => '将所有设置重置为默认值',
 			'settings.system' => '系统',
@@ -1557,6 +1641,7 @@ extension on TranslationsZhHans {
 			'onlineProviders.timeoutDefault' => '10',
 			'onlineProviders.timeoutError' => '超时必须为正数',
 			'display.noSource' => '无画面源',
+			'display.imageOnlyMode' => '仅图像模式 — 视频已隐藏',
 			'display.loading' => '加载中：{name}',
 			'display.failedToLoad' => '加载失败：{name}',
 			'lyrics.noLyrics' => '暂无歌词',
@@ -1568,6 +1653,8 @@ extension on TranslationsZhHans {
 			'songPicker.noSongsInLibrary' => '曲库中没有歌曲',
 			'songPicker.addSongs' => '添加歌曲',
 			'videoRemoval.title' => '移除画面源',
+			_ => null,
+		} ?? switch (path) {
 			'videoRemoval.message' => '画面源"{videoName}"包含已提取的音频源"{audioName}"。是否也要删除音频源？',
 			'videoRemoval.cancel' => '取消',
 			'videoRemoval.keepAudio' => '保留音频',
@@ -1593,8 +1680,6 @@ extension on TranslationsZhHans {
 			'dialogs.removeGroupQuestion' => '如何移除 "{groupName}"？',
 			'dialogs.ungroupKeepSongs' => '取消分组（保留歌曲）',
 			'dialogs.removeAll' => '全部移除',
-			_ => null,
-		} ?? switch (path) {
 			'dialogs.renameGroup' => '重命名分组',
 			'dialogs.createNestedGroup' => '创建嵌套分组',
 			'dialogs.createGroup' => '创建分组',
@@ -1668,6 +1753,9 @@ extension on TranslationsZhHans {
 			'room.roomSettings' => '房间设置',
 			'room.sharedRoom' => '共享房间',
 			'room.myRoom' => '我的房间',
+			'room.renameRoom' => '重命名房间',
+			'room.renameRoomHint' => '为此房间输入新名称',
+			'room.roomRenamed' => '房间已重命名',
 			'room.localPrivate' => '本地（私有）',
 			'room.sharingOnLan' => '正在局域网共享',
 			'room.connectedAsParticipant' => '已作为参与者连接',
@@ -1699,6 +1787,16 @@ extension on TranslationsZhHans {
 			'room.nextLyricPreviewThresholdDesc' => '歌词间隔超过此值时显示下一句歌词预览（秒）',
 			'room.lyricFadeDelay' => '歌词淡出延迟',
 			'room.lyricFadeDelayDesc' => '已完成的歌词行保持可见的秒数',
+			'room.skipIntro' => '跳过前奏',
+			'room.skipIntroDesc' => '播放时跳过前奏间奏',
+			'room.skipBridge' => '跳过间奏',
+			'room.skipBridgeDesc' => '播放时跳过间奏部分',
+			'room.skipOutro' => '跳过尾奏',
+			'room.skipOutroDesc' => '播放时跳过尾奏间奏',
+			'room.breakKeepBeginning' => '间奏保留开头',
+			'room.breakKeepBeginningDesc' => '间奏跳转前播放的秒数',
+			'room.breakKeepEnd' => '间奏保留结尾',
+			'room.breakKeepEndDesc' => '跳转到间奏结束前的秒数',
 			'room.deviceRouting' => '设备播放路由',
 			'room.playbackOn' => '播放设备',
 			'room.routingHostOnly' => '仅主机',
@@ -1719,6 +1817,18 @@ extension on TranslationsZhHans {
 			'room.permSeekDesc' => '允许在曲目内拖动进度',
 			'room.manualConnection' => '手动连接',
 			'room.serverUrl' => '服务器URL',
+			'room.enterAccessCode' => '输入访问密码',
+			'room.accessCode' => '访问密码',
+			'room.accessCodeHint' => '未设置密码时留空',
+			'room.incorrectPassword' => '访问密码错误，请向房主确认密码。',
+			'room.roomRequiresCode' => '该房间需要访问密码',
+			'room.accessCodeNotSet' => '未设置密码，任何人可加入',
+			'room.accessCodeSet' => '加入需要输入密码',
+			'room.accessCodeSetAction' => '设置',
+			'room.accessCodeChange' => '修改',
+			'room.accessCodeClear' => '清除密码',
+			'room.accessCodeSaved' => '访问密码已保存',
+			'room.accessCodeCleared' => '访问密码已清除',
 			'room.connect' => '连接',
 			'room.connecting' => '正在连接...',
 			'room.nearbyRooms' => '附近的房间',

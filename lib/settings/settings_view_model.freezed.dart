@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'settings_view_model.dart';
@@ -9,10 +9,11 @@ part of 'settings_view_model.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
-mixin _$SettingsState {
+mixin _$SettingsState implements DiagnosticableTreeMixin {
 
  AppSettings? get settings; bool get isLoading; bool get isMigrating; String? get error; String get migrationProgress; int get migrationCurrent; int get migrationTotal; int get version;
 /// Create a copy of SettingsState
@@ -22,19 +23,31 @@ mixin _$SettingsState {
 $SettingsStateCopyWith<SettingsState> get copyWith => _$SettingsStateCopyWithImpl<SettingsState>(this as SettingsState, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as SettingsState;
+  properties
+    ..add(DiagnosticsProperty('type', 'SettingsState'))
+    ..add(DiagnosticsProperty('settings', _this.settings))..add(DiagnosticsProperty('isLoading', _this.isLoading))..add(DiagnosticsProperty('isMigrating', _this.isMigrating))..add(DiagnosticsProperty('error', _this.error))..add(DiagnosticsProperty('migrationProgress', _this.migrationProgress))..add(DiagnosticsProperty('migrationCurrent', _this.migrationCurrent))..add(DiagnosticsProperty('migrationTotal', _this.migrationTotal))..add(DiagnosticsProperty('version', _this.version));
+}
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SettingsState&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.isMigrating, isMigrating) || other.isMigrating == isMigrating)&&(identical(other.error, error) || other.error == error)&&(identical(other.migrationProgress, migrationProgress) || other.migrationProgress == migrationProgress)&&(identical(other.migrationCurrent, migrationCurrent) || other.migrationCurrent == migrationCurrent)&&(identical(other.migrationTotal, migrationTotal) || other.migrationTotal == migrationTotal)&&(identical(other.version, version) || other.version == version));
+  final _this = this as SettingsState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SettingsState&&(identical(other.settings, _this.settings) || other.settings == _this.settings)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.isMigrating, _this.isMigrating) || other.isMigrating == _this.isMigrating)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.migrationProgress, _this.migrationProgress) || other.migrationProgress == _this.migrationProgress)&&(identical(other.migrationCurrent, _this.migrationCurrent) || other.migrationCurrent == _this.migrationCurrent)&&(identical(other.migrationTotal, _this.migrationTotal) || other.migrationTotal == _this.migrationTotal)&&(identical(other.version, _this.version) || other.version == _this.version));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,settings,isLoading,isMigrating,error,migrationProgress,migrationCurrent,migrationTotal,version);
+int get hashCode {
+  final _this = this as SettingsState;
+  return Object.hash(runtimeType,_this.settings,_this.isLoading,_this.isMigrating,_this.error,_this.migrationProgress,_this.migrationCurrent,_this.migrationTotal,_this.version);
+}
 
 @override
-String toString() {
-  return 'SettingsState(settings: $settings, isLoading: $isLoading, isMigrating: $isMigrating, error: $error, migrationProgress: $migrationProgress, migrationCurrent: $migrationCurrent, migrationTotal: $migrationTotal, version: $version)';
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+  final _this = this as SettingsState;
+  return 'SettingsState(settings: ${_this.settings}, isLoading: ${_this.isLoading}, isMigrating: ${_this.isMigrating}, error: ${_this.error}, migrationProgress: ${_this.migrationProgress}, migrationCurrent: ${_this.migrationCurrent}, migrationTotal: ${_this.migrationTotal}, version: ${_this.version})';
 }
 
 
@@ -63,7 +76,7 @@ class _$SettingsStateCopyWithImpl<$Res>
 /// Create a copy of SettingsState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? settings = freezed,Object? isLoading = null,Object? isMigrating = null,Object? error = freezed,Object? migrationProgress = null,Object? migrationCurrent = null,Object? migrationTotal = null,Object? version = null,}) {
-  return _then(_self.copyWith(
+  return _then(SettingsState(
 settings: freezed == settings ? _self.settings : settings // ignore: cast_nullable_to_non_nullable
 as AppSettings?,isLoading: null == isLoading ? _self.isLoading : isLoading // ignore: cast_nullable_to_non_nullable
 as bool,isMigrating: null == isMigrating ? _self.isMigrating : isMigrating // ignore: cast_nullable_to_non_nullable
@@ -224,7 +237,7 @@ return $default(_that.settings,_that.isLoading,_that.isMigrating,_that.error,_th
 /// @nodoc
 
 
-class _SettingsState extends SettingsState {
+class _SettingsState extends SettingsState with DiagnosticableTreeMixin {
   const _SettingsState({this.settings, this.isLoading = true, this.isMigrating = false, this.error, this.migrationProgress = '', this.migrationCurrent = 0, this.migrationTotal = 0, this.version = 0}): super._();
   
 
@@ -244,19 +257,27 @@ class _SettingsState extends SettingsState {
 _$SettingsStateCopyWith<_SettingsState> get copyWith => __$SettingsStateCopyWithImpl<_SettingsState>(this, _$identity);
 
 
+@override
+void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+    properties
+    ..add(DiagnosticsProperty('type', 'SettingsState'))
+    ..add(DiagnosticsProperty('settings', settings))..add(DiagnosticsProperty('isLoading', isLoading))..add(DiagnosticsProperty('isMigrating', isMigrating))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('migrationProgress', migrationProgress))..add(DiagnosticsProperty('migrationCurrent', migrationCurrent))..add(DiagnosticsProperty('migrationTotal', migrationTotal))..add(DiagnosticsProperty('version', version));
+}
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SettingsState&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.isMigrating, isMigrating) || other.isMigrating == isMigrating)&&(identical(other.error, error) || other.error == error)&&(identical(other.migrationProgress, migrationProgress) || other.migrationProgress == migrationProgress)&&(identical(other.migrationCurrent, migrationCurrent) || other.migrationCurrent == migrationCurrent)&&(identical(other.migrationTotal, migrationTotal) || other.migrationTotal == migrationTotal)&&(identical(other.version, version) || other.version == version));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SettingsState&&(identical(other.settings, settings) || other.settings == settings)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.isMigrating, isMigrating) || other.isMigrating == isMigrating)&&(identical(other.error, error) || other.error == error)&&(identical(other.migrationProgress, migrationProgress) || other.migrationProgress == migrationProgress)&&(identical(other.migrationCurrent, migrationCurrent) || other.migrationCurrent == migrationCurrent)&&(identical(other.migrationTotal, migrationTotal) || other.migrationTotal == migrationTotal)&&(identical(other.version, version) || other.version == version));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,settings,isLoading,isMigrating,error,migrationProgress,migrationCurrent,migrationTotal,version);
+int get hashCode {
+    return Object.hash(runtimeType,settings,isLoading,isMigrating,error,migrationProgress,migrationCurrent,migrationTotal,version);
+}
 
 @override
-String toString() {
-  return 'SettingsState(settings: $settings, isLoading: $isLoading, isMigrating: $isMigrating, error: $error, migrationProgress: $migrationProgress, migrationCurrent: $migrationCurrent, migrationTotal: $migrationTotal, version: $version)';
+String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
+    return 'SettingsState(settings: $settings, isLoading: $isLoading, isMigrating: $isMigrating, error: $error, migrationProgress: $migrationProgress, migrationCurrent: $migrationCurrent, migrationTotal: $migrationTotal, version: $version)';
 }
 
 

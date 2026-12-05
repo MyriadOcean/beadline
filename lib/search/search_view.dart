@@ -7,6 +7,7 @@ import '../i18n/translations.g.dart';
 import '../models/online_provider_config.dart';
 import '../models/song_unit.dart';
 import '../models/source.dart';
+import '../sharing/room_view_model.dart';
 import '../tags/tag_view_model.dart';
 import '../views/widgets/loading_indicator.dart';
 import '../views/widgets/search_chip.dart';
@@ -445,8 +446,8 @@ class _SearchViewState extends ConsumerState<SearchView>
   }
 
   Widget _buildSongUnitItem(BuildContext context, SongUnit songUnit) {
-    final tagViewModel = ref.read(tagViewModelProvider.notifier);
-
+    final canPlayLocally =
+        ref.read(roomViewModelProvider.notifier).canPlayLocally;
     return ListTile(
       leading: songUnit.metadata.thumbnailSourceId != null
           ? ClipOval(
@@ -470,41 +471,67 @@ class _SearchViewState extends ConsumerState<SearchView>
         children: [
           IconButton(
             icon: const Icon(Icons.play_arrow),
-            onPressed: () {
-              tagViewModel.requestSong(songUnit.id);
-            },
+            onPressed: () => _requestSong(context, songUnit),
             tooltip: 'Play',
           ),
           IconButton(
             icon: const Icon(Icons.queue),
-            onPressed: () {
-              tagViewModel.requestSong(songUnit.id);
-              safeSnackBar(
-                context,
-                SnackBar(
-                  content: Text(
-                    context.t.search.addedToQueue.replaceAll(
-                      '{title}',
-                      songUnit.metadata.title,
-                    ),
-                  ),
-                ),
-              );
-            },
+            onPressed: () => _requestSong(context, songUnit, announce: true),
             tooltip: 'Add to queue',
           ),
-          IconButton(
-            icon: const Icon(Icons.edit),
-            onPressed: () {
-              context.push('/song-unit-editor', extra: songUnit.id);
-            },
-            tooltip: 'Edit',
-          ),
+          if (canPlayLocally && !songUnit.isRemote)
+            IconButton(
+              icon: const Icon(Icons.edit),
+              onPressed: () {
+                context.push('/song-unit-editor', extra: songUnit.id);
+              },
+              tooltip: 'Edit',
+            ),
         ],
       ),
-      onTap: () {
-        tagViewModel.requestSong(songUnit.id);
-      },
+      onTap: () => _requestSong(context, songUnit),
+    );
+  }
+
+  /// Play/add a result. A guest cannot drive local playback, so both actions
+  /// become a room-queue add on the host (mirroring the library view).
+  Future<void> _requestSong(
+    BuildContext context,
+    SongUnit songUnit, {
+    bool announce = false,
+  }) async {
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+
+    if (!roomVM.canAddToQueue) {
+      safeSnackBar(
+        context,
+        SnackBar(content: Text(context.t.room.addDisabled)),
+      );
+      return;
+    }
+
+    final guest = !roomVM.canPlayLocally;
+    if (guest) {
+      // Guest search runs over the room content, so every result is a song the
+      // host can queue.
+      await roomVM.addToRemoteQueue(songUnit.id);
+    } else {
+      await ref.read(tagViewModelProvider.notifier).requestSong(songUnit.id);
+    }
+
+    // On a guest every tap is a queue add, so confirm it even for the play
+    // button / row tap (the host may or may not start playing).
+    if ((!announce && !guest) || !context.mounted) return;
+    safeSnackBar(
+      context,
+      SnackBar(
+        content: Text(
+          context.t.search.addedToQueue.replaceAll(
+            '{title}',
+            songUnit.metadata.title,
+          ),
+        ),
+      ),
     );
   }
 

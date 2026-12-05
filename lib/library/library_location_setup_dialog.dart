@@ -63,7 +63,7 @@ class _LibraryLocationSetupDialogState
 
   Future<void> _addLocation() async {
     try {
-      final result = await FilePicker.platform.getDirectoryPath(
+      final result = await FilePicker.getDirectoryPath(
         dialogTitle: 'Select Music Library Location',
       );
 

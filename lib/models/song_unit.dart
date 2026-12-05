@@ -65,8 +65,13 @@ class SongUnit with _$SongUnit {
   @override
   final String? originalFilePath;
 
-  /// Whether this Song Unit originated from a remote room.
-  bool get isRemote => libraryLocationId?.startsWith('remote:') ?? false;
+  /// Whether this Song Unit originated from a remote room or a guest
+  /// content provider (neither is owned by this device).
+  bool get isRemote {
+    final location = libraryLocationId;
+    return location != null &&
+        (location.startsWith('remote:') || location.startsWith('provider:'));
+  }
 
   static DateTime? _dateTimeFromMillisOrNull(int? millis) =>
       millis != null ? DateTime.fromMillisecondsSinceEpoch(millis) : null;

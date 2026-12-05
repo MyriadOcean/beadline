@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:path/path.dart' as path;
@@ -9,6 +10,7 @@ import 'package:uuid/uuid.dart';
 import '../data/file_system_service.dart';
 import '../models/library_location.dart';
 import '../models/song_unit.dart';
+import '../models/source.dart';
 import '../models/source_collection.dart';
 import '../models/source_origin.dart';
 import '../player/thumbnail_cache.dart';
@@ -86,10 +88,178 @@ class _ExportData {
 
 /// Result from export isolate
 class _ExportResult {
-  _ExportResult({required this.success, this.error});
+  _ExportResult({required this.success, this.error, this.zipData});
   final bool success;
   final String? error;
+  final Uint8List? zipData;
 }
+
+// ---------------------------------------------------------------------------
+// Top-level functions for isolate work – must NOT capture any instance state
+// ---------------------------------------------------------------------------
+
+const String _exportVersion = '1.0.0';
+const String _songUnitJsonFile = 'song-unit.json';
+const String _metaJsonFile = 'meta.json';
+const String _sourcesDir = 'sources';
+
+/// Encode single song unit ZIP in isolate (top-level to avoid `this` capture)
+_ExportResult _encodeSingleZip(_ExportData data) {
+  try {
+    final archive = Archive();
+    final songUnitJson = data.songUnitsJson.first;
+
+    // Add song-unit.json
+    final jsonBytes = utf8.encode(jsonEncode(songUnitJson));
+    archive.addFile(
+      ArchiveFile(_songUnitJsonFile, jsonBytes.length, jsonBytes),
+    );
+
+    // Add source files
+    for (final entry in data.sourceFiles.entries) {
+      final fileName = path.basename(entry.key);
+      archive.addFile(
+        ArchiveFile(
+          '$_sourcesDir/$fileName',
+          entry.value.length,
+          entry.value,
+        ),
+      );
+    }
+
+    // Add custom thumbnails to beadline/thumbnails/
+    if (data.customThumbnails != null) {
+      for (final entry in data.customThumbnails!.entries) {
+        final thumbnailId = entry.key;
+        final bytes = entry.value;
+        const ext = '.jpg';
+        archive.addFile(
+          ArchiveFile(
+            'beadline/thumbnails/$thumbnailId$ext',
+            bytes.length,
+            bytes,
+          ),
+        );
+      }
+    }
+
+    // Encode
+    final zipData = ZipEncoder().encode(archive);
+
+    return _ExportResult(
+      success: true,
+      zipData: Uint8List.fromList(zipData),
+    );
+  } catch (e) {
+    return _ExportResult(success: false, error: e.toString());
+  }
+}
+
+/// Encode batch ZIP in isolate (top-level to avoid `this` capture)
+_ExportResult _encodeBatchZip(_ExportData data) {
+  try {
+    final archive = Archive();
+
+    // Add meta.json
+    final meta = BatchExportMeta(
+      version: _exportVersion,
+      createdAt: DateTime.now().toUtc(),
+      count: data.songUnitsJson.length,
+    );
+    final metaBytes = utf8.encode(jsonEncode(meta.toJson()));
+    archive.addFile(ArchiveFile(_metaJsonFile, metaBytes.length, metaBytes));
+
+    // Add individual song unit ZIPs
+    for (var i = 0; i < data.songUnitsJson.length; i++) {
+      final songUnitJson = data.songUnitsJson[i];
+      final innerArchive = Archive();
+
+      // Add song-unit.json
+      final jsonBytes = utf8.encode(jsonEncode(songUnitJson));
+      innerArchive.addFile(
+        ArchiveFile(_songUnitJsonFile, jsonBytes.length, jsonBytes),
+      );
+
+      // Add source files for this song unit
+      final sources = songUnitJson['sources'] as Map<String, dynamic>?;
+      if (sources != null) {
+        _addSourceFilesToArchive(innerArchive, sources, data.sourceFiles);
+      }
+
+      // Encode inner archive
+      final innerZipData = ZipEncoder().encode(innerArchive);
+
+      // Add to outer archive
+      final title =
+          (songUnitJson['metadata'] as Map?)?['title'] ?? 'untitled';
+      final id = songUnitJson['id'] as String? ?? '';
+      final sanitizedTitle = _sanitizeFileNameForExport(title.toString());
+      final innerFileName =
+          '${i + 1}_${sanitizedTitle}_${id.length >= 8 ? id.substring(0, 8) : id}.zip';
+      archive.addFile(
+        ArchiveFile(innerFileName, innerZipData.length, innerZipData),
+      );
+    }
+
+    // Encode batch archive
+    final zipData = ZipEncoder().encode(archive);
+
+    return _ExportResult(
+      success: true,
+      zipData: Uint8List.fromList(zipData),
+    );
+  } catch (e) {
+    return _ExportResult(success: false, error: e.toString());
+  }
+}
+
+void _addSourceFilesToArchive(
+  Archive archive,
+  Map<String, dynamic> sources,
+  Map<String, List<int>> sourceFiles,
+) {
+  void addFromList(List<dynamic>? sourceList) {
+    if (sourceList == null) return;
+    for (final source in sourceList) {
+      final origin = source['origin'] as Map<String, dynamic>?;
+      if (origin?['type'] == 'localFile') {
+        final filePath = origin?['path'] as String?;
+        if (filePath != null && sourceFiles.containsKey(filePath)) {
+          final fileName = path.basename(filePath);
+          final bytes = sourceFiles[filePath]!;
+          archive.addFile(
+            ArchiveFile('$_sourcesDir/$fileName', bytes.length, bytes),
+          );
+        }
+      }
+    }
+  }
+
+  addFromList(sources['displaySources'] as List?);
+  addFromList(sources['audioSources'] as List?);
+  addFromList(sources['accompanimentSources'] as List?);
+  addFromList(sources['hoverSources'] as List?);
+}
+
+String _sanitizeFileNameForExport(String name) {
+  if (name.isEmpty) return 'untitled';
+  return name
+      .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
+      .replaceAll(RegExp(r'\s+'), '_')
+      .replaceAll(RegExp(r'_+'), '_')
+      .trim();
+}
+
+/// Run single-zip encode in an isolate.
+/// This MUST be a top-level function so the closure passed to [Isolate.run]
+/// does not capture the [ImportExportService] instance (which holds
+/// non-sendable objects like [LibraryRepository]).
+Future<_ExportResult> _runSingleEncodeInIsolate(_ExportData data) =>
+    Isolate.run(() => _encodeSingleZip(data));
+
+/// Run batch-zip encode in an isolate (same reason as above).
+Future<_ExportResult> _runBatchEncodeInIsolate(_ExportData data) =>
+    Isolate.run(() => _encodeBatchZip(data));
 
 /// Service for importing and exporting Song Units
 class ImportExportService {
@@ -107,19 +277,11 @@ class ImportExportService {
   /// These are logged when paths cannot be made relative
   final List<String> _warnings = [];
 
-  static const String _exportVersion = '1.0.0';
-  static const String _songUnitJsonFile = 'song-unit.json';
-  static const String _metaJsonFile = 'meta.json';
-  static const String _sourcesDir = 'sources';
-
   /// Get warnings from the last operation
   List<String> get warnings => List.unmodifiable(_warnings);
 
   /// Clear warnings
   void clearWarnings() => _warnings.clear();
-
-  /// Create a PathResolver with current library locations
-  PathResolver _createPathResolver() => PathResolver(_libraryLocations);
 
   /// Export a single Song Unit to a ZIP file
   /// Returns the path to the created ZIP file
@@ -139,10 +301,8 @@ class ImportExportService {
     _warnings.clear();
     onProgress?.call(0, 1, 'Preparing ${songUnit.metadata.title}...');
 
-    // Convert paths to relative if entryPointPath is provided
-    final songUnitForExport = entryPointPath != null
-        ? _convertToRelativePaths(songUnit, entryPointPath)
-        : songUnit;
+    // Rewrite source paths to match the ZIP structure (sources/<basename>)
+    final songUnitForExport = _flattenSourcesForZip(songUnit);
 
     // Collect source files on main thread
     final sourceFiles = <String, List<int>>{};
@@ -200,11 +360,14 @@ class ImportExportService {
       customThumbnails: customThumbnails,
     );
 
-    final result = await Isolate.run(() => _encodeAndWriteZip(exportData));
+    final result = await _runSingleEncodeInIsolate(exportData);
 
-    if (!result.success) {
+    if (!result.success || result.zipData == null) {
       throw Exception(result.error ?? 'Export failed');
     }
+
+    // Write the ZIP bytes to the output file
+    File(filePath).writeAsBytesSync(result.zipData!);
 
     onProgress?.call(1, 1, 'Exported ${songUnit.metadata.title}');
     return File(filePath);
@@ -240,12 +403,8 @@ class ImportExportService {
     _warnings.clear();
     final total = songUnits.length;
 
-    // Convert paths to relative if entryPointPath is provided
-    final songUnitsForExport = entryPointPath != null
-        ? songUnits
-              .map((su) => _convertToRelativePaths(su, entryPointPath))
-              .toList()
-        : songUnits;
+    // Rewrite source paths to match the ZIP structure (sources/<basename>)
+    final songUnitsForExport = songUnits.map(_flattenSourcesForZip).toList();
 
     // Collect all source files on main thread
     final allSourceFiles = <String, List<int>>{};
@@ -307,160 +466,154 @@ class ImportExportService {
       outputPath: filePath.toString(),
     );
 
-    final result = await Isolate.run(() => _encodeBatchZip(exportData));
+    final result = await _runBatchEncodeInIsolate(exportData);
 
-    if (!result.success) {
+    if (!result.success || result.zipData == null) {
       throw Exception(result.error ?? 'Export failed');
     }
+
+    // Write the ZIP bytes to the output file
+    File(filePath).writeAsBytesSync(result.zipData!);
 
     onProgress?.call(total, total, 'Export complete');
     return File(filePath);
   }
 
-  /// Encode single song unit ZIP in isolate
-  static _ExportResult _encodeAndWriteZip(_ExportData data) {
-    try {
-      final archive = Archive();
-      final songUnitJson = data.songUnitsJson.first;
+  /// Export a single Song Unit to ZIP bytes (no file written).
+  /// Use with [FilePicker.saveFile] to let the user choose where to save.
+  Future<Uint8List?> exportSongUnitToBytes(
+    SongUnit songUnit, {
+    ProgressCallback? onProgress,
+    String? entryPointPath,
+  }) async {
+    _warnings.clear();
+    onProgress?.call(0, 1, 'Preparing ${songUnit.metadata.title}...');
 
-      // Add song-unit.json
-      final jsonBytes = utf8.encode(jsonEncode(songUnitJson));
-      archive.addFile(
-        ArchiveFile(_songUnitJsonFile, jsonBytes.length, jsonBytes),
-      );
+    // Rewrite source paths to match the ZIP structure (sources/<basename>)
+    final songUnitForExport = _flattenSourcesForZip(songUnit);
 
-      // Add source files
-      for (final entry in data.sourceFiles.entries) {
-        final fileName = path.basename(entry.key);
-        archive.addFile(
-          ArchiveFile(
-            '$_sourcesDir/$fileName',
-            entry.value.length,
-            entry.value,
-          ),
-        );
-      }
-
-      // Add custom thumbnails to beadline/thumbnails/
-      if (data.customThumbnails != null) {
-        for (final entry in data.customThumbnails!.entries) {
-          final thumbnailId = entry.key;
-          final bytes = entry.value;
-          // Determine file extension (default to .jpg)
-          const ext = '.jpg';
-          archive.addFile(
-            ArchiveFile(
-              'beadline/thumbnails/$thumbnailId$ext',
-              bytes.length,
-              bytes,
-            ),
-          );
+    final sourceFiles = <String, List<int>>{};
+    for (final source in songUnit.sources.getAllSources()) {
+      if (source.origin is LocalFileOrigin) {
+        final localOrigin = source.origin as LocalFileOrigin;
+        final filePath = localOrigin.path;
+        if (await _fileSystem.fileExists(filePath)) {
+          sourceFiles[filePath] = await _fileSystem.readFileAsBytes(filePath);
         }
       }
-
-      // Encode
-      final zipData = ZipEncoder().encode(archive);
-
-      // Write
-      File(data.outputPath).writeAsBytesSync(zipData);
-      return _ExportResult(success: true);
-    } catch (e) {
-      return _ExportResult(success: false, error: e.toString());
     }
-  }
 
-  /// Encode batch ZIP in isolate
-  static _ExportResult _encodeBatchZip(_ExportData data) {
-    try {
-      final archive = Archive();
-
-      // Add meta.json
-      final meta = BatchExportMeta(
-        version: _exportVersion,
-        createdAt: DateTime.now().toUtc(),
-        count: data.songUnitsJson.length,
+    Map<String, List<int>>? customThumbnails;
+    if (songUnit.metadata.thumbnailSourceId != null &&
+        songUnit.metadata.thumbnailSourceId!.startsWith('custom_')) {
+      final thumbnailPath = await ThumbnailCache.instance.getThumbnail(
+        songUnit.metadata.thumbnailSourceId!,
       );
-      final metaBytes = utf8.encode(jsonEncode(meta.toJson()));
-      archive.addFile(ArchiveFile(_metaJsonFile, metaBytes.length, metaBytes));
-
-      // Add individual song unit ZIPs
-      for (var i = 0; i < data.songUnitsJson.length; i++) {
-        final songUnitJson = data.songUnitsJson[i];
-        final innerArchive = Archive();
-
-        // Add song-unit.json
-        final jsonBytes = utf8.encode(jsonEncode(songUnitJson));
-        innerArchive.addFile(
-          ArchiveFile(_songUnitJsonFile, jsonBytes.length, jsonBytes),
-        );
-
-        // Add source files for this song unit
-        final sources = songUnitJson['sources'] as Map<String, dynamic>?;
-        if (sources != null) {
-          _addSourceFilesToArchive(innerArchive, sources, data.sourceFiles);
+      if (thumbnailPath != null) {
+        final thumbnailFile = File(thumbnailPath);
+        if (thumbnailFile.existsSync()) {
+          customThumbnails = {
+            songUnit.metadata.thumbnailSourceId!:
+                await thumbnailFile.readAsBytes(),
+          };
         }
-
-        // Encode inner archive
-        final innerZipData = ZipEncoder().encode(innerArchive);
-
-        // Add to outer archive
-        final title =
-            (songUnitJson['metadata'] as Map?)?['title'] ?? 'untitled';
-        final id = songUnitJson['id'] as String? ?? '';
-        final sanitizedTitle = _sanitizeFileNameStatic(title.toString());
-        final innerFileName =
-            '${i + 1}_${sanitizedTitle}_${id.length >= 8 ? id.substring(0, 8) : id}.zip';
-        archive.addFile(
-          ArchiveFile(innerFileName, innerZipData.length, innerZipData),
-        );
       }
-
-      // Encode batch archive
-      final zipData = ZipEncoder().encode(archive);
-
-      // Write
-      File(data.outputPath).writeAsBytesSync(zipData);
-      return _ExportResult(success: true);
-    } catch (e) {
-      return _ExportResult(success: false, error: e.toString());
     }
+
+    final songUnitJson =
+        jsonDecode(jsonEncode(songUnitForExport.toJson()))
+            as Map<String, dynamic>;
+
+    final exportData = _ExportData(
+      songUnitsJson: [songUnitJson],
+      sourceFiles: sourceFiles,
+      outputPath: '', // not used – we return bytes
+      customThumbnails: customThumbnails,
+    );
+
+    final result = await _runSingleEncodeInIsolate(exportData);
+
+    if (!result.success || result.zipData == null) {
+      throw Exception(result.error ?? 'Export failed');
+    }
+
+    onProgress?.call(1, 1, 'Exported ${songUnit.metadata.title}');
+    return result.zipData as Uint8List;
   }
 
-  static void _addSourceFilesToArchive(
-    Archive archive,
-    Map<String, dynamic> sources,
-    Map<String, List<int>> sourceFiles,
-  ) {
-    void addFromList(List<dynamic>? sourceList) {
-      if (sourceList == null) return;
-      for (final source in sourceList) {
-        final origin = source['origin'] as Map<String, dynamic>?;
-        if (origin?['type'] == 'localFile') {
-          final filePath = origin?['path'] as String?;
-          if (filePath != null && sourceFiles.containsKey(filePath)) {
-            final fileName = path.basename(filePath);
-            final bytes = sourceFiles[filePath]!;
-            archive.addFile(
-              ArchiveFile('$_sourcesDir/$fileName', bytes.length, bytes),
+  /// Export multiple Song Units to ZIP bytes (no file written).
+  /// Use with [FilePicker.saveFile] to let the user choose where to save.
+  Future<Uint8List?> exportSongUnitsToBytes(
+    List<SongUnit> songUnits, {
+    ProgressCallback? onProgress,
+    String? entryPointPath,
+  }) async {
+    if (songUnits.isEmpty) {
+      throw ArgumentError('Cannot export empty list of Song Units');
+    }
+
+    if (songUnits.length == 1) {
+      return exportSongUnitToBytes(
+        songUnits.first,
+        onProgress: onProgress,
+        entryPointPath: entryPointPath,
+      );
+    }
+
+    _warnings.clear();
+    final total = songUnits.length;
+
+    // Rewrite source paths to match the ZIP structure (sources/<basename>)
+    final songUnitsForExport = songUnits.map(_flattenSourcesForZip).toList();
+
+    final allSourceFiles = <String, List<int>>{};
+    for (var i = 0; i < songUnits.length; i++) {
+      final songUnit = songUnits[i];
+      onProgress?.call(i, total, 'Reading ${songUnit.metadata.title}...');
+
+      for (final source in songUnit.sources.getAllSources()) {
+        if (source.origin is LocalFileOrigin) {
+          final localOrigin = source.origin as LocalFileOrigin;
+          final filePath = localOrigin.path;
+          if (!allSourceFiles.containsKey(filePath) &&
+              await _fileSystem.fileExists(filePath)) {
+            allSourceFiles[filePath] = await _fileSystem.readFileAsBytes(
+              filePath,
             );
           }
         }
       }
+      await Future<void>.delayed(Duration.zero);
     }
 
-    addFromList(sources['displaySources'] as List?);
-    addFromList(sources['audioSources'] as List?);
-    addFromList(sources['accompanimentSources'] as List?);
-    addFromList(sources['hoverSources'] as List?);
-  }
+    onProgress?.call(total, total, 'Creating archive...');
 
-  static String _sanitizeFileNameStatic(String name) {
-    if (name.isEmpty) return 'untitled';
-    return name
-        .replaceAll(RegExp(r'[<>:"/\\|?*]'), '_')
-        .replaceAll(RegExp(r'\s+'), '_')
-        .replaceAll(RegExp(r'_+'), '_')
-        .trim();
+    final songUnitsJson = <Map<String, dynamic>>[];
+    for (final songUnit in songUnitsForExport) {
+      final jsonString = jsonEncode(songUnit.toJson());
+      final jsonMap = jsonDecode(jsonString) as Map<String, dynamic>;
+      songUnitsJson.add(jsonMap);
+    }
+
+    final serializedSourceFiles = <String, List<int>>{};
+    for (final entry in allSourceFiles.entries) {
+      serializedSourceFiles[entry.key.toString()] = List<int>.from(entry.value);
+    }
+
+    final exportData = _ExportData(
+      songUnitsJson: songUnitsJson,
+      sourceFiles: serializedSourceFiles,
+      outputPath: '', // not used – we return bytes
+    );
+
+    final result = await _runBatchEncodeInIsolate(exportData);
+
+    if (!result.success || result.zipData == null) {
+      throw Exception(result.error ?? 'Export failed');
+    }
+
+    onProgress?.call(total, total, 'Export complete');
+    return result.zipData as Uint8List;
   }
 
   /// Import Song Units from a ZIP file
@@ -680,11 +833,56 @@ class ImportExportService {
         .trim();
   }
 
+  /// Rewrite source paths in a Song Unit so they match the ZIP layout.
+  ///
+  /// Source files are stored flat inside `sources/` using only their basename.
+  /// This method replaces every `LocalFileOrigin.path` with
+  /// `sources/<basename>` so the exported JSON references the correct
+  /// location inside the ZIP archive.
+  SongUnit _flattenSourcesForZip(SongUnit songUnit) {
+    LocalFileOrigin zipOrigin(LocalFileOrigin o) =>
+        LocalFileOrigin('$_sourcesDir/${path.basename(o.path)}');
+
+    Source rewriteSource(Source source) {
+      final o = source.origin;
+      if (o is! LocalFileOrigin) return source;
+      final rewritten = zipOrigin(o);
+        return switch (source) {
+        DisplaySource s => s.copyWith(origin: rewritten),
+        AudioSource s => s.copyWith(origin: rewritten),
+        AccompanimentSource s => s.copyWith(origin: rewritten),
+        HoverSource s => s.copyWith(origin: rewritten),
+        Source() => source,
+      };
+    }
+
+    return songUnit.copyWith(
+      sources: SourceCollection(
+        displaySources: songUnit.sources.displaySources
+            .map((s) => rewriteSource(s) as DisplaySource)
+            .toList(),
+        audioSources: songUnit.sources.audioSources
+            .map((s) => rewriteSource(s) as AudioSource)
+            .toList(),
+        accompanimentSources: songUnit.sources.accompanimentSources
+            .map((s) => rewriteSource(s) as AccompanimentSource)
+            .toList(),
+        hoverSources: songUnit.sources.hoverSources
+            .map((s) => rewriteSource(s) as HoverSource)
+            .toList(),
+      ),
+    );
+  }
+
   /// Convert absolute paths in a Song Unit to relative paths for export
   /// Uses PathResolver to convert paths relative to the entry point location
   /// Paths outside storage locations are preserved as absolute with a warning
-  SongUnit _convertToRelativePaths(SongUnit songUnit, String entryPointPath) {
-    final pathResolver = _createPathResolver();
+  SongUnit _convertToRelativePaths(
+    SongUnit songUnit,
+    String entryPointPath,
+    List<LibraryLocation> locations,
+  ) {
+    final pathResolver = PathResolver(locations);
 
     // Convert display sources
     final displaySources = songUnit.sources.displaySources.map((source) {
@@ -696,7 +894,7 @@ class ImportExportService {
         );
 
         // Log warning if path couldn't be made relative
-        if (path.isAbsolute(relativePath) && _libraryLocations.isNotEmpty) {
+        if (path.isAbsolute(relativePath) && locations.isNotEmpty) {
           _warnings.add(
             'Path outside library locations preserved as absolute: ${localOrigin.path}',
           );
@@ -716,7 +914,7 @@ class ImportExportService {
           entryPointPath,
         );
 
-        if (path.isAbsolute(relativePath) && _libraryLocations.isNotEmpty) {
+        if (path.isAbsolute(relativePath) && locations.isNotEmpty) {
           _warnings.add(
             'Path outside library locations preserved as absolute: ${localOrigin.path}',
           );
@@ -738,7 +936,7 @@ class ImportExportService {
           entryPointPath,
         );
 
-        if (path.isAbsolute(relativePath) && _libraryLocations.isNotEmpty) {
+        if (path.isAbsolute(relativePath) && locations.isNotEmpty) {
           _warnings.add(
             'Path outside library locations preserved as absolute: ${localOrigin.path}',
           );
@@ -758,7 +956,7 @@ class ImportExportService {
           entryPointPath,
         );
 
-        if (path.isAbsolute(relativePath) && _libraryLocations.isNotEmpty) {
+        if (path.isAbsolute(relativePath) && locations.isNotEmpty) {
           _warnings.add(
             'Path outside library locations preserved as absolute: ${localOrigin.path}',
           );
@@ -782,7 +980,7 @@ class ImportExportService {
   /// Resolve relative paths in a Song Unit to absolute paths for import
   /// Uses PathResolver to resolve paths relative to the entry point location
   SongUnit _resolveRelativePaths(SongUnit songUnit, String entryPointPath) {
-    final pathResolver = _createPathResolver();
+    final pathResolver = PathResolver(_libraryLocations);
 
     // Resolve display sources
     final displaySources = songUnit.sources.displaySources.map((source) {

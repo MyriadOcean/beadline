@@ -44,6 +44,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$nav$en nav = Translations$nav$en._(_root);
 	late final Translations$app$en app = Translations$app$en._(_root);
 	late final Translations$library$en library = Translations$library$en._(_root);
+	late final Translations$cast$en cast = Translations$cast$en._(_root);
 	late final Translations$player$en player = Translations$player$en._(_root);
 	late final Translations$queue$en queue = Translations$queue$en._(_root);
 	late final Translations$search$en search = Translations$search$en._(_root);
@@ -422,6 +423,66 @@ class Translations$library$en {
 	String get promoted => 'Promoted "{displayName}" to Song Unit';
 }
 
+// Path: cast
+class Translations$cast$en {
+	Translations$cast$en._(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Cast'
+	String get cast => 'Cast';
+
+	/// en: 'Cast to TV'
+	String get castToTv => 'Cast to TV';
+
+	/// en: 'Casting'
+	String get casting => 'Casting';
+
+	/// en: 'Host is casting'
+	String get hostCasting => 'Host is casting';
+
+	/// en: 'Connecting…'
+	String get connecting => 'Connecting…';
+
+	/// en: 'Connected'
+	String get connected => 'Connected';
+
+	/// en: 'Loading media…'
+	String get loadingMedia => 'Loading media…';
+
+	/// en: 'Playing'
+	String get playing => 'Playing';
+
+	/// en: 'Paused'
+	String get paused => 'Paused';
+
+	/// en: 'Buffering…'
+	String get buffering => 'Buffering…';
+
+	/// en: 'Error'
+	String get error => 'Error';
+
+	/// en: 'Idle'
+	String get idle => 'Idle';
+
+	/// en: 'Searching for devices…'
+	String get searchingForDevices => 'Searching for devices…';
+
+	/// en: 'No cast devices found. Make sure your TV/Chromecast is on the same Wi-Fi network, then try again.'
+	String get noDevicesFound => 'No cast devices found. Make sure your TV/Chromecast is on the same Wi-Fi network, then try again.';
+
+	/// en: 'Search again'
+	String get searchAgain => 'Search again';
+
+	/// en: 'Disconnect'
+	String get disconnect => 'Disconnect';
+
+	/// en: 'Mute'
+	String get mute => 'Mute';
+}
+
 // Path: player
 class Translations$player$en {
 	Translations$player$en._(this._root);
@@ -432,6 +493,9 @@ class Translations$player$en {
 
 	/// en: 'No song playing'
 	String get noSongPlaying => 'No song playing';
+
+	/// en: 'Player settings'
+	String get playerSettings => 'Player settings';
 
 	/// en: 'Source'
 	String get source => 'Source';
@@ -453,6 +517,9 @@ class Translations$player$en {
 
 	/// en: 'Exit fullscreen (ESC)'
 	String get exitFullscreen => 'Exit fullscreen (ESC)';
+
+	/// en: 'Volume'
+	String get volume => 'Volume';
 
 	/// en: 'Select sources'
 	String get selectSources => 'Select sources';
@@ -483,9 +550,6 @@ class Translations$queue$en {
 	/// en: 'Queue'
 	String get title => 'Queue';
 
-	/// en: 'Manage queues'
-	String get manage => 'Manage queues';
-
 	/// en: 'Remove duplicates'
 	String get removeDuplicates => 'Remove duplicates';
 
@@ -507,8 +571,11 @@ class Translations$queue$en {
 	/// en: 'No duplicates found'
 	String get noDuplicates => 'No duplicates found';
 
-	/// en: 'Manage Queues'
-	String get manageQueues => 'Manage Queues';
+	/// en: 'Switch queue'
+	String get manageQueues => 'Switch queue';
+
+	/// en: 'Queues'
+	String get queues => 'Queues';
 
 	/// en: 'Queue Content'
 	String get queueContent => 'Queue Content';
@@ -1233,6 +1300,21 @@ class Translations$settings$en {
 	/// en: 'GNU Affero General Public License v3.0 (AGPL-3.0)'
 	String get licenseValue => 'GNU Affero General Public License v3.0 (AGPL-3.0)';
 
+	/// en: 'Third-Party Notices'
+	String get thirdPartyNotices => 'Third-Party Notices';
+
+	/// en: 'None'
+	String get thirdPartyNoticesValue => 'None';
+
+	/// en: 'Third-Party Software'
+	String get thirdPartyNoticesDialogTitle => 'Third-Party Software';
+
+	/// en: 'No third-party libraries requiring separate notice.'
+	String get thirdPartyNoticesBody => 'No third-party libraries requiring separate notice.';
+
+	/// en: 'Open GPL-3.0 License Text'
+	String get thirdPartyNoticesLink => 'Open GPL-3.0 License Text';
+
 	/// en: 'Reset to Factory'
 	String get resetFactory => 'Reset to Factory';
 
@@ -1565,6 +1647,9 @@ class Translations$display$en {
 
 	/// en: 'No display source'
 	String get noSource => 'No display source';
+
+	/// en: 'Image-only mode — video hidden'
+	String get imageOnlyMode => 'Image-only mode — video hidden';
 
 	/// en: 'Loading: {name}'
 	String get loading => 'Loading: {name}';
@@ -1972,6 +2057,15 @@ class Translations$room$en {
 	/// en: 'My Room'
 	String get myRoom => 'My Room';
 
+	/// en: 'Rename Room'
+	String get renameRoom => 'Rename Room';
+
+	/// en: 'Enter a new name for this room'
+	String get renameRoomHint => 'Enter a new name for this room';
+
+	/// en: 'Room renamed'
+	String get roomRenamed => 'Room renamed';
+
 	/// en: 'Local (private)'
 	String get localPrivate => 'Local (private)';
 
@@ -2068,6 +2162,36 @@ class Translations$room$en {
 	/// en: 'Seconds to keep a completed lyric line visible before it disappears'
 	String get lyricFadeDelayDesc => 'Seconds to keep a completed lyric line visible before it disappears';
 
+	/// en: 'Skip Intro'
+	String get skipIntro => 'Skip Intro';
+
+	/// en: 'Jump over intro breaks during playback'
+	String get skipIntroDesc => 'Jump over intro breaks during playback';
+
+	/// en: 'Skip Bridge'
+	String get skipBridge => 'Skip Bridge';
+
+	/// en: 'Jump over bridge breaks during playback'
+	String get skipBridgeDesc => 'Jump over bridge breaks during playback';
+
+	/// en: 'Skip Outro'
+	String get skipOutro => 'Skip Outro';
+
+	/// en: 'Jump over outro breaks during playback'
+	String get skipOutroDesc => 'Jump over outro breaks during playback';
+
+	/// en: 'Break Keep Beginning'
+	String get breakKeepBeginning => 'Break Keep Beginning';
+
+	/// en: 'Seconds of break to play before jumping'
+	String get breakKeepBeginningDesc => 'Seconds of break to play before jumping';
+
+	/// en: 'Break Keep End'
+	String get breakKeepEnd => 'Break Keep End';
+
+	/// en: 'Seconds before break end to jump to'
+	String get breakKeepEndDesc => 'Seconds before break end to jump to';
+
 	/// en: 'Device Playback Routing'
 	String get deviceRouting => 'Device Playback Routing';
 
@@ -2127,6 +2251,42 @@ class Translations$room$en {
 
 	/// en: 'Server URL'
 	String get serverUrl => 'Server URL';
+
+	/// en: 'Enter Access Code'
+	String get enterAccessCode => 'Enter Access Code';
+
+	/// en: 'Access Code'
+	String get accessCode => 'Access Code';
+
+	/// en: 'Leave empty if no code is set'
+	String get accessCodeHint => 'Leave empty if no code is set';
+
+	/// en: 'Incorrect access code. Ask the host for the code.'
+	String get incorrectPassword => 'Incorrect access code. Ask the host for the code.';
+
+	/// en: 'This room requires an access code.'
+	String get roomRequiresCode => 'This room requires an access code.';
+
+	/// en: 'Anyone can join without a code'
+	String get accessCodeNotSet => 'Anyone can join without a code';
+
+	/// en: 'A code is required to join'
+	String get accessCodeSet => 'A code is required to join';
+
+	/// en: 'Set'
+	String get accessCodeSetAction => 'Set';
+
+	/// en: 'Change'
+	String get accessCodeChange => 'Change';
+
+	/// en: 'Clear Code'
+	String get accessCodeClear => 'Clear Code';
+
+	/// en: 'Access code saved'
+	String get accessCodeSaved => 'Access code saved';
+
+	/// en: 'Access code cleared'
+	String get accessCodeCleared => 'Access code cleared';
 
 	/// en: 'Connect'
 	String get connect => 'Connect';
@@ -2512,7 +2672,25 @@ extension on Translations {
 			'library.alreadyInPlaylist' => 'Already in playlist',
 			'library.createAndAdd' => 'Create & Add',
 			'library.promoted' => 'Promoted "{displayName}" to Song Unit',
+			'cast.cast' => 'Cast',
+			'cast.castToTv' => 'Cast to TV',
+			'cast.casting' => 'Casting',
+			'cast.hostCasting' => 'Host is casting',
+			'cast.connecting' => 'Connecting…',
+			'cast.connected' => 'Connected',
+			'cast.loadingMedia' => 'Loading media…',
+			'cast.playing' => 'Playing',
+			'cast.paused' => 'Paused',
+			'cast.buffering' => 'Buffering…',
+			'cast.error' => 'Error',
+			'cast.idle' => 'Idle',
+			'cast.searchingForDevices' => 'Searching for devices…',
+			'cast.noDevicesFound' => 'No cast devices found. Make sure your TV/Chromecast is on the same Wi-Fi network, then try again.',
+			'cast.searchAgain' => 'Search again',
+			'cast.disconnect' => 'Disconnect',
+			'cast.mute' => 'Mute',
 			'player.noSongPlaying' => 'No song playing',
+			'player.playerSettings' => 'Player settings',
 			'player.source' => 'Source',
 			'player.display' => 'Display',
 			'player.audio' => 'Audio',
@@ -2520,6 +2698,7 @@ extension on Translations {
 			'player.lyrics' => 'Lyrics',
 			'player.fullscreen' => 'Fullscreen',
 			'player.exitFullscreen' => 'Exit fullscreen (ESC)',
+			'player.volume' => 'Volume',
 			'player.selectSources' => 'Select sources',
 			'player.play' => 'Play',
 			'player.pause' => 'Pause',
@@ -2543,7 +2722,6 @@ extension on Translations {
 			'player.lyricsMode.floating' => 'Floating',
 			'player.lyricsMode.rolling' => 'Rolling',
 			'queue.title' => 'Queue',
-			'queue.manage' => 'Manage queues',
 			'queue.removeDuplicates' => 'Remove duplicates',
 			'queue.shuffle' => 'Shuffle',
 			'queue.removeAfterPlayOn' => 'Remove after play: ON',
@@ -2551,7 +2729,8 @@ extension on Translations {
 			'queue.clearQueue' => 'Clear queue',
 			'queue.removedDuplicates' => 'Removed {count} duplicate(s)',
 			'queue.noDuplicates' => 'No duplicates found',
-			'queue.manageQueues' => 'Manage Queues',
+			'queue.manageQueues' => 'Switch queue',
+			'queue.queues' => 'Queues',
 			'queue.queueContent' => 'Queue Content',
 			'queue.backToQueues' => 'Back to queues',
 			'queue.createQueue' => 'Create New Queue',
@@ -2778,6 +2957,11 @@ extension on Translations {
 			'settings.version' => 'Version',
 			'settings.license' => 'License',
 			'settings.licenseValue' => 'GNU Affero General Public License v3.0 (AGPL-3.0)',
+			'settings.thirdPartyNotices' => 'Third-Party Notices',
+			'settings.thirdPartyNoticesValue' => 'None',
+			'settings.thirdPartyNoticesDialogTitle' => 'Third-Party Software',
+			'settings.thirdPartyNoticesBody' => 'No third-party libraries requiring separate notice.',
+			'settings.thirdPartyNoticesLink' => 'Open GPL-3.0 License Text',
 			'settings.resetFactory' => 'Reset to Factory',
 			'settings.resetFactoryHint' => 'Reset all settings to defaults',
 			'settings.system' => 'System',
@@ -2874,6 +3058,7 @@ extension on Translations {
 			'onlineProviders.timeoutDefault' => '10',
 			'onlineProviders.timeoutError' => 'Timeout must be a positive number',
 			'display.noSource' => 'No display source',
+			'display.imageOnlyMode' => 'Image-only mode — video hidden',
 			'display.loading' => 'Loading: {name}',
 			'display.failedToLoad' => 'Failed to load: {name}',
 			'lyrics.noLyrics' => 'No lyrics',
@@ -2885,6 +3070,8 @@ extension on Translations {
 			'songPicker.noSongsInLibrary' => 'No songs in library',
 			'songPicker.addSongs' => 'Add songs',
 			'videoRemoval.title' => 'Remove Display Source',
+			_ => null,
+		} ?? switch (path) {
 			'videoRemoval.message' => 'The display source "{videoName}" has an extracted audio source "{audioName}". Would you like to also remove the audio source?',
 			'videoRemoval.cancel' => 'Cancel',
 			'videoRemoval.keepAudio' => 'Keep Audio',
@@ -2910,8 +3097,6 @@ extension on Translations {
 			'dialogs.removeGroupQuestion' => 'How would you like to remove "{groupName}"?',
 			'dialogs.ungroupKeepSongs' => 'Ungroup (keep songs)',
 			'dialogs.removeAll' => 'Remove all',
-			_ => null,
-		} ?? switch (path) {
 			'dialogs.renameGroup' => 'Rename Group',
 			'dialogs.createNestedGroup' => 'Create Nested Group',
 			'dialogs.createGroup' => 'Create Group',
@@ -2985,6 +3170,9 @@ extension on Translations {
 			'room.roomSettings' => 'Room Settings',
 			'room.sharedRoom' => 'Shared Room',
 			'room.myRoom' => 'My Room',
+			'room.renameRoom' => 'Rename Room',
+			'room.renameRoomHint' => 'Enter a new name for this room',
+			'room.roomRenamed' => 'Room renamed',
 			'room.localPrivate' => 'Local (private)',
 			'room.sharingOnLan' => 'Sharing on LAN',
 			'room.connectedAsParticipant' => 'Connected as Participant',
@@ -3017,6 +3205,16 @@ extension on Translations {
 			'room.nextLyricPreviewThresholdDesc' => 'Show next lyric preview when gap exceeds this value (seconds)',
 			'room.lyricFadeDelay' => 'Lyric Fade Delay',
 			'room.lyricFadeDelayDesc' => 'Seconds to keep a completed lyric line visible before it disappears',
+			'room.skipIntro' => 'Skip Intro',
+			'room.skipIntroDesc' => 'Jump over intro breaks during playback',
+			'room.skipBridge' => 'Skip Bridge',
+			'room.skipBridgeDesc' => 'Jump over bridge breaks during playback',
+			'room.skipOutro' => 'Skip Outro',
+			'room.skipOutroDesc' => 'Jump over outro breaks during playback',
+			'room.breakKeepBeginning' => 'Break Keep Beginning',
+			'room.breakKeepBeginningDesc' => 'Seconds of break to play before jumping',
+			'room.breakKeepEnd' => 'Break Keep End',
+			'room.breakKeepEndDesc' => 'Seconds before break end to jump to',
 			'room.deviceRouting' => 'Device Playback Routing',
 			'room.playbackOn' => 'Playback On',
 			'room.routingHostOnly' => 'Host Only',
@@ -3037,6 +3235,18 @@ extension on Translations {
 			'room.permSeekDesc' => 'Allow seeking within tracks',
 			'room.manualConnection' => 'Manual Connection',
 			'room.serverUrl' => 'Server URL',
+			'room.enterAccessCode' => 'Enter Access Code',
+			'room.accessCode' => 'Access Code',
+			'room.accessCodeHint' => 'Leave empty if no code is set',
+			'room.incorrectPassword' => 'Incorrect access code. Ask the host for the code.',
+			'room.roomRequiresCode' => 'This room requires an access code.',
+			'room.accessCodeNotSet' => 'Anyone can join without a code',
+			'room.accessCodeSet' => 'A code is required to join',
+			'room.accessCodeSetAction' => 'Set',
+			'room.accessCodeChange' => 'Change',
+			'room.accessCodeClear' => 'Clear Code',
+			'room.accessCodeSaved' => 'Access code saved',
+			'room.accessCodeCleared' => 'Access code cleared',
 			'room.connect' => 'Connect',
 			'room.connecting' => 'Connecting...',
 			'room.nearbyRooms' => 'Nearby Rooms',

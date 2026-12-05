@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'metadata.dart';
@@ -9,12 +9,13 @@ part of 'metadata.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Metadata {
 
- String get title; List<String> get artists; String get album; int? get year; Duration get duration; String? get thumbnailPath; String? get thumbnailSourceId; List<String>? get customThumbnailPaths;
+
 /// Create a copy of Metadata
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -25,16 +26,21 @@ $MetadataCopyWith<Metadata> get copyWith => _$MetadataCopyWithImpl<Metadata>(thi
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Metadata&&(identical(other.title, title) || other.title == title)&&const DeepCollectionEquality().equals(other.artists, artists)&&(identical(other.album, album) || other.album == album)&&(identical(other.year, year) || other.year == year)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.thumbnailPath, thumbnailPath) || other.thumbnailPath == thumbnailPath)&&(identical(other.thumbnailSourceId, thumbnailSourceId) || other.thumbnailSourceId == thumbnailSourceId)&&const DeepCollectionEquality().equals(other.customThumbnailPaths, customThumbnailPaths));
+  final _this = this as Metadata;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Metadata&&(identical(other.title, _this.title) || other.title == _this.title)&&const DeepCollectionEquality().equals(other.artists, _this.artists)&&(identical(other.album, _this.album) || other.album == _this.album)&&(identical(other.year, _this.year) || other.year == _this.year)&&(identical(other.duration, _this.duration) || other.duration == _this.duration)&&(identical(other.thumbnailPath, _this.thumbnailPath) || other.thumbnailPath == _this.thumbnailPath)&&(identical(other.thumbnailSourceId, _this.thumbnailSourceId) || other.thumbnailSourceId == _this.thumbnailSourceId)&&const DeepCollectionEquality().equals(other.customThumbnailPaths, _this.customThumbnailPaths));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,title,const DeepCollectionEquality().hash(artists),album,year,duration,thumbnailPath,thumbnailSourceId,const DeepCollectionEquality().hash(customThumbnailPaths));
+int get hashCode {
+  final _this = this as Metadata;
+  return Object.hash(runtimeType,_this.title,const DeepCollectionEquality().hash(_this.artists),_this.album,_this.year,_this.duration,_this.thumbnailPath,_this.thumbnailSourceId,const DeepCollectionEquality().hash(_this.customThumbnailPaths));
+}
 
 @override
 String toString() {
-  return 'Metadata(title: $title, artists: $artists, album: $album, year: $year, duration: $duration, thumbnailPath: $thumbnailPath, thumbnailSourceId: $thumbnailSourceId, customThumbnailPaths: $customThumbnailPaths)';
+  final _this = this as Metadata;
+  return 'Metadata(title: ${_this.title}, artists: ${_this.artists}, album: ${_this.album}, year: ${_this.year}, duration: ${_this.duration}, thumbnailPath: ${_this.thumbnailPath}, thumbnailSourceId: ${_this.thumbnailSourceId}, customThumbnailPaths: ${_this.customThumbnailPaths})';
 }
 
 

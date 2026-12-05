@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'search_view_model.dart';
@@ -9,6 +9,7 @@ part of 'search_view_model.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -24,23 +25,29 @@ $SearchStateCopyWith<SearchState> get copyWith => _$SearchStateCopyWithImpl<Sear
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
+  final _this = this as SearchState;
   properties
     ..add(DiagnosticsProperty('type', 'SearchState'))
-    ..add(DiagnosticsProperty('queryText', queryText))..add(DiagnosticsProperty('currentQuery', currentQuery))..add(DiagnosticsProperty('chips', chips))..add(DiagnosticsProperty('parseError', parseError))..add(DiagnosticsProperty('suggestions', suggestions))..add(DiagnosticsProperty('recentSearches', recentSearches))..add(DiagnosticsProperty('matchingIds', matchingIds))..add(DiagnosticsProperty('songUnitResults', songUnitResults))..add(DiagnosticsProperty('isSearching', isSearching))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('totalSongUnitCount', totalSongUnitCount))..add(DiagnosticsProperty('sourceResults', sourceResults))..add(DiagnosticsProperty('totalSourceCount', totalSourceCount))..add(DiagnosticsProperty('currentPage', currentPage));
+    ..add(DiagnosticsProperty('queryText', _this.queryText))..add(DiagnosticsProperty('currentQuery', _this.currentQuery))..add(DiagnosticsProperty('chips', _this.chips))..add(DiagnosticsProperty('parseError', _this.parseError))..add(DiagnosticsProperty('suggestions', _this.suggestions))..add(DiagnosticsProperty('recentSearches', _this.recentSearches))..add(DiagnosticsProperty('matchingIds', _this.matchingIds))..add(DiagnosticsProperty('songUnitResults', _this.songUnitResults))..add(DiagnosticsProperty('isSearching', _this.isSearching))..add(DiagnosticsProperty('error', _this.error))..add(DiagnosticsProperty('totalSongUnitCount', _this.totalSongUnitCount))..add(DiagnosticsProperty('sourceResults', _this.sourceResults))..add(DiagnosticsProperty('totalSourceCount', _this.totalSourceCount))..add(DiagnosticsProperty('currentPage', _this.currentPage));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SearchState&&(identical(other.queryText, queryText) || other.queryText == queryText)&&(identical(other.currentQuery, currentQuery) || other.currentQuery == currentQuery)&&const DeepCollectionEquality().equals(other.chips, chips)&&(identical(other.parseError, parseError) || other.parseError == parseError)&&const DeepCollectionEquality().equals(other.suggestions, suggestions)&&const DeepCollectionEquality().equals(other.recentSearches, recentSearches)&&const DeepCollectionEquality().equals(other.matchingIds, matchingIds)&&const DeepCollectionEquality().equals(other.songUnitResults, songUnitResults)&&(identical(other.isSearching, isSearching) || other.isSearching == isSearching)&&(identical(other.error, error) || other.error == error)&&(identical(other.totalSongUnitCount, totalSongUnitCount) || other.totalSongUnitCount == totalSongUnitCount)&&const DeepCollectionEquality().equals(other.sourceResults, sourceResults)&&(identical(other.totalSourceCount, totalSourceCount) || other.totalSourceCount == totalSourceCount)&&(identical(other.currentPage, currentPage) || other.currentPage == currentPage));
+  final _this = this as SearchState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SearchState&&(identical(other.queryText, _this.queryText) || other.queryText == _this.queryText)&&(identical(other.currentQuery, _this.currentQuery) || other.currentQuery == _this.currentQuery)&&const DeepCollectionEquality().equals(other.chips, _this.chips)&&(identical(other.parseError, _this.parseError) || other.parseError == _this.parseError)&&const DeepCollectionEquality().equals(other.suggestions, _this.suggestions)&&const DeepCollectionEquality().equals(other.recentSearches, _this.recentSearches)&&const DeepCollectionEquality().equals(other.matchingIds, _this.matchingIds)&&const DeepCollectionEquality().equals(other.songUnitResults, _this.songUnitResults)&&(identical(other.isSearching, _this.isSearching) || other.isSearching == _this.isSearching)&&(identical(other.error, _this.error) || other.error == _this.error)&&(identical(other.totalSongUnitCount, _this.totalSongUnitCount) || other.totalSongUnitCount == _this.totalSongUnitCount)&&const DeepCollectionEquality().equals(other.sourceResults, _this.sourceResults)&&(identical(other.totalSourceCount, _this.totalSourceCount) || other.totalSourceCount == _this.totalSourceCount)&&(identical(other.currentPage, _this.currentPage) || other.currentPage == _this.currentPage));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,queryText,currentQuery,const DeepCollectionEquality().hash(chips),parseError,const DeepCollectionEquality().hash(suggestions),const DeepCollectionEquality().hash(recentSearches),const DeepCollectionEquality().hash(matchingIds),const DeepCollectionEquality().hash(songUnitResults),isSearching,error,totalSongUnitCount,const DeepCollectionEquality().hash(sourceResults),totalSourceCount,currentPage);
+int get hashCode {
+  final _this = this as SearchState;
+  return Object.hash(runtimeType,_this.queryText,_this.currentQuery,const DeepCollectionEquality().hash(_this.chips),_this.parseError,const DeepCollectionEquality().hash(_this.suggestions),const DeepCollectionEquality().hash(_this.recentSearches),const DeepCollectionEquality().hash(_this.matchingIds),const DeepCollectionEquality().hash(_this.songUnitResults),_this.isSearching,_this.error,_this.totalSongUnitCount,const DeepCollectionEquality().hash(_this.sourceResults),_this.totalSourceCount,_this.currentPage);
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'SearchState(queryText: $queryText, currentQuery: $currentQuery, chips: $chips, parseError: $parseError, suggestions: $suggestions, recentSearches: $recentSearches, matchingIds: $matchingIds, songUnitResults: $songUnitResults, isSearching: $isSearching, error: $error, totalSongUnitCount: $totalSongUnitCount, sourceResults: $sourceResults, totalSourceCount: $totalSourceCount, currentPage: $currentPage)';
+  final _this = this as SearchState;
+  return 'SearchState(queryText: ${_this.queryText}, currentQuery: ${_this.currentQuery}, chips: ${_this.chips}, parseError: ${_this.parseError}, suggestions: ${_this.suggestions}, recentSearches: ${_this.recentSearches}, matchingIds: ${_this.matchingIds}, songUnitResults: ${_this.songUnitResults}, isSearching: ${_this.isSearching}, error: ${_this.error}, totalSongUnitCount: ${_this.totalSongUnitCount}, sourceResults: ${_this.sourceResults}, totalSourceCount: ${_this.totalSourceCount}, currentPage: ${_this.currentPage})';
 }
 
 
@@ -69,7 +76,7 @@ class _$SearchStateCopyWithImpl<$Res>
 /// Create a copy of SearchState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? queryText = null,Object? currentQuery = freezed,Object? chips = null,Object? parseError = freezed,Object? suggestions = null,Object? recentSearches = null,Object? matchingIds = null,Object? songUnitResults = null,Object? isSearching = null,Object? error = freezed,Object? totalSongUnitCount = null,Object? sourceResults = null,Object? totalSourceCount = null,Object? currentPage = null,}) {
-  return _then(_self.copyWith(
+  return _then(SearchState(
 queryText: null == queryText ? _self.queryText : queryText // ignore: cast_nullable_to_non_nullable
 as String,currentQuery: freezed == currentQuery ? _self.currentQuery : currentQuery // ignore: cast_nullable_to_non_nullable
 as rust_evaluator.QueryExpression?,chips: null == chips ? _self.chips : chips // ignore: cast_nullable_to_non_nullable
@@ -225,7 +232,7 @@ return $default(_that.queryText,_that.currentQuery,_that.chips,_that.parseError,
 
 
 class _SearchState with DiagnosticableTreeMixin implements SearchState {
-  const _SearchState({this.queryText = '', this.currentQuery, final  List<rust_parser.DartQueryChip> chips = const [], this.parseError, final  List<DartSuggestion> suggestions = const [], final  List<String> recentSearches = const [], final  List<String> matchingIds = const [], final  List<SongUnit> songUnitResults = const [], this.isSearching = false, this.error, this.totalSongUnitCount = 0, final  List<OnlineSourceResult> sourceResults = const [], this.totalSourceCount = 0, this.currentPage = 0}): _chips = chips,_suggestions = suggestions,_recentSearches = recentSearches,_matchingIds = matchingIds,_songUnitResults = songUnitResults,_sourceResults = sourceResults;
+  const _SearchState({this.queryText = '', this.currentQuery,  List<rust_parser.DartQueryChip> chips = const [], this.parseError,  List<DartSuggestion> suggestions = const [],  List<String> recentSearches = const [],  List<String> matchingIds = const [],  List<SongUnit> songUnitResults = const [], this.isSearching = false, this.error, this.totalSongUnitCount = 0,  List<OnlineSourceResult> sourceResults = const [], this.totalSourceCount = 0, this.currentPage = 0}): _chips = chips,_suggestions = suggestions,_recentSearches = recentSearches,_matchingIds = matchingIds,_songUnitResults = songUnitResults,_sourceResults = sourceResults;
   
 
 @override@JsonKey() final  String queryText;
@@ -288,23 +295,25 @@ _$SearchStateCopyWith<_SearchState> get copyWith => __$SearchStateCopyWithImpl<_
 
 @override
 void debugFillProperties(DiagnosticPropertiesBuilder properties) {
-  properties
+    properties
     ..add(DiagnosticsProperty('type', 'SearchState'))
     ..add(DiagnosticsProperty('queryText', queryText))..add(DiagnosticsProperty('currentQuery', currentQuery))..add(DiagnosticsProperty('chips', chips))..add(DiagnosticsProperty('parseError', parseError))..add(DiagnosticsProperty('suggestions', suggestions))..add(DiagnosticsProperty('recentSearches', recentSearches))..add(DiagnosticsProperty('matchingIds', matchingIds))..add(DiagnosticsProperty('songUnitResults', songUnitResults))..add(DiagnosticsProperty('isSearching', isSearching))..add(DiagnosticsProperty('error', error))..add(DiagnosticsProperty('totalSongUnitCount', totalSongUnitCount))..add(DiagnosticsProperty('sourceResults', sourceResults))..add(DiagnosticsProperty('totalSourceCount', totalSourceCount))..add(DiagnosticsProperty('currentPage', currentPage));
 }
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SearchState&&(identical(other.queryText, queryText) || other.queryText == queryText)&&(identical(other.currentQuery, currentQuery) || other.currentQuery == currentQuery)&&const DeepCollectionEquality().equals(other._chips, _chips)&&(identical(other.parseError, parseError) || other.parseError == parseError)&&const DeepCollectionEquality().equals(other._suggestions, _suggestions)&&const DeepCollectionEquality().equals(other._recentSearches, _recentSearches)&&const DeepCollectionEquality().equals(other._matchingIds, _matchingIds)&&const DeepCollectionEquality().equals(other._songUnitResults, _songUnitResults)&&(identical(other.isSearching, isSearching) || other.isSearching == isSearching)&&(identical(other.error, error) || other.error == error)&&(identical(other.totalSongUnitCount, totalSongUnitCount) || other.totalSongUnitCount == totalSongUnitCount)&&const DeepCollectionEquality().equals(other._sourceResults, _sourceResults)&&(identical(other.totalSourceCount, totalSourceCount) || other.totalSourceCount == totalSourceCount)&&(identical(other.currentPage, currentPage) || other.currentPage == currentPage));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SearchState&&(identical(other.queryText, queryText) || other.queryText == queryText)&&(identical(other.currentQuery, currentQuery) || other.currentQuery == currentQuery)&&const DeepCollectionEquality().equals(other.chips, _chips)&&(identical(other.parseError, parseError) || other.parseError == parseError)&&const DeepCollectionEquality().equals(other.suggestions, _suggestions)&&const DeepCollectionEquality().equals(other.recentSearches, _recentSearches)&&const DeepCollectionEquality().equals(other.matchingIds, _matchingIds)&&const DeepCollectionEquality().equals(other.songUnitResults, _songUnitResults)&&(identical(other.isSearching, isSearching) || other.isSearching == isSearching)&&(identical(other.error, error) || other.error == error)&&(identical(other.totalSongUnitCount, totalSongUnitCount) || other.totalSongUnitCount == totalSongUnitCount)&&const DeepCollectionEquality().equals(other.sourceResults, _sourceResults)&&(identical(other.totalSourceCount, totalSourceCount) || other.totalSourceCount == totalSourceCount)&&(identical(other.currentPage, currentPage) || other.currentPage == currentPage));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,queryText,currentQuery,const DeepCollectionEquality().hash(_chips),parseError,const DeepCollectionEquality().hash(_suggestions),const DeepCollectionEquality().hash(_recentSearches),const DeepCollectionEquality().hash(_matchingIds),const DeepCollectionEquality().hash(_songUnitResults),isSearching,error,totalSongUnitCount,const DeepCollectionEquality().hash(_sourceResults),totalSourceCount,currentPage);
+int get hashCode {
+    return Object.hash(runtimeType,queryText,currentQuery,const DeepCollectionEquality().hash(_chips),parseError,const DeepCollectionEquality().hash(_suggestions),const DeepCollectionEquality().hash(_recentSearches),const DeepCollectionEquality().hash(_matchingIds),const DeepCollectionEquality().hash(_songUnitResults),isSearching,error,totalSongUnitCount,const DeepCollectionEquality().hash(_sourceResults),totalSourceCount,currentPage);
+}
 
 @override
 String toString({ DiagnosticLevel minLevel = DiagnosticLevel.info }) {
-  return 'SearchState(queryText: $queryText, currentQuery: $currentQuery, chips: $chips, parseError: $parseError, suggestions: $suggestions, recentSearches: $recentSearches, matchingIds: $matchingIds, songUnitResults: $songUnitResults, isSearching: $isSearching, error: $error, totalSongUnitCount: $totalSongUnitCount, sourceResults: $sourceResults, totalSourceCount: $totalSourceCount, currentPage: $currentPage)';
+    return 'SearchState(queryText: $queryText, currentQuery: $currentQuery, chips: $chips, parseError: $parseError, suggestions: $suggestions, recentSearches: $recentSearches, matchingIds: $matchingIds, songUnitResults: $songUnitResults, isSearching: $isSearching, error: $error, totalSongUnitCount: $totalSongUnitCount, sourceResults: $sourceResults, totalSourceCount: $totalSourceCount, currentPage: $currentPage)';
 }
 
 

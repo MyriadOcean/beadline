@@ -2,13 +2,14 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 import 'package:go_router/go_router.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
 import 'app/providers.dart';
 import 'app/router.dart';
@@ -30,8 +31,8 @@ import 'player/thumbnail_cache.dart';
 import 'settings/configuration_mode_selector.dart';
 import 'settings/language_selector.dart';
 import 'settings/settings_view_model.dart';
-import 'sharing/room_view_model.dart';
 import 'room/room_extensions.dart';
+import 'sharing/room_view_model.dart';
 import 'src/rust/api/cast_api.dart';
 import 'src/rust/api/database_api.dart' as rust_db;
 import 'src/rust/api/sharing_api.dart';
@@ -65,15 +66,22 @@ Future<ProviderContainer> initializeBeadline(List<String> args) async {
   }
 
   await desktop.initDesktopWindow();
-  await RustLib.init();
+  await RustLib.init(externalLibrary: _openRustLib());
 
   try {
-    final d = await getApplicationDocumentsDirectory();
-    await rust_db.initDatabase(dbPath: p.join(d.path, 'beadline_tags.db'));
-    // Persist the room (and with it its settings) in the app documents
-    // directory so display mode, lyrics mode, audio mode, etc. survive
-    // app restarts. Must run before the room is initialized.
-    await setRoomPersistDir(dir: d.path);
+    // All program state lives in the app data directory (%APPDATA%\beadline
+    // on Windows, app-private storage on Android/iOS) — never scattered into
+    // Documents or other user-visible folders. Older builds wrote some files
+    // to the app documents directory, so migrate them once.
+    final settingsStorage = SettingsStorage();
+    final appDataDir = await settingsStorage.getSettingsDirectoryPath();
+    await settingsStorage.migrateFromLegacyDocuments('beadline_tags.db');
+    await settingsStorage.migrateFromLegacyDocuments('rooms.json');
+    await rust_db.initDatabase(dbPath: p.join(appDataDir, 'beadline_tags.db'));
+    // Persist the room (and with it its settings: display mode, lyrics mode,
+    // audio mode, ...) in the app data directory so they survive app
+    // restarts. Must run before the room is initialized.
+    await setRoomPersistDir(dir: appDataDir);
   } catch (e) {
     debugPrint('Rust DB init failed: $e');
   }
@@ -141,12 +149,6 @@ Future<ProviderContainer> initializeBeadline(List<String> args) async {
     await tagN.playAndMoveToNext();
   };
 
-  if (Platform.isAndroid) {
-    try {
-      await c.read(permissionServiceProvider).requestNotificationPermission();
-    } catch (_) {}
-  }
-
   await _initOnlineProviders(c);
 
   runApp(
@@ -157,6 +159,19 @@ Future<ProviderContainer> initializeBeadline(List<String> args) async {
       ),
     ),
   );
+
+  if (Platform.isAndroid) {
+    // Never gate the first frame on the notification permission dialog.
+    // On Android 13+ this opens a system prompt; awaiting it before
+    // `runApp` froze boot (and integration tests) on fresh installs until
+    // the prompt was answered.
+    unawaited(() async {
+      try {
+        await c.read(permissionServiceProvider).requestNotificationPermission();
+      } catch (_) {}
+    }());
+  }
+
   return c;
 }
 
@@ -321,6 +336,12 @@ class _SetupOrAppState extends ConsumerState<_SetupOrApp> {
   GoRouter get _effectiveRouter {
     _router ??= createAppRouter(ref.container);
     return _router!;
+  }
+
+  @override
+  void dispose() {
+    _router?.dispose();
+    super.dispose();
   }
 
   @override
@@ -537,7 +558,8 @@ class _AppShortcuts extends ConsumerWidget {
             return;
           }
           final castVM = ref.read(castViewModelProvider.notifier);
-          final castIsPlaying = phase == CastPhase.playing ||
+          final castIsPlaying =
+              phase == CastPhase.playing ||
               cast.snapshot?.playerState == CastPlayerState.playing;
           if (castIsPlaying) {
             castVM.pause();
@@ -571,4 +593,62 @@ class _AppShortcuts extends ConsumerWidget {
       child: child,
     );
   }
+}
+
+/// Resolve the bundled `libffi_beadline.so` for Linux desktop.
+///
+/// The FRB default loader does a bare `dlopen("libffi_beadline.so")`, which
+/// does **not** search the install RPATH (`$ORIGIN/lib`) of the runner — so
+/// `flutter run -d linux` fails with "cannot open shared object file" even
+/// though the `.so` sits in `bundle/lib/`. Open it by absolute path instead.
+///
+/// Returns `null` on non-Linux (or if the file is missing) so callers can fall
+/// back to FRB's default loader.
+ExternalLibrary? _openRustLib() {
+  if (!Platform.isLinux) return null;
+  try {
+    final exe = File(Platform.resolvedExecutable);
+    final candidates = <String>[
+      // Bundled: <bundle>/beadline + <bundle>/lib/libffi_beadline.so
+      p.join(p.dirname(exe.path), 'lib', 'libffi_beadline.so'),
+      // flutter run from project root (intermediates / plugin build)
+      p.join(
+        Directory.current.path,
+        'build',
+        'linux',
+        'x64',
+        'debug',
+        'bundle',
+        'lib',
+        'libffi_beadline.so',
+      ),
+      p.join(
+        Directory.current.path,
+        'build',
+        'linux',
+        'x64',
+        'release',
+        'bundle',
+        'lib',
+        'libffi_beadline.so',
+      ),
+      // FRB default non-packaged path
+      p.join(
+        Directory.current.path,
+        'crates',
+        'ffi_beadline',
+        'target',
+        'release',
+        'libffi_beadline.so',
+      ),
+    ];
+    for (final path in candidates) {
+      if (File(path).existsSync()) {
+        return ExternalLibrary.open(path);
+      }
+    }
+  } catch (_) {
+    // Fall through to FRB default loader.
+  }
+  return null;
 }

@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
-import '../core/snackbar_helper.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+
+import '../core/snackbar_helper.dart';
 
 import '../app/providers.dart';
 import '../i18n/translations.g.dart';
@@ -22,7 +25,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
       children: [
         _buildStorageSection(context, ref, viewModel),
         const SizedBox(height: 24),
-        _buildDebugSection(context, ref),
+        _buildDebugSection(context, ref, viewModel),
       ],
     );
   }
@@ -75,7 +78,7 @@ class SettingsSectionLibrary extends ConsumerWidget {
     );
   }
 
-  Widget _buildDebugSection(BuildContext context, WidgetRef ref) {
+  Widget _buildDebugSection(BuildContext context, WidgetRef ref, SettingsState viewModel) {
     return buildSectionCard(
       context: context,
       title: context.t.settings.debug,

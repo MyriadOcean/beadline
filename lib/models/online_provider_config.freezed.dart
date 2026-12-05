@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'online_provider_config.dart';
@@ -9,6 +9,7 @@ part of 'online_provider_config.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $OnlineProviderConfigCopyWith<OnlineProviderConfig> get copyWith => _$OnlineProv
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OnlineProviderConfig&&(identical(other.providerId, providerId) || other.providerId == providerId)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.baseUrl, baseUrl) || other.baseUrl == baseUrl)&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.apiKey, apiKey) || other.apiKey == apiKey)&&const DeepCollectionEquality().equals(other.customHeaders, customHeaders)&&(identical(other.timeout, timeout) || other.timeout == timeout));
+  final _this = this as OnlineProviderConfig;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OnlineProviderConfig&&(identical(other.providerId, _this.providerId) || other.providerId == _this.providerId)&&(identical(other.displayName, _this.displayName) || other.displayName == _this.displayName)&&(identical(other.baseUrl, _this.baseUrl) || other.baseUrl == _this.baseUrl)&&(identical(other.enabled, _this.enabled) || other.enabled == _this.enabled)&&(identical(other.apiKey, _this.apiKey) || other.apiKey == _this.apiKey)&&const DeepCollectionEquality().equals(other.customHeaders, _this.customHeaders)&&(identical(other.timeout, _this.timeout) || other.timeout == _this.timeout));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,providerId,displayName,baseUrl,enabled,apiKey,const DeepCollectionEquality().hash(customHeaders),timeout);
+int get hashCode {
+  final _this = this as OnlineProviderConfig;
+  return Object.hash(runtimeType,_this.providerId,_this.displayName,_this.baseUrl,_this.enabled,_this.apiKey,const DeepCollectionEquality().hash(_this.customHeaders),_this.timeout);
+}
 
 @override
 String toString() {
-  return 'OnlineProviderConfig(providerId: $providerId, displayName: $displayName, baseUrl: $baseUrl, enabled: $enabled, apiKey: $apiKey, customHeaders: $customHeaders, timeout: $timeout)';
+  final _this = this as OnlineProviderConfig;
+  return 'OnlineProviderConfig(providerId: ${_this.providerId}, displayName: ${_this.displayName}, baseUrl: ${_this.baseUrl}, enabled: ${_this.enabled}, apiKey: ${_this.apiKey}, customHeaders: ${_this.customHeaders}, timeout: ${_this.timeout})';
 }
 
 
@@ -66,7 +72,7 @@ class _$OnlineProviderConfigCopyWithImpl<$Res>
 /// Create a copy of OnlineProviderConfig
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? providerId = null,Object? displayName = null,Object? baseUrl = null,Object? enabled = null,Object? apiKey = freezed,Object? customHeaders = null,Object? timeout = null,}) {
-  return _then(_self.copyWith(
+  return _then(OnlineProviderConfig(
 providerId: null == providerId ? _self.providerId : providerId // ignore: cast_nullable_to_non_nullable
 as String,displayName: null == displayName ? _self.displayName : displayName // ignore: cast_nullable_to_non_nullable
 as String,baseUrl: null == baseUrl ? _self.baseUrl : baseUrl // ignore: cast_nullable_to_non_nullable
@@ -215,7 +221,7 @@ return $default(_that.providerId,_that.displayName,_that.baseUrl,_that.enabled,_
 @JsonSerializable()
 
 class _OnlineProviderConfig implements OnlineProviderConfig {
-  const _OnlineProviderConfig({required this.providerId, required this.displayName, required this.baseUrl, this.enabled = true, this.apiKey, final  Map<String, String> customHeaders = const {}, this.timeout = 10}): _customHeaders = customHeaders;
+  const _OnlineProviderConfig({required this.providerId, required this.displayName, required this.baseUrl, this.enabled = true, this.apiKey,  Map<String, String> customHeaders = const {}, this.timeout = 10}): _customHeaders = customHeaders;
   factory _OnlineProviderConfig.fromJson(Map<String, dynamic> json) => _$OnlineProviderConfigFromJson(json);
 
 @override final  String providerId;
@@ -245,16 +251,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OnlineProviderConfig&&(identical(other.providerId, providerId) || other.providerId == providerId)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.baseUrl, baseUrl) || other.baseUrl == baseUrl)&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.apiKey, apiKey) || other.apiKey == apiKey)&&const DeepCollectionEquality().equals(other._customHeaders, _customHeaders)&&(identical(other.timeout, timeout) || other.timeout == timeout));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OnlineProviderConfig&&(identical(other.providerId, providerId) || other.providerId == providerId)&&(identical(other.displayName, displayName) || other.displayName == displayName)&&(identical(other.baseUrl, baseUrl) || other.baseUrl == baseUrl)&&(identical(other.enabled, enabled) || other.enabled == enabled)&&(identical(other.apiKey, apiKey) || other.apiKey == apiKey)&&const DeepCollectionEquality().equals(other.customHeaders, _customHeaders)&&(identical(other.timeout, timeout) || other.timeout == timeout));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,providerId,displayName,baseUrl,enabled,apiKey,const DeepCollectionEquality().hash(_customHeaders),timeout);
+int get hashCode {
+    return Object.hash(runtimeType,providerId,displayName,baseUrl,enabled,apiKey,const DeepCollectionEquality().hash(_customHeaders),timeout);
+}
 
 @override
 String toString() {
-  return 'OnlineProviderConfig(providerId: $providerId, displayName: $displayName, baseUrl: $baseUrl, enabled: $enabled, apiKey: $apiKey, customHeaders: $customHeaders, timeout: $timeout)';
+    return 'OnlineProviderConfig(providerId: $providerId, displayName: $displayName, baseUrl: $baseUrl, enabled: $enabled, apiKey: $apiKey, customHeaders: $customHeaders, timeout: $timeout)';
 }
 
 
@@ -315,16 +323,21 @@ $OnlineSourceResultCopyWith<OnlineSourceResult> get copyWith => _$OnlineSourceRe
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is OnlineSourceResult&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.platform, platform) || other.platform == platform)&&(identical(other.url, url) || other.url == url)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.album, album) || other.album == album)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.thumbnailUrl, thumbnailUrl) || other.thumbnailUrl == thumbnailUrl)&&(identical(other.description, description) || other.description == description));
+  final _this = this as OnlineSourceResult;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is OnlineSourceResult&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.title, _this.title) || other.title == _this.title)&&(identical(other.platform, _this.platform) || other.platform == _this.platform)&&(identical(other.url, _this.url) || other.url == _this.url)&&(identical(other.artist, _this.artist) || other.artist == _this.artist)&&(identical(other.album, _this.album) || other.album == _this.album)&&(identical(other.duration, _this.duration) || other.duration == _this.duration)&&(identical(other.thumbnailUrl, _this.thumbnailUrl) || other.thumbnailUrl == _this.thumbnailUrl)&&(identical(other.description, _this.description) || other.description == _this.description));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,platform,url,artist,album,duration,thumbnailUrl,description);
+int get hashCode {
+  final _this = this as OnlineSourceResult;
+  return Object.hash(runtimeType,_this.id,_this.title,_this.platform,_this.url,_this.artist,_this.album,_this.duration,_this.thumbnailUrl,_this.description);
+}
 
 @override
 String toString() {
-  return 'OnlineSourceResult(id: $id, title: $title, platform: $platform, url: $url, artist: $artist, album: $album, duration: $duration, thumbnailUrl: $thumbnailUrl, description: $description)';
+  final _this = this as OnlineSourceResult;
+  return 'OnlineSourceResult(id: ${_this.id}, title: ${_this.title}, platform: ${_this.platform}, url: ${_this.url}, artist: ${_this.artist}, album: ${_this.album}, duration: ${_this.duration}, thumbnailUrl: ${_this.thumbnailUrl}, description: ${_this.description})';
 }
 
 
@@ -353,7 +366,7 @@ class _$OnlineSourceResultCopyWithImpl<$Res>
 /// Create a copy of OnlineSourceResult
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? title = null,Object? platform = null,Object? url = null,Object? artist = freezed,Object? album = freezed,Object? duration = freezed,Object? thumbnailUrl = freezed,Object? description = freezed,}) {
-  return _then(_self.copyWith(
+  return _then(OnlineSourceResult(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,title: null == title ? _self.title : title // ignore: cast_nullable_to_non_nullable
 as String,platform: null == platform ? _self.platform : platform // ignore: cast_nullable_to_non_nullable
@@ -530,16 +543,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _OnlineSourceResult&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.platform, platform) || other.platform == platform)&&(identical(other.url, url) || other.url == url)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.album, album) || other.album == album)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.thumbnailUrl, thumbnailUrl) || other.thumbnailUrl == thumbnailUrl)&&(identical(other.description, description) || other.description == description));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _OnlineSourceResult&&(identical(other.id, id) || other.id == id)&&(identical(other.title, title) || other.title == title)&&(identical(other.platform, platform) || other.platform == platform)&&(identical(other.url, url) || other.url == url)&&(identical(other.artist, artist) || other.artist == artist)&&(identical(other.album, album) || other.album == album)&&(identical(other.duration, duration) || other.duration == duration)&&(identical(other.thumbnailUrl, thumbnailUrl) || other.thumbnailUrl == thumbnailUrl)&&(identical(other.description, description) || other.description == description));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,title,platform,url,artist,album,duration,thumbnailUrl,description);
+int get hashCode {
+    return Object.hash(runtimeType,id,title,platform,url,artist,album,duration,thumbnailUrl,description);
+}
 
 @override
 String toString() {
-  return 'OnlineSourceResult(id: $id, title: $title, platform: $platform, url: $url, artist: $artist, album: $album, duration: $duration, thumbnailUrl: $thumbnailUrl, description: $description)';
+    return 'OnlineSourceResult(id: $id, title: $title, platform: $platform, url: $url, artist: $artist, album: $album, duration: $duration, thumbnailUrl: $thumbnailUrl, description: $description)';
 }
 
 

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'source_collection.dart';
@@ -9,6 +9,7 @@ part of 'source_collection.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $SourceCollectionCopyWith<SourceCollection> get copyWith => _$SourceCollectionCo
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SourceCollection&&const DeepCollectionEquality().equals(other.displaySources, displaySources)&&const DeepCollectionEquality().equals(other.audioSources, audioSources)&&const DeepCollectionEquality().equals(other.accompanimentSources, accompanimentSources)&&const DeepCollectionEquality().equals(other.hoverSources, hoverSources));
+  final _this = this as SourceCollection;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SourceCollection&&const DeepCollectionEquality().equals(other.displaySources, _this.displaySources)&&const DeepCollectionEquality().equals(other.audioSources, _this.audioSources)&&const DeepCollectionEquality().equals(other.accompanimentSources, _this.accompanimentSources)&&const DeepCollectionEquality().equals(other.hoverSources, _this.hoverSources));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(displaySources),const DeepCollectionEquality().hash(audioSources),const DeepCollectionEquality().hash(accompanimentSources),const DeepCollectionEquality().hash(hoverSources));
+int get hashCode {
+  final _this = this as SourceCollection;
+  return Object.hash(runtimeType,const DeepCollectionEquality().hash(_this.displaySources),const DeepCollectionEquality().hash(_this.audioSources),const DeepCollectionEquality().hash(_this.accompanimentSources),const DeepCollectionEquality().hash(_this.hoverSources));
+}
 
 @override
 String toString() {
-  return 'SourceCollection(displaySources: $displaySources, audioSources: $audioSources, accompanimentSources: $accompanimentSources, hoverSources: $hoverSources)';
+  final _this = this as SourceCollection;
+  return 'SourceCollection(displaySources: ${_this.displaySources}, audioSources: ${_this.audioSources}, accompanimentSources: ${_this.accompanimentSources}, hoverSources: ${_this.hoverSources})';
 }
 
 
@@ -66,7 +72,7 @@ class _$SourceCollectionCopyWithImpl<$Res>
 /// Create a copy of SourceCollection
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? displaySources = null,Object? audioSources = null,Object? accompanimentSources = null,Object? hoverSources = null,}) {
-  return _then(_self.copyWith(
+  return _then(SourceCollection(
 displaySources: null == displaySources ? _self.displaySources : displaySources // ignore: cast_nullable_to_non_nullable
 as List<DisplaySource>,audioSources: null == audioSources ? _self.audioSources : audioSources // ignore: cast_nullable_to_non_nullable
 as List<AudioSource>,accompanimentSources: null == accompanimentSources ? _self.accompanimentSources : accompanimentSources // ignore: cast_nullable_to_non_nullable
@@ -212,7 +218,7 @@ return $default(_that.displaySources,_that.audioSources,_that.accompanimentSourc
 
 @JsonSerializable(explicitToJson: true)
 class _SourceCollection extends SourceCollection {
-  const _SourceCollection({final  List<DisplaySource> displaySources = const [], final  List<AudioSource> audioSources = const [], final  List<AccompanimentSource> accompanimentSources = const [], final  List<HoverSource> hoverSources = const []}): _displaySources = displaySources,_audioSources = audioSources,_accompanimentSources = accompanimentSources,_hoverSources = hoverSources,super._();
+  const _SourceCollection({ List<DisplaySource> displaySources = const [],  List<AudioSource> audioSources = const [],  List<AccompanimentSource> accompanimentSources = const [],  List<HoverSource> hoverSources = const []}): _displaySources = displaySources,_audioSources = audioSources,_accompanimentSources = accompanimentSources,_hoverSources = hoverSources,super._();
   factory _SourceCollection.fromJson(Map<String, dynamic> json) => _$SourceCollectionFromJson(json);
 
  final  List<DisplaySource> _displaySources;
@@ -257,16 +263,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SourceCollection&&const DeepCollectionEquality().equals(other._displaySources, _displaySources)&&const DeepCollectionEquality().equals(other._audioSources, _audioSources)&&const DeepCollectionEquality().equals(other._accompanimentSources, _accompanimentSources)&&const DeepCollectionEquality().equals(other._hoverSources, _hoverSources));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SourceCollection&&const DeepCollectionEquality().equals(other.displaySources, _displaySources)&&const DeepCollectionEquality().equals(other.audioSources, _audioSources)&&const DeepCollectionEquality().equals(other.accompanimentSources, _accompanimentSources)&&const DeepCollectionEquality().equals(other.hoverSources, _hoverSources));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,const DeepCollectionEquality().hash(_displaySources),const DeepCollectionEquality().hash(_audioSources),const DeepCollectionEquality().hash(_accompanimentSources),const DeepCollectionEquality().hash(_hoverSources));
+int get hashCode {
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_displaySources),const DeepCollectionEquality().hash(_audioSources),const DeepCollectionEquality().hash(_accompanimentSources),const DeepCollectionEquality().hash(_hoverSources));
+}
 
 @override
 String toString() {
-  return 'SourceCollection(displaySources: $displaySources, audioSources: $audioSources, accompanimentSources: $accompanimentSources, hoverSources: $hoverSources)';
+    return 'SourceCollection(displaySources: $displaySources, audioSources: $audioSources, accompanimentSources: $accompanimentSources, hoverSources: $hoverSources)';
 }
 
 

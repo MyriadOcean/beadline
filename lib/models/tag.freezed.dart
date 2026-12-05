@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'tag.dart';
@@ -9,6 +9,7 @@ part of 'tag.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $TagCopyWith<Tag> get copyWith => _$TagCopyWithImpl<Tag>(this as Tag, _$identity
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Tag&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.type, type) || other.type == type)&&(identical(other.parentId, parentId) || other.parentId == parentId)&&const DeepCollectionEquality().equals(other.aliasNames, aliasNames)&&(identical(other.includeChildren, includeChildren) || other.includeChildren == includeChildren)&&(identical(other.playlistMetadata, playlistMetadata) || other.playlistMetadata == playlistMetadata)&&(identical(other.isGroup, isGroup) || other.isGroup == isGroup));
+  final _this = this as Tag;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Tag&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.type, _this.type) || other.type == _this.type)&&(identical(other.parentId, _this.parentId) || other.parentId == _this.parentId)&&const DeepCollectionEquality().equals(other.aliasNames, _this.aliasNames)&&(identical(other.includeChildren, _this.includeChildren) || other.includeChildren == _this.includeChildren)&&(identical(other.playlistMetadata, _this.playlistMetadata) || other.playlistMetadata == _this.playlistMetadata)&&(identical(other.isGroup, _this.isGroup) || other.isGroup == _this.isGroup));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,type,parentId,const DeepCollectionEquality().hash(aliasNames),includeChildren,playlistMetadata,isGroup);
+int get hashCode {
+  final _this = this as Tag;
+  return Object.hash(runtimeType,_this.id,_this.name,_this.type,_this.parentId,const DeepCollectionEquality().hash(_this.aliasNames),_this.includeChildren,_this.playlistMetadata,_this.isGroup);
+}
 
 @override
 String toString() {
-  return 'Tag(id: $id, name: $name, type: $type, parentId: $parentId, aliasNames: $aliasNames, includeChildren: $includeChildren, playlistMetadata: $playlistMetadata, isGroup: $isGroup)';
+  final _this = this as Tag;
+  return 'Tag(id: ${_this.id}, name: ${_this.name}, type: ${_this.type}, parentId: ${_this.parentId}, aliasNames: ${_this.aliasNames}, includeChildren: ${_this.includeChildren}, playlistMetadata: ${_this.playlistMetadata}, isGroup: ${_this.isGroup})';
 }
 
 
@@ -66,7 +72,7 @@ class _$TagCopyWithImpl<$Res>
 /// Create a copy of Tag
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? name = null,Object? type = null,Object? parentId = freezed,Object? aliasNames = null,Object? includeChildren = null,Object? playlistMetadata = freezed,Object? isGroup = null,}) {
-  return _then(_self.copyWith(
+  return _then(Tag(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,type: null == type ? _self.type : type // ignore: cast_nullable_to_non_nullable
@@ -228,7 +234,7 @@ return $default(_that.id,_that.name,_that.type,_that.parentId,_that.aliasNames,_
 @JsonSerializable()
 
 class _Tag extends Tag {
-  const _Tag({required this.id, required this.name, this.type = TagType.builtIn, this.parentId, final  List<String> aliasNames = const [], this.includeChildren = true, this.playlistMetadata, this.isGroup = false}): _aliasNames = aliasNames,super._();
+  const _Tag({required this.id, required this.name, this.type = TagType.builtIn, this.parentId,  List<String> aliasNames = const [], this.includeChildren = true, this.playlistMetadata, this.isGroup = false}): _aliasNames = aliasNames,super._();
   factory _Tag.fromJson(Map<String, dynamic> json) => _$TagFromJson(json);
 
 @override final  String id;
@@ -259,16 +265,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _Tag&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.type, type) || other.type == type)&&(identical(other.parentId, parentId) || other.parentId == parentId)&&const DeepCollectionEquality().equals(other._aliasNames, _aliasNames)&&(identical(other.includeChildren, includeChildren) || other.includeChildren == includeChildren)&&(identical(other.playlistMetadata, playlistMetadata) || other.playlistMetadata == playlistMetadata)&&(identical(other.isGroup, isGroup) || other.isGroup == isGroup));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Tag&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.type, type) || other.type == type)&&(identical(other.parentId, parentId) || other.parentId == parentId)&&const DeepCollectionEquality().equals(other.aliasNames, _aliasNames)&&(identical(other.includeChildren, includeChildren) || other.includeChildren == includeChildren)&&(identical(other.playlistMetadata, playlistMetadata) || other.playlistMetadata == playlistMetadata)&&(identical(other.isGroup, isGroup) || other.isGroup == isGroup));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,id,name,type,parentId,const DeepCollectionEquality().hash(_aliasNames),includeChildren,playlistMetadata,isGroup);
+int get hashCode {
+    return Object.hash(runtimeType,id,name,type,parentId,const DeepCollectionEquality().hash(_aliasNames),includeChildren,playlistMetadata,isGroup);
+}
 
 @override
 String toString() {
-  return 'Tag(id: $id, name: $name, type: $type, parentId: $parentId, aliasNames: $aliasNames, includeChildren: $includeChildren, playlistMetadata: $playlistMetadata, isGroup: $isGroup)';
+    return 'Tag(id: $id, name: $name, type: $type, parentId: $parentId, aliasNames: $aliasNames, includeChildren: $includeChildren, playlistMetadata: $playlistMetadata, isGroup: $isGroup)';
 }
 
 

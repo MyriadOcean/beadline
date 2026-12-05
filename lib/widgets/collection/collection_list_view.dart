@@ -33,7 +33,8 @@ class CollectionListConfig {
   final bool draggableSongs;
   final int currentPlayingIndex;
   final void Function(SongUnit songUnit, int flatIndex)? onSongTap;
-  final void Function(String songUnitId, String? groupId)? onSongRemove;
+  final void Function(String songUnitId, String? groupId, int flatIndex)?
+  onSongRemove;
   final void Function(SongUnit songUnit, Offset position, String? groupId)?
   onSongContextMenu;
   final bool Function(String playlistItemId)? isSelected;
@@ -69,11 +70,16 @@ class CollectionListView extends StatefulWidget {
   final ScrollController? scrollController;
 
   @override
-  State<CollectionListView> createState() => _CollectionListViewState();
+  State<CollectionListView> createState() => CollectionListViewState();
 }
 
-class _CollectionListViewState extends State<CollectionListView> {
+class CollectionListViewState extends State<CollectionListView> {
   final Set<String> _collapsedGroups = {};
+
+  /// Per-row keys used by [scrollToFlatIndex] to exactly reveal a target
+  /// row via [Scrollable.ensureVisible] — immune to variable row heights.
+  final List<GlobalKey> _rowKeys = <GlobalKey>[];
+
   late ScrollController _scrollController;
   bool _ownsScrollController = false;
 
@@ -95,6 +101,80 @@ class _CollectionListViewState extends State<CollectionListView> {
   void dispose() {
     if (_ownsScrollController) _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Scroll the list so the song with [flatIndex] is centered in the viewport.
+  ///
+  /// Rows have variable heights (song tiles, group cards, nested drag-target
+  /// wrappers), so a constant "estimated item height" drifts with the index.
+  /// Two-step approach:
+  /// 1. Coarse jump using the measured average row height — enough to bring
+  ///    the (possibly virtualized, not-yet-built) target row into the cache
+  ///    extent.
+  /// 2. Exact [Scrollable.ensureVisible] centering on the built row.
+  Future<void> scrollToFlatIndex(
+    int flatIndex, {
+    Duration duration = const Duration(milliseconds: 300),
+  }) async {
+    if (flatIndex < 0 || !_scrollController.hasClients) return;
+
+    final position = _scrollController.position;
+    final topLevel = widget.displayItems
+        .where((item) => !item.isSong || item.groupId == null)
+        .toList();
+    final target = _rowIndexForFlat(topLevel, flatIndex);
+    if (target == null || target >= _rowKeys.length) return;
+
+    // Step 1: coarse jump from the average measured row height.
+    final count = topLevel.length;
+    final rowsHeight = count > 0
+        ? position.maxScrollExtent + position.viewportDimension - 80
+        : 0.0; // subtract the list's bottom padding
+    final averageRowHeight = count > 0
+        ? (rowsHeight / count).clamp(40.0, 120.0)
+        : 68.0;
+    final coarse =
+        (target * averageRowHeight -
+                position.viewportDimension / 2 +
+                averageRowHeight / 2)
+            .clamp(0.0, position.maxScrollExtent);
+    if ((coarse - position.pixels).abs() > 1) {
+      await _scrollController.animateTo(
+        coarse,
+        duration: duration,
+        curve: Curves.easeInOut,
+      );
+      // Let the scroll settle and the newly built rows lay out before
+      // querying their render objects.
+      await WidgetsBinding.instance.endOfFrame;
+    }
+
+    // Step 2: exact centering on the now-built target row.
+    final ctx = _rowKeys[target].currentContext;
+    if (ctx != null) {
+      await Scrollable.ensureVisible(
+        ctx,
+        duration: duration,
+        curve: Curves.easeInOut,
+        alignment: 0.5,
+      );
+    }
+  }
+
+  /// Index into [topLevel] of the row containing [flatIndex] (a top-level
+  /// song itself, or a group whose tree contains it), or null if absent.
+  int? _rowIndexForFlat(List<QueueDisplayItem> topLevel, int flatIndex) {
+    for (var i = 0; i < topLevel.length; i++) {
+      if (_containsFlat(topLevel[i], flatIndex)) return i;
+    }
+    return null;
+  }
+
+  bool _containsFlat(QueueDisplayItem item, int flatIndex) {
+    if (item.isSong) return item.flatIndex == flatIndex;
+    final subs = item.subItems;
+    if (subs == null) return false;
+    return subs.any((s) => _containsFlat(s, flatIndex));
   }
 
   /// Estimate the insert index from a global tap Y position.
@@ -127,6 +207,16 @@ class _CollectionListViewState extends State<CollectionListView> {
         .toList();
     final tagVM = widget.tagViewModel;
     final theme = Theme.of(context);
+
+    // Keep the row-key registry in sync with the current row count so
+    // [scrollToFlatIndex] can target a stable key per row position.
+    if (_rowKeys.length < topLevel.length) {
+      _rowKeys.addAll(
+        List.generate(topLevel.length - _rowKeys.length, (_) => GlobalKey()),
+      );
+    } else if (_rowKeys.length > topLevel.length) {
+      _rowKeys.removeRange(topLevel.length, _rowKeys.length);
+    }
 
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
@@ -164,32 +254,35 @@ class _CollectionListViewState extends State<CollectionListView> {
               ? _buildGroupCard(context, item)
               : _buildSongTile(context, item);
 
-          return _DragTargetItem(
-            key: ValueKey(
-              'cl_${item.isGroup ? item.groupId : item.songUnit?.id}',
-            ),
-            index: index,
-            hoverIndex: _hoverIndex,
-            hoverAbove: _hoverAbove,
-            indicatorColor: theme.colorScheme.primary,
-            onWillAccept: (data, {required bool above}) {
-              setState(() {
-                _hoverIndex = index;
-                _hoverAbove = above;
-              });
-              return true;
-            },
-            onLeave: () {
-              if (_hoverIndex == index) setState(() => _hoverIndex = null);
-            },
-            onAccept: (data) {
-              final insertIdx = _hoverAbove ? index : index + 1;
-              setState(() => _hoverIndex = null);
-              _handleRootDrop(data, insertIdx, topLevel, tagVM);
-            },
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
-              child: child,
+          return KeyedSubtree(
+            key: _rowKeys[index],
+            child: _DragTargetItem(
+              key: ValueKey(
+                'cl_${item.isGroup ? item.groupId : item.songUnit?.id}',
+              ),
+              index: index,
+              hoverIndex: _hoverIndex,
+              hoverAbove: _hoverAbove,
+              indicatorColor: theme.colorScheme.primary,
+              onWillAccept: (data, {required bool above}) {
+                setState(() {
+                  _hoverIndex = index;
+                  _hoverAbove = above;
+                });
+                return true;
+              },
+              onLeave: () {
+                if (_hoverIndex == index) setState(() => _hoverIndex = null);
+              },
+              onAccept: (data) {
+                final insertIdx = _hoverAbove ? index : index + 1;
+                setState(() => _hoverIndex = null);
+                _handleRootDrop(data, insertIdx, topLevel, tagVM);
+              },
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: child,
+              ),
             ),
           );
         },
@@ -322,7 +415,7 @@ class _CollectionListViewState extends State<CollectionListView> {
           ? () => config.onSongTap!(song, item.flatIndex)
           : null,
       onRemove: config.onSongRemove != null
-          ? () => config.onSongRemove!(song.id, groupId)
+          ? () => config.onSongRemove!(song.id, groupId, item.flatIndex)
           : null,
       onSecondaryTap: config.onSongContextMenu != null
           ? (pos) => config.onSongContextMenu!(song, pos, groupId)

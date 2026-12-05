@@ -2,12 +2,15 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
 import '../core/snackbar_helper.dart';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
 import '../library/library_view_model.dart';
 import '../models/tag_extensions.dart';
+import '../room/room_playlists_view.dart';
 import '../sharing/room_view_model.dart';
 import '../views/widgets/bulk_action_toolbar.dart';
 import '../views/widgets/group_picker_dialog.dart';
@@ -63,7 +66,8 @@ class PlaylistsManagementPageState
   // Body
 
   Widget _buildBody(BuildContext context) {
-    if (!ref.read(roomViewModelProvider.notifier).canViewPlaylists) {
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    if (!roomVM.canViewPlaylists) {
       return Container(
         color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.5),
         child: Center(
@@ -87,6 +91,11 @@ class PlaylistsManagementPageState
           ),
         ),
       );
+    }
+
+    // A guest browses the current room's playlists, not its own library.
+    if (roomVM.isViewingRemoteCatalog) {
+      return const RoomPlaylistsView();
     }
 
     final tagViewModel = ref.watch(tagViewModelProvider);
@@ -291,7 +300,7 @@ class PlaylistsManagementPageState
                         isSelected: tagNotifier.isSelected,
                         onToggleSelect: tagNotifier.toggleSelection,
                         onSongTap: (song, _) => _playSong(context, song.id),
-                        onSongRemove: (songUnitId, groupId) {
+                        onSongRemove: (songUnitId, groupId, _) {
                           if (groupId != null) {
                             final groupTag = tagNotifier.getTagById(groupId);
                             final groupItems = groupTag?.metadata?.items ?? [];
@@ -448,13 +457,67 @@ class PlaylistsManagementPageState
   }
 
   void _playSong(BuildContext context, String songUnitId) {
+    final roomVM = ref.read(roomViewModelProvider.notifier);
+    if (!roomVM.canPlayLocally) {
+      if (!roomVM.canAddToQueue) {
+        safeSnackBar(
+          context,
+          SnackBar(content: Text(context.t.room.addDisabled)),
+        );
+        return;
+      }
+      unawaited(roomVM.addToRemoteQueue(songUnitId));
+      return;
+    }
     ref.read(tagViewModelProvider.notifier).requestSong(songUnitId);
   }
 
   void _addPlaylistToQueue(BuildContext context, String playlistId) async {
     final tagViewModel = ref.read(tagViewModelProvider.notifier);
+    final roomVM = ref.read(roomViewModelProvider.notifier);
     final tag = tagViewModel.getTagById(playlistId);
     final playlistName = tag?.name ?? 'Playlist';
+
+    if (!roomVM.canAddToQueue) {
+      safeSnackBar(
+        context,
+        SnackBar(content: Text(context.t.room.addDisabled)),
+      );
+      return;
+    }
+
+    // A guest cannot create host-side queue groups: flatten the playlist and
+    // ask the host to append the songs it owns.
+    if (!roomVM.canPlayLocally) {
+      final items = await tagViewModel.buildDisplayItemsForCollection(
+        playlistId,
+      );
+      final songIds = items
+          .where((item) => item.isSong && item.songUnit != null)
+          .map((item) => item.songUnit!.id)
+          .toList();
+      if (songIds.isEmpty) {
+        if (context.mounted) {
+          safeSnackBar(
+            context,
+            SnackBar(content: Text(context.t.common.error)),
+          );
+        }
+        return;
+      }
+      await roomVM.addSongsToRemoteQueue(songIds);
+      if (context.mounted) {
+        safeSnackBar(
+          context,
+          SnackBar(
+            content: Text(
+              context.t.queue.songs.replaceAll('{count}', '${songIds.length}'),
+            ),
+          ),
+        );
+      }
+      return;
+    }
 
     final asGroup = await showDialog<bool>(
       context: context,

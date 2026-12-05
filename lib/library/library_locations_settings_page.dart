@@ -86,7 +86,7 @@ class _LibraryLocationsSettingsPageState
   }
 
   Future<void> _addLocation() async {
-    final result = await FilePicker.platform.getDirectoryPath(
+    final result = await FilePicker.getDirectoryPath(
       dialogTitle: 'Select Library Location',
     );
 

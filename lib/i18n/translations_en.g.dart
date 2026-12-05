@@ -20,20 +20,21 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	/// Constructing via the enum [AppLocale.build] is preferred.
 	Translations({Map<String, Node>? overrides, PluralResolver? cardinalResolver, PluralResolver? ordinalResolver, TranslationMetadata<AppLocale, Translations>? meta})
 		: assert(overrides == null, 'Set "translation_overrides: true" in order to enable this feature.'),
-		  $meta = meta ?? TranslationMetadata(
+		  _meta = meta ?? TranslationMetadata(
 		    locale: AppLocale.en,
 		    overrides: overrides ?? {},
 		    cardinalResolver: cardinalResolver,
 		    ordinalResolver: ordinalResolver,
 		  ) {
-		$meta.setFlatMapFunction(_flatMapFunction);
+		_meta.setFlatMapFunction(_flatMapFunction);
 	}
 
 	/// Metadata for the translations of <en>.
-	@override final TranslationMetadata<AppLocale, Translations> $meta;
+	final TranslationMetadata<AppLocale, Translations> _meta;
+	@override TranslationMetadata<AppLocale, Translations> get $meta => _meta;
 
 	/// Access flat map
-	dynamic operator[](String key) => $meta.getTranslation(key);
+	dynamic operator[](String key) => _meta.getTranslation(key);
 
 	late final Translations _root = this; // ignore: unused_field
 
@@ -71,6 +72,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$home_page$en home_page = Translations$home_page$en.internal(_root);
 	late final Translations$song_unit_editor$en song_unit_editor = Translations$song_unit_editor$en.internal(_root);
 	late final Translations$room$en room = Translations$room$en.internal(_root);
+	late final Translations$export$en export = Translations$export$en.internal(_root);
 }
 
 // Path: common
@@ -481,6 +483,36 @@ class Translations$cast$en {
 
 	/// en: 'Mute'
 	String get mute => 'Mute';
+
+	/// en: 'TV address (if not found)'
+	String get manualAddress => 'TV address (if not found)';
+
+	/// en: 'Connect directly'
+	String get manualConnect => 'Connect directly';
+
+	/// en: 'Seamless source switching'
+	String get smoothSwitch => 'Seamless source switching';
+
+	/// en: 'Keep playing the seconds already buffered from the previous source, then continue with the new one — no reload. Falls back to a reload when the picture size or frame rate differs.'
+	String get smoothSwitchHint => 'Keep playing the seconds already buffered from the previous source, then continue with the new one — no reload. Falls back to a reload when the picture size or frame rate differs.';
+
+	/// en: 'Also across songs'
+	String get smoothSongSwitch => 'Also across songs';
+
+	/// en: 'Play out the old song’s buffered seconds, then continue with the next song in the same stream. The TV keeps showing the old song’s title and cover until it reloads.'
+	String get smoothSongSwitchHint => 'Play out the old song’s buffered seconds, then continue with the next song in the same stream. The TV keeps showing the old song’s title and cover until it reloads.';
+
+	/// en: 'Casting'
+	String get notificationTitle => 'Casting';
+
+	/// en: 'Keeping the TV stream running in the background'
+	String get notificationText => 'Keeping the TV stream running in the background';
+
+	/// en: 'Casting'
+	String get notificationChannel => 'Casting';
+
+	/// en: 'Keeps the cast to the TV running in the background'
+	String get notificationChannelDescription => 'Keeps the cast to the TV running in the background';
 }
 
 // Path: player
@@ -1303,14 +1335,14 @@ class Translations$settings$en {
 	/// en: 'Third-Party Notices'
 	String get thirdPartyNotices => 'Third-Party Notices';
 
-	/// en: 'FFmpegKit (GPL-3.0)'
-	String get thirdPartyNoticesValue => 'FFmpegKit (GPL-3.0)';
+	/// en: 'None'
+	String get thirdPartyNoticesValue => 'None';
 
 	/// en: 'Third-Party Software'
 	String get thirdPartyNoticesDialogTitle => 'Third-Party Software';
 
-	/// en: 'This app bundles FFmpegKit, a full GPL build of FFmpeg 8.1.2 (x264, dav1d, libass, fontconfig). FFmpeg is licensed under the GNU General Public License v3.0. Source code and license text: https://ffmpeg.org https://github.com/arthenica/ffmpeg-kit'
-	String get thirdPartyNoticesBody => 'This app bundles FFmpegKit, a full GPL build of FFmpeg 8.1.2 (x264, dav1d, libass, fontconfig). FFmpeg is licensed under the GNU General Public License v3.0.\n\nSource code and license text:\nhttps://ffmpeg.org\nhttps://github.com/arthenica/ffmpeg-kit';
+	/// en: 'No third-party libraries requiring separate notice.'
+	String get thirdPartyNoticesBody => 'No third-party libraries requiring separate notice.';
 
 	/// en: 'Open GPL-3.0 License Text'
 	String get thirdPartyNoticesLink => 'Open GPL-3.0 License Text';
@@ -2051,6 +2083,57 @@ class Translations$room$en {
 	/// en: 'Room Settings'
 	String get roomSettings => 'Room Settings';
 
+	/// en: 'The host hasn't shared any playlists'
+	String get roomPlaylistsEmpty => 'The host hasn\'t shared any playlists';
+
+	/// en: 'This playlist has no songs'
+	String get roomPlaylistEmpty => 'This playlist has no songs';
+
+	/// en: 'Provided by {name}'
+	String get providedBy => 'Provided by {name}';
+
+	/// en: 'Add playlist to queue'
+	String get addPlaylistToQueue => 'Add playlist to queue';
+
+	/// en: 'Guest Libraries'
+	String get guestLibraries => 'Guest Libraries';
+
+	/// en: 'Let guests contribute their local songs and playlists to this room.'
+	String get guestLibrariesDesc => 'Let guests contribute their local songs and playlists to this room.';
+
+	/// en: 'Disabled'
+	String get guestPolicyDisabled => 'Disabled';
+
+	/// en: 'Enabled for all guests'
+	String get guestPolicyEnabled => 'Enabled for all guests';
+
+	/// en: 'Custom (choose per guest)'
+	String get guestPolicyCustom => 'Custom (choose per guest)';
+
+	/// en: 'Enable individual guests in the participants list.'
+	String get guestPolicyCustomDesc => 'Enable individual guests in the participants list.';
+
+	/// en: 'Share Their Library'
+	String get permProvideLibrary => 'Share Their Library';
+
+	/// en: 'Allow this guest to contribute songs and playlists'
+	String get permProvideLibraryDesc => 'Allow this guest to contribute songs and playlists';
+
+	/// en: 'Share my library with this room'
+	String get shareMyLibrary => 'Share my library with this room';
+
+	/// en: 'Share songs'
+	String get shareSongs => 'Share songs';
+
+	/// en: 'Share playlists'
+	String get sharePlaylists => 'Share playlists';
+
+	/// en: 'Sharing {songs} songs and {playlists} playlists'
+	String get sharingLibraryStatus => 'Sharing {songs} songs and {playlists} playlists';
+
+	/// en: 'Not sharing your library'
+	String get notSharingLibrary => 'Not sharing your library';
+
 	/// en: 'Shared Room'
 	String get sharedRoom => 'Shared Room';
 
@@ -2137,6 +2220,12 @@ class Translations$room$en {
 
 	/// en: 'Diameter of the countdown indicator dots (px)'
 	String get countdownDotSizeDesc => 'Diameter of the countdown indicator dots (px)';
+
+	/// en: 'Lyric Font'
+	String get lyricFont => 'Lyric Font';
+
+	/// en: 'Typeface for lyrics on screen and on the cast picture'
+	String get lyricFontDesc => 'Typeface for lyrics on screen and on the cast picture';
 
 	/// en: 'Dot Trigger Threshold'
 	String get countdownThreshold => 'Dot Trigger Threshold';
@@ -2336,11 +2425,125 @@ class Translations$room$en {
 	/// en: 'Adding songs is disabled by the room host.'
 	String get addDisabled => 'Adding songs is disabled by the room host.';
 
+	/// en: 'Only songs from the host's library can be added to the room queue.'
+	String get addHostOnly => 'Only songs from the host\'s library can be added to the room queue.';
+
 	/// en: 'Playlists access is restricted by the room host.'
 	String get playlistsRestricted => 'Playlists access is restricted by the room host.';
 
 	/// en: 'Open Location'
 	String get openLocation => 'Open Location';
+
+	/// en: 'Cast'
+	String get castSection => 'Cast';
+
+	/// en: 'Media server port'
+	String get castMediaPort => 'Media server port';
+
+	/// en: 'Automatic (ephemeral port)'
+	String get castMediaPortAutomatic => 'Automatic (ephemeral port)';
+
+	/// en: 'Pinned to port {port}'
+	String get castMediaPortPinned => 'Pinned to port {port}';
+
+	/// en: '1024–65535'
+	String get castMediaPortHint => '1024–65535';
+
+	/// en: 'Leave automatic unless a firewall blocks the TV from fetching media. Pin to a port your firewall allows, then allow that port inbound.'
+	String get castMediaPortHelp => 'Leave automatic unless a firewall blocks the TV from fetching media. Pin to a port your firewall allows, then allow that port inbound.';
+
+	/// en: 'Enter a port between 1 and 65535'
+	String get castMediaPortInvalid => 'Enter a port between 1 and 65535';
+
+	/// en: 'Media port saved — applies to the next cast'
+	String get castMediaPortSaved => 'Media port saved — applies to the next cast';
+}
+
+// Path: export
+class Translations$export$en {
+	Translations$export$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Export video'
+	String get title => 'Export video';
+
+	/// en: 'Resolution'
+	String get resolution => 'Resolution';
+
+	/// en: 'Quality'
+	String get quality => 'Quality';
+
+	/// en: 'Source'
+	String get sourceSize => 'Source';
+
+	/// en: 'Encoder'
+	String get encoder => 'Encoder';
+
+	/// en: 'Auto (GPU when available)'
+	String get encoderAuto => 'Auto (GPU when available)';
+
+	/// en: 'Software'
+	String get encoderSoftware => 'Software';
+
+	/// en: 'Hardware (fail instead of falling back)'
+	String get encoderHardware => 'Hardware (fail instead of falling back)';
+
+	/// en: 'Render a preview to see the result'
+	String get previewHint => 'Render a preview to see the result';
+
+	/// en: 'Render preview'
+	String get renderPreview => 'Render preview';
+
+	/// en: 'Rendering preview…'
+	String get renderingPreview => 'Rendering preview…';
+
+	/// en: 'Export'
+	String get export => 'Export';
+
+	/// en: 'Exporting…'
+	String get exporting => 'Exporting…';
+
+	/// en: 'Cancel'
+	String get cancel => 'Cancel';
+
+	/// en: 'Save to…'
+	String get save => 'Save to…';
+
+	/// en: 'Saved'
+	String get savedTo => 'Saved';
+
+	/// en: 'Export failed'
+	String get failed => 'Export failed';
+
+	/// en: 'This song has no local video source to export.'
+	String get noLocalSource => 'This song has no local video source to export.';
+
+	/// en: 'This song has no lyrics to burn in.'
+	String get noLyrics => 'This song has no lyrics to burn in.';
+
+	/// en: 'Lyrics are turned off.'
+	String get lyricsOff => 'Lyrics are turned off.';
+
+	/// en: 'The lyric font is missing.'
+	String get noFont => 'The lyric font is missing.';
+
+	/// en: 'Could not prepare this song for export.'
+	String get prepareFailed => 'Could not prepare this song for export.';
+
+	/// en: 'Video source'
+	String get videoSource => 'Video source';
+
+	/// en: 'Audio source'
+	String get audioSource => 'Audio source';
+
+	/// en: 'Lyric source'
+	String get lyricSource => 'Lyric source';
+
+	/// en: 'Original (video audio)'
+	String get originalAudio => 'Original (video audio)';
 }
 
 // Path: library.actions
@@ -2689,6 +2892,16 @@ extension on Translations {
 			'cast.searchAgain' => 'Search again',
 			'cast.disconnect' => 'Disconnect',
 			'cast.mute' => 'Mute',
+			'cast.manualAddress' => 'TV address (if not found)',
+			'cast.manualConnect' => 'Connect directly',
+			'cast.smoothSwitch' => 'Seamless source switching',
+			'cast.smoothSwitchHint' => 'Keep playing the seconds already buffered from the previous source, then continue with the new one — no reload. Falls back to a reload when the picture size or frame rate differs.',
+			'cast.smoothSongSwitch' => 'Also across songs',
+			'cast.smoothSongSwitchHint' => 'Play out the old song’s buffered seconds, then continue with the next song in the same stream. The TV keeps showing the old song’s title and cover until it reloads.',
+			'cast.notificationTitle' => 'Casting',
+			'cast.notificationText' => 'Keeping the TV stream running in the background',
+			'cast.notificationChannel' => 'Casting',
+			'cast.notificationChannelDescription' => 'Keeps the cast to the TV running in the background',
 			'player.noSongPlaying' => 'No song playing',
 			'player.playerSettings' => 'Player settings',
 			'player.source' => 'Source',
@@ -2958,9 +3171,9 @@ extension on Translations {
 			'settings.license' => 'License',
 			'settings.licenseValue' => 'GNU Affero General Public License v3.0 (AGPL-3.0)',
 			'settings.thirdPartyNotices' => 'Third-Party Notices',
-			'settings.thirdPartyNoticesValue' => 'FFmpegKit (GPL-3.0)',
+			'settings.thirdPartyNoticesValue' => 'None',
 			'settings.thirdPartyNoticesDialogTitle' => 'Third-Party Software',
-			'settings.thirdPartyNoticesBody' => 'This app bundles FFmpegKit, a full GPL build of FFmpeg 8.1.2 (x264, dav1d, libass, fontconfig). FFmpeg is licensed under the GNU General Public License v3.0.\n\nSource code and license text:\nhttps://ffmpeg.org\nhttps://github.com/arthenica/ffmpeg-kit',
+			'settings.thirdPartyNoticesBody' => 'No third-party libraries requiring separate notice.',
 			'settings.thirdPartyNoticesLink' => 'Open GPL-3.0 License Text',
 			'settings.resetFactory' => 'Reset to Factory',
 			'settings.resetFactoryHint' => 'Reset all settings to defaults',
@@ -3060,6 +3273,8 @@ extension on Translations {
 			'display.noSource' => 'No display source',
 			'display.imageOnlyMode' => 'Image-only mode — video hidden',
 			'display.loading' => 'Loading: {name}',
+			_ => null,
+		} ?? switch (path) {
 			'display.failedToLoad' => 'Failed to load: {name}',
 			'lyrics.noLyrics' => 'No lyrics',
 			'floatingLyrics.noLyrics' => 'No lyrics',
@@ -3070,8 +3285,6 @@ extension on Translations {
 			'songPicker.noSongsInLibrary' => 'No songs in library',
 			'songPicker.addSongs' => 'Add songs',
 			'videoRemoval.title' => 'Remove Display Source',
-			_ => null,
-		} ?? switch (path) {
 			'videoRemoval.message' => 'The display source "{videoName}" has an extracted audio source "{audioName}". Would you like to also remove the audio source?',
 			'videoRemoval.cancel' => 'Cancel',
 			'videoRemoval.keepAudio' => 'Keep Audio',
@@ -3168,6 +3381,23 @@ extension on Translations {
 			'song_unit_editor.aliasHint' => 'title',
 			'room.title' => 'Room',
 			'room.roomSettings' => 'Room Settings',
+			'room.roomPlaylistsEmpty' => 'The host hasn\'t shared any playlists',
+			'room.roomPlaylistEmpty' => 'This playlist has no songs',
+			'room.providedBy' => 'Provided by {name}',
+			'room.addPlaylistToQueue' => 'Add playlist to queue',
+			'room.guestLibraries' => 'Guest Libraries',
+			'room.guestLibrariesDesc' => 'Let guests contribute their local songs and playlists to this room.',
+			'room.guestPolicyDisabled' => 'Disabled',
+			'room.guestPolicyEnabled' => 'Enabled for all guests',
+			'room.guestPolicyCustom' => 'Custom (choose per guest)',
+			'room.guestPolicyCustomDesc' => 'Enable individual guests in the participants list.',
+			'room.permProvideLibrary' => 'Share Their Library',
+			'room.permProvideLibraryDesc' => 'Allow this guest to contribute songs and playlists',
+			'room.shareMyLibrary' => 'Share my library with this room',
+			'room.shareSongs' => 'Share songs',
+			'room.sharePlaylists' => 'Share playlists',
+			'room.sharingLibraryStatus' => 'Sharing {songs} songs and {playlists} playlists',
+			'room.notSharingLibrary' => 'Not sharing your library',
 			'room.sharedRoom' => 'Shared Room',
 			'room.myRoom' => 'My Room',
 			'room.renameRoom' => 'Rename Room',
@@ -3197,6 +3427,8 @@ extension on Translations {
 			'room.lyricsProgressDesc' => 'Simulate per-word fill progress on lyrics',
 			'room.countdownDotSize' => 'Countdown Dot Size',
 			'room.countdownDotSizeDesc' => 'Diameter of the countdown indicator dots (px)',
+			'room.lyricFont' => 'Lyric Font',
+			'room.lyricFontDesc' => 'Typeface for lyrics on screen and on the cast picture',
 			'room.countdownThreshold' => 'Dot Trigger Threshold',
 			'room.countdownThresholdDesc' => 'Minimum gap (seconds) between lyrics to show countdown dots',
 			'room.countdownDisplaySeconds' => 'Countdown Display Duration',
@@ -3263,8 +3495,43 @@ extension on Translations {
 			'room.skipDisabled' => 'Skipping disabled by host',
 			'room.playbackDisabled' => 'Playback control disabled by host',
 			'room.addDisabled' => 'Adding songs is disabled by the room host.',
+			'room.addHostOnly' => 'Only songs from the host\'s library can be added to the room queue.',
 			'room.playlistsRestricted' => 'Playlists access is restricted by the room host.',
 			'room.openLocation' => 'Open Location',
+			'room.castSection' => 'Cast',
+			'room.castMediaPort' => 'Media server port',
+			'room.castMediaPortAutomatic' => 'Automatic (ephemeral port)',
+			'room.castMediaPortPinned' => 'Pinned to port {port}',
+			'room.castMediaPortHint' => '1024–65535',
+			'room.castMediaPortHelp' => 'Leave automatic unless a firewall blocks the TV from fetching media. Pin to a port your firewall allows, then allow that port inbound.',
+			'room.castMediaPortInvalid' => 'Enter a port between 1 and 65535',
+			'room.castMediaPortSaved' => 'Media port saved — applies to the next cast',
+			'export.title' => 'Export video',
+			'export.resolution' => 'Resolution',
+			'export.quality' => 'Quality',
+			'export.sourceSize' => 'Source',
+			'export.encoder' => 'Encoder',
+			'export.encoderAuto' => 'Auto (GPU when available)',
+			'export.encoderSoftware' => 'Software',
+			'export.encoderHardware' => 'Hardware (fail instead of falling back)',
+			'export.previewHint' => 'Render a preview to see the result',
+			'export.renderPreview' => 'Render preview',
+			'export.renderingPreview' => 'Rendering preview…',
+			'export.export' => 'Export',
+			'export.exporting' => 'Exporting…',
+			'export.cancel' => 'Cancel',
+			'export.save' => 'Save to…',
+			'export.savedTo' => 'Saved',
+			'export.failed' => 'Export failed',
+			'export.noLocalSource' => 'This song has no local video source to export.',
+			'export.noLyrics' => 'This song has no lyrics to burn in.',
+			'export.lyricsOff' => 'Lyrics are turned off.',
+			'export.noFont' => 'The lyric font is missing.',
+			'export.prepareFailed' => 'Could not prepare this song for export.',
+			'export.videoSource' => 'Video source',
+			'export.audioSource' => 'Audio source',
+			'export.lyricSource' => 'Lyric source',
+			'export.originalAudio' => 'Original (video audio)',
 			_ => null,
 		};
 	}

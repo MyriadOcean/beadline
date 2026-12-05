@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import '../data/settings_storage.dart';
 import '../models/configuration_mode.dart';
 import '../models/entry_point_file.dart';
 import '../models/library_location.dart';
@@ -31,8 +31,10 @@ class ConfigurationMigrationService {
 
   /// Get the centralized config directory path
   Future<String> getCentralizedConfigPath() async {
-    final appDir = await getApplicationDocumentsDirectory();
-    return p.join(appDir.path, 'Beadline', 'entry_points');
+    final storage = SettingsStorage();
+    await storage.migrateFromLegacyDocuments('entry_points');
+    final appDataDir = await storage.getSettingsDirectoryPath();
+    return p.join(appDataDir, 'entry_points');
   }
 
   /// Migrate entry point files from one mode to another

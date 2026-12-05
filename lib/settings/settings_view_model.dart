@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:freezed_annotation/freezed_annotation.dart';
 
@@ -7,6 +8,7 @@ import '../app/providers.dart';
 import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
 import '../models/online_provider_config.dart';
+import '../src/rust/api/cast_api.dart';
 import '../src/rust/api/sharing_api.dart';
 import '../sharing/online_source_provider.dart';
 import '../sharing/room_view_model.dart';
@@ -97,13 +99,58 @@ class SettingsNotifier extends Notifier<SettingsState> {
     return const SettingsState();
   }
 
+  /// Bumped every time a settings snapshot is applied to state.
+  ///
+  /// [_loadInitialSettings] is fire-and-forget and re-launched on *every*
+  /// rebuild of this notifier (see [build]), so it can be in flight while the
+  /// user is clicking a switch. A load that started before a newer write may
+  /// resolve with bytes read from disk *before* that write, and would then
+  /// silently revert the switch the user just moved. Comparing this counter
+  /// across the `await` discards exactly those stale loads.
+  int _settingsWriteSeq = 0;
+
+  /// Apply [s] as the current settings and invalidate any load in flight.
+  void _applySettings(AppSettings s) {
+    _settingsWriteSeq++;
+    state = state.copyWith(settings: s);
+    _pushCastMediaPort(s);
+  }
+
+  /// Mirror the persisted cast media port into the Rust media server.
+  ///
+  /// The server reads this only when it binds, so calling it on every
+  /// settings apply is cheap and idempotent. Fire-and-forget: the setting is
+  /// already persisted by the time this runs, so a failure here must not
+  /// block or roll back the UI.
+  void _pushCastMediaPort(AppSettings s) {
+    try {
+      castSetMediaPort(port: s.castMediaPort).catchError((Object e) {
+        debugPrint('[SettingsVM] castSetMediaPort failed: $e');
+      });
+    } catch (e) {
+      // Thrown synchronously when the Rust lib is not initialized (e.g. in
+      // unit tests that never call `RustLib.init()`). The port is still
+      // persisted; it will be pushed on the next real apply once Rust is up.
+      debugPrint('[SettingsVM] castSetMediaPort skipped: $e');
+    }
+  }
+
   Future<void> _loadInitialSettings() async {
+    final seq = _settingsWriteSeq;
     try {
       final s = await _repo.loadSettings();
+      // Superseded by a newer write while we were loading: keep the newer one.
+      if (seq != _settingsWriteSeq) return;
       state = state.copyWith(settings: s, isLoading: false);
+      // Apply the persisted port before the first cast can bind the server.
+      _pushCastMediaPort(s);
     } catch (_) {
+      if (seq != _settingsWriteSeq) return;
+      // Never wipe an already-loaded settings object just because a reload
+      // failed — that renders every switch at its default while the file on
+      // disk still holds the real value.
       state = state.copyWith(
-        settings: AppSettings.defaults(),
+        settings: state.settings ?? AppSettings.defaults(),
         isLoading: false,
       );
     }
@@ -112,7 +159,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
   void _onSettingsEvent(SettingsEvent event) {
     switch (event) {
       case SettingsUpdated(settings: final s):
-        state = state.copyWith(settings: s);
+        _applySettings(s);
       case LibraryPathChanged():
       case ConfigurationModeChanged():
         break;
@@ -147,6 +194,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
   int get nextLyricPreviewThreshold =>
       _roomNotifier.effectiveSettings.nextLyricPreviewThreshold;
   int get lyricFadeDelay => _roomNotifier.effectiveSettings.lyricFadeDelay;
+
+  /// Typeface the lyric layer draws with. Always a known family, so the
+  /// phone and the cast picture cannot split onto different faces.
+  String get lyricFontFamily => _roomNotifier.lyricFontFamily;
 
   String get themeMode => state.settings?.themeMode ?? 'system';
   String? get languageCode => state.settings?.languageCode;
@@ -215,6 +266,21 @@ class SettingsNotifier extends Notifier<SettingsState> {
       // Lyrics mode is a room setting — Rust-side persistence handles
       // surviving app restarts.
       await _roomNotifier.setLyricsMode(mode);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  /// Change the lyric-layer typeface.
+  ///
+  /// Room setting like the rest of the lyric display config, so it survives
+  /// restarts and propagates to guests. The cast path re-pushes the font
+  /// alongside the style, which is what keeps the picture in step with the
+  /// screen (requirement 3).
+  Future<void> setLyricFontFamily(String value) async {
+    try {
+      state = state.copyWith();
+      await _roomNotifier.setLyricFontFamily(value);
     } catch (e) {
       state = state.copyWith(error: e.toString());
     }
@@ -354,7 +420,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
   }
 
-  void clearError() => state = state.copyWith();
+  // `copyWith()` with no arguments keeps every field as-is, so it does NOT
+  // clear a nullable field. Without an explicit `error: null` the banner set by
+  // a failed write could never be dismissed (Retry + a successful reload call
+  // `_applySettings`, which also leaves `error` untouched).
+  void clearError() => state = state.copyWith(error: null);
 
   Future<List<OnlineProviderConfig>> getOnlineProviders() async {
     try {
@@ -426,6 +496,30 @@ class SettingsNotifier extends Notifier<SettingsState> {
     } catch (e) {
       state = state.copyWith(error: e.toString());
       return false;
+    }
+  }
+
+
+  /// Pin the cast media server to a fixed TCP port, or `0` for automatic.
+  ///
+  /// Optimistically mirrors the value into the Rust media server so it is in
+  /// effect before the next cast binds; on a persist failure the UI rolls back
+  /// and the Rust side is re-pushed with the previous value.
+  Future<void> setCastMediaPort(int port) async {
+    final before = state.settings;
+    _applySettings(
+      (before ?? AppSettings.defaults()).copyWith(castMediaPort: port),
+    );
+    try {
+      await _repo.setCastMediaPort(port);
+      // Reconcile with what the repository actually persisted.
+      _applySettings(await _repo.loadSettings());
+    } catch (e) {
+      debugPrint('[SettingsVM] setCastMediaPort: ERROR: $e');
+      if (before != null) {
+        _applySettings(before); // roll back the optimistic flip
+      }
+      state = state.copyWith(error: e.toString());
     }
   }
 

@@ -10,6 +10,7 @@ import '../models/beadline_url.dart';
 import '../models/configuration_mode.dart';
 import '../models/library_location.dart';
 import '../models/remote_library_location.dart';
+import '../settings/settings_repository.dart';
 
 /// Exception thrown when a library location operation fails
 class LibraryLocationException implements Exception {
@@ -22,16 +23,22 @@ class LibraryLocationException implements Exception {
 }
 
 /// Manages the list of configured library locations
-/// Persists locations to AppSettings via SettingsStorage
+/// Persists locations to AppSettings via [SettingsRepository]
 /// Discovery is automatically triggered when locations are added
+///
+/// Settings **must** be read and written through [SettingsRepository], never
+/// through [SettingsStorage] directly: the repository holds the app's single
+/// settings cache and is what emits [SettingsUpdated]. A second cache here
+/// would let a location add and an unrelated settings write diverge — the
+/// repository would then persist a stale snapshot and silently drop the
+/// location. [SettingsStorage] is kept only for the settings *directory*,
+/// which the remote-location JSON file lives next to.
 class LibraryLocationManager {
-  LibraryLocationManager(this._settingsStorage);
+  LibraryLocationManager(this._settingsRepository, this._settingsStorage);
+  final SettingsRepository _settingsRepository;
   final SettingsStorage _settingsStorage;
   static const Uuid _uuid = Uuid();
   static const String _remoteLocationsFileName = 'remote_locations.json';
-
-  /// Cached settings to avoid repeated disk reads
-  AppSettings? _cachedSettings;
 
   /// Cached remote locations to avoid repeated disk reads
   List<RemoteLibraryLocation>? _cachedRemoteLocations;
@@ -344,13 +351,11 @@ class LibraryLocationManager {
   // Private helper methods
 
   Future<AppSettings> _loadSettings() async {
-    _cachedSettings ??= await _settingsStorage.loadSettings();
-    return _cachedSettings!;
+    return _settingsRepository.loadSettings();
   }
 
   Future<void> _saveSettings(AppSettings settings) async {
-    _cachedSettings = settings;
-    await _settingsStorage.saveSettings(settings);
+    await _settingsRepository.saveSettings(settings);
   }
 
   /// Normalize a path for consistent comparison
@@ -377,7 +382,7 @@ class LibraryLocationManager {
 
   /// Clear the cached settings (useful for testing)
   void clearCache() {
-    _cachedSettings = null;
+    _settingsRepository.clearCache();
     _cachedRemoteLocations = null;
   }
 

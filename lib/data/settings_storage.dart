@@ -116,6 +116,48 @@ class SettingsStorage {
     return directory.path;
   }
 
+  /// One-time migration: move [entryName] (a file or a directory) from the
+  /// legacy app-documents location into the app data directory.
+  ///
+  /// Older builds scattered program state (tag DB, room registry, thumbnail
+  /// cache, centralized entry points) into [Documents]. Candidates tried, in
+  /// order: `Documents/<entryName>`, `Documents/beadline/<entryName>` and
+  /// `Documents/Beadline/<entryName>`. Best-effort — if nothing matches or
+  /// the move fails the app simply starts fresh; startup must never block
+  /// on migration.
+  Future<void> migrateFromLegacyDocuments(String entryName) async {
+    try {
+      final targetDir = await _getSettingsDirectory();
+      final targetPath = path.join(targetDir.path, entryName);
+      final targetFile = File(targetPath);
+      final targetDir2 = Directory(targetPath);
+      if (targetFile.existsSync() || targetDir2.existsSync()) {
+        return; // already in place (or migrated)
+      }
+
+      final docs = await getApplicationDocumentsDirectory();
+      final candidates = <String>[
+        path.join(docs.path, entryName),
+        path.join(docs.path, 'beadline', entryName),
+        path.join(docs.path, 'Beadline', entryName),
+      ];
+      for (final candidate in candidates) {
+        final file = File(candidate);
+        if (file.existsSync()) {
+          file.renameSync(targetPath);
+          return;
+        }
+        final dir = Directory(candidate);
+        if (dir.existsSync()) {
+          dir.renameSync(targetPath);
+          return;
+        }
+      }
+    } catch (_) {
+      // Fresh state is acceptable; never crash startup on migration.
+    }
+  }
+
   /// Backup settings to a specific location
   Future<void> backupSettings(String backupPath) async {
     final filePath = await _getSettingsFilePath();

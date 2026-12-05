@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'song_unit_editor_view_model.dart';
@@ -9,6 +9,7 @@ part of 'song_unit_editor_view_model.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 /// @nodoc
@@ -25,16 +26,21 @@ $SongUnitEditorStateCopyWith<SongUnitEditorState> get copyWith => _$SongUnitEdit
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SongUnitEditorState&&(identical(other.name, name) || other.name == name)&&(identical(other.album, album) || other.album == album)&&(identical(other.time, time) || other.time == time)&&const DeepCollectionEquality().equals(other.artistValues, artistValues)&&(identical(other.thumbnailPath, thumbnailPath) || other.thumbnailPath == thumbnailPath)&&const DeepCollectionEquality().equals(other.availableThumbnails, availableThumbnails)&&const DeepCollectionEquality().equals(other.thumbnailToSourceId, thumbnailToSourceId)&&(identical(other.isExtractingThumbnails, isExtractingThumbnails) || other.isExtractingThumbnails == isExtractingThumbnails)&&const DeepCollectionEquality().equals(other.displaySources, displaySources)&&const DeepCollectionEquality().equals(other.audioSources, audioSources)&&const DeepCollectionEquality().equals(other.accompanimentSources, accompanimentSources)&&const DeepCollectionEquality().equals(other.hoverSources, hoverSources)&&const DeepCollectionEquality().equals(other.selectedUserTagIds, selectedUserTagIds)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.isEditing, isEditing) || other.isEditing == isEditing)&&(identical(other.originalSongUnit, originalSongUnit) || other.originalSongUnit == originalSongUnit)&&(identical(other.message, message) || other.message == message)&&(identical(other.shouldPop, shouldPop) || other.shouldPop == shouldPop));
+  final _this = this as SongUnitEditorState;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SongUnitEditorState&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.album, _this.album) || other.album == _this.album)&&(identical(other.time, _this.time) || other.time == _this.time)&&const DeepCollectionEquality().equals(other.artistValues, _this.artistValues)&&(identical(other.thumbnailPath, _this.thumbnailPath) || other.thumbnailPath == _this.thumbnailPath)&&const DeepCollectionEquality().equals(other.availableThumbnails, _this.availableThumbnails)&&const DeepCollectionEquality().equals(other.thumbnailToSourceId, _this.thumbnailToSourceId)&&(identical(other.isExtractingThumbnails, _this.isExtractingThumbnails) || other.isExtractingThumbnails == _this.isExtractingThumbnails)&&const DeepCollectionEquality().equals(other.displaySources, _this.displaySources)&&const DeepCollectionEquality().equals(other.audioSources, _this.audioSources)&&const DeepCollectionEquality().equals(other.accompanimentSources, _this.accompanimentSources)&&const DeepCollectionEquality().equals(other.hoverSources, _this.hoverSources)&&const DeepCollectionEquality().equals(other.selectedUserTagIds, _this.selectedUserTagIds)&&(identical(other.isLoading, _this.isLoading) || other.isLoading == _this.isLoading)&&(identical(other.isEditing, _this.isEditing) || other.isEditing == _this.isEditing)&&(identical(other.originalSongUnit, _this.originalSongUnit) || other.originalSongUnit == _this.originalSongUnit)&&(identical(other.message, _this.message) || other.message == _this.message)&&(identical(other.shouldPop, _this.shouldPop) || other.shouldPop == _this.shouldPop));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,name,album,time,const DeepCollectionEquality().hash(artistValues),thumbnailPath,const DeepCollectionEquality().hash(availableThumbnails),const DeepCollectionEquality().hash(thumbnailToSourceId),isExtractingThumbnails,const DeepCollectionEquality().hash(displaySources),const DeepCollectionEquality().hash(audioSources),const DeepCollectionEquality().hash(accompanimentSources),const DeepCollectionEquality().hash(hoverSources),const DeepCollectionEquality().hash(selectedUserTagIds),isLoading,isEditing,originalSongUnit,message,shouldPop);
+int get hashCode {
+  final _this = this as SongUnitEditorState;
+  return Object.hash(runtimeType,_this.name,_this.album,_this.time,const DeepCollectionEquality().hash(_this.artistValues),_this.thumbnailPath,const DeepCollectionEquality().hash(_this.availableThumbnails),const DeepCollectionEquality().hash(_this.thumbnailToSourceId),_this.isExtractingThumbnails,const DeepCollectionEquality().hash(_this.displaySources),const DeepCollectionEquality().hash(_this.audioSources),const DeepCollectionEquality().hash(_this.accompanimentSources),const DeepCollectionEquality().hash(_this.hoverSources),const DeepCollectionEquality().hash(_this.selectedUserTagIds),_this.isLoading,_this.isEditing,_this.originalSongUnit,_this.message,_this.shouldPop);
+}
 
 @override
 String toString() {
-  return 'SongUnitEditorState(name: $name, album: $album, time: $time, artistValues: $artistValues, thumbnailPath: $thumbnailPath, availableThumbnails: $availableThumbnails, thumbnailToSourceId: $thumbnailToSourceId, isExtractingThumbnails: $isExtractingThumbnails, displaySources: $displaySources, audioSources: $audioSources, accompanimentSources: $accompanimentSources, hoverSources: $hoverSources, selectedUserTagIds: $selectedUserTagIds, isLoading: $isLoading, isEditing: $isEditing, originalSongUnit: $originalSongUnit, message: $message, shouldPop: $shouldPop)';
+  final _this = this as SongUnitEditorState;
+  return 'SongUnitEditorState(name: ${_this.name}, album: ${_this.album}, time: ${_this.time}, artistValues: ${_this.artistValues}, thumbnailPath: ${_this.thumbnailPath}, availableThumbnails: ${_this.availableThumbnails}, thumbnailToSourceId: ${_this.thumbnailToSourceId}, isExtractingThumbnails: ${_this.isExtractingThumbnails}, displaySources: ${_this.displaySources}, audioSources: ${_this.audioSources}, accompanimentSources: ${_this.accompanimentSources}, hoverSources: ${_this.hoverSources}, selectedUserTagIds: ${_this.selectedUserTagIds}, isLoading: ${_this.isLoading}, isEditing: ${_this.isEditing}, originalSongUnit: ${_this.originalSongUnit}, message: ${_this.message}, shouldPop: ${_this.shouldPop})';
 }
 
 
@@ -63,7 +69,7 @@ class _$SongUnitEditorStateCopyWithImpl<$Res>
 /// Create a copy of SongUnitEditorState
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? name = null,Object? album = null,Object? time = null,Object? artistValues = null,Object? thumbnailPath = freezed,Object? availableThumbnails = null,Object? thumbnailToSourceId = null,Object? isExtractingThumbnails = null,Object? displaySources = null,Object? audioSources = null,Object? accompanimentSources = null,Object? hoverSources = null,Object? selectedUserTagIds = null,Object? isLoading = null,Object? isEditing = null,Object? originalSongUnit = freezed,Object? message = freezed,Object? shouldPop = null,}) {
-  return _then(_self.copyWith(
+  return _then(SongUnitEditorState(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,album: null == album ? _self.album : album // ignore: cast_nullable_to_non_nullable
 as String,time: null == time ? _self.time : time // ignore: cast_nullable_to_non_nullable
@@ -235,7 +241,7 @@ return $default(_that.name,_that.album,_that.time,_that.artistValues,_that.thumb
 
 
 class _SongUnitEditorState implements SongUnitEditorState {
-  const _SongUnitEditorState({this.name = '', this.album = '', this.time = '', final  List<String> artistValues = const [], this.thumbnailPath, final  Map<String, String> availableThumbnails = const {}, final  Map<String, String> thumbnailToSourceId = const {}, this.isExtractingThumbnails = false, final  List<SourceWithValidation> displaySources = const [], final  List<SourceWithValidation> audioSources = const [], final  List<SourceWithValidation> accompanimentSources = const [], final  List<SourceWithValidation> hoverSources = const [], final  Set<String> selectedUserTagIds = const {}, this.isLoading = false, this.isEditing = false, this.originalSongUnit, this.message, this.shouldPop = false}): _artistValues = artistValues,_availableThumbnails = availableThumbnails,_thumbnailToSourceId = thumbnailToSourceId,_displaySources = displaySources,_audioSources = audioSources,_accompanimentSources = accompanimentSources,_hoverSources = hoverSources,_selectedUserTagIds = selectedUserTagIds;
+  const _SongUnitEditorState({this.name = '', this.album = '', this.time = '',  List<String> artistValues = const [], this.thumbnailPath,  Map<String, String> availableThumbnails = const {},  Map<String, String> thumbnailToSourceId = const {}, this.isExtractingThumbnails = false,  List<SourceWithValidation> displaySources = const [],  List<SourceWithValidation> audioSources = const [],  List<SourceWithValidation> accompanimentSources = const [],  List<SourceWithValidation> hoverSources = const [],  Set<String> selectedUserTagIds = const {}, this.isLoading = false, this.isEditing = false, this.originalSongUnit, this.message, this.shouldPop = false}): _artistValues = artistValues,_availableThumbnails = availableThumbnails,_thumbnailToSourceId = thumbnailToSourceId,_displaySources = displaySources,_audioSources = audioSources,_accompanimentSources = accompanimentSources,_hoverSources = hoverSources,_selectedUserTagIds = selectedUserTagIds;
   
 
 @override@JsonKey() final  String name;
@@ -315,16 +321,18 @@ _$SongUnitEditorStateCopyWith<_SongUnitEditorState> get copyWith => __$SongUnitE
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SongUnitEditorState&&(identical(other.name, name) || other.name == name)&&(identical(other.album, album) || other.album == album)&&(identical(other.time, time) || other.time == time)&&const DeepCollectionEquality().equals(other._artistValues, _artistValues)&&(identical(other.thumbnailPath, thumbnailPath) || other.thumbnailPath == thumbnailPath)&&const DeepCollectionEquality().equals(other._availableThumbnails, _availableThumbnails)&&const DeepCollectionEquality().equals(other._thumbnailToSourceId, _thumbnailToSourceId)&&(identical(other.isExtractingThumbnails, isExtractingThumbnails) || other.isExtractingThumbnails == isExtractingThumbnails)&&const DeepCollectionEquality().equals(other._displaySources, _displaySources)&&const DeepCollectionEquality().equals(other._audioSources, _audioSources)&&const DeepCollectionEquality().equals(other._accompanimentSources, _accompanimentSources)&&const DeepCollectionEquality().equals(other._hoverSources, _hoverSources)&&const DeepCollectionEquality().equals(other._selectedUserTagIds, _selectedUserTagIds)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.isEditing, isEditing) || other.isEditing == isEditing)&&(identical(other.originalSongUnit, originalSongUnit) || other.originalSongUnit == originalSongUnit)&&(identical(other.message, message) || other.message == message)&&(identical(other.shouldPop, shouldPop) || other.shouldPop == shouldPop));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SongUnitEditorState&&(identical(other.name, name) || other.name == name)&&(identical(other.album, album) || other.album == album)&&(identical(other.time, time) || other.time == time)&&const DeepCollectionEquality().equals(other.artistValues, _artistValues)&&(identical(other.thumbnailPath, thumbnailPath) || other.thumbnailPath == thumbnailPath)&&const DeepCollectionEquality().equals(other.availableThumbnails, _availableThumbnails)&&const DeepCollectionEquality().equals(other.thumbnailToSourceId, _thumbnailToSourceId)&&(identical(other.isExtractingThumbnails, isExtractingThumbnails) || other.isExtractingThumbnails == isExtractingThumbnails)&&const DeepCollectionEquality().equals(other.displaySources, _displaySources)&&const DeepCollectionEquality().equals(other.audioSources, _audioSources)&&const DeepCollectionEquality().equals(other.accompanimentSources, _accompanimentSources)&&const DeepCollectionEquality().equals(other.hoverSources, _hoverSources)&&const DeepCollectionEquality().equals(other.selectedUserTagIds, _selectedUserTagIds)&&(identical(other.isLoading, isLoading) || other.isLoading == isLoading)&&(identical(other.isEditing, isEditing) || other.isEditing == isEditing)&&(identical(other.originalSongUnit, originalSongUnit) || other.originalSongUnit == originalSongUnit)&&(identical(other.message, message) || other.message == message)&&(identical(other.shouldPop, shouldPop) || other.shouldPop == shouldPop));
 }
 
 
 @override
-int get hashCode => Object.hash(runtimeType,name,album,time,const DeepCollectionEquality().hash(_artistValues),thumbnailPath,const DeepCollectionEquality().hash(_availableThumbnails),const DeepCollectionEquality().hash(_thumbnailToSourceId),isExtractingThumbnails,const DeepCollectionEquality().hash(_displaySources),const DeepCollectionEquality().hash(_audioSources),const DeepCollectionEquality().hash(_accompanimentSources),const DeepCollectionEquality().hash(_hoverSources),const DeepCollectionEquality().hash(_selectedUserTagIds),isLoading,isEditing,originalSongUnit,message,shouldPop);
+int get hashCode {
+    return Object.hash(runtimeType,name,album,time,const DeepCollectionEquality().hash(_artistValues),thumbnailPath,const DeepCollectionEquality().hash(_availableThumbnails),const DeepCollectionEquality().hash(_thumbnailToSourceId),isExtractingThumbnails,const DeepCollectionEquality().hash(_displaySources),const DeepCollectionEquality().hash(_audioSources),const DeepCollectionEquality().hash(_accompanimentSources),const DeepCollectionEquality().hash(_hoverSources),const DeepCollectionEquality().hash(_selectedUserTagIds),isLoading,isEditing,originalSongUnit,message,shouldPop);
+}
 
 @override
 String toString() {
-  return 'SongUnitEditorState(name: $name, album: $album, time: $time, artistValues: $artistValues, thumbnailPath: $thumbnailPath, availableThumbnails: $availableThumbnails, thumbnailToSourceId: $thumbnailToSourceId, isExtractingThumbnails: $isExtractingThumbnails, displaySources: $displaySources, audioSources: $audioSources, accompanimentSources: $accompanimentSources, hoverSources: $hoverSources, selectedUserTagIds: $selectedUserTagIds, isLoading: $isLoading, isEditing: $isEditing, originalSongUnit: $originalSongUnit, message: $message, shouldPop: $shouldPop)';
+    return 'SongUnitEditorState(name: $name, album: $album, time: $time, artistValues: $artistValues, thumbnailPath: $thumbnailPath, availableThumbnails: $availableThumbnails, thumbnailToSourceId: $thumbnailToSourceId, isExtractingThumbnails: $isExtractingThumbnails, displaySources: $displaySources, audioSources: $audioSources, accompanimentSources: $accompanimentSources, hoverSources: $hoverSources, selectedUserTagIds: $selectedUserTagIds, isLoading: $isLoading, isEditing: $isEditing, originalSongUnit: $originalSongUnit, message: $message, shouldPop: $shouldPop)';
 }
 
 

@@ -15,8 +15,7 @@ import '../library/library_repository.dart';
 import '../library/path_resolver.dart';
 import '../library/remote_song_download_service.dart';
 import '../library/video_audio_extraction_service.dart';
-import '../room/room_state.dart';
-import '../src/rust/api/sharing_api.dart';
+import '../player/cast_foreground_service.dart';
 import '../player/notification_service.dart';
 import '../player/platform_media_player.dart';
 import '../player/player_engine.dart';
@@ -24,12 +23,20 @@ import '../search/search_repository.dart';
 import '../settings/settings_repository.dart';
 import '../sharing/sharing_layer.dart';
 import '../sharing/online_source_provider.dart';
-import '../sharing/playback_sync_manager.dart';
 import '../sharing/room_service.dart';
 import '../sharing/shared_queue_manager.dart';
-import '../sharing/sharing_settings_manager.dart';
-import '../sharing/union_library_aggregator.dart';
 import '../tags/tag_repository.dart';
+import 'back_navigation.dart';
+
+// =============================================================================
+// App-wide coordination
+// =============================================================================
+
+/// Coordinates system-back presses between the router layer (nested go_router
+/// pages) and the HomePage's internal tab navigation.
+final appBackCoordinatorProvider = Provider<AppBackCoordinator>(
+  (ref) => AppBackCoordinator(),
+);
 
 // =============================================================================
 // Data Layer
@@ -81,6 +88,9 @@ final platformMediaPlayerProvider = Provider<PlatformMediaPlayer>(
 final notificationServiceProvider = Provider<NotificationService>(
   (ref) => NotificationService(),
 );
+final castForegroundServiceProvider = Provider<CastForegroundService>(
+  (ref) => CastForegroundService(),
+);
 final playerEngineProvider = Provider<PlayerEngine>((ref) {
   final e = PlayerEngine.withRealPlayers(
     notificationService: ref.watch(notificationServiceProvider),
@@ -95,7 +105,10 @@ final importExportServiceProvider = Provider<ImportExportService>((ref) {
   );
 });
 final libraryLocationManagerProvider = Provider<LibraryLocationManager>((ref) {
-  return LibraryLocationManager(ref.watch(settingsStorageProvider));
+  return LibraryLocationManager(
+    ref.watch(settingsRepositoryProvider),
+    ref.watch(settingsStorageProvider),
+  );
 });
 final pathResolverProvider = Provider<PathResolver>((ref) => PathResolver([]));
 final entryPointFileServiceProvider = Provider<EntryPointFileService>((ref) {
@@ -144,39 +157,13 @@ final remoteSongDownloadServiceProvider = Provider<RemoteSongDownloadService>((
 // Sharing
 // =============================================================================
 
-final sharingSettingsManagerProvider = Provider<SharingSettingsManager>((ref) {
-  return SharingSettingsManager(ref.watch(settingsStorageProvider));
-});
-final connectionManagerProvider = Provider<ConnectionManager>(
-  (ref) => ConnectionManager(),
-);
 final sharingDiscoveryServiceProvider = Provider<SharingDiscoveryService>(
   (ref) => SharingDiscoveryService(),
 );
-final sharingServerProvider = Provider<SharingServer>((ref) {
-  return SharingServer(
-    settingsManager: ref.watch(sharingSettingsManagerProvider),
-    catalogProvider: () async {
-      final repo = ref.watch(libraryRepositoryProvider);
-      try {
-        return await repo.getAllSongUnits();
-      } catch (_) {
-        return [];
-      }
-    },
-  );
-});
-final sharingClientProvider = Provider<SharingClient>((ref) {
-  return SharingClient(connectionManager: ref.watch(connectionManagerProvider));
-});
+final sharingServerProvider = Provider<SharingServer>((ref) => SharingServer());
+final sharingClientProvider = Provider<SharingClient>((ref) => SharingClient());
 final sharedQueueManagerProvider = Provider<SharedQueueManager>(
   (ref) => SharedQueueManager(),
-);
-final playbackSyncManagerProvider = Provider<PlaybackSyncManager>(
-  (ref) => PlaybackSyncManager(),
-);
-final unionLibraryAggregatorProvider = Provider<UnionLibraryAggregator>(
-  (ref) => UnionLibraryAggregator(),
 );
 
 // =============================================================================

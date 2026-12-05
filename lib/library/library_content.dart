@@ -1,41 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../app/providers.dart';
 import '../i18n/translations.g.dart';
 import '../models/library_item.dart';
 import '../models/library_location.dart';
 import '../models/song_unit.dart';
+import '../room/room_content_cache.dart';
+import '../room/room_state.dart';
 import '../sharing/room_view_model.dart';
 import '../widgets/error_display.dart';
 import '../widgets/library_item_widgets.dart';
 import 'library_view_model.dart';
 
+/// Room-scoped library view.
+///
+/// A guest sees the current room's content (host catalog + enabled provider
+/// songs) and nothing else: the guest's own library is device-local and only
+/// used by the provider subsystem. A host/local device sees its library.
 List<LibraryItem> mergeRemoteItems(
   WidgetRef ref,
   List<LibraryItem> localItems,
 ) {
   try {
     final roomVM = ref.read(roomViewModelProvider.notifier);
-    // Remote devices show the host's catalog merged with local items.
     if (!roomVM.isViewingRemoteCatalog) return localItems;
 
-    final sharingClient = ref.read(sharingClientProvider);
-    final catalog = sharingClient.remoteCatalog.value;
-    if (catalog.isEmpty) return localItems;
-
-    final remoteItems = catalog.map((remote) {
-      final songUnit = SongUnit(
-        id: remote.id,
-        metadata: remote.metadata,
-        sources: remote.sources,
-        preferences: remote.preferences,
-        tagIds: remote.tagIds,
-        libraryLocationId: 'remote:${remote.originServerUrl}',
-      );
-      return LibraryItem(songUnit);
+    final content = ref.read(roomContentProvider);
+    final hostUrl = activeRoomState.remoteServerUrl ?? '';
+    // Host songs arrive with the host's own libraryLocationId; from a guest
+    // they are remote, so stamp the presentation marker (provider songs keep
+    // their `provider:` marker).
+    return content.songs.map((song) {
+      if (song.isRemote) return LibraryItem(song);
+      return LibraryItem(song.copyWith(libraryLocationId: 'remote:$hostUrl'));
     }).toList();
-    return [...localItems, ...remoteItems];
   } catch (_) {
     return localItems;
   }
@@ -59,7 +57,7 @@ List<LibraryItem> _filterItems(
     filtered = filtered.where((item) {
       final songUnit = item.songUnit;
 
-      if (!item.isTemporary && matchingSearchIds != null) {
+      if (!item.isTemporary && !item.isRemote && matchingSearchIds != null) {
         return matchingSearchIds.contains(songUnit.id);
       }
 
@@ -109,7 +107,9 @@ class LibraryContent extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final viewModel = ref.watch(libraryViewModelProvider);
-    ref.watch(sharingClientProvider);
+    // Room content is the only source for a guest library; rebuild when Rust
+    // publishes a new content revision (join snapshot or provider changes).
+    ref.watch(roomContentProvider);
     final allItems = mergeRemoteItems(ref, viewModel.libraryItems);
 
     if (viewModel.error != null && allItems.isEmpty) {
