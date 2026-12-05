@@ -7,5 +7,7 @@ pub mod playback_clock;
 pub mod protocol;
 pub mod queue_manager;
 pub mod room;
+pub mod room_content;
 pub mod server;
 pub mod source_proxy;
+pub mod transport;

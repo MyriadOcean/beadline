@@ -18,9 +18,10 @@ use uuid::Uuid;
 use crate::access_code::AccessCodeHash;
 use crate::error::SharingError;
 use crate::permissions::is_action_allowed;
-use crate::protocol::{ParticipantList, QueueSync, SharingMessage};
+use crate::protocol::{ParticipantList, ProviderCatalogChunk, QueueSync, SharingMessage};
 use crate::queue_manager::SharedQueueManager;
-use crate::room::ParticipantPermissions;
+use crate::room::{GuestContentPolicy, ParticipantPermissions};
+use crate::room_content::{HostContent, ProviderPayload, RoomContent};
 use crate::server::heartbeat::touch_session;
 use crate::server::session::{ApprovalResult, PendingConnection, Session};
 use crate::source_proxy::SourceProxy;
@@ -56,8 +57,14 @@ pub struct HttpState {
     pub queue_json: Arc<RwLock<Option<String>>>,
     /// Optional playback state as JSON (sent to new clients on connect).
     pub playback_json: Arc<RwLock<Option<String>>>,
-    /// Optional catalog state as JSON (sent to new clients on connect).
-    pub catalog_json: Arc<RwLock<Option<String>>>,
+    /// Host's own shareable content (built by the FFI from the local DB).
+    pub host_content: Arc<RwLock<Option<HostContent>>>,
+    /// Guest-contributed provider catalogs, keyed by device id.
+    pub provider_content: Arc<RwLock<HashMap<String, ProviderPayload>>>,
+    /// In-flight chunked provider catalog transfers, keyed by device id.
+    pub provider_transfers: Arc<RwLock<HashMap<String, ProviderTransfer>>>,
+    /// Effective room content (host + allowed providers).
+    pub room_content: Arc<RwLock<RoomContent>>,
     /// Canonical parsed view of the queue — activated `SharedQueueManager`.
     pub queue_mgr: Arc<RwLock<SharedQueueManager>>,
     /// Room access code (salted hash only; never the plaintext).
@@ -67,6 +74,8 @@ pub struct HttpState {
     pub permissions: Arc<RwLock<HashMap<String, ParticipantPermissions>>>,
     /// Fallback permissions for devices without an override.
     pub default_permissions: Arc<RwLock<ParticipantPermissions>>,
+    /// Host policy for guest-contributed library content.
+    pub guest_content_policy: Arc<RwLock<GuestContentPolicy>>,
     /// Invoked on a (permitted) guest `settings_change`; the host applies the
     /// settings and broadcasts `room_settings`.
     pub settings_handler: Option<Arc<dyn Fn(String) + Send + Sync>>,
@@ -148,17 +157,21 @@ pub async fn start_server(
         port,
         queue_json: Arc::new(RwLock::new(None)),
         playback_json: Arc::new(RwLock::new(None)),
-        catalog_json: Arc::new(RwLock::new(None)),
+        host_content: Arc::new(RwLock::new(None)),
+        provider_content: Arc::new(RwLock::new(HashMap::new())),
+        provider_transfers: Arc::new(RwLock::new(HashMap::new())),
+        room_content: Arc::new(RwLock::new(RoomContent::default())),
         queue_mgr: Arc::new(RwLock::new(SharedQueueManager::new(device_name))),
         access_code_hash: Arc::new(RwLock::new(None)),
         permissions: Arc::new(RwLock::new(HashMap::new())),
         default_permissions: Arc::new(RwLock::new(ParticipantPermissions::default())),
+        guest_content_policy: Arc::new(RwLock::new(GuestContentPolicy::default())),
         settings_handler,
     });
 
     let router = Router::new()
-        .route("/source/:token", get(serve_source))
-        .route("/thumbnail/:hash", get(serve_thumbnail))
+        .route("/source/{token}", get(serve_source))
+        .route("/thumbnail/{hash}", get(serve_thumbnail))
         .route("/ws", get(ws_upgrade_handler))
         .with_state(state.clone())
         .layer(
@@ -226,7 +239,9 @@ async fn handle_ws_connection(socket: axum::extract::ws::WebSocket, state: Arc<H
             let denied = SharingMessage::ConnectionDenied(crate::protocol::ConnectionDenied {
                 reason: "wrong_code".into(),
             });
-            let _ = ws_sink.send(WsMessage::Text(denied.to_json_string())).await;
+            let _ = ws_sink
+                .send(WsMessage::Text(denied.to_json_string().into()))
+                .await;
             let _ = ws_sink.close().await;
             return;
         }
@@ -239,7 +254,9 @@ async fn handle_ws_connection(socket: axum::extract::ws::WebSocket, state: Arc<H
         version: "1.0".into(),
         host_name: state.device_name.clone(),
     });
-    let _ = ws_sink.send(WsMessage::Text(ack.to_json_string())).await;
+    let _ = ws_sink
+        .send(WsMessage::Text(ack.to_json_string().into()))
+        .await;
 
     // Create session
     let ws_sink_arc = Arc::new(tokio::sync::Mutex::new(ws_sink));
@@ -275,13 +292,38 @@ async fn handle_ws_connection(socket: axum::extract::ws::WebSocket, state: Arc<H
     });
     broadcast_to_all_and_host(&state, &joined.to_json_string()).await;
 
-    // Send initial state to the new client: snapshot blobs + participant list.
-    if let Some(c) = state.catalog_json.read().await.as_ref() {
-        tracing::info!("[Server] Sending catalog ({} bytes) to new client", c.len());
+    // One roster build serves both audiences: the existing guests get a
+    // roster-replace (guests must not incrementally mutate their list — an
+    // async add racing the replace could leave stale grants standing), and
+    // the joining device gets its dedicated full list below.
+    let participants = build_participant_roster(&state).await;
+    let roster = SharingMessage::ParticipantList(ParticipantList {
+        participants: participants.clone(),
+    });
+    broadcast_except(&state, &session_token, &roster.to_json_string()).await;
+
+    // The participant list is the most critical handshake message — it
+    // carries the HOST's effective grants (per-device override, else room
+    // defaults) that guests resolve permissions from. Send it BEFORE the
+    // (potentially enormous) snapshot blobs so a slow catalog/queue copy can
+    // never starve or lose it.
+    let list = SharingMessage::ParticipantList(ParticipantList { participants });
+    {
         let mut sink = ws_sink_arc.lock().await;
-        let _ = sink.send(WsMessage::Text(c.clone())).await;
-    } else {
-        tracing::warn!("[Server] catalog_json is None — not sending catalog");
+        let _ = sink
+            .send(WsMessage::Text(list.to_json_string().into()))
+            .await;
+    }
+
+    // Send the effective room content (possibly empty) so the guest never
+    // waits for the first host mutation.
+    {
+        let content = state.room_content.read().await.clone();
+        let msg = SharingMessage::RoomContent(content);
+        let mut sink = ws_sink_arc.lock().await;
+        let _ = sink
+            .send(WsMessage::Text(msg.to_json_string().into()))
+            .await;
     }
     if let Some(q) = state.queue_json.read().await.as_ref() {
         tracing::info!(
@@ -289,7 +331,7 @@ async fn handle_ws_connection(socket: axum::extract::ws::WebSocket, state: Arc<H
             q.len()
         );
         let mut sink = ws_sink_arc.lock().await;
-        let _ = sink.send(WsMessage::Text(q.clone())).await;
+        let _ = sink.send(WsMessage::Text(q.clone().into())).await;
     } else {
         tracing::warn!("[Server] queue_json is None — not sending queue_sync");
     }
@@ -299,22 +341,9 @@ async fn handle_ws_connection(socket: axum::extract::ws::WebSocket, state: Arc<H
             p.len()
         );
         let mut sink = ws_sink_arc.lock().await;
-        let _ = sink.send(WsMessage::Text(p.clone())).await;
+        let _ = sink.send(WsMessage::Text(p.clone().into())).await;
     } else {
         tracing::warn!("[Server] playback_json is None — not sending playback_sync");
-    }
-
-    // Participant list for the new client (covers reconnect without a join).
-    // Each entry carries the device's effective permissions (per-device
-    // override, else the room's default participant permissions) so guests
-    // inherit the HOST's grants instead of resolving against their own
-    // local room settings.
-    let list = SharingMessage::ParticipantList(ParticipantList {
-        participants: build_participant_roster(&state).await,
-    });
-    {
-        let mut sink = ws_sink_arc.lock().await;
-        let _ = sink.send(WsMessage::Text(list.to_json_string())).await;
     }
 
     // Read messages until disconnect
@@ -323,7 +352,8 @@ async fn handle_ws_connection(socket: axum::extract::ws::WebSocket, state: Arc<H
             Ok(WsMessage::Text(text)) => {
                 // Every message proves the session is alive.
                 touch_session(&state, &session_token).await;
-                dispatch_client_message(&state, &text, &session_token, &device_id).await;
+                dispatch_client_message(&state, &text, &session_token, &device_id, &device_name)
+                    .await;
             }
             Ok(WsMessage::Close(_)) => break,
             Err(e) => {
@@ -342,7 +372,13 @@ async fn handle_ws_connection(socket: axum::extract::ws::WebSocket, state: Arc<H
             device_id: device_id.clone(),
         });
         broadcast_to_all_and_host(&state, &left.to_json_string()).await;
+        // Refresh the roster for the remaining guests so the departed
+        // device disappears from their views (roster-replace semantics).
+        broadcast_participant_list(&state).await;
     }
+    // A departing provider's content and partial transfers leave with it.
+    state.provider_transfers.write().await.remove(&device_id);
+    remove_provider(&state, &device_id).await;
     let _ = state.event_tx.send(ServerEvent {
         kind: "client_disconnected".into(),
         session_token: Some(session_token),
@@ -357,6 +393,7 @@ async fn dispatch_client_message(
     text: &str,
     session_token: &str,
     device_id: &str,
+    device_name: &str,
 ) {
     // A client-side disconnect sends an empty frame on purpose; never
     // forward it to the host or other clients (it would fail JSON parsing
@@ -364,6 +401,9 @@ async fn dispatch_client_message(
     if text.trim().is_empty() {
         return;
     }
+    // Large client frames (provider catalogs/chunks) may be gzip envelopes.
+    let decoded = crate::transport::decode_envelope(text);
+    let text = decoded.as_deref().unwrap_or(text);
     let Some(message) = SharingMessage::from_json_str(text) else {
         // Unknown/undecodable — forward as-is for forward compatibility.
         let _ = state.message_tx.try_send(text.to_string());
@@ -376,9 +416,41 @@ async fn dispatch_client_message(
         SharingMessage::HeartbeatAck(_) => {}
 
         // Read requests are answered from the stored state, not forwarded.
-        SharingMessage::CatalogRequest(_) => {
-            if let Some(c) = state.catalog_json.read().await.clone() {
-                let _ = send_to_session(state, session_token, &c).await;
+        SharingMessage::RoomContentRequest(_) => {
+            let content = state.room_content.read().await.clone();
+            let msg = SharingMessage::RoomContent(content);
+            let _ = send_to_session(state, session_token, &msg.to_json_string()).await;
+        }
+        SharingMessage::ProviderCatalog(payload) => {
+            let perms = permissions_for(state, device_id).await;
+            if is_action_allowed(&perms, &SharingMessage::ProviderCatalog(payload.clone())) {
+                // A complete catalog supersedes any partial chunked transfer.
+                state.provider_transfers.write().await.remove(device_id);
+                if payload.songs.is_empty() && payload.playlists.is_empty() {
+                    remove_provider(state, device_id).await;
+                } else {
+                    let mut payload = payload;
+                    // The session identity is authoritative, not the wire field.
+                    payload.device_id = device_id.to_string();
+                    payload.device_name = device_name.to_string();
+                    upsert_provider(state, payload).await;
+                }
+            } else {
+                tracing::warn!(
+                    "[Server] Dropping provider_catalog from '{}' (permission denied)",
+                    device_id
+                );
+            }
+        }
+        SharingMessage::ProviderCatalogChunk(chunk) => {
+            let perms = permissions_for(state, device_id).await;
+            if perms.can_provide_library {
+                handle_provider_chunk(state, device_id, device_name, chunk).await;
+            } else {
+                tracing::warn!(
+                    "[Server] Dropping provider_catalog_chunk from '{}' (permission denied)",
+                    device_id
+                );
             }
         }
         SharingMessage::QueueRequest(_) => {
@@ -465,13 +537,30 @@ async fn dispatch_client_message(
     }
 }
 
+/// Apply the host's guest-content policy to one device's stored permissions.
+fn apply_guest_content_policy(
+    mut permissions: ParticipantPermissions,
+    policy: GuestContentPolicy,
+) -> ParticipantPermissions {
+    permissions.can_provide_library = match policy {
+        GuestContentPolicy::Disabled => false,
+        GuestContentPolicy::Enabled => true,
+        // The per-device grant is the override value.
+        GuestContentPolicy::Custom => permissions.can_provide_library,
+    };
+    permissions
+}
+
 /// Resolve the effective permissions for a device: per-device override, else
-/// the room's default participant permissions.
+/// the room's default participant permissions, then the host policy.
 async fn permissions_for(state: &HttpState, device_id: &str) -> ParticipantPermissions {
-    if let Some(p) = state.permissions.read().await.get(device_id) {
-        return p.clone();
-    }
-    state.default_permissions.read().await.clone()
+    let stored = if let Some(p) = state.permissions.read().await.get(device_id) {
+        p.clone()
+    } else {
+        state.default_permissions.read().await.clone()
+    };
+    let policy = state.guest_content_policy.read().await.clone();
+    apply_guest_content_policy(stored, policy)
 }
 
 /// Build the participant roster as `participant_list` payload: one entry per
@@ -496,6 +585,7 @@ pub async fn build_participant_roster(state: &HttpState) -> Vec<serde_json::Valu
                 "canRearrangeQueue": perms.can_rearrange_queue,
                 "canShuffleQueue": perms.can_shuffle_queue,
                 "canUseRemoveAfterPlay": perms.can_use_remove_after_play,
+                "canProvideLibrary": perms.can_provide_library,
             },
         }));
     }
@@ -516,9 +606,10 @@ async fn send_to_session(
     session_token: &str,
     message_json: &str,
 ) -> Result<(), SharingError> {
+    let payload = crate::transport::maybe_compress(message_json);
     let sessions = state.sessions.read().await;
     match sessions.get(session_token) {
-        Some(session) => session.send_message(message_json).await,
+        Some(session) => session.send_message(&payload).await,
         None => Ok(()), // Session already gone; nothing to do.
     }
 }
@@ -529,9 +620,10 @@ async fn send_to_session(
 
 /// Send a JSON message to all connected clients.
 pub async fn broadcast_to_all(state: &HttpState, message_json: &str) {
+    let payload = crate::transport::maybe_compress(message_json);
     let sessions = state.sessions.read().await;
     for (token, session) in sessions.iter() {
-        if let Err(e) = session.send_message(message_json).await {
+        if let Err(e) = session.send_message(&payload).await {
             tracing::warn!("Failed to send to {}: {}", token, e);
         }
     }
@@ -539,10 +631,11 @@ pub async fn broadcast_to_all(state: &HttpState, message_json: &str) {
 
 /// Send a JSON message to all clients except one.
 pub async fn broadcast_except(state: &HttpState, exclude_token: &str, message_json: &str) {
+    let payload = crate::transport::maybe_compress(message_json);
     let sessions = state.sessions.read().await;
     for (token, session) in sessions.iter() {
         if token != exclude_token {
-            if let Err(e) = session.send_message(message_json).await {
+            if let Err(e) = session.send_message(&payload).await {
                 tracing::warn!("Failed to send to {}: {}", token, e);
             }
         }
@@ -584,10 +677,185 @@ pub async fn prune_stale_sessions(state: &HttpState, timeout: std::time::Duratio
         if let Some(session) = state.sessions.write().await.remove(&token) {
             let _ = session.send_close().await;
             let left = SharingMessage::ParticipantLeft(crate::protocol::ParticipantLeft {
-                device_id,
+                device_id: device_id.clone(),
             });
             broadcast_to_all_and_host(state, &left.to_json_string()).await;
+            // Refresh the roster for the remaining guests (roster-replace
+            // semantics — same as the connect/disconnect paths).
+            broadcast_participant_list(state).await;
+            state.provider_transfers.write().await.remove(&device_id);
+            remove_provider(state, &device_id).await;
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Chunked provider catalogs
+// ---------------------------------------------------------------------------
+
+const PROVIDER_CHUNK_MAX_CHUNKS: u32 = 1024;
+const PROVIDER_CHUNK_MAX_SONGS: usize = 1000;
+const PROVIDER_CHUNK_MAX_BYTES: usize = 64 * 1024 * 1024;
+const PROVIDER_CHUNK_TTL: std::time::Duration = std::time::Duration::from_secs(120);
+
+pub struct ProviderTransfer {
+    transfer_id: String,
+    total: u32,
+    chunks: Vec<Option<ProviderCatalogChunk>>,
+    received_count: u32,
+    bytes: usize,
+    started: std::time::Instant,
+}
+
+async fn handle_provider_chunk(
+    state: &HttpState,
+    device_id: &str,
+    device_name: &str,
+    chunk: ProviderCatalogChunk,
+) {
+    if chunk.total == 0
+        || chunk.total > PROVIDER_CHUNK_MAX_CHUNKS
+        || chunk.index >= chunk.total
+        || chunk.songs.len() > PROVIDER_CHUNK_MAX_SONGS
+    {
+        tracing::warn!(
+            "[Server] Dropping invalid provider_catalog_chunk from '{}'",
+            device_id
+        );
+        return;
+    }
+
+    let completed = {
+        let mut transfers = state.provider_transfers.write().await;
+        let restart = transfers
+            .get(device_id)
+            .map(|transfer| {
+                transfer.transfer_id != chunk.transfer_id
+                    || transfer.total != chunk.total
+                    || transfer.started.elapsed() > PROVIDER_CHUNK_TTL
+            })
+            .unwrap_or(true);
+        if restart {
+            transfers.insert(
+                device_id.to_string(),
+                ProviderTransfer {
+                    transfer_id: chunk.transfer_id.clone(),
+                    total: chunk.total,
+                    chunks: (0..chunk.total).map(|_| None).collect(),
+                    received_count: 0,
+                    bytes: 0,
+                    started: std::time::Instant::now(),
+                },
+            );
+        }
+
+        let Some(transfer) = transfers.get_mut(device_id) else {
+            return;
+        };
+        let index = chunk.index as usize;
+        if transfer.chunks[index].is_some() {
+            return;
+        }
+        transfer.bytes += serde_json::to_vec(&chunk)
+            .map(|bytes| bytes.len())
+            .unwrap_or(0);
+        if transfer.bytes > PROVIDER_CHUNK_MAX_BYTES {
+            transfers.remove(device_id);
+            tracing::warn!(
+                "[Server] Provider catalog transfer from '{}' exceeded the size cap",
+                device_id
+            );
+            return;
+        }
+        transfer.chunks[index] = Some(chunk);
+        transfer.received_count += 1;
+        if transfer.received_count >= transfer.total {
+            transfers.remove(device_id)
+        } else {
+            None
+        }
+    };
+
+    let Some(transfer) = completed else {
+        return;
+    };
+
+    let mut provider_url = String::new();
+    let mut share_songs = false;
+    let mut share_playlists = false;
+    let mut songs = Vec::new();
+    let mut playlists = Vec::new();
+    let mut tags = Vec::new();
+    for chunk in transfer.chunks.into_iter().flatten() {
+        if provider_url.is_empty() {
+            provider_url = chunk.provider_url;
+        }
+        share_songs |= chunk.share_songs;
+        share_playlists |= chunk.share_playlists;
+        songs.extend(chunk.songs);
+        playlists.extend(chunk.playlists);
+        tags.extend(chunk.tags);
+    }
+
+    let payload = ProviderPayload {
+        device_id: device_id.to_string(),
+        device_name: device_name.to_string(),
+        provider_url,
+        share_songs,
+        share_playlists,
+        songs,
+        playlists,
+        tags,
+    };
+    if payload.songs.is_empty() && payload.playlists.is_empty() {
+        remove_provider(state, device_id).await;
+    } else {
+        upsert_provider(state, payload).await;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Room content
+// ---------------------------------------------------------------------------
+
+/// Merge the host content and all provider catalogs into the effective room
+/// content, bump the revision, store the join snapshot, and broadcast it once.
+async fn rebuild_and_broadcast(state: &HttpState) -> RoomContent {
+    let (host, providers, revision) = {
+        let host = state.host_content.read().await.clone().unwrap_or_default();
+        let providers = state.provider_content.read().await.clone();
+        let revision = state.room_content.read().await.revision.wrapping_add(1);
+        (host, providers, revision)
+    };
+    let content = crate::room_content::build_content(&host, &providers, revision);
+    *state.room_content.write().await = content.clone();
+    crate::room_content::publish_revision(content.revision);
+    let json = SharingMessage::RoomContent(content.clone()).to_json_string();
+    broadcast_to_all(state, &json).await;
+    content
+}
+
+/// Replace the host's own content and publish the merged snapshot.
+pub async fn set_host_content(state: &HttpState, host: HostContent) {
+    *state.host_content.write().await = Some(host);
+    let _ = rebuild_and_broadcast(state).await;
+}
+
+/// Replace one guest's contributed content and publish the merged snapshot.
+pub async fn upsert_provider(state: &HttpState, payload: ProviderPayload) {
+    state
+        .provider_content
+        .write()
+        .await
+        .insert(payload.device_id.clone(), payload);
+    let _ = rebuild_and_broadcast(state).await;
+}
+
+/// Drop a guest's contributed content (leave, revoke, empty payload).
+pub async fn remove_provider(state: &HttpState, device_id: &str) {
+    let removed = state.provider_content.write().await.remove(device_id);
+    if removed.is_some() {
+        let _ = rebuild_and_broadcast(state).await;
     }
 }
 
@@ -771,6 +1039,29 @@ async fn serve_thumbnail(
 mod tests {
     use super::*;
 
+    #[test]
+    fn guest_content_policy_derives_the_provide_grant() {
+        let base = ParticipantPermissions::default();
+        assert!(
+            !apply_guest_content_policy(base.clone(), GuestContentPolicy::Disabled)
+                .can_provide_library
+        );
+        assert!(
+            apply_guest_content_policy(base.clone(), GuestContentPolicy::Enabled)
+                .can_provide_library
+        );
+        assert!(
+            !apply_guest_content_policy(base.clone(), GuestContentPolicy::Custom)
+                .can_provide_library
+        );
+
+        let mut granted = base;
+        granted.can_provide_library = true;
+        assert!(
+            apply_guest_content_policy(granted, GuestContentPolicy::Custom).can_provide_library
+        );
+    }
+
     #[tokio::test]
     async fn test_server_starts_and_stops() {
         let (state, addr, task) = start_server(0, "test".into(), None, None).await.unwrap();
@@ -795,6 +1086,146 @@ mod tests {
             .get_file_path("nonexistent")
             .await
             .is_none());
+        task.abort();
+    }
+
+    /// HTTP-level behavior of the `/source/{token}` handler: status codes,
+    /// headers, byte-exact bodies and Range semantics (the behavior the
+    /// retired Dart-side proxy tests used to assert).
+    #[tokio::test]
+    async fn test_serve_source_statuses_range_and_content_type() {
+        let (state, _addr, task) = start_server(0, "test".into(), None, None).await.unwrap();
+
+        // Stream a real file: 16 deterministic bytes.
+        let file_path =
+            std::env::temp_dir().join(format!("beadline_serve_source_{}.mp3", Uuid::new_v4()));
+        let content: &[u8] = b"0123456789ABCDEF";
+        tokio::fs::write(&file_path, content).await.unwrap();
+        let file_str = file_path.to_string_lossy().to_string();
+
+        let token = state
+            .source_proxy
+            .generate_proxy_url(&file_str, "sess-1")
+            .await;
+
+        // 200: full file with headers and byte-identical body.
+        let resp = serve_source(
+            AxumPath(token.clone()),
+            State(state.clone()),
+            HeaderMap::new(),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(resp.headers().get("content-type").unwrap(), "audio/mpeg");
+        assert_eq!(resp.headers().get("accept-ranges").unwrap(), "bytes");
+        assert_eq!(resp.headers().get("content-length").unwrap(), "16");
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(body.as_ref(), content);
+
+        // 206: explicit byte range.
+        let mut headers = HeaderMap::new();
+        headers.insert("range", "bytes=0-3".parse().unwrap());
+        let resp = serve_source(AxumPath(token.clone()), State(state.clone()), headers).await;
+        assert_eq!(resp.status(), StatusCode::PARTIAL_CONTENT);
+        assert_eq!(resp.headers().get("content-range").unwrap(), "bytes 0-3/16");
+        assert_eq!(resp.headers().get("accept-ranges").unwrap(), "bytes");
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(body.as_ref(), &b"0123"[..]);
+
+        // 206: open-ended range (offset to end).
+        let mut headers = HeaderMap::new();
+        headers.insert("range", "bytes=12-".parse().unwrap());
+        let resp = serve_source(AxumPath(token.clone()), State(state.clone()), headers).await;
+        assert_eq!(resp.status(), StatusCode::PARTIAL_CONTENT);
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(body.as_ref(), &b"CDEF"[..]);
+
+        // 206: suffix range (last N bytes).
+        let mut headers = HeaderMap::new();
+        headers.insert("range", "bytes=-4".parse().unwrap());
+        let resp = serve_source(AxumPath(token.clone()), State(state.clone()), headers).await;
+        assert_eq!(resp.status(), StatusCode::PARTIAL_CONTENT);
+        let body = axum::body::to_bytes(resp.into_body(), usize::MAX)
+            .await
+            .unwrap();
+        assert_eq!(body.as_ref(), &b"CDEF"[..]);
+
+        // 416: malformed range.
+        let mut headers = HeaderMap::new();
+        headers.insert("range", "not-a-range".parse().unwrap());
+        let resp = serve_source(AxumPath(token.clone()), State(state.clone()), headers).await;
+        assert_eq!(resp.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+
+        // 416: multi-range is not supported.
+        let mut headers = HeaderMap::new();
+        headers.insert("range", "bytes=0-1,4-5".parse().unwrap());
+        let resp = serve_source(AxumPath(token.clone()), State(state.clone()), headers).await;
+        assert_eq!(resp.status(), StatusCode::RANGE_NOT_SATISFIABLE);
+        assert_eq!(resp.headers().get("content-range").unwrap(), "bytes */16");
+
+        // 404: unknown token.
+        let resp = serve_source(
+            AxumPath("no-such-token".to_string()),
+            State(state.clone()),
+            HeaderMap::new(),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
+        // 404: valid token whose file no longer exists.
+        let ghost = state
+            .source_proxy
+            .generate_proxy_url("/definitely/missing/file.mp4", "sess-1")
+            .await;
+        let resp = serve_source(AxumPath(ghost), State(state.clone()), HeaderMap::new()).await;
+        assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+
+        // Content-type mapping for video.
+        let video_path =
+            std::env::temp_dir().join(format!("beadline_serve_source_{}.mp4", Uuid::new_v4()));
+        tokio::fs::write(&video_path, b"mp4-bytes").await.unwrap();
+        let video_token = state
+            .source_proxy
+            .generate_proxy_url(&video_path.to_string_lossy(), "sess-1")
+            .await;
+        let resp = serve_source(
+            AxumPath(video_token),
+            State(state.clone()),
+            HeaderMap::new(),
+        )
+        .await;
+        assert_eq!(resp.status(), StatusCode::OK);
+        assert_eq!(resp.headers().get("content-type").unwrap(), "video/mp4");
+
+        // Tokens are distinct per session and session-scoped for access.
+        let t1 = state
+            .source_proxy
+            .generate_proxy_url(&file_str, "sess-A")
+            .await;
+        let t2 = state
+            .source_proxy
+            .generate_proxy_url(&file_str, "sess-B")
+            .await;
+        assert_ne!(t1, t2);
+        assert!(state
+            .source_proxy
+            .validate_access(&t1, "sess-A")
+            .await
+            .is_some());
+        assert!(state
+            .source_proxy
+            .validate_access(&t1, "sess-B")
+            .await
+            .is_none());
+
+        let _ = tokio::fs::remove_file(&file_path).await;
+        let _ = tokio::fs::remove_file(&video_path).await;
         task.abort();
     }
 }

@@ -1,6 +1,6 @@
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // coverage:ignore-file
-// ignore_for_file: type=lint
+// ignore_for_file: type=lint, type=warning, deprecated_member_use, deprecated_member_use_from_same_package
 // ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
 
 part of 'sharing_session.dart';
@@ -9,6 +9,7 @@ part of 'sharing_session.dart';
 // FreezedGenerator
 // **************************************************************************
 
+// GENERATED CODE - DO NOT MODIFY BY HAND
 // dart format off
 T _$identity<T>(T value) => value;
 
@@ -28,16 +29,21 @@ $SharingSessionCopyWith<SharingSession> get copyWith => _$SharingSessionCopyWith
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is SharingSession&&(identical(other.sessionToken, sessionToken) || other.sessionToken == sessionToken)&&(identical(other.deviceId, deviceId) || other.deviceId == deviceId)&&(identical(other.deviceName, deviceName) || other.deviceName == deviceName)&&(identical(other.connectedAt, connectedAt) || other.connectedAt == connectedAt)&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.connectionState, connectionState) || other.connectionState == connectionState));
+  final _this = this as SharingSession;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is SharingSession&&(identical(other.sessionToken, _this.sessionToken) || other.sessionToken == _this.sessionToken)&&(identical(other.deviceId, _this.deviceId) || other.deviceId == _this.deviceId)&&(identical(other.deviceName, _this.deviceName) || other.deviceName == _this.deviceName)&&(identical(other.connectedAt, _this.connectedAt) || other.connectedAt == _this.connectedAt)&&(identical(other.mode, _this.mode) || other.mode == _this.mode)&&(identical(other.connectionState, _this.connectionState) || other.connectionState == _this.connectionState));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,sessionToken,deviceId,deviceName,connectedAt,mode,connectionState);
+int get hashCode {
+  final _this = this as SharingSession;
+  return Object.hash(runtimeType,_this.sessionToken,_this.deviceId,_this.deviceName,_this.connectedAt,_this.mode,_this.connectionState);
+}
 
 @override
 String toString() {
-  return 'SharingSession(sessionToken: $sessionToken, deviceId: $deviceId, deviceName: $deviceName, connectedAt: $connectedAt, mode: $mode, connectionState: $connectionState)';
+  final _this = this as SharingSession;
+  return 'SharingSession(sessionToken: ${_this.sessionToken}, deviceId: ${_this.deviceId}, deviceName: ${_this.deviceName}, connectedAt: ${_this.connectedAt}, mode: ${_this.mode}, connectionState: ${_this.connectionState})';
 }
 
 
@@ -66,7 +72,7 @@ class _$SharingSessionCopyWithImpl<$Res>
 /// Create a copy of SharingSession
 /// with the given fields replaced by the non-null parameter values.
 @pragma('vm:prefer-inline') @override $Res call({Object? sessionToken = null,Object? deviceId = null,Object? deviceName = null,Object? connectedAt = null,Object? mode = null,Object? connectionState = null,}) {
-  return _then(_self.copyWith(
+  return _then(SharingSession(
 sessionToken: null == sessionToken ? _self.sessionToken : sessionToken // ignore: cast_nullable_to_non_nullable
 as String,deviceId: null == deviceId ? _self.deviceId : deviceId // ignore: cast_nullable_to_non_nullable
 as String,deviceName: null == deviceName ? _self.deviceName : deviceName // ignore: cast_nullable_to_non_nullable
@@ -237,16 +243,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is _SharingSession&&(identical(other.sessionToken, sessionToken) || other.sessionToken == sessionToken)&&(identical(other.deviceId, deviceId) || other.deviceId == deviceId)&&(identical(other.deviceName, deviceName) || other.deviceName == deviceName)&&(identical(other.connectedAt, connectedAt) || other.connectedAt == connectedAt)&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.connectionState, connectionState) || other.connectionState == connectionState));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _SharingSession&&(identical(other.sessionToken, sessionToken) || other.sessionToken == sessionToken)&&(identical(other.deviceId, deviceId) || other.deviceId == deviceId)&&(identical(other.deviceName, deviceName) || other.deviceName == deviceName)&&(identical(other.connectedAt, connectedAt) || other.connectedAt == connectedAt)&&(identical(other.mode, mode) || other.mode == mode)&&(identical(other.connectionState, connectionState) || other.connectionState == connectionState));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
-int get hashCode => Object.hash(runtimeType,sessionToken,deviceId,deviceName,connectedAt,mode,connectionState);
+int get hashCode {
+    return Object.hash(runtimeType,sessionToken,deviceId,deviceName,connectedAt,mode,connectionState);
+}
 
 @override
 String toString() {
-  return 'SharingSession(sessionToken: $sessionToken, deviceId: $deviceId, deviceName: $deviceName, connectedAt: $connectedAt, mode: $mode, connectionState: $connectionState)';
+    return 'SharingSession(sessionToken: $sessionToken, deviceId: $deviceId, deviceName: $deviceName, connectedAt: $connectedAt, mode: $mode, connectionState: $connectionState)';
 }
 
 

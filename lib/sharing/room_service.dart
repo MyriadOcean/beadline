@@ -194,10 +194,6 @@ class RoomService {
         .toList();
   }
 
-  Future<void> scanSubnetFallback({required int port}) async {
-    await _discovery.scanSubnetFallback(port: port);
-  }
-
   // ---------------------------------------------------------------------------
   // Host participant management
   // ---------------------------------------------------------------------------

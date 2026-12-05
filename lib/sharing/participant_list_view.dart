@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
+import '../room/room_content.dart';
+import '../room/room_content_cache.dart';
 import '../room/room_extensions.dart';
 import '../src/rust/api/sharing_api.dart';
 import 'room_view_model.dart';
@@ -20,6 +22,12 @@ class ParticipantListView extends ConsumerWidget {
     final roomNotifier = ref.read(roomViewModelProvider.notifier);
     final participants = roomNotifier.activeRoom.participants;
     final isHost = roomNotifier.role == RoomRole.host;
+    final guestContentPolicy =
+        roomNotifier.effectiveSettings.guestContentPolicy;
+    final providersByDevice = {
+      for (final provider in ref.watch(roomContentProvider).providers)
+        provider.deviceId: provider,
+    };
 
     return Scaffold(
       appBar: AppBar(title: Text(context.t.room.participants)),
@@ -31,6 +39,8 @@ class ParticipantListView extends ConsumerWidget {
                 return _ParticipantTile(
                   participant: p,
                   isHost: isHost,
+                  guestContentPolicy: guestContentPolicy,
+                  provider: providersByDevice[p.deviceId],
                   onPermissionsChanged: (perms) {
                     roomNotifier.updateParticipantPermissions(
                       p.deviceId,
@@ -48,11 +58,15 @@ class _ParticipantTile extends StatelessWidget {
   const _ParticipantTile({
     required this.participant,
     required this.isHost,
+    required this.guestContentPolicy,
     required this.onPermissionsChanged,
+    this.provider,
   });
 
   final RoomParticipant participant;
   final bool isHost;
+  final GuestContentPolicy guestContentPolicy;
+  final RoomProvider? provider;
   final void Function(ParticipantPermissions) onPermissionsChanged;
 
   @override
@@ -96,6 +110,17 @@ class _ParticipantTile extends StatelessWidget {
                 ),
               ),
             ),
+            if (provider != null) ...[
+              const SizedBox(width: 8),
+              Chip(
+                label: Text(
+                  t.room.permProvideLibrary,
+                  style: const TextStyle(fontSize: 11),
+                ),
+                backgroundColor: theme.colorScheme.secondaryContainer,
+                visualDensity: VisualDensity.compact,
+              ),
+            ],
           ],
         ),
         subtitle: Text(participant.deviceId),
@@ -199,6 +224,16 @@ class _ParticipantTile extends StatelessWidget {
                 participant.permissions.copyWith(canUseRemoveAfterPlay: v),
               ),
             ),
+            if (guestContentPolicy == GuestContentPolicy.custom)
+              _buildPermissionTile(
+                context,
+                t.room.permProvideLibrary,
+                Icons.library_add,
+                participant.permissions.canProvideLibrary,
+                (v) => _updatePermissions(
+                  participant.permissions.copyWith(canProvideLibrary: v),
+                ),
+              ),
             const SizedBox(height: 8),
           ],
           if (isHostParticipant)

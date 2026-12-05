@@ -1,3 +1,4 @@
+import '../models/lyric_font.dart';
 import '../src/rust/api/sharing_api.dart';
 
 /// Extension adding computed properties to FRB ActiveRoomState.
@@ -20,6 +21,7 @@ extension ActiveRoomStateX on ActiveRoomState {
         canRearrangeQueue: true,
         canShuffleQueue: true,
         canUseRemoveAfterPlay: true,
+        canProvideLibrary: false,
       );
     }
     return participants
@@ -98,7 +100,10 @@ extension RoomSettingsJson on RoomSettings {
       'canShuffleQueue': defaultParticipantPermissions.canShuffleQueue,
       'canUseRemoveAfterPlay':
           defaultParticipantPermissions.canUseRemoveAfterPlay,
+      'canProvideLibrary':
+          defaultParticipantPermissions.canProvideLibrary,
     },
+    'guestContentPolicy': guestContentPolicy.name,
     'activeQueueId': activeQueueId,
     'countdownDotSize': countdownDotSize,
     'countdownThreshold': countdownThreshold,
@@ -160,7 +165,12 @@ extension RoomSettingsJson on RoomSettings {
               canRearrangeQueue: true,
               canShuffleQueue: true,
               canUseRemoveAfterPlay: true,
+              canProvideLibrary: false,
             ),
+      guestContentPolicy:
+          GuestContentPolicy.values.asNameMap()[json['guestContentPolicy']
+              as String?] ??
+          GuestContentPolicy.disabled,
       activeQueueId: json['activeQueueId'] as String?,
       countdownDotSize: (json['countdownDotSize'] as num?)?.toDouble() ?? 20.0,
       countdownThreshold: json['countdownThreshold'] as int? ?? 5,
@@ -168,6 +178,11 @@ extension RoomSettingsJson on RoomSettings {
       nextLyricPreviewThreshold:
           json['nextLyricPreviewThreshold'] as int? ?? 10,
       lyricFadeDelay: json['lyricFadeDelay'] as int? ?? 3,
+      // Rooms persisted before the field existed — and any unknown family —
+      // fall back to the bundled face rather than the platform default, which
+      // is what would otherwise split the phone from the cast picture.
+      lyricFontFamily:
+          resolveLyricFontFamily(json['lyricFontFamily'] as String?),
       skipIntro: json['skipIntro'] as bool? ?? false,
       skipBridge: json['skipBridge'] as bool? ?? false,
       skipOutro: json['skipOutro'] as bool? ?? false,
@@ -201,6 +216,7 @@ extension RoomSettingsJson on RoomSettings {
       canRearrangeQueue: b('canRearrangeQueue', true),
       canShuffleQueue: b('canShuffleQueue', true),
       canUseRemoveAfterPlay: b('canUseRemoveAfterPlay', true),
+      canProvideLibrary: b('canProvideLibrary', false),
     );
   }
 }
@@ -229,6 +245,8 @@ extension RoomSettingsCopyWith on RoomSettings {
     Map<String, String>? sourceSelection,
     double? volume,
     bool? muted,
+    String? lyricFontFamily,
+    GuestContentPolicy? guestContentPolicy,
   }) {
     return RoomSettings(
       lyricsMode: lyricsMode ?? this.lyricsMode,
@@ -246,6 +264,9 @@ extension RoomSettingsCopyWith on RoomSettings {
       nextLyricPreviewThreshold:
           nextLyricPreviewThreshold ?? this.nextLyricPreviewThreshold,
       lyricFadeDelay: lyricFadeDelay ?? this.lyricFadeDelay,
+      lyricFontFamily: resolveLyricFontFamily(
+        lyricFontFamily ?? this.lyricFontFamily,
+      ),
       skipIntro: skipIntro ?? this.skipIntro,
       skipBridge: skipBridge ?? this.skipBridge,
       skipOutro: skipOutro ?? this.skipOutro,
@@ -256,6 +277,7 @@ extension RoomSettingsCopyWith on RoomSettings {
       sourceSelection: sourceSelection ?? this.sourceSelection,
       volume: volume ?? this.volume,
       muted: muted ?? this.muted,
+      guestContentPolicy: guestContentPolicy ?? this.guestContentPolicy,
     );
   }
 }
@@ -273,6 +295,7 @@ extension ParticipantPermissionsCopyWith on ParticipantPermissions {
     bool? canRearrangeQueue,
     bool? canShuffleQueue,
     bool? canUseRemoveAfterPlay,
+    bool? canProvideLibrary,
   }) {
     return ParticipantPermissions(
       canAddToQueue: canAddToQueue ?? this.canAddToQueue,
@@ -286,6 +309,7 @@ extension ParticipantPermissionsCopyWith on ParticipantPermissions {
       canShuffleQueue: canShuffleQueue ?? this.canShuffleQueue,
       canUseRemoveAfterPlay:
           canUseRemoveAfterPlay ?? this.canUseRemoveAfterPlay,
+      canProvideLibrary: canProvideLibrary ?? this.canProvideLibrary,
     );
   }
 }
@@ -355,12 +379,15 @@ Room createRoom({
             canRearrangeQueue: true,
             canShuffleQueue: true,
             canUseRemoveAfterPlay: true,
+            canProvideLibrary: false,
           ),
+          guestContentPolicy: GuestContentPolicy.disabled,
           countdownDotSize: 20.0,
           countdownThreshold: 5,
           countdownDisplaySeconds: 3,
           nextLyricPreviewThreshold: 10,
           lyricFadeDelay: 3,
+          lyricFontFamily: kBundledLyricFontFamily,
           skipIntro: false,
           skipBridge: false,
           skipOutro: false,

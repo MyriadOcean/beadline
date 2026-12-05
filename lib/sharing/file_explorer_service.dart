@@ -1,7 +1,10 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+
+import '../data/settings_storage.dart';
 
 /// Opens a directory path in the OS file explorer.
 ///
@@ -37,6 +40,6 @@ Future<String> getConfigDirectory() async {
 
 /// Returns the thumbnail cache directory.
 Future<String> getThumbnailCacheDirectory() async {
-  final appDir = await getApplicationDocumentsDirectory();
-  return '${appDir.path}/beadline/thumbnail_cache';
+  final storage = SettingsStorage();
+  return p.join(await storage.getSettingsDirectoryPath(), 'thumbnail_cache');
 }

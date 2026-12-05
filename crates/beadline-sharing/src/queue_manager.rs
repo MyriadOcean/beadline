@@ -145,10 +145,43 @@ impl SharedQueueManager {
 
     fn apply_add(&mut self, change: &QueueChange) {
         let base_order = self.state.entries.len() as i32;
+        let mut incoming: std::collections::HashMap<String, SharedQueueEntry> =
+            std::collections::HashMap::new();
+        let mut new_ids: Vec<String> = Vec::new();
+
         for (i, entry_json) in change.entries.iter().enumerate() {
             let entry = Self::entry_from_json(entry_json, base_order + i as i32);
-            self.state.entries.push(entry);
+            if !incoming.contains_key(&entry.id) {
+                new_ids.push(entry.id.clone());
+            }
+            incoming.insert(entry.id.clone(), entry);
         }
+
+        // Re-applying an add that is already present replaces the entry with
+        // the same ID instead of duplicating it. The WS layer is reliable,
+        // but redundant snapshots are deliberate here (join replay, retry
+        // after a reconnect, repeated truth pushes); applying one twice must
+        // leave the queue identical.
+        let mut merged = Vec::new();
+        let mut applied = std::collections::HashSet::new();
+        for existing in std::mem::take(&mut self.state.entries) {
+            if let Some(replacement) = incoming.get(&existing.id) {
+                if applied.insert(existing.id.clone()) {
+                    merged.push(replacement.clone());
+                }
+            } else {
+                merged.push(existing);
+            }
+        }
+        for id in new_ids {
+            if let Some(entry) = incoming.get(&id) {
+                if applied.insert(id.clone()) {
+                    merged.push(entry.clone());
+                }
+            }
+        }
+
+        self.state.entries = merged;
         self.state.last_timestamp = change.timestamp.clone();
     }
 
@@ -174,12 +207,15 @@ impl SharedQueueManager {
             .collect();
 
         let mut reordered = Vec::new();
+        let mut seen = std::collections::HashSet::new();
         for (i, entry_json) in change.entries.iter().enumerate() {
             if let Some(id) = entry_json.get("id").and_then(|v| v.as_str()) {
-                if let Some(entry) = entry_map.get(id) {
-                    let mut updated = (*entry).clone();
-                    updated.order = i as i32;
-                    reordered.push(updated);
+                if seen.insert(id) {
+                    if let Some(entry) = entry_map.get(id) {
+                        let mut updated = (*entry).clone();
+                        updated.order = i as i32;
+                        reordered.push(updated);
+                    }
                 }
             }
         }
@@ -286,7 +322,7 @@ mod tests {
     fn test_apply_reorder() {
         let mut mgr = SharedQueueManager::new("Test".into());
         mgr.add_to_queue("song-1".into(), "user-1".into(), "e1".into());
-        mgr.add_to_queue("song-2".into(), "user-1".into(), "e2".into());
+        mgr.add_to_queue("song-2".into(), "user-2".into(), "e2".into());
 
         let change = QueueChange {
             queue_id: "default".into(),
@@ -298,7 +334,73 @@ mod tests {
             timestamp: "2024-01-01T00:00:00Z".into(),
         };
         mgr.apply_remote_change(&change);
-        assert_eq!(mgr.state().entries[0].song_unit_id, "song-2");
-        assert_eq!(mgr.state().entries[1].song_unit_id, "song-1");
+        assert_eq!(mgr.state.entries[0].song_unit_id, "song-2");
+        assert_eq!(mgr.state.entries[1].song_unit_id, "song-1");
+    }
+
+    #[test]
+    fn test_repeated_add_payload_is_idempotent() {
+        let mut mgr = SharedQueueManager::new("Test".into());
+        let change = QueueChange {
+            queue_id: "default".into(),
+            action: QueueChangeAction::Add,
+            entries: vec![
+                serde_json::json!({"id": "e1", "songUnitId": "song-1", "order": 0}),
+                serde_json::json!({"id": "e2", "songUnitId": "song-2", "order": 1}),
+            ],
+            timestamp: "2024-01-01T00:00:00Z".into(),
+        };
+
+        mgr.apply_remote_change(&change);
+        mgr.apply_remote_change(&change);
+
+        assert_eq!(mgr.state.entries.len(), 2);
+        assert_eq!(mgr.state.entries[0].id, "e1");
+        assert_eq!(mgr.state.entries[1].id, "e2");
+        assert_eq!(mgr.state.last_timestamp, "2024-01-01T00:00:00Z");
+    }
+
+    #[test]
+    fn test_duplicate_ids_within_one_add_are_collapsed() {
+        let mut mgr = SharedQueueManager::new("Test".into());
+        let change = QueueChange {
+            queue_id: "default".into(),
+            action: QueueChangeAction::Add,
+            entries: vec![
+                serde_json::json!({"id": "e1", "songUnitId": "old"}),
+                serde_json::json!({"id": "e1", "songUnitId": "new"}),
+            ],
+            timestamp: "2024-01-01T00:00:00Z".into(),
+        };
+
+        mgr.apply_remote_change(&change);
+
+        assert_eq!(mgr.state.entries.len(), 1);
+        assert_eq!(mgr.state.entries[0].song_unit_id, "new");
+    }
+
+    #[test]
+    fn test_repeated_reorder_payload_is_idempotent() {
+        let mut mgr = SharedQueueManager::new("Test".into());
+        mgr.add_to_queue("song-1".into(), "user-1".into(), "e1".into());
+        mgr.add_to_queue("song-2".into(), "user-2".into(), "e2".into());
+
+        let change = QueueChange {
+            queue_id: "default".into(),
+            action: QueueChangeAction::Reorder,
+            entries: vec![
+                serde_json::json!({"id": "e2"}),
+                serde_json::json!({"id": "e1"}),
+                serde_json::json!({"id": "e2"}),
+            ],
+            timestamp: "2024-01-01T00:00:00Z".into(),
+        };
+
+        mgr.apply_remote_change(&change);
+        mgr.apply_remote_change(&change);
+
+        assert_eq!(mgr.state.entries.len(), 2);
+        assert_eq!(mgr.state.entries[0].song_unit_id, "song-2");
+        assert_eq!(mgr.state.entries[1].song_unit_id, "song-1");
     }
 }

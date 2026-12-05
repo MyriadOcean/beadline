@@ -1,20 +1,18 @@
-import 'dart:convert';
-
 import 'package:flutter/foundation.dart';
 
 import '../models/sharing_protocol.dart';
 import '../src/rust/api/sharing_api.dart';
 import '../room/room_extensions.dart';
 
-/// Thin Dart wrapper around the Rust-side SharedQueueManager.
+/// Guest-side mirror of the room queue received from the host.
 ///
-/// All state lives in Rust. This class provides a ValueNotifier
-/// for UI reactivity and delegates operations to Rust FFI.
+/// The canonical queue lives in Rust (`beadline-sharing`): the host publishes
+/// `QueueSync`/`QueueChange` snapshots and the server applies guest changes.
+/// This class only keeps the latest snapshot for the guest UI and applies
+/// remote changes — it never writes back to Rust. (The old FFI-backed
+/// mutators targeted a process-global queue manager that was never
+/// initialized, so they were a second, silently diverging source of truth.)
 class SharedQueueManager {
-  SharedQueueManager() {
-    _syncState();
-  }
-
   final ValueNotifier<SharedQueueState> _state = ValueNotifier(
     const SharedQueueState(entries: [], lastTimestamp: ''),
   );
@@ -22,25 +20,8 @@ class SharedQueueManager {
   /// The current shared queue state.
   ValueNotifier<SharedQueueState> get state => _state;
 
-  void _syncState() async {
-    try {
-      final json = await getQueueStateJson();
-      if (json.isEmpty) return;
-      final map = jsonDecode(json) as Map<String, dynamic>;
-      final entries = (map['entries'] as List<dynamic>? ?? [])
-          .map((e) => _entryFromJson(Map<String, dynamic>.from(e as Map)))
-          .toList();
-      final lastTimestamp = map['last_timestamp'] as String? ?? '';
-      _state.value = SharedQueueState(
-        entries: entries,
-        lastTimestamp: lastTimestamp,
-      );
-    } catch (_) {}
-  }
-
-  /// Clear all entries from the shared queue.
+  /// Clear all entries from the mirror.
   void clear() {
-    clearQueue();
     _state.value = const SharedQueueState(entries: [], lastTimestamp: '');
   }
 
@@ -60,12 +41,6 @@ class SharedQueueManager {
               1;
     final id = DateTime.now().microsecondsSinceEpoch.toRadixString(36);
 
-    await addToSharedQueue(
-      songUnitId: songUnitId,
-      addedByUserId: addedByUserId,
-      id: id,
-    );
-
     final entry = SharedQueueEntry(
       id: id,
       songUnitId: songUnitId,
@@ -83,7 +58,6 @@ class SharedQueueManager {
     final current = _state.value;
     final updated = current.entries.where((e) => e.id != entryId).toList();
     if (updated.length != current.entries.length) {
-      await removeFromSharedQueue(entryId: entryId);
       _state.value = current.copyWith(entries: updated);
     }
   }
@@ -101,7 +75,6 @@ class SharedQueueManager {
       }
     }
 
-    await reorderSharedQueue(entryIds: entryIds);
     _state.value = current.copyWith(entries: reordered);
   }
 
@@ -143,19 +116,39 @@ class SharedQueueManager {
 
   void _applyAdd(QueueChange change) {
     final current = _state.value;
-    final newEntries = <SharedQueueEntry>[];
+    final incoming = <String, SharedQueueEntry>{};
+    final newIds = <String>[];
 
     for (final entryJson in change.entries) {
-      newEntries.add(
-        _entryFromJson(
-          entryJson,
-          fallbackOrder: current.entries.length + newEntries.length,
-        ),
+      final entry = _entryFromJson(
+        entryJson,
+        fallbackOrder: current.entries.length + incoming.length,
       );
+      if (!incoming.containsKey(entry.id)) {
+        newIds.add(entry.id);
+      }
+      incoming[entry.id] = entry;
+    }
+
+    // Re-applying an add that is already in the mirror replaces the entry
+    // with the same ID (last-write-wins per entry) instead of duplicating
+    // it; only genuinely new IDs are appended.
+    final merged = <SharedQueueEntry>[];
+    final applied = <String>{};
+    for (final existing in current.entries) {
+      final replacement = incoming[existing.id];
+      if (replacement != null) {
+        if (applied.add(existing.id)) merged.add(replacement);
+      } else {
+        merged.add(existing);
+      }
+    }
+    for (final id in newIds) {
+      if (applied.add(id)) merged.add(incoming[id]!);
     }
 
     _state.value = SharedQueueState(
-      entries: [...current.entries, ...newEntries],
+      entries: merged,
       lastTimestamp: change.timestamp,
     );
   }

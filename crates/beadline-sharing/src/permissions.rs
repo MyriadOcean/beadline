@@ -36,6 +36,10 @@ pub fn is_action_allowed(permissions: &ParticipantPermissions, message: &Sharing
         },
         // Changing room settings is treated as a playback-control privilege.
         SharingMessage::SettingsChange(_) => permissions.can_control_playback,
+        // Contributing a guest library is a separate grant (host policy).
+        SharingMessage::ProviderCatalog(_) | SharingMessage::ProviderCatalogChunk(_) => {
+            permissions.can_provide_library
+        }
         // Everything else (handshake, requests, acks, unknown) is not gated.
         _ => true,
     }
@@ -165,6 +169,49 @@ mod tests {
     }
 
     #[test]
+    fn provider_catalog_requires_the_grant() {
+        let payload = crate::room_content::ProviderPayload {
+            device_id: "dev-1".into(),
+            device_name: "Phone".into(),
+            provider_url: "http://10.0.0.2:18522".into(),
+            share_songs: true,
+            share_playlists: false,
+            songs: vec![],
+            playlists: vec![],
+            tags: vec![],
+        };
+        let msg = SharingMessage::ProviderCatalog(payload);
+
+        let mut p = default_perms();
+        p.can_provide_library = false;
+        assert!(!is_action_allowed(&p, &msg));
+
+        p.can_provide_library = true;
+        assert!(is_action_allowed(&p, &msg));
+    }
+
+    #[test]
+    fn provider_catalog_chunks_require_the_grant() {
+        let chunk = crate::protocol::ProviderCatalogChunk {
+            transfer_id: "t1".into(),
+            index: 0,
+            total: 1,
+            provider_url: "http://10.0.0.2:18522".into(),
+            share_songs: true,
+            share_playlists: false,
+            songs: vec![],
+            playlists: vec![],
+            tags: vec![],
+        };
+        let msg = SharingMessage::ProviderCatalogChunk(chunk);
+        let mut p = default_perms();
+        p.can_provide_library = false;
+        assert!(!is_action_allowed(&p, &msg));
+        p.can_provide_library = true;
+        assert!(is_action_allowed(&p, &msg));
+    }
+
+    #[test]
     fn read_only_messages_never_gated() {
         let mut p = default_perms();
         p.can_add_to_queue = false;
@@ -172,7 +219,7 @@ mod tests {
         p.can_seek = false;
         p.can_skip = false;
         for msg in [
-            SharingMessage::CatalogRequest(crate::protocol::CatalogRequest {}),
+            SharingMessage::RoomContentRequest(crate::protocol::RoomContentRequest {}),
             SharingMessage::QueueRequest(crate::protocol::QueueRequest {}),
             SharingMessage::HeartbeatAck(crate::protocol::HeartbeatAck {
                 timestamp: String::new(),

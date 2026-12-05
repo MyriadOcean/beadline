@@ -13,16 +13,23 @@ pub enum SharingMessage {
     HandshakeAck(HandshakeAck),
     #[serde(rename = "connection_denied")]
     ConnectionDenied(ConnectionDenied),
-    #[serde(rename = "catalog_request")]
-    CatalogRequest(CatalogRequest),
+    #[serde(rename = "room_content_request")]
+    RoomContentRequest(RoomContentRequest),
     #[serde(rename = "queue_request")]
     QueueRequest(QueueRequest),
     #[serde(rename = "playback_request")]
     PlaybackRequest(PlaybackRequest),
-    #[serde(rename = "catalog_response")]
-    CatalogResponse(CatalogResponse),
-    #[serde(rename = "catalog_update")]
-    CatalogUpdate(CatalogUpdate),
+    /// Authoritative room content snapshot (host → guests).
+    #[serde(rename = "room_content")]
+    RoomContent(crate::room_content::RoomContent),
+    /// A guest's contributed catalog (guest → host, merged server-side).
+    #[serde(rename = "provider_catalog")]
+    ProviderCatalog(crate::room_content::ProviderPayload),
+    /// One slice of a large provider catalog; the server reassembles these
+    /// before merging. Chunks after the first carry only songs; the last
+    /// chunk also carries playlists and tags.
+    #[serde(rename = "provider_catalog_chunk")]
+    ProviderCatalogChunk(ProviderCatalogChunk),
     #[serde(rename = "queue_change")]
     QueueChange(QueueChange),
     #[serde(rename = "queue_sync")]
@@ -95,7 +102,27 @@ pub struct ConnectionDenied {
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CatalogRequest {}
+pub struct RoomContentRequest {}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProviderCatalogChunk {
+    /// Identifies one multi-message transfer for this device.
+    pub transfer_id: String,
+    pub index: u32,
+    pub total: u32,
+    pub provider_url: String,
+    #[serde(default)]
+    pub share_songs: bool,
+    #[serde(default)]
+    pub share_playlists: bool,
+    #[serde(default)]
+    pub songs: Vec<serde_json::Value>,
+    #[serde(default)]
+    pub playlists: Vec<crate::room_content::RoomPlaylist>,
+    #[serde(default)]
+    pub tags: Vec<crate::room_content::RoomTag>,
+}
 
 /// Guest asks the server for the current queue snapshot (after the join
 /// snapshot, e.g. after a reconnect or when the guest activates the queue).
@@ -108,18 +135,6 @@ pub struct QueueRequest {}
 /// for the first host mutation to learn "nothing is playing".
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct PlaybackRequest {}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CatalogResponse {
-    #[serde(rename = "songUnits")]
-    pub song_units: Vec<serde_json::Value>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct CatalogUpdate {
-    #[serde(rename = "songUnits")]
-    pub song_units: Vec<serde_json::Value>,
-}
 
 // ---------------------------------------------------------------------------
 // Queue
@@ -160,11 +175,15 @@ pub struct QueueSync {
     pub entries: Vec<serde_json::Value>,
     /// Optional list of the host's queues `[{id, name, itemCount, isActive}]`
     /// carried with the snapshot so guests can list/switch queues.
-    #[serde(default, rename = "queueList")]
+    #[serde(default, rename = "queueList", skip_serializing_if = "Option::is_none")]
     pub queue_list: Option<Vec<serde_json::Value>>,
     /// Host's remove-after-play setting for the active queue, so guests
     /// mirror the toggle (not just the entries).
-    #[serde(default, rename = "removeAfterPlay")]
+    #[serde(
+        default,
+        rename = "removeAfterPlay",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub remove_after_play: Option<bool>,
 }
 
@@ -408,6 +427,60 @@ mod tests {
     }
 
     #[test]
+    fn test_room_content_roundtrip() {
+        let content = crate::room_content::RoomContent {
+            revision: 7,
+            songs: vec![serde_json::json!({"id": "s1", "tagIds": ["t1"]})],
+            playlists: vec![crate::room_content::RoomPlaylist {
+                id: "p1".into(),
+                name: "List".into(),
+                items: vec![crate::room_content::RoomPlaylistItem {
+                    song_unit_id: "s1".into(),
+                    order: 0,
+                }],
+                ..Default::default()
+            }],
+            tags: vec![crate::room_content::RoomTag {
+                id: "t1".into(),
+                name: "tag".into(),
+                tag_type: "user".into(),
+                ..Default::default()
+            }],
+            providers: vec![],
+        };
+        let msg = SharingMessage::RoomContent(content.clone());
+        let json = msg.to_json_string();
+        assert!(json.contains(r#""type":"room_content""#));
+        let parsed = SharingMessage::from_json_str(&json).unwrap();
+        match parsed {
+            SharingMessage::RoomContent(back) => assert_eq!(back, content),
+            other => panic!("wrong variant: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn test_provider_catalog_roundtrip() {
+        let payload = crate::room_content::ProviderPayload {
+            device_id: "dev-1".into(),
+            device_name: "Phone".into(),
+            provider_url: "http://10.0.0.2:18522".into(),
+            share_songs: true,
+            share_playlists: true,
+            songs: vec![serde_json::json!({"id": "s1"})],
+            playlists: vec![],
+            tags: vec![],
+        };
+        let msg = SharingMessage::ProviderCatalog(payload.clone());
+        let json = msg.to_json_string();
+        assert!(json.contains(r#""type":"provider_catalog""#));
+        let parsed = SharingMessage::from_json_str(&json).unwrap();
+        match parsed {
+            SharingMessage::ProviderCatalog(back) => assert_eq!(back, payload),
+            other => panic!("wrong variant: {other:?}"),
+        }
+    }
+
+    #[test]
     fn test_unknown_type_returns_unknown() {
         let json = r#"{"type":"future_message","data":"something"}"#;
         let parsed = SharingMessage::from_json_str(json);
@@ -501,6 +574,59 @@ mod tests {
                 .unwrap();
         match bare {
             SharingMessage::QueueSync(sync) => assert!(sync.queue_list.is_none()),
+            _ => panic!("Wrong variant"),
+        }
+    }
+
+    #[test]
+    fn test_queue_sync_omits_absent_optional_fields() {
+        let msg = SharingMessage::QueueSync(QueueSync {
+            queue_id: "q-1".into(),
+            entries: vec![],
+            queue_list: None,
+            remove_after_play: None,
+        });
+        let json = msg.to_json_string();
+        assert!(
+            !json.contains("queueList"),
+            "absent queueList must be omitted: {json}"
+        );
+        assert!(
+            !json.contains("removeAfterPlay"),
+            "absent removeAfterPlay must be omitted: {json}"
+        );
+
+        // The bare shape still parses (old peers omit the fields too).
+        assert!(SharingMessage::from_json_str(&json).is_some());
+    }
+
+    #[test]
+    fn test_playback_sync_roundtrip_camel_case() {
+        let msg = SharingMessage::PlaybackSync(PlaybackSync {
+            song_unit_id: "su-1".into(),
+            position_ms: 42_000,
+            duration_ms: 180_000,
+            is_playing: true,
+            queue_index: 3,
+            timestamp: "2026-01-01T00:00:00Z".into(),
+        });
+        let json = msg.to_json_string();
+        assert!(json.contains(r#""type":"playback_sync""#));
+        assert!(json.contains(r#""songUnitId":"su-1""#));
+        assert!(json.contains(r#""positionMs":42000"#));
+        assert!(json.contains(r#""durationMs":180000"#));
+        assert!(json.contains(r#""isPlaying":true"#));
+        assert!(json.contains(r#""queueIndex":3"#));
+
+        let parsed = SharingMessage::from_json_str(&json).unwrap();
+        match parsed {
+            SharingMessage::PlaybackSync(sync) => {
+                assert_eq!(sync.song_unit_id, "su-1");
+                assert_eq!(sync.position_ms, 42_000);
+                assert_eq!(sync.duration_ms, 180_000);
+                assert!(sync.is_playing);
+                assert_eq!(sync.queue_index, 3);
+            }
             _ => panic!("Wrong variant"),
         }
     }

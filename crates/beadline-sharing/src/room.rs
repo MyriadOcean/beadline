@@ -17,6 +17,24 @@ impl Default for RoomRole {
     }
 }
 
+/// Host policy for guest-contributed library content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GuestContentPolicy {
+    /// No guest content is accepted.
+    Disabled,
+    /// Every participant may contribute (subject to their local consent).
+    Enabled,
+    /// Only participants with the per-device grant may contribute.
+    Custom,
+}
+
+impl Default for GuestContentPolicy {
+    fn default() -> Self {
+        Self::Disabled
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum PlaybackRoutingMode {
@@ -88,6 +106,10 @@ pub struct ParticipantPermissions {
     pub can_shuffle_queue: bool,
     #[serde(default = "default_true")]
     pub can_use_remove_after_play: bool,
+    /// May this guest contribute its local library/playlists to the room?
+    /// Unlike the queue/playback grants this defaults to `false`.
+    #[serde(default)]
+    pub can_provide_library: bool,
 }
 
 impl Default for ParticipantPermissions {
@@ -103,6 +125,7 @@ impl Default for ParticipantPermissions {
             can_rearrange_queue: true,
             can_shuffle_queue: true,
             can_use_remove_after_play: true,
+            can_provide_library: false,
         }
     }
 }
@@ -177,6 +200,22 @@ pub struct RoomSettings {
     /// Shared room mute flag, applied on top of [volume].
     #[serde(default)]
     pub muted: bool,
+    /// Typeface the lyric layer draws with.
+    ///
+    /// Requirement 1 demands the cast picture be *identical* to the in-app
+    /// display, which is only well defined if both sides draw with the same
+    /// face. Falling back to the platform default silently breaks it: the
+    /// phone shows Noto Sans CJK while the Rust renderer picks whatever
+    /// `fc-match` answers with, and the two diverge per device and host
+    /// independently. So this defaults to the bundled face.
+    ///
+    /// This is the same value the Dart side passes as the font bytes to the
+    /// renderer, so the wire name and the bytes always agree.
+    #[serde(default = "default_lyric_font_family")]
+    pub lyric_font_family: String,
+    /// Whether guests may contribute their local library/playlists.
+    #[serde(default)]
+    pub guest_content_policy: GuestContentPolicy,
 }
 
 fn default_countdown_dot_size() -> f64 {
@@ -193,6 +232,19 @@ fn default_next_lyric_preview_threshold() -> i32 {
 }
 fn default_lyric_fade_delay() -> i32 {
     3
+}
+
+/// The lyric layer's bundled typeface — LXGW WenKai, SIL OFL 1.1, shipped in
+/// the app under `assets/fonts/`.
+///
+/// Must stay equal to `kBundledLyricFontFamily` on the Dart side and to the
+/// `family` declared under `fonts:` in `pubspec.yaml`. All three have to
+/// agree or the phone and the cast picture split onto different faces, which
+/// is exactly the mismatch requirement 1 forbids.
+pub const DEFAULT_LYRIC_FONT_FAMILY: &str = "LXGW WenKai";
+
+fn default_lyric_font_family() -> String {
+    DEFAULT_LYRIC_FONT_FAMILY.to_string()
 }
 fn default_break_keep_beginning() -> i32 {
     1
@@ -234,6 +286,8 @@ impl Default for RoomSettings {
             source_selection: std::collections::HashMap::new(),
             volume: 1.0,
             muted: false,
+            lyric_font_family: default_lyric_font_family(),
+            guest_content_policy: GuestContentPolicy::default(),
         }
     }
 }
@@ -514,6 +568,45 @@ mod tests {
         assert_eq!(json["volume"], 0.65);
         assert_eq!(json["muted"], true);
         // Roundtrip: a Dart `settings_change` payload must parse back losslessly.
+        let back: RoomSettings = serde_json::from_value(json).unwrap();
+        assert_eq!(back, s);
+    }
+
+    /// The lyric layer's font must default to the bundled face, because the
+    /// phone and the cast picture only agree while both draw with the same
+    /// typeface — falling through to the platform default diverges per device.
+    #[test]
+    fn room_settings_default_lyric_font_is_the_bundled_face() {
+        assert_eq!(
+            RoomSettings::default().lyric_font_family,
+            DEFAULT_LYRIC_FONT_FAMILY
+        );
+        // The bundled face is what Dart calls `kBundledLyricFontFamily` and
+        // what `pubspec.yaml` declares under `fonts:`. If this moves, all
+        // three have to move together.
+        assert_eq!(DEFAULT_LYRIC_FONT_FAMILY, "LXGW WenKai");
+    }
+
+    /// A room persisted before the field existed must gain the bundled face,
+    /// not an empty string that would render as `.notdef` boxes.
+    #[test]
+    fn legacy_room_settings_gain_the_bundled_font() {
+        let legacy = serde_json::json!({
+            "lyricsMode": "screen",
+            "enableLyricsProgress": true,
+            "muted": false,
+        });
+        let s: RoomSettings = serde_json::from_value(legacy).unwrap();
+        assert_eq!(s.lyric_font_family, DEFAULT_LYRIC_FONT_FAMILY);
+    }
+
+    /// `lyricFontFamily` is part of the wire contract with Dart, so it has to
+    /// serialize under its camelCase key and roundtrip losslessly.
+    #[test]
+    fn room_settings_wire_shape_carries_the_lyric_font() {
+        let s = RoomSettings::default();
+        let json = serde_json::to_value(&s).unwrap();
+        assert_eq!(json["lyricFontFamily"], DEFAULT_LYRIC_FONT_FAMILY);
         let back: RoomSettings = serde_json::from_value(json).unwrap();
         assert_eq!(back, s);
     }

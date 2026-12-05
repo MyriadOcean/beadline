@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../models/lyric_font.dart';
 import '../room/room_extensions.dart';
 import '../src/rust/api/sharing_api.dart';
 import 'room_view_model.dart';
@@ -15,6 +16,14 @@ mixin RoomSettingsMixin on Notifier<RoomState> {
   LyricsMode get lyricsMode => effectiveSettings.lyricsMode;
   DisplayMode get displayMode => effectiveSettings.displayMode;
   bool get enableLyricsProgress => effectiveSettings.enableLyricsProgress;
+
+  /// Typeface the lyric layer draws with — always a known family.
+  ///
+  /// Resolved rather than returned raw so an unknown value (from an older
+  /// build, or a room edited elsewhere) can never put the phone and the cast
+  /// picture on different faces.
+  String get lyricFontFamily =>
+      resolveLyricFontFamily(effectiveSettings.lyricFontFamily);
 
   Future<void> setLyricsMode(LyricsMode mode) async {
     await updateRoomSettings(effectiveSettings.copyWith(lyricsMode: mode));
@@ -58,6 +67,12 @@ mixin RoomSettingsMixin on Notifier<RoomState> {
     await updateRoomSettings(effectiveSettings.copyWith(lyricFadeDelay: value));
   }
 
+  Future<void> setLyricFontFamily(String value) async {
+    await updateRoomSettings(
+      effectiveSettings.copyWith(lyricFontFamily: resolveLyricFontFamily(value)),
+    );
+  }
+
   Future<void> setSkipIntro(bool value) async {
     await updateRoomSettings(effectiveSettings.copyWith(skipIntro: value));
   }
@@ -78,5 +93,13 @@ mixin RoomSettingsMixin on Notifier<RoomState> {
 
   Future<void> setBreakKeepEnd(int value) async {
     await updateRoomSettings(effectiveSettings.copyWith(breakKeepEnd: value));
+  }
+
+  GuestContentPolicy get guestContentPolicy => effectiveSettings.guestContentPolicy;
+
+  Future<void> setGuestContentPolicy(GuestContentPolicy policy) async {
+    await updateRoomSettings(
+      effectiveSettings.copyWith(guestContentPolicy: policy),
+    );
   }
 }

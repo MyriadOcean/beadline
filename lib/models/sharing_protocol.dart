@@ -1,3 +1,4 @@
+import '../room/room_content.dart';
 import 'sharing_session.dart';
 
 /// Compute a hash for a list of JSON maps.
@@ -7,6 +8,25 @@ int _hashJsonList(List<Map<String, dynamic>> list) {
       (m) => Object.hashAll(m.entries.map((e) => Object.hash(e.key, e.value))),
     ),
   );
+}
+
+bool _listOfMapsEquals(
+  List<Map<String, dynamic>> a,
+  List<Map<String, dynamic>> b,
+) {
+  if (a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (!_mapEquals(a[i], b[i])) return false;
+  }
+  return true;
+}
+
+bool _mapEquals(Map<String, dynamic> a, Map<String, dynamic> b) {
+  if (a.length != b.length) return false;
+  for (final key in a.keys) {
+    if (!b.containsKey(key) || a[key] != b[key]) return false;
+  }
+  return true;
 }
 
 /// Base class for all sharing protocol messages.
@@ -38,16 +58,14 @@ sealed class SharingMessage {
         return HandshakeAck.fromJson(json);
       case ConnectionDenied.messageType:
         return ConnectionDenied.fromJson(json);
-      case CatalogRequest.messageType:
-        return CatalogRequest.fromJson(json);
+      case RoomContentRequestMessage.messageType:
+        return RoomContentRequestMessage.fromJson(json);
       case QueueRequest.messageType:
         return QueueRequest.fromJson(json);
       case PlaybackRequest.messageType:
         return PlaybackRequest.fromJson(json);
-      case CatalogResponse.messageType:
-        return CatalogResponse.fromJson(json);
-      case CatalogUpdate.messageType:
-        return CatalogUpdate.fromJson(json);
+      case RoomContentMessage.messageType:
+        return RoomContentMessage.fromJson(json);
       case QueueChange.messageType:
         return QueueChange.fromJson(json);
       case QueueSync.messageType:
@@ -246,16 +264,16 @@ class ConnectionDenied extends SharingMessage {
   String toString() => 'ConnectionDenied(reason: $reason)';
 }
 
-/// Sent by a client to request the server's shared catalog.
-class CatalogRequest extends SharingMessage {
-  const CatalogRequest();
+/// Sent by a client to request the current room content snapshot.
+class RoomContentRequestMessage extends SharingMessage {
+  const RoomContentRequestMessage();
 
   // ignore: avoid_unused_constructor_parameters
-  factory CatalogRequest.fromJson(Map<String, dynamic> _) {
-    return const CatalogRequest();
+  factory RoomContentRequestMessage.fromJson(Map<String, dynamic> _) {
+    return const RoomContentRequestMessage();
   }
 
-  static const messageType = 'catalog_request';
+  static const messageType = 'room_content_request';
 
   @override
   String get type => messageType;
@@ -266,13 +284,14 @@ class CatalogRequest extends SharingMessage {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is CatalogRequest && runtimeType == other.runtimeType;
+      other is RoomContentRequestMessage &&
+          runtimeType == other.runtimeType;
 
   @override
   int get hashCode => messageType.hashCode;
 
   @override
-  String toString() => 'CatalogRequest()';
+  String toString() => 'RoomContentRequestMessage()';
 }
 
 /// Sent by a client to request the server's current queue snapshot
@@ -338,106 +357,40 @@ class PlaybackRequest extends SharingMessage {
   String toString() => 'PlaybackRequest()';
 }
 
-/// Sent by the server in response to a [CatalogRequest].
+/// Authoritative room content snapshot (songs + playlists + tags + providers).
 ///
-/// Contains the list of shared Song Units as JSON maps.
-class CatalogResponse extends SharingMessage {
-  const CatalogResponse({required this.songUnits});
+/// The heavy lifting (building/merging) happens in Rust; this message is the
+/// wire/observability shape used by tests and the client transport.
+class RoomContentMessage extends SharingMessage {
+  const RoomContentMessage(this.content);
 
-  factory CatalogResponse.fromJson(Map<String, dynamic> json) {
-    return CatalogResponse(
-      songUnits: (json['songUnits'] as List<dynamic>)
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-    );
-  }
+  factory RoomContentMessage.fromJson(Map<String, dynamic> json) =>
+      RoomContentMessage(RoomContent.fromJson(json));
 
-  static const messageType = 'catalog_response';
+  static const messageType = 'room_content';
 
-  /// The shared Song Units, each as a JSON-compatible map.
-  final List<Map<String, dynamic>> songUnits;
+  final RoomContent content;
 
   @override
   String get type => messageType;
 
   @override
-  Map<String, dynamic> toJson() => {
-    'type': messageType,
-    'songUnits': songUnits,
-  };
+  Map<String, dynamic> toJson() => {'type': messageType, ...content.toJson()};
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is CatalogResponse &&
+      other is RoomContentMessage &&
           runtimeType == other.runtimeType &&
-          _listOfMapsEquals(songUnits, other.songUnits);
+          content.revision == other.content.revision;
 
   @override
-  int get hashCode => _hashJsonList(songUnits);
+  int get hashCode => content.revision.hashCode;
 
   @override
   String toString() =>
-      'CatalogResponse(songUnits: [${songUnits.length} items])';
-
-  static bool _listOfMapsEquals(
-    List<Map<String, dynamic>> a,
-    List<Map<String, dynamic>> b,
-  ) {
-    if (a.length != b.length) return false;
-    for (var i = 0; i < a.length; i++) {
-      if (!_mapEquals(a[i], b[i])) return false;
-    }
-    return true;
-  }
-
-  static bool _mapEquals(Map<String, dynamic> a, Map<String, dynamic> b) {
-    if (a.length != b.length) return false;
-    for (final key in a.keys) {
-      if (!b.containsKey(key) || a[key] != b[key]) return false;
-    }
-    return true;
-  }
-}
-
-/// Sent by the server when the shared catalog changes (e.g. permission update).
-class CatalogUpdate extends SharingMessage {
-  const CatalogUpdate({required this.songUnits});
-
-  factory CatalogUpdate.fromJson(Map<String, dynamic> json) {
-    return CatalogUpdate(
-      songUnits: (json['songUnits'] as List<dynamic>)
-          .map((e) => Map<String, dynamic>.from(e as Map))
-          .toList(),
-    );
-  }
-
-  static const messageType = 'catalog_update';
-
-  /// The updated list of shared Song Units.
-  final List<Map<String, dynamic>> songUnits;
-
-  @override
-  String get type => messageType;
-
-  @override
-  Map<String, dynamic> toJson() => {
-    'type': messageType,
-    'songUnits': songUnits,
-  };
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is CatalogUpdate &&
-          runtimeType == other.runtimeType &&
-          CatalogResponse._listOfMapsEquals(songUnits, other.songUnits);
-
-  @override
-  int get hashCode => _hashJsonList(songUnits);
-
-  @override
-  String toString() => 'CatalogUpdate(songUnits: [${songUnits.length} items])';
+      'RoomContentMessage(revision: ${content.revision}, '
+      'songs: ${content.songs.length}, playlists: ${content.playlists.length})';
 }
 
 /// The kind of queue modification.
@@ -505,7 +458,7 @@ class QueueChange extends SharingMessage {
           runtimeType == other.runtimeType &&
           queueId == other.queueId &&
           action == other.action &&
-          CatalogResponse._listOfMapsEquals(entries, other.entries) &&
+          _listOfMapsEquals(entries, other.entries) &&
           timestamp == other.timestamp;
 
   @override
@@ -577,7 +530,7 @@ class QueueSync extends SharingMessage {
       other is QueueSync &&
           runtimeType == other.runtimeType &&
           queueId == other.queueId &&
-          CatalogResponse._listOfMapsEquals(entries, other.entries) &&
+          _listOfMapsEquals(entries, other.entries) &&
           removeAfterPlay == other.removeAfterPlay;
 
   @override

@@ -4,7 +4,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../i18n/translations.g.dart';
+import '../library/library_view_model.dart';
+import '../models/tag_extensions.dart';
 import '../sharing/room_view_model.dart';
+import '../tags/tag_view_model.dart';
+import 'guest_library_consent_card.dart';
 import 'settings_section_card.dart';
 import 'settings_view_model.dart';
 
@@ -20,8 +24,24 @@ class SettingsSectionRoom extends ConsumerWidget {
     return Column(
       children: [
         _buildRoomSection(context, roomNotifier),
+        if (roomNotifier.isGuest && roomNotifier.canProvideLibrary) ...[
+          const SizedBox(height: 24),
+          GuestLibraryConsentCard(
+            songCount: ref.watch(libraryViewModelProvider).libraryItems.length,
+            playlistCount: ref
+                .watch(tagViewModelProvider)
+                .allTags
+                .where(
+                  (tag) =>
+                      tag.isCollection && !tag.isGroup && !tag.isQueueCollection,
+                )
+                .length,
+          ),
+        ],
         const SizedBox(height: 24),
         _buildPlaybackSection(context, roomNotifier, viewModel, ref),
+        const SizedBox(height: 24),
+        _buildCastSection(context, viewModel, ref),
       ],
     );
   }
@@ -333,5 +353,112 @@ class SettingsSectionRoom extends ConsumerWidget {
         ],
       ],
     );
+  }
+
+  Widget _buildCastSection(
+    BuildContext context,
+    SettingsState viewModel,
+    WidgetRef ref,
+  ) {
+    // Non-null only once settings have loaded; `0` = automatic.
+    final port = viewModel.settings?.castMediaPort;
+    final pinned = port != null && port != 0;
+
+    return buildSectionCard(
+      context: context,
+      title: context.t.room.castSection,
+      icon: Icons.cast,
+      children: [
+        ListTile(
+          leading: Icon(
+            Icons.settings_ethernet,
+            color: pinned ? Theme.of(context).colorScheme.primary : null,
+          ),
+          title: Text(context.t.room.castMediaPort),
+          subtitle: Text(
+            pinned
+                ? context.t.room.castMediaPortPinned.replaceAll(
+                    '{port}',
+                    port.toString(),
+                  )
+                : context.t.room.castMediaPortAutomatic,
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _editCastPort(context, port, ref),
+        ),
+      ],
+    );
+  }
+
+  /// Edit the cast media server port. `0` (automatic) is offered as an action
+  /// when a port is pinned; a valid 1–65535 value is persisted and pushed to
+  /// Rust.
+  Future<void> _editCastPort(
+    BuildContext context,
+    int? current,
+    WidgetRef ref,
+  ) async {
+    final pinned = current != null && current != 0;
+    final controller = TextEditingController(
+      text: pinned ? current.toString() : '',
+    );
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(context.t.room.castMediaPort),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            hintText: context.t.room.castMediaPortHint,
+            helperText: context.t.room.castMediaPortHelp,
+            border: const OutlineInputBorder(),
+          ),
+          onSubmitted: (v) => Navigator.pop(dialogContext, v),
+        ),
+        actions: [
+          if (pinned)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, '__auto__'),
+              child: Text(context.t.room.castMediaPortAutomatic),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(context.t.common.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, controller.text),
+            child: Text(context.t.common.save),
+          ),
+        ],
+      ),
+    );
+    if (result == null || !context.mounted) return;
+    final notifier = ref.read(settingsViewModelProvider.notifier);
+    if (result == '__auto__') {
+      await notifier.setCastMediaPort(0);
+      return;
+    }
+    final trimmed = result.trim();
+    if (trimmed.isEmpty) return;
+    final port = int.tryParse(trimmed);
+    if (port == null || port < 1 || port > 65535) {
+      safeSnackBar(
+        context,
+        SnackBar(
+          content: Text(context.t.room.castMediaPortInvalid),
+          backgroundColor: Theme.of(context).colorScheme.error,
+        ),
+      );
+      return;
+    }
+    await notifier.setCastMediaPort(port);
+    if (context.mounted) {
+      safeSnackBar(
+        context,
+        SnackBar(content: Text(context.t.room.castMediaPortSaved)),
+      );
+    }
   }
 }

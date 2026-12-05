@@ -40,7 +40,7 @@ impl Session {
     /// Send a text message to this client.
     pub async fn send_message(&self, json: &str) -> Result<(), crate::error::SharingError> {
         let mut sink = self.ws_sink.lock().await;
-        sink.send(axum::extract::ws::Message::Text(json.to_string()))
+        sink.send(axum::extract::ws::Message::Text(json.to_string().into()))
             .await
             .map_err(|e| crate::error::SharingError::WebSocket(e.to_string()))
     }

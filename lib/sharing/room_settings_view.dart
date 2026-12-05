@@ -2,6 +2,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../i18n/translations.g.dart';
+import '../models/lyric_font.dart';
 import '../room/room_extensions.dart';
 import '../src/rust/api/sharing_api.dart';
 import 'room_view_model.dart';
@@ -53,8 +54,64 @@ class RoomSettingsView extends ConsumerWidget {
           if (isHost) const SizedBox(height: 24),
           if (isHost)
             _buildPermissionsSection(context, roomVM, roomNotifier, settings),
+          if (isHost) const SizedBox(height: 24),
+          if (isHost)
+            _buildGuestContentSection(context, roomNotifier, settings),
         ],
       ),
+    );
+  }
+
+  Widget _buildGuestContentSection(
+    BuildContext context,
+    RoomNotifier roomNotifier,
+    RoomSettings settings,
+  ) {
+    void select(GuestContentPolicy policy) {
+      roomNotifier.setGuestContentPolicy(policy);
+    }
+
+    return _buildCard(
+      context,
+      title: context.t.room.guestLibraries,
+      icon: Icons.library_add,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Text(
+            context.t.room.guestLibrariesDesc,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ),
+        RadioListTile<GuestContentPolicy>(
+          secondary: const Icon(Icons.block),
+          title: Text(context.t.room.guestPolicyDisabled),
+          value: GuestContentPolicy.disabled,
+          groupValue: settings.guestContentPolicy,
+          onChanged: (value) {
+            if (value != null) select(value);
+          },
+        ),
+        RadioListTile<GuestContentPolicy>(
+          secondary: const Icon(Icons.groups),
+          title: Text(context.t.room.guestPolicyEnabled),
+          value: GuestContentPolicy.enabled,
+          groupValue: settings.guestContentPolicy,
+          onChanged: (value) {
+            if (value != null) select(value);
+          },
+        ),
+        RadioListTile<GuestContentPolicy>(
+          secondary: const Icon(Icons.person_add_alt),
+          title: Text(context.t.room.guestPolicyCustom),
+          subtitle: Text(context.t.room.guestPolicyCustomDesc),
+          value: GuestContentPolicy.custom,
+          groupValue: settings.guestContentPolicy,
+          onChanged: (value) {
+            if (value != null) select(value);
+          },
+        ),
+      ],
     );
   }
 
@@ -77,6 +134,15 @@ class RoomSettingsView extends ConsumerWidget {
           trailing: const Icon(Icons.chevron_right),
           onTap: isHost
               ? () => _showLyricsModeDialog(context, roomNotifier, settings)
+              : null,
+        ),
+        ListTile(
+          leading: const Icon(Icons.font_download),
+          title: Text(context.t.room.lyricFont),
+          subtitle: Text(resolveLyricFontFamily(settings.lyricFontFamily)),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: isHost
+              ? () => _showLyricFontDialog(context, roomNotifier, settings)
               : null,
         ),
         ListTile(
@@ -452,6 +518,43 @@ class RoomSettingsView extends ConsumerWidget {
               selected: isSelected,
               onTap: () {
                 roomVM.setLyricsMode(mode);
+                Navigator.of(ctx).pop();
+              },
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  /// Pick the lyric-layer typeface.
+  ///
+  /// Only bundled families are offered: the cast renderer is handed the very
+  /// file the widgets draw with, so a family that is not shipped would leave
+  /// the picture unable to match the screen — requirement 1 would fail on the
+  /// typeface alone.
+  void _showLyricFontDialog(
+    BuildContext context,
+    RoomNotifier roomVM,
+    RoomSettings settings,
+  ) {
+    showDialog<bool?>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(ctx.t.room.lyricFont),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: kLyricFontFamilies.map((family) {
+            final isSelected =
+                resolveLyricFontFamily(settings.lyricFontFamily) == family;
+            // Rendered in the family it selects so the row shows what it does.
+            return ListTile(
+              leading: const Icon(Icons.font_download),
+              title: Text(family, style: TextStyle(fontFamily: family)),
+              trailing: isSelected ? const Icon(Icons.check) : null,
+              selected: isSelected,
+              onTap: () {
+                roomVM.setLyricFontFamily(family);
                 Navigator.of(ctx).pop();
               },
             );

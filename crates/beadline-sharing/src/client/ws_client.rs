@@ -1,4 +1,5 @@
 use std::collections::VecDeque;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -47,6 +48,11 @@ pub struct WsClient {
     /// a broadcast channel alone would drop those frames for late
     /// subscribers. The cache is drained by the first subscriber.
     replay: Arc<tokio::sync::Mutex<VecDeque<String>>>,
+    /// Whether [replay] still accepts frames. Cleared by the first drain:
+    /// steady-state traffic is delivered live by the broadcast channel, and
+    /// retaining the last N frames of it (a catalog frame can be megabytes)
+    /// for the life of the connection is pure memory waste.
+    replay_active: Arc<AtomicBool>,
 }
 
 impl WsClient {
@@ -70,8 +76,13 @@ impl WsClient {
             format!("ws://{url}/ws")
         };
 
-        let (ws_stream, _) = connect_async(&ws_url)
+        // Bound the TCP/WebSocket connect as well as the handshake below.
+        // Without this a filtered port (e.g. the host's firewall silently
+        // dropping SYNs) hangs for the kernel's TCP timeout, leaving the join
+        // UI spinning indefinitely.
+        let (ws_stream, _) = tokio::time::timeout(Duration::from_secs(10), connect_async(&ws_url))
             .await
+            .map_err(|_| SharingError::ConnectionTimeout)?
             .map_err(|e| SharingError::WebSocket(e.to_string()))?;
 
         let (mut ws_sink, mut ws_source) = ws_stream.split();
@@ -84,7 +95,7 @@ impl WsClient {
             access_code: config.access_code,
         });
         ws_sink
-            .send(Message::Text(handshake.to_json_string()))
+            .send(Message::Text(handshake.to_json_string().into()))
             .await
             .map_err(|e| SharingError::WebSocket(e.to_string()))?;
 
@@ -126,6 +137,8 @@ impl WsClient {
 
         let replay = Arc::new(tokio::sync::Mutex::new(VecDeque::<String>::new()));
 
+        let replay_active = Arc::new(AtomicBool::new(true));
+
         let client = Arc::new(Self {
             write_tx,
             message_tx: message_tx.clone(),
@@ -133,12 +146,13 @@ impl WsClient {
             state_tx: state_tx.clone(),
             host_name,
             replay: replay.clone(),
+            replay_active: replay_active.clone(),
         });
 
         // Spawn writer task — reads from write_rx and writes to ws_sink
         tokio::spawn(async move {
             while let Some(json) = write_rx.recv().await {
-                if ws_sink.send(Message::Text(json)).await.is_err() {
+                if ws_sink.send(Message::Text(json.into())).await.is_err() {
                     break;
                 }
             }
@@ -150,31 +164,41 @@ impl WsClient {
         let msg_tx = message_tx.clone();
         let st_tx = state_tx.clone();
         let replay_reader = replay.clone();
+        let replay_active_reader = replay_active.clone();
         tokio::spawn(async move {
             while let Some(msg_result) = ws_source.next().await {
                 match msg_result {
                     Ok(Message::Text(text)) => {
-                        if let Some(SharingMessage::Heartbeat(_)) =
-                            SharingMessage::from_json_str(&text)
-                        {
+                        // Unwrap gzip envelopes before parsing/caching so the
+                        // rest of the client (and Dart) sees plain JSON.
+                        let text = crate::transport::decode_envelope(&text)
+                            .unwrap_or_else(|| text.to_string());
+                        let parsed = SharingMessage::from_json_str(&text);
+                        if matches!(&parsed, Some(SharingMessage::Heartbeat(_))) {
                             // Liveness: acknowledge so the host can prune
                             // dead sessions.
-                            let ack = SharingMessage::HeartbeatAck(
-                                crate::protocol::HeartbeatAck {
-                                    timestamp: chrono::Utc::now().to_rfc3339(),
-                                },
-                            );
+                            let ack = SharingMessage::HeartbeatAck(crate::protocol::HeartbeatAck {
+                                timestamp: chrono::Utc::now().to_rfc3339(),
+                            });
                             let _ = heartbeat_tx.send(ack.to_json_string()).await;
                         } else {
+                            // The authoritative room content is stored in Rust
+                            // so the UI/search read one source (no Dart merge).
+                            if let Some(SharingMessage::RoomContent(content)) = &parsed {
+                                crate::room_content::set_client_content(content.clone());
+                            }
                             // Cache before broadcasting: the join snapshot
                             // (sent by the server right after the handshake)
                             // must survive until the FRB bridge subscribes.
-                            let mut guard = replay_reader.lock().await;
-                            if guard.len() < 128 {
-                                guard.push_back(text.clone());
+                            // Only until the first drain — after that the
+                            // stream is live and retention is just memory.
+                            if replay_active_reader.load(Ordering::Relaxed) {
+                                let mut guard = replay_reader.lock().await;
+                                if guard.len() < 128 {
+                                    guard.push_back(text.to_string());
+                                }
                             }
-                            drop(guard);
-                            let _ = msg_tx.send(text);
+                            let _ = msg_tx.send(text.to_string());
                         }
                     }
                     Ok(Message::Close(_)) => {
@@ -194,10 +218,10 @@ impl WsClient {
         Ok(client)
     }
 
-    /// Send a message to the server.
+    /// Send a message to the server (large frames are gzip-compressed).
     pub async fn send_message(&self, json: &str) -> Result<(), SharingError> {
         self.write_tx
-            .send(json.to_string())
+            .send(crate::transport::maybe_compress(json))
             .await
             .map_err(|_| SharingError::WebSocket("Writer channel closed".into()))
     }
@@ -210,8 +234,13 @@ impl WsClient {
     /// Drain the cached inbound messages received before the caller
     /// subscribed (the join snapshot lands during the handshake, which
     /// precedes the FRB stream subscription).
-    #[allow(clippy::await_holding_lock)]
+    ///
+    /// The cache is closed for new frames after this call: a subscriber now
+    /// receives everything live, so continuing to retain steady-state
+    /// payloads (catalogs, queues, playback ticks) would be dead weight for
+    /// the rest of the connection.
     pub async fn replay_messages(&self) -> Vec<String> {
+        self.replay_active.store(false, Ordering::Relaxed);
         let mut guard = self.replay.lock().await;
         guard.drain(..).collect()
     }

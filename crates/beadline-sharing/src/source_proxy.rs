@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 use tokio::sync::RwLock;
@@ -62,6 +62,13 @@ impl SourceProxy {
     pub async fn revoke_session(&self, session_token: &str) {
         let mut tokens = self.tokens.write().await;
         tokens.retain(|_, entry| entry.session_token != session_token);
+    }
+
+    /// Keep only the listed tokens (used after rebuilding a provider catalog
+    /// so tokens for songs that are no longer shared are revoked).
+    pub async fn retain_tokens(&self, keep: &HashSet<String>) {
+        let mut tokens = self.tokens.write().await;
+        tokens.retain(|token, _| keep.contains(token));
     }
 
     /// Parse an HTTP Range header into (start, end) byte offsets.
@@ -156,6 +163,16 @@ mod tests {
         // Invalid
         assert_eq!(SourceProxy::parse_range_header("bytes=", 1000), None);
         assert_eq!(SourceProxy::parse_range_header("invalid", 1000), None);
+    }
+
+    #[tokio::test]
+    async fn test_retain_tokens_drops_unreferenced() {
+        let proxy = SourceProxy::new();
+        let keep = proxy.generate_proxy_url("/keep.mp3", "sess-1").await;
+        let drop = proxy.generate_proxy_url("/drop.mp3", "sess-1").await;
+        proxy.retain_tokens(&HashSet::from([keep.clone()])).await;
+        assert!(proxy.get_file_path(&keep).await.is_some());
+        assert!(proxy.get_file_path(&drop).await.is_none());
     }
 
     #[test]

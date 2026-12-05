@@ -4,9 +4,9 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:uuid/uuid.dart';
 
 import '../app/providers.dart';
+import '../library/library_view_model.dart';
 import '../models/beadline_url.dart';
 import '../models/display_mode.dart' as app_display;
 import '../models/library_item.dart';
@@ -18,14 +18,45 @@ import '../player/playback_mode.dart';
 import '../player/player_engine.dart' show AudioMode;
 import '../player/player_view_model.dart';
 import '../player/thumbnail_cache.dart';
+import '../room/room_content_cache.dart';
 import '../room/room_extensions.dart';
 import '../room/room_state.dart';
+import '../settings/settings_repository.dart';
 import '../src/rust/api/sharing_api.dart';
 import '../src/rust/api/tag_api.dart';
 import '../tags/tag_view_model.dart';
 import 'room_remote_ops_mixin.dart';
 import 'room_service.dart';
 import 'room_settings_mixin.dart';
+
+/// Resolve the host's flat queue index for a guest's removal entry.
+///
+/// The entry id is authoritative: it addresses one exact playlist item, so a
+/// duplicate song removes the intended occurrence. The song-id fallback is
+/// only safe when exactly one occurrence exists; guessing with duplicates is
+/// how a middle row used to delete the wrong copy.
+int? flatIndexForRemoteRemoval({
+  required List<QueueDisplayItem> displayItems,
+  String? entryId,
+  String? songUnitId,
+}) {
+  if (entryId != null && entryId.isNotEmpty) {
+    for (final display in displayItems) {
+      if (display.isSong && display.playlistItemId == entryId) {
+        return display.flatIndex;
+      }
+    }
+  }
+  if (songUnitId != null) {
+    final matches = displayItems
+        .where(
+          (display) => display.isSong && display.songUnit?.id == songUnitId,
+        )
+        .toList();
+    if (matches.length == 1) return matches.single.flatIndex;
+  }
+  return null;
+}
 
 // ---------------------------------------------------------------------------
 // State
@@ -114,6 +145,13 @@ class RoomNotifier extends Notifier<RoomState>
   late RoomService _service;
   StreamSubscription<SharingMessage>? _remoteMessageSub;
   VoidCallback? _remoteCatalogSub;
+  Listenable? _remoteCatalogListenable;
+
+  /// Serializes guest-originated queue changes before applying them on the
+  /// host. Each apply is an async read-modify-write of the active queue, so
+  /// overlapping entries (e.g. the entries of one batched add) would lose
+  /// items to the last writer.
+  Future<void> _remoteQueueChain = Future.value();
 
   /// Host→guest 10s truth tick (playback drift bound). Guests predict
   /// between events with the Rust playback clock; this tick is the only
@@ -134,9 +172,30 @@ class RoomNotifier extends Notifier<RoomState>
   /// guest's queue-management dialog. Populated from QueueSync snapshots.
   List<Map<String, dynamic>> remoteQueueList = [];
 
-  /// Signature of the last queue+catalog state pushed to the server; the
-  /// full catalog (large) is only pushed when this changes.
+  /// Signature of the last queue state pushed to the server (queue ids +
+  /// current song + remove-after-play); unchanged queues are skipped.
   String? _lastQueueCatalogSignature;
+
+  /// Debounce for Rust room-content rebuilds triggered by library/tag/settings
+  /// changes — rapid mutation bursts (imports, bulk ops) batch into one build.
+  Timer? _contentRefreshDebounce;
+
+  /// Debounce for the queue snapshot push triggered by queue mutations.
+  /// A burst of guest adds (each one bumps the tag VM) coalesces into a
+  /// single push instead of one full broadcast per add.
+  Timer? _queueSyncDebounce;
+
+  /// Debounce for rebuilding the guest provider catalog after local changes.
+  Timer? _providerRefreshDebounce;
+
+  /// Signature of the last permission map pushed to the Rust server. Host
+  /// settings writes (notably a volume-slider drag) call `updateRoomSettings`
+  /// per tick; without this gate every tick re-sent the whole map and made
+  /// the server re-broadcast the full participant roster to every guest.
+  String? _lastPermissionsSignature;
+
+  /// SettingsRepository change stream subscription (SettingsUpdated events).
+  StreamSubscription<SettingsEvent>? _settingsEventSub;
 
   /// Plain-Dart settings-change signal for non-Riverpod subscribers.
   ///
@@ -157,11 +216,19 @@ class RoomNotifier extends Notifier<RoomState>
   @override
   RoomState build() {
     _service = ref.watch(roomServiceProvider);
+    // Keep the read-only content cache alive for the whole room session.
+    // Listen, don't watch: a content revision must not rebuild this notifier
+    // (and tear down/restart its timers and callbacks).
+    ref.listen(roomContentProvider, (_, _) {});
     ref
       ..onDispose(() {
         _truthTimer?.cancel();
         _guestClockTimer?.cancel();
         _remoteMessageSub?.cancel();
+        _contentRefreshDebounce?.cancel();
+        _queueSyncDebounce?.cancel();
+        _providerRefreshDebounce?.cancel();
+        _settingsEventSub?.cancel();
         // Do NOT close `_roomSettingsChanged` here: Riverpod 3 runs
         // `onDispose` callbacks on EVERY rebuild (not just final disposal),
         // and closing the shared broadcast controller would permanently kill
@@ -169,113 +236,47 @@ class RoomNotifier extends Notifier<RoomState>
         // subscribe to. The controller is owned by this notifier and becomes
         // unreachable once the provider element is disposed.
         if (_remoteCatalogSub != null) {
-          ref
-              .read(sharingClientProvider)
-              .remoteCatalog
-              .removeListener(_remoteCatalogSub!);
+          _remoteCatalogListenable?.removeListener(_remoteCatalogSub!);
         }
       })
       // Event-driven host→guest pushes:
       //  - queue/catalog: pushed when the host's queue changes;
-      //  - playback: pushed on play/pause/song-change/seek events (jump > 1.5s).
+      //  - playback: pushed on play/pause/song-change/seek events (jump > 1.5s);
+      //  - library/catalog: ANY library mutation (add/update/delete/move/
+      //    discovery/cleanup) republishes LibraryState.songUnits — the
+      //    notifier rebuilds it from repository CRUD events — so a single
+      //    subscription propagates the whole catalog automatically.
       // Steady-state cadence is the 10s truth tick; nothing else polls.
       ..listen(tagViewModelProvider, (prev, next) {
         _maybePushQueueToServer();
+        // Playlists/tags are room content; refresh Rust's snapshot.
+        _scheduleRoomContentRefresh();
+        _scheduleProviderCatalogRefresh();
       })
-      ..listen(playerViewModelProvider, _maybePushPlayback);
+      ..listen(playerViewModelProvider, _maybePushPlayback)
+      ..listen(libraryViewModelProvider, _onLibraryStateChanged);
 
-    // Wire up server callbacks for queue/playback sync
-    final server = ref.watch(sharingServerProvider)
-      ..queueProvider = () async {
-        try {
-          final tagVM = ref.read(tagViewModelProvider.notifier);
-          final queue = tagVM.queue;
-          final entries = <Map<String, dynamic>>[];
-          final now = DateTime.now().toUtc().toIso8601String();
-          for (var i = 0; i < queue.length; i++) {
-            final song = queue[i];
-            entries.add({
-              'id': const Uuid().v7(),
-              'songUnitId': song.id,
-              'order': i,
-              'addedByUserId': 'host',
-              'addedByDeviceName': 'Host',
-              'addedAt': now,
-            });
-          }
-          return entries;
-        } catch (_) {
-          return [];
-        }
+    // Settings changes (auto-discover toggle, etc.) also flow automatically:
+    // every persisted settings save emits SettingsUpdated on this stream.
+    // Plain stream, not a Riverpod edge — settingsRepositoryProvider has no
+    // room dependency, so there is no cycle risk (unlike room↔settings
+    // notifier edges, which the debug cycle detector rejects).
+    _settingsEventSub?.cancel();
+    _settingsEventSub = ref.watch(settingsRepositoryProvider).events.listen((
+      event,
+    ) {
+      if (event is SettingsUpdated) {
+        _scheduleRoomContentRefresh();
+        // Consent toggles are device settings; re-evaluate the provider.
+        unawaited(syncProviderConsent());
       }
-      ..playbackStateProvider = () async {
-        try {
-          final playerVM = ref.read(playerViewModelProvider.notifier);
-          final tagVM = ref.read(tagViewModelProvider.notifier);
-          final currentSong = tagVM.currentSongUnit;
-          if (currentSong != null) {
-            return {
-              'songUnitId': currentSong.id,
-              'positionMs': playerVM.position.inMilliseconds,
-              'durationMs': playerVM.duration.inMilliseconds,
-              'isPlaying': playerVM.isPlaying,
-              'queueIndex': tagVM.currentIndex,
-            };
-          }
-          return null;
-        } catch (_) {
-          return null;
-        }
-      }
-      ..onQueueChange = (QueueChange change) {
-        try {
-          final tagVM = ref.read(tagViewModelProvider.notifier);
-          if (change.action == QueueChangeAction.add) {
-            for (final entry in change.entries) {
-              final songId = entry['songUnitId'] as String?;
-              if (songId != null) tagVM.requestSong(songId);
-            }
-          } else if (change.action == QueueChangeAction.remove) {
-            for (final entry in change.entries) {
-              final songId = entry['songUnitId'] as String?;
-              if (songId != null) {
-                final queue = tagVM.queue;
-                final idx = queue.indexWhere((s) => s.id == songId);
-                if (idx >= 0) tagVM.removeFromQueue(idx);
-              }
-            }
-          } else if (change.action == QueueChangeAction.reorder) {
-            // Rebuild queue order from the change entries
-            final orderedIds = change.entries
-                .map((e) => e['songUnitId'] as String?)
-                .whereType<String>()
-                .toList();
-            if (orderedIds.isNotEmpty && tagVM.queue.isNotEmpty) {
-              tagVM.reorderQueueByIds(orderedIds);
-            }
-          } else if (change.action == QueueChangeAction.switchQueue) {
-            // Switch the room's active queue. The target id travels in
-            // `entries[0].queueId` (the `queueId` field carries the active
-            // queue id on the wire, which a guest may not know).
-            final targetId = change.entries
-                .firstOrNull?['queueId'] as String?;
-            if (targetId != null && targetId.isNotEmpty) {
-              final playerVM = ref.read(playerViewModelProvider.notifier);
-              tagVM.switchQueue(targetId, playerVM: playerVM);
-            }
-          } else if (change.action == QueueChangeAction.shuffle) {
-            tagVM.shuffle(tagVM.activeQueueId);
-          } else if (change.action == QueueChangeAction.clear) {
-            final playerVM = ref.read(playerViewModelProvider.notifier);
-            playerVM.stop();
-            tagVM.clearQueue();
-          } else if (change.action == QueueChangeAction.deduplicate) {
-            tagVM.deduplicateQueue();
-          } else if (change.action == QueueChangeAction.toggleRemoveAfterPlay) {
-            tagVM.setRemoveAfterPlay(!tagVM.removeAfterPlay);
-          }
-        } catch (_) {}
-      }
+    });
+
+    // Wire up server callbacks for queue/playback sync. The server keeps its
+    // own stored snapshots (pushed through `_syncQueueToServer`); these are
+    // the inbound client-message handlers only.
+    ref.watch(sharingServerProvider)
+      ..onQueueChange = _onRemoteQueueChange
       ..onPlaybackAction = (PlaybackAction action) {
         debugPrint(
           '[RoomVM] onPlaybackAction: action=${action.action} '
@@ -334,9 +335,15 @@ class RoomNotifier extends Notifier<RoomState>
       }
       ..onSettingsChange = _handleSettingsChange
       ..onParticipantJoined = (ParticipantJoined joined) {
-        // The server snapshots catalog + queue on join but not room
-        // settings; push them so the new guest's mirror starts current
-        // (otherwise it keeps its own defaults until the next change).
+        // The server sends the join snapshot (participant list + stored
+        // catalog/queue/playback) to the joining device itself, and every
+        // event-driven push keeps those stored snapshots current. Re-pushing
+        // the queue/catalog here used to re-serialize the whole library and
+        // fan it out to EVERY guest on each join — O(catalog × guests) for
+        // one new peer — so it is deliberately not done.
+        //
+        // Room settings are the one thing the server does not store, so the
+        // (small) settings broadcast stays to give the new mirror its state.
         _broadcastRoomSettings();
         // Update the host's participant roster (the server announces the
         // join via `broadcast_to_all_and_host`; the client-message path
@@ -354,21 +361,11 @@ class RoomNotifier extends Notifier<RoomState>
         _service.removeParticipant(left.deviceId).then((_) {
           state = state.bump();
         });
-      }
-      ..thumbnailProvider = (String hash) async {
-        try {
-          final path = await ThumbnailCache.instance.getThumbnail(hash);
-          if (path != null) {
-            return File(path).readAsBytes();
-          }
-          return null;
-        } catch (_) {
-          return null;
-        }
       };
 
     // Listen for remote room updates (queue sync, playback sync)
     final client = ref.watch(sharingClientProvider);
+    _remoteCatalogListenable = client.remoteCatalog;
     _remoteMessageSub = client.messages.listen(_handleRemoteMessage);
     _remoteCatalogSub = () {
       _onRoomChanged();
@@ -390,15 +387,78 @@ class RoomNotifier extends Notifier<RoomState>
 
   void _onRoomChanged() => state = state.bump();
 
+  /// Chain guest-originated queue changes instead of applying them
+  /// concurrently: `requestSong`/`removeFromQueue` re-read the active queue
+  /// and write it back, so two in-flight applies would drop one of them.
+  void _onRemoteQueueChange(QueueChange change) {
+    _remoteQueueChain = _remoteQueueChain
+        .then((_) => _applyRemoteQueueChange(change))
+        .catchError((Object _) {});
+  }
+
+  Future<void> _applyRemoteQueueChange(QueueChange change) async {
+    try {
+      final tagVM = ref.read(tagViewModelProvider.notifier);
+      if (change.action == QueueChangeAction.add) {
+        for (final entry in change.entries) {
+          final songId = entry['songUnitId'] as String?;
+          final entryId = entry['id'] as String?;
+          if (songId != null) {
+            await tagVM.requestSong(songId, itemId: entryId);
+          }
+        }
+      } else if (change.action == QueueChangeAction.remove) {
+        for (final entry in change.entries) {
+          final idx = flatIndexForRemoteRemoval(
+            displayItems: tagVM.queueDisplayItems,
+            entryId: entry['id'] as String?,
+            songUnitId: entry['songUnitId'] as String?,
+          );
+          if (idx != null && idx >= 0) {
+            await tagVM.removeFromQueue(idx);
+          }
+        }
+      } else if (change.action == QueueChangeAction.reorder) {
+        // Rebuild queue order from the change entries
+        final orderedIds = change.entries
+            .map((e) => e['songUnitId'] as String?)
+            .whereType<String>()
+            .toList();
+        if (orderedIds.isNotEmpty && tagVM.queue.isNotEmpty) {
+          tagVM.reorderQueueByIds(orderedIds);
+        }
+      } else if (change.action == QueueChangeAction.switchQueue) {
+        // Switch the room's active queue. The target id travels in
+        // `entries[0].queueId` (the `queueId` field carries the active
+        // queue id on the wire, which a guest may not know).
+        final targetId = change.entries.firstOrNull?['queueId'] as String?;
+        if (targetId != null && targetId.isNotEmpty) {
+          final playerVM = ref.read(playerViewModelProvider.notifier);
+          await tagVM.switchQueue(targetId, playerVM: playerVM);
+        }
+      } else if (change.action == QueueChangeAction.shuffle) {
+        await tagVM.shuffle(tagVM.activeQueueId);
+      } else if (change.action == QueueChangeAction.clear) {
+        final playerVM = ref.read(playerViewModelProvider.notifier);
+        await playerVM.stop();
+        await tagVM.clearQueue();
+      } else if (change.action == QueueChangeAction.deduplicate) {
+        await tagVM.deduplicateQueue();
+      } else if (change.action == QueueChangeAction.toggleRemoveAfterPlay) {
+        tagVM.setRemoveAfterPlay(!tagVM.removeAfterPlay);
+      }
+    } catch (_) {}
+  }
+
   void _handleRemoteMessage(SharingMessage message) {
     debugPrint('[RoomVM] _handleRemoteMessage: ${message.runtimeType}');
     switch (message) {
-      case final CatalogResponse catalog:
-        _handleCatalogResponse(catalog);
       case final QueueSync sync:
         _handleQueueSync(sync);
       case final QueueChange change:
         _handleQueueChange(change);
+      case final RoomContentMessage message:
+        _handleRoomContent(message);
       case final PlaybackSync sync:
         _handlePlaybackSync(sync);
       case final CastStatusSync sync:
@@ -420,10 +480,20 @@ class RoomNotifier extends Notifier<RoomState>
 
   /// Server-generated participant events: the host's participant roster and
   /// guests' "who else is here" view both come from the server now.
+  ///
+  /// Client-stream path only — the host's roster updates arrive via the
+  /// server-message stream (`onParticipantJoined` in `_configureServer`).
+  /// Guests must NOT mutate the participant store from join events: the
+  /// `participant_list` roster that follows in the handshake carries the
+  /// host's effective grants and REPLACES the list, while an incremental
+  /// add here races that replace (an async read-modify-write that can land
+  /// AFTER the replace) and leaves a locally-computed — possibly permissive
+  /// — entry standing instead of the wire grants (the 9c regression).
   void _handleParticipantJoined(ParticipantJoined joined) {
     debugPrint(
       '[RoomVM] participant joined: ${joined.deviceName} (${joined.deviceId})',
     );
+    if (!isHosting) return;
     try {
       _service
           .addParticipant(
@@ -434,8 +504,13 @@ class RoomNotifier extends Notifier<RoomState>
     } catch (_) {}
   }
 
+  /// Guests never remove from `participant_left` either: the next roster
+  /// (join/leave/permission-change re-broadcast) replaces the list, and an
+  /// incremental remove races that replace the same way (and with repeated
+  /// deviceIds it also removes more entries than it should).
   void _handleParticipantLeft(ParticipantLeft left) {
     debugPrint('[RoomVM] participant left: ${left.deviceId}');
+    if (!isHosting) return;
     try {
       _service.removeParticipant(left.deviceId).then((_) {
         state = state.bump();
@@ -455,7 +530,9 @@ class RoomNotifier extends Notifier<RoomState>
               // (per-device override, else the room default) so guests
               // inherit the HOST's grants — never the local room settings.
               permissions: json['permissions'] is Map<String, dynamic>
-                  ? _permissionsFromJson(json['permissions'] as Map<String, dynamic>)
+                  ? _permissionsFromJson(
+                      json['permissions'] as Map<String, dynamic>,
+                    )
                   : effectiveSettings.defaultParticipantPermissions,
             ),
           )
@@ -466,6 +543,8 @@ class RoomNotifier extends Notifier<RoomState>
       );
       _service.setParticipantList(participants).then((_) {
         state = state.bump();
+        // The host may have just granted or revoked guest-library sharing.
+        unawaited(syncProviderConsent());
       });
     } catch (e) {
       debugPrint('[RoomVM] participant list failed: $e');
@@ -488,40 +567,8 @@ class RoomNotifier extends Notifier<RoomState>
       canRearrangeQueue: b('canRearrangeQueue', true),
       canShuffleQueue: b('canShuffleQueue', true),
       canUseRemoveAfterPlay: b('canUseRemoveAfterPlay', true),
+      canProvideLibrary: b('canProvideLibrary', false),
     );
-  }
-
-  void _handleCatalogResponse(CatalogResponse catalog) {
-    try {
-      debugPrint(
-        '[RoomVM] _handleCatalogResponse: ${catalog.songUnits.length} songs',
-      );
-      final client = ref.read(sharingClientProvider);
-      // Parse catalog as SongUnit (not RemoteSongUnit —catalog comes from
-      // the host's local library as SongUnit.toJson(), not RemoteSongUnit)
-      final songs = catalog.songUnits.map(SongUnit.fromJson).toList();
-      debugPrint('[RoomVM] Parsed ${songs.length} SongUnits');
-      // Store as RemoteSongUnit-compatible list for queue sync
-      client.remoteCatalog.value = songs
-          .map(
-            (s) => RemoteSongUnit(
-              id: s.id,
-              metadata: s.metadata,
-              sources: s.sources,
-              originUserId: '',
-              originServerUrl: '',
-              preferences: s.preferences,
-              tagIds: s.tagIds,
-            ),
-          )
-          .toList();
-      debugPrint(
-        '[RoomVM] remoteCatalog updated, now has ${client.remoteCatalog.value.length} songs',
-      );
-      _syncGuestQueueFromShared();
-    } catch (e) {
-      debugPrint('[RoomVM] _handleCatalogResponse error: $e');
-    }
   }
 
   /// Mirror the host's cast session into the room state so guests can show
@@ -622,10 +669,13 @@ class RoomNotifier extends Notifier<RoomState>
       await _service.updateMyRoomSettings(newSettings);
       await _syncActiveRoomFromRust();
       state = state.bump();
-      // Push the (Dart-side, always-correct casing) settings to guests; the
-      // Rust-side broadcast from the settings handler may carry values the
-      // compiled lib cannot serialize properly.
+      // Push the (Dart-side, always-correct casing) settings to guests —
+      // the single `room_settings` broadcast now that the Rust settings
+      // handler only updates the room store.
       _broadcastRoomSettings();
+      // Keep server-side enforcement (and the roster pushed to guests) in
+      // sync when the participant changed the default permissions.
+      _pushPermissionsToServer();
       // Mirror playback preferences into the local engine (the engine
       // learns them at startup otherwise).
       _syncEnginePlaybackSettings(newSettings);
@@ -712,6 +762,22 @@ class RoomNotifier extends Notifier<RoomState>
     } catch (_) {}
   }
 
+  /// Apply the host's room_content frame immediately.
+  ///
+  /// The frame is the join handshake's catalog. `_handleQueueSync` resolves
+  /// queue songs against this catalog, and it can arrive before the Rust
+  /// revision refresh finishes; waiting for that revision left the guest
+  /// queue empty until an unrelated mutation caused another refresh.
+  void _handleRoomContent(RoomContentMessage message) {
+    if (!isGuest) return;
+    debugPrint(
+      '[RoomVM] room content: revision=${message.content.revision} '
+      'songs=${message.content.songs.length}',
+    );
+    ref.read(roomContentProvider.notifier).applyRemoteContent(message.content);
+    _syncGuestQueueFromShared();
+  }
+
   void _handleQueueSync(QueueSync sync) {
     final sharedQM = ref.read(sharedQueueManagerProvider);
     // Host queue list (for the guest's queue-management dialog).
@@ -722,16 +788,30 @@ class RoomNotifier extends Notifier<RoomState>
     // toggle from tagVM state, which the wire never updated before).
     final removeAfterPlay = sync.removeAfterPlay;
     if (removeAfterPlay != null) {
-      ref.read(tagViewModelProvider.notifier)
+      ref
+          .read(tagViewModelProvider.notifier)
           .setMirroredRemoveAfterPlay(removeAfterPlay);
     }
+    // Compare entry identity, not just song ids: the host's QueueSync carries
+    // the canonical playlist-item ids, and a previous mirror may hold
+    // transient guest-add ids or an older snapshot. Matching only song ids
+    // kept stale ids alive, so later removals addressed entries the host no
+    // longer had.
     final syncIds = sync.entries
-        .map((e) => e['songUnitId'] as String? ?? '')
+        .map(
+          (e) =>
+              '${e['id'] as String? ?? ''}:${e['songUnitId'] as String? ?? ''}',
+        )
         .join(',');
     final currentIds = sharedQM.state.value.entries
-        .map((e) => e.songUnitId)
+        .map((e) => '${e.id}:${e.songUnitId}')
         .join(',');
-    if (currentIds == syncIds) return;
+    if (currentIds == syncIds) {
+      // The mirror already matches, but the display queue may have been
+      // cleared (e.g. by a join) or the catalog may have arrived late.
+      _syncGuestQueueFromShared();
+      return;
+    }
 
     // Queue actually changed —update sharedQM
     sharedQM.clear();
@@ -787,6 +867,11 @@ class RoomNotifier extends Notifier<RoomState>
         }
       }
 
+      debugPrint(
+        '[RoomVM] guest queue sync: entries=${entries.length} '
+        'catalog=${catalog.length} resolved=${songs.length}',
+      );
+
       if (entries.isEmpty) {
         // The host queue is empty: mirror the empty queue to the display
         // (e.g. after a remote clear).
@@ -798,7 +883,8 @@ class RoomNotifier extends Notifier<RoomState>
         );
         return;
       }
-      if (songs.isEmpty) return; // catalog not loaded yet — retry on catalog arrival
+      if (songs.isEmpty)
+        return; // catalog not loaded yet — retry on catalog arrival
 
       final existingIds = tagVM.queueSongUnits.map((s) => s.id).join(',');
       final newIds = songs.map((s) => s.id).join(',');
@@ -820,17 +906,20 @@ class RoomNotifier extends Notifier<RoomState>
   }
 
   void _fetchLibraryThumbnails() {
-    if (!isGuest) return;
     final items = roomLibraryItems;
     final songs = items.map((i) => i.songUnit).toList();
     _fetchThumbnails(songs);
   }
 
+  /// Prefetch room thumbnails into the local cache.
+  ///
+  /// Provider songs come from the provider's own thumbnail route; host songs
+  /// come from the host's thumbnail server (sharing port + 1). The host needs
+  /// provider thumbnails too (it displays provider songs and serves the room
+  /// catalog), so this is not guest-only.
   void _fetchThumbnails(List<SongUnit> songs) {
-    if (!isGuest) return;
-    final serverUrl = activeRoomState.remoteServerUrl;
-    if (serverUrl == null) return;
-    final beadlineUrl = BeadlineUrl.parse(serverUrl);
+    final content = ref.read(roomContentProvider);
+    final hostServerUrl = activeRoomState.remoteServerUrl;
     Future.microtask(() async {
       var downloaded = false;
       for (final song in songs) {
@@ -838,13 +927,22 @@ class RoomNotifier extends Notifier<RoomState>
         if (hash == null || hash.length != 64) continue;
         final cached = await ThumbnailCache.instance.getThumbnail(hash);
         if (cached != null) continue;
+
+        String? thumbnailUrl;
+        final provider = content.providerForSong(song.id);
+        if (provider != null && provider.serverUrl.isNotEmpty) {
+          thumbnailUrl = '${provider.serverUrl}/thumbnail/$hash';
+        } else if (isGuest && hostServerUrl != null) {
+          final beadlineUrl = BeadlineUrl.parse(hostServerUrl);
+          thumbnailUrl =
+              'http://${beadlineUrl.host}:${beadlineUrl.port + 1}'
+              '/thumbnail/$hash';
+        }
+        if (thumbnailUrl == null) continue;
+
         try {
           final client = HttpClient();
-          final request = await client.getUrl(
-            Uri.parse(
-              'http://${beadlineUrl.host}:${beadlineUrl.port + 1}/thumbnail/$hash',
-            ),
-          );
+          final request = await client.getUrl(Uri.parse(thumbnailUrl));
           final response = await request.close().timeout(
             const Duration(seconds: 5),
           );
@@ -960,7 +1058,7 @@ class RoomNotifier extends Notifier<RoomState>
   void _startGuestClockTimer() {
     if (_guestClockTimer != null) return;
     _guestClockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      _tickGuestClock();
+      unawaited(_tickGuestClock());
     });
   }
 
@@ -969,32 +1067,32 @@ class RoomNotifier extends Notifier<RoomState>
     _guestClockTimer = null;
   }
 
-  void _tickGuestClock() {
+  /// Advance the guest's displayed position once per second.
+  ///
+  /// The tracked song and play state come from [RoomState] — the same
+  /// `PlaybackSync` drives both the state and the Rust clock, so they agree.
+  /// Reading them here avoids two extra FRB round-trips per tick; only the
+  /// predicted position itself needs Rust.
+  Future<void> _tickGuestClock() async {
     if (!isGuest) {
       _stopGuestClockTimer();
       return;
     }
+    final songId = state.remoteCurrentSongId;
+    if (songId == null || songId.isEmpty || !state.remoteIsPlaying) return;
     try {
-      final playerVM = ref.read(playerViewModelProvider.notifier);
       final tagVM = ref.read(tagViewModelProvider.notifier);
-      Future.wait([playbackClockSongUnitId(), playbackClockIsPlaying()]).then((
-        values,
-      ) async {
-        final songId = values[0] as String;
-        if (songId.isEmpty) return;
-        final isPlaying = values[1] as bool;
-        if (!isPlaying) return;
-        final song = tagVM.getRemoteSongUnit(songId);
-        if (song == null) return;
-        final now = DateTime.now().millisecondsSinceEpoch;
-        final predicted = await playbackClockPredictPositionMs(nowMs: now);
-        playerVM.setRemotePlaybackState(
-          songUnit: song,
-          position: Duration(milliseconds: predicted),
-          duration: playerVM.duration,
-          isPlaying: true,
-        );
-      });
+      final song = tagVM.getRemoteSongUnit(songId);
+      if (song == null) return;
+      final playerVM = ref.read(playerViewModelProvider.notifier);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final predicted = await playbackClockPredictPositionMs(nowMs: now);
+      playerVM.setRemotePlaybackState(
+        songUnit: song,
+        position: Duration(milliseconds: predicted),
+        duration: playerVM.duration,
+        isPlaying: true,
+      );
     } catch (_) {}
   }
 
@@ -1011,19 +1109,14 @@ class RoomNotifier extends Notifier<RoomState>
       if (!server.isRunning) return;
       final playerVM = ref.read(playerViewModelProvider.notifier);
       final tagVM = ref.read(tagViewModelProvider.notifier);
-      final currentSong = tagVM.currentSongUnit;
-      final timestamp = DateTime.now().toUtc().toIso8601String();
+      final songId = tagVM.currentSongUnit?.id ?? '';
       Future.microtask(() async {
-        await server.updatePlaybackJson(
-          jsonEncode({
-            'type': 'playback_sync',
-            'songUnitId': currentSong?.id ?? '',
-            'positionMs': playerVM.position.inMilliseconds,
-            'durationMs': playerVM.duration.inMilliseconds,
-            'isPlaying': playerVM.isPlaying,
-            'queueIndex': tagVM.currentIndex,
-            'timestamp': timestamp,
-          }),
+        await publishPlaybackSnapshot(
+          songUnitId: songId,
+          positionMs: playerVM.position.inMilliseconds,
+          durationMs: playerVM.duration.inMilliseconds,
+          isPlaying: playerVM.isPlaying,
+          queueIndex: tagVM.currentIndex,
         );
       });
     } catch (_) {}
@@ -1043,8 +1136,23 @@ class RoomNotifier extends Notifier<RoomState>
       final sig = '$queueSig|$currentId|$removeAfterPlay';
       if (sig == _lastQueueCatalogSignature) return;
       _lastQueueCatalogSignature = sig;
-      _syncQueueToServer();
+      _scheduleQueueSync();
     } catch (_) {}
+  }
+
+  /// Trailing-debounced full sync. Every queue mutation — host-side or a
+  /// guest's add/remove/reorder forwarded by the server — lands here, so a
+  /// burst of guest adds becomes one push instead of one O(queue+catalog)
+  /// main-isolate serialization and O(catalog × guests) broadcast each.
+  /// Reads live state at fire time, so the published snapshot is always the
+  /// latest queue, never a coalesced stale one.
+  void _scheduleQueueSync() {
+    _queueSyncDebounce?.cancel();
+    _queueSyncDebounce = Timer(const Duration(milliseconds: 300), () {
+      _queueSyncDebounce = null;
+      if (!isHosting) return;
+      _syncQueueToServer();
+    });
   }
 
   /// Event hook: push playback on play/pause toggles, song changes, and
@@ -1066,13 +1174,6 @@ class RoomNotifier extends Notifier<RoomState>
         _pushPlaybackToServer();
       }
     } catch (_) {}
-  }
-
-  /// Shared queue entries for guest display.
-  List<Map<String, dynamic>> get guestQueueEntries {
-    if (!isGuest) return [];
-    final sharedQM = ref.read(sharedQueueManagerProvider);
-    return sharedQM.state.value.entries.map((e) => e.toJson()).toList();
   }
 
   /// Library items from the host's catalog (for guest library panel).
@@ -1102,7 +1203,6 @@ class RoomNotifier extends Notifier<RoomState>
   bool get isHosting => activeRoomState.isHosting;
   bool get isGuest => activeRoomState.isGuest;
   bool get isLocalRoom => activeRoomState.isLocalRoom;
-  bool get isRemoteRoom => activeRoomState.isRemoteRoom;
   ParticipantPermissions get myPermissions => activeRoomState.myPermissions;
 
   // --- Capability facade ------------------------------------------------
@@ -1129,6 +1229,9 @@ class RoomNotifier extends Notifier<RoomState>
   bool get canShuffleQueue => !isGuest || myPermissions.canShuffleQueue;
   bool get canUseRemoveAfterPlay =>
       !isGuest || myPermissions.canUseRemoveAfterPlay;
+
+  /// Whether this guest may contribute its own library/playlists to the room.
+  bool get canProvideLibrary => !isGuest || myPermissions.canProvideLibrary;
 
   bool get shouldPlayAudio {
     if (role == RoomRole.host) return true;
@@ -1166,9 +1269,17 @@ class RoomNotifier extends Notifier<RoomState>
   // --- Sharing ---
 
   Future<void> startSharing({int port = 18520}) async {
+    // A device cannot be a provider while it hosts its own room.
+    unawaited(stopProviderSharing());
     await _service.startSharing(port: port);
     state = state.bump();
+    // A fresh server holds no snapshots, so force a full publish regardless
+    // of the push signatures left by a previous session.
+    _lastQueueCatalogSignature = null;
+    _lastPermissionsSignature = null;
     await _syncQueueToServer();
+    // Build the authoritative room content in Rust from the local DB.
+    await _refreshRoomContentNow();
     // Server-side permission enforcement starts with the current defaults
     // (and any per-device overrides from a previous session).
     _pushPermissionsToServer();
@@ -1198,12 +1309,14 @@ class RoomNotifier extends Notifier<RoomState>
             'canRearrangeQueue': p.permissions.canRearrangeQueue,
             'canShuffleQueue': p.permissions.canShuffleQueue,
             'canUseRemoveAfterPlay': p.permissions.canUseRemoveAfterPlay,
+            'canProvideLibrary': p.permissions.canProvideLibrary,
           };
         }
       }
       final defaultPerms =
           roomState.room.settings.defaultParticipantPermissions;
       final json = jsonEncode({
+        'guestContentPolicy': roomState.room.settings.guestContentPolicy.name,
         'default': {
           'canAddToQueue': defaultPerms.canAddToQueue,
           'canViewLibrary': defaultPerms.canViewLibrary,
@@ -1215,91 +1328,103 @@ class RoomNotifier extends Notifier<RoomState>
           'canRearrangeQueue': defaultPerms.canRearrangeQueue,
           'canShuffleQueue': defaultPerms.canShuffleQueue,
           'canUseRemoveAfterPlay': defaultPerms.canUseRemoveAfterPlay,
+          'canProvideLibrary': defaultPerms.canProvideLibrary,
         },
         'overrides': overrides,
       });
+      if (json == _lastPermissionsSignature) return;
+      _lastPermissionsSignature = json;
       updateServerPermissions(permissionsJson: json);
     } catch (_) {}
   }
 
-  /// Push current queue, playback state, and catalog to the Rust server
-  /// so newly connected clients receive it.
+  /// Push the current queue and playback state to the Rust server so newly
+  /// connected clients receive them.
+  ///
+  /// Room content (songs/playlists/tags/providers) is built and published by
+  /// Rust through [_refreshRoomContentNow]; queue mutations never touch it.
   Future<void> _syncQueueToServer() async {
     try {
       final server = ref.read(sharingServerProvider);
+      if (!server.isRunning) return;
       final tagVM = ref.read(tagViewModelProvider.notifier);
-      final queue = tagVM.queue;
-      debugPrint(
-        '[RoomVM] _syncQueueToServer: queue has ${queue.length} songs',
-      );
-
-      // Push queue
-      final entries = <Map<String, dynamic>>[];
-      final now = DateTime.now().toUtc().toIso8601String();
-      for (var i = 0; i < queue.length; i++) {
-        entries.add({
-          'id': const Uuid().v7(),
-          'songUnitId': queue[i].id,
-          'order': i,
-          'addedByUserId': 'host',
-          'addedByDeviceName': 'Host',
-          'addedAt': now,
-        });
-      }
-
-      // Push the host's queue list so guests can list and switch queues.
-      var queueList = <Map<String, dynamic>>[];
-      try {
-        final allQueues = await tagVM.allQueues;
-        queueList = allQueues
-            .map(
-              (q) => {
-                'id': q.id,
-                'name': q.name,
-                'itemCount': q.itemCount,
-                'isActive': q.id == tagVM.activeQueueId,
-              },
-            )
-            .toList();
-      } catch (_) {}
-
-      await server.updateQueueJson(
-        jsonEncode({
-          'type': 'queue_sync',
-          'queueId': tagVM.activeQueueId,
-          'entries': entries,
-          'queueList': queueList,
-          'removeAfterPlay': tagVM.removeAfterPlay,
-        }),
-      );
-
-      // Push playback state
-      final playerVM = ref.read(playerViewModelProvider.notifier);
-      final currentSong = tagVM.currentSongUnit;
-      if (currentSong != null) {
-        await server.updatePlaybackJson(
-          jsonEncode({
-            'type': 'playback_sync',
-            'songUnitId': currentSong.id,
-            'positionMs': playerVM.position.inMilliseconds,
-            'durationMs': playerVM.duration.inMilliseconds,
-            'isPlaying': playerVM.isPlaying,
-            'queueIndex': tagVM.currentIndex,
-            'timestamp': now,
-          }),
-        );
-      }
-
-      // Push catalog (song units as JSON array)
-      try {
-        final repo = ref.read(libraryRepositoryProvider);
-        final allSongs = await repo.getAllSongUnits();
-        final songJsons = allSongs.map((s) => s.toJson()).toList();
-        await server.updateCatalogJson(
-          jsonEncode({'type': 'catalog_response', 'songUnits': songJsons}),
-        );
-      } catch (_) {}
+      // Rust builds the entries/queue list from the tag DB; Dart supplies the
+      // live active-queue id (the tag VM is authoritative during a session).
+      await publishQueueSnapshot(activeQueueId: tagVM.activeQueueId);
     } catch (_) {}
+    _pushPlaybackToServer();
+  }
+
+  /// Library state subscription: any mutation that replaced
+  /// `LibraryState.songUnits` (add/update/delete/move/discovery/cleanup —
+  /// the notifier rebuilds the list from repository CRUD events) rebuilds
+  /// the Rust room content. Loading/error flips keep the identical list
+  /// instance and are skipped.
+  void _onLibraryStateChanged(LibraryState? prev, LibraryState next) {
+    if (!isHosting) {
+      // A guest's library is its device-local provider catalog.
+      _scheduleProviderCatalogRefresh();
+      return;
+    }
+    if (prev != null && identical(prev.songUnits, next.songUnits)) return;
+    _scheduleRoomContentRefresh();
+  }
+
+  /// Debounced Rust content rebuild for library/tag/settings changes.
+  void _scheduleRoomContentRefresh() {
+    if (!isHosting) return;
+    _contentRefreshDebounce?.cancel();
+    _contentRefreshDebounce = Timer(const Duration(milliseconds: 500), () {
+      _contentRefreshDebounce = null;
+      unawaited(_refreshRoomContentNow());
+    });
+  }
+
+  /// Build the room content in Rust from the local DB and publish it.
+  /// Rust hashes the result and skips unchanged snapshots.
+  Future<void> _refreshRoomContentNow() async {
+    try {
+      final settings = await ref
+          .read(settingsRepositoryProvider)
+          .loadSettings();
+      await refreshRoomContent(shareTemporary: settings.autoDiscoverAudioFiles);
+    } catch (_) {}
+  }
+
+  /// Reconcile the guest provider with the host grant and local consent.
+  /// Both sides must opt in; any failure leaves the provider stopped.
+  Future<void> syncProviderConsent() async {
+    try {
+      if (!isGuest || !canProvideLibrary) {
+        await stopProviderSharing();
+        return;
+      }
+      final settings = await ref
+          .read(settingsRepositoryProvider)
+          .loadSettings();
+      if (!settings.providerShareSongs && !settings.providerSharePlaylists) {
+        await stopProviderSharing();
+        return;
+      }
+      await ThumbnailCache.instance.initialize();
+      final thumbnailDir = await ThumbnailCache.instance.getCachePath();
+      await startProviderSharing(
+        shareSongs: settings.providerShareSongs,
+        sharePlaylists: settings.providerSharePlaylists,
+        // Ephemeral port; the provider URL is advertised in the catalog.
+        port: 0,
+        thumbnailDir: thumbnailDir,
+      );
+    } catch (_) {}
+  }
+
+  void _scheduleProviderCatalogRefresh() {
+    if (!isGuest || !canProvideLibrary) return;
+    _providerRefreshDebounce?.cancel();
+    _providerRefreshDebounce = Timer(const Duration(milliseconds: 500), () {
+      _providerRefreshDebounce = null;
+      unawaited(refreshProviderCatalog());
+    });
   }
 
   // --- Host sync cadence (host -> guests) --------------------------------
@@ -1325,6 +1450,7 @@ class RoomNotifier extends Notifier<RoomState>
 
   Future<void> stopSharing() async {
     _stopTruthTick();
+    unawaited(stopProviderSharing());
     await _service.stopSharing();
     state = state.bump();
   }
@@ -1334,29 +1460,44 @@ class RoomNotifier extends Notifier<RoomState>
   Future<void> joinRoom(String serverUrl, {String? accessCode}) async {
     _stopTruthTick();
     _stopGuestClockTimer();
-    await _service.joinRoom(serverUrl, accessCode: accessCode);
-    // Clear local queue so the guest starts fresh —
-    // the host will send QueueSync with the real queue.
+    // Clear the previous mirror *before* connecting. The server pushes the
+    // join snapshot during the handshake; clearing afterwards raced it and
+    // could wipe an already-applied QueueSync, leaving the guest with an
+    // empty queue until the next mutation.
     try {
       final tagVM = ref.read(tagViewModelProvider.notifier);
       tagVM.setGuestQueue(queueSongs: [], displayItems: [], currentIndex: 0);
+      ref.read(sharedQueueManagerProvider).clear();
     } catch (_) {}
-    // Activate the shared state: explicitly pull the current catalog,
-    // queue, and playback (the server answers from its stored snapshots —
-    // playback answers with an explicit empty sync when the host has never
-    // pushed, so the guest never waits for the first host mutation).
+    try {
+      await _service.joinRoom(serverUrl, accessCode: accessCode);
+    } catch (_) {
+      // The join failed before any snapshot arrived; restore the device's
+      // own queue instead of leaving the pre-join clear visible.
+      try {
+        await ref.read(tagViewModelProvider.notifier).loadCurrentQueueSongs();
+      } catch (_) {}
+      rethrow;
+    }
+    // The server pushes the join snapshot (catalog + queue + playback) to
+    // this device right after the handshake, and the Rust client replays
+    // those cached frames to the message stream — re-requesting them here
+    // downloaded the full catalog and queue a second time on every join.
+    // Playback is the one pull kept: when the host has never pushed any, the
+    // server answers with an explicit empty sync, which also clears a
+    // previous room's playback mirror.
     try {
       final client = ref.read(sharingClientProvider);
-      await client.send(const CatalogRequest());
-      await client.send(const QueueRequest());
       await client.send(const PlaybackRequest());
     } catch (_) {}
     state = state.bump();
+    unawaited(syncProviderConsent());
   }
 
   Future<void> leaveRoom() async {
     _stopGuestClockTimer();
     playbackClockClear();
+    unawaited(stopProviderSharing());
     await _service.leaveRoom();
     state = state.bump();
   }
@@ -1367,8 +1508,6 @@ class RoomNotifier extends Notifier<RoomState>
 
   Future<void> startDiscovering() => _service.startDiscovering();
   Future<void> stopDiscovering() => _service.stopDiscovering();
-  Future<void> scanSubnetFallback({required int port}) =>
-      _service.scanSubnetFallback(port: port);
 
   // --- Room access code (credential, salted-hashed in Rust) ---
 
@@ -1416,10 +1555,9 @@ class RoomNotifier extends Notifier<RoomState>
   /// Set the shared room volume (0..1). Role-aware: the host applies it to
   /// the local engine and persists+broadcasts; the guest forwards it to the
   /// host, which broadcasts it back (mirroring into this device's UI).
-  Future<void> setVolume(double volume) =>
-      updateRoomSettings(
-        effectiveSettings.copyWith(volume: volume, muted: volume <= 0),
-      );
+  Future<void> setVolume(double volume) => updateRoomSettings(
+    effectiveSettings.copyWith(volume: volume, muted: volume <= 0),
+  );
 
   /// Mute/unmute the shared room output. Unmuting restores the last
   /// non-zero volume (kept in the settings).
@@ -1446,9 +1584,6 @@ class RoomNotifier extends Notifier<RoomState>
     }
     await _service.updateMyRoomSettings(settings);
     await _syncActiveRoomFromRust();
-    // Keep server-side enforcement (and the roster pushed to guests) in
-    // sync with the room's current default participant permissions.
-    _pushPermissionsToServer();
     // Notify non-Riverpod subscribers (cast session) AFTER the Rust cache
     // is refreshed so their settings reads are current.
     _roomSettingsChanged.add(null);
@@ -1460,7 +1595,9 @@ class RoomNotifier extends Notifier<RoomState>
     // filtering display sources with a stale mode and the UI stuck on
     // "No display source".
     _syncEnginePlaybackSettings(settings);
-    // Keep the Rust gate's default permissions in sync with host edits.
+    // Keep the Rust gate's default permissions in sync with host edits. The
+    // push is signature-gated: playback-only writes (volume drags) skip the
+    // FFI call and the server's full-roster re-broadcast.
     _pushPermissionsToServer();
   }
 
@@ -1569,15 +1706,17 @@ class RoomNotifier extends Notifier<RoomState>
   /// guests send the target order to the host.
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
     try {
+      if (isGuest) {
+        // The shared entry mirror preserves unresolved entries and their
+        // ids, which the remote change needs to address the right rows.
+        await reorderRemoteQueue(oldIndex, newIndex);
+        return;
+      }
       final tagVM = ref.read(tagViewModelProvider.notifier);
       final orderedIds = tagVM.queueSongUnits.map((s) => s.id).toList();
       if (oldIndex < 0 || oldIndex >= orderedIds.length) return;
       final item = orderedIds.removeAt(oldIndex);
       orderedIds.insert(newIndex, item);
-      if (isGuest) {
-        await reorderRemoteQueue(orderedIds);
-        return;
-      }
       tagVM.reorderQueueByIds(orderedIds);
     } catch (_) {}
   }
@@ -1671,20 +1810,6 @@ class RoomNotifier extends Notifier<RoomState>
         );
       }
     } catch (_) {}
-  }
-
-  // ---------------------------------------------------------------------------
-  // Guest queue helpers
-  // ---------------------------------------------------------------------------
-
-  List<SongUnit> get guestQueueSongs {
-    final tagVM = ref.read(tagViewModelProvider.notifier);
-    return tagVM.queueSongUnits;
-  }
-
-  int get guestQueueIndex {
-    final tagVM = ref.read(tagViewModelProvider.notifier);
-    return tagVM.currentIndex;
   }
 }
 

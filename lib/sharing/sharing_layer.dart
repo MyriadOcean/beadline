@@ -12,9 +12,8 @@ export '../models/sharing_protocol.dart'
         PlaybackAction,
         QueueChangeAction,
         PlaybackActionType,
-        CatalogRequest,
-        CatalogResponse,
-        CatalogUpdate,
+        RoomContentMessage,
+        RoomContentRequestMessage,
         QueueRequest,
         QueueSync,
         PlaybackSync,
@@ -42,26 +41,19 @@ import 'package:flutter/foundation.dart';
 import '../models/remote_song_unit.dart';
 import '../models/sharing_protocol.dart' as proto;
 import '../models/sharing_session.dart';
-import '../models/song_unit.dart';
 import '../player/thumbnail_cache.dart';
 import '../src/rust/api/sharing_api.dart' as rust;
-import 'sharing_settings_manager.dart';
 
 // ============================================================================
 // SharingServer
 // ============================================================================
 
 class SharingServer {
-  final SharingSettingsManager? settingsManager;
   bool _isRunning = false;
   String? _beadlineUrl;
-  final List<SharingSession> _activeSessions = [];
   StreamSubscription<String>? _messageSubscription;
   HttpServer? _thumbServer;
 
-  Future<List<SongUnit>> Function()? catalogProvider;
-  Future<List<Map<String, dynamic>>> Function()? queueProvider;
-  Future<Map<String, dynamic>?> Function()? playbackStateProvider;
   void Function(proto.QueueChange change)? onQueueChange;
   void Function(proto.PlaybackAction action)? onPlaybackAction;
 
@@ -81,23 +73,11 @@ class SharingServer {
   /// to mirror playback preferences into the engine and react to the
   /// participant's source selection.
   void Function(proto.SettingsChange change)? onSettingsChange;
-  Future<List<int>?> Function(String hash)? thumbnailProvider;
-  ConnectionApprovalCallback? onApprovalRequested;
 
-  SharingServer({
-    this.settingsManager,
-    this.catalogProvider,
-    this.queueProvider,
-    this.playbackStateProvider,
-    this.onQueueChange,
-    this.onPlaybackAction,
-    this.thumbnailProvider,
-    this.onApprovalRequested,
-  });
+  SharingServer({this.onQueueChange, this.onPlaybackAction});
 
   bool get isRunning => _isRunning;
   String? get beadlineUrl => _beadlineUrl;
-  List<SharingSession> get activeSessions => List.unmodifiable(_activeSessions);
 
   Future<void> start({required int port, String? thumbnailDir}) async {
     _beadlineUrl = await rust.startSharingServer(
@@ -183,7 +163,6 @@ class SharingServer {
     await rust.stopSharingServer();
     _isRunning = false;
     _beadlineUrl = null;
-    _activeSessions.clear();
   }
 
   void broadcast(proto.SharingMessage message) {
@@ -214,8 +193,10 @@ class SharingServer {
     await rust.updateServerPlaybackJson(playbackJson: json);
   }
 
-  Future<void> updateCatalogJson(String json) async {
-    await rust.updateServerCatalogJson(catalogJson: json);
+  /// Seed the host's room content from JSON (tests / external producers).
+  /// Production builds it in Rust from the local DB.
+  Future<void> updateHostContentJson(String json) async {
+    await rust.setHostContentJson(hostJson: json);
   }
 }
 
@@ -224,7 +205,6 @@ class SharingServer {
 // ============================================================================
 
 class SharingClient {
-  final dynamic connectionManager;
   final ValueNotifier<ConnectionState> connectionState = ValueNotifier(
     ConnectionState.disconnected,
   );
@@ -236,8 +216,6 @@ class SharingClient {
   StreamSubscription<String>? _messageSubscription;
 
   Stream<proto.SharingMessage> get messages => _messageController.stream;
-
-  SharingClient({this.connectionManager});
 
   Future<SharingSession> connect(String beadlineUrl, {String? accessCode}) async {
     connectedServerUrl = beadlineUrl;
@@ -351,8 +329,6 @@ class SharingDiscoveryService {
     nearbyServers.value = [];
   }
 
-  Future<void> scanSubnetFallback({required int port}) async {}
-
   Future<void> _poll() async {
     if (!_isDiscovering) return;
     try {
@@ -378,43 +354,8 @@ class SharingDiscoveryService {
 }
 
 // ============================================================================
-// SourceProxyServer
-// ============================================================================
-
-class SourceProxyServer {
-  bool _isRunning = false;
-  int? get port => null;
-  bool get isRunning => _isRunning;
-
-  Future<void> start({required int port}) async => _isRunning = true;
-  Future<void> stop() async => _isRunning = false;
-
-  String generateProxyUrl(String sourceFilePath, String sessionToken) =>
-      'http://127.0.0.1:$port/source/$sourceFilePath';
-
-  bool validateAccess(String sessionToken, String sourceToken) => true;
-
-  void revokeSession(String sessionToken) {
-    rust.revokeSessionTokens(sessionToken: sessionToken);
-  }
-}
-
-// ============================================================================
-// ConnectionManager
-// ============================================================================
-
-class ConnectionManager {
-  ConnectionManager();
-}
-
-// ============================================================================
 // Support types
 // ============================================================================
-
-typedef ConnectionApprovalCallback =
-    Future<ApprovalResult> Function(String deviceName, String deviceId);
-
-enum ApprovalResult { deny, allowOnce, alwaysAllow }
 
 class DiscoveredServerInfo {
   final String deviceName;

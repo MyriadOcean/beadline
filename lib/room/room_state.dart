@@ -1,3 +1,4 @@
+import '../models/lyric_font.dart';
 import '../src/rust/api/sharing_api.dart';
 import 'room_extensions.dart';
 
@@ -20,6 +21,7 @@ ActiveRoomState _cachedActiveRoomState = ActiveRoomState(
       countdownDisplaySeconds: 3,
       nextLyricPreviewThreshold: 10,
       lyricFadeDelay: 3,
+      lyricFontFamily: kBundledLyricFontFamily,
       skipIntro: false,
       skipBridge: false,
       skipOutro: false,
@@ -30,6 +32,7 @@ ActiveRoomState _cachedActiveRoomState = ActiveRoomState(
       sourceSelection: {},
       volume: 1.0,
       muted: false,
+      guestContentPolicy: GuestContentPolicy.disabled,
       playbackDeviceRouting: PlaybackDeviceRouting(
         mode: PlaybackRoutingMode.hostOnly,
         customDeviceIds: [],
@@ -45,6 +48,7 @@ ActiveRoomState _cachedActiveRoomState = ActiveRoomState(
         canRearrangeQueue: true,
         canShuffleQueue: true,
         canUseRemoveAfterPlay: true,
+        canProvideLibrary: false,
       ),
     ),
   ),
