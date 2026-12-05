@@ -20,7 +20,8 @@ beadline/
 │   ├── beadline-core/      # Song Unit DB, thumbnail cache
 │   ├── beadline-tags/      # Tag engine, query parser/evaluator
 │   └── ffi_beadline/       # flutter_rust_bridge FFI layer
-├── rust_builder/           # Dart package wrapping the Rust FFI
+├── hook/
+│   └── build.dart          # Native Assets hook: builds/bundles the Rust core
 ├── android/
 ├── ios/
 ├── linux/
@@ -34,7 +35,9 @@ beadline/
 ## Prerequisites
 
 - [Flutter SDK](https://docs.flutter.dev/get-started/install) (Dart SDK `^3.11.0`)
-- [Rust toolchain](https://rustup.rs/) (stable)
+- [Rust toolchain](https://rustup.rs/) — the exact channel and targets are pinned in
+  `crates/ffi_beadline/rust-toolchain.toml`; the Native Assets hook installs them
+  through `rustup` on the first build.
 - [flutter_rust_bridge_codegen](https://cjycode.com/flutter_rust_bridge/) — for regenerating the FFI bindings
 - Platform-specific toolchains as needed (Android SDK, Xcode, etc.)
 
@@ -52,14 +55,52 @@ rustup show
 # Install Flutter dependencies
 flutter pub get
 
-# Build the Rust library (required before first run)
-# This is handled automatically by the build system on most platforms,
-# but you can trigger it manually:
-cargo build --release -p ffi_beadline
-
-# Run on a connected device or emulator
+# Run on a connected device or emulator. The Native Assets hook
+# (hook/build.dart) builds and bundles the Rust core automatically; there is no
+# separate CargoKit step.
 flutter run
 ```
+
+The hook always builds Rust in release mode. That is intentional: the cast
+pipeline's real-time factor must stay > 1, and debug Rust measured ~40x slower
+on the picture pipeline. For a standalone Rust-only build (tests, probes):
+
+```bash
+rustup run 1.100.0 cargo build --release -p ffi_beadline
+```
+
+### Local DLNA receiver (diagnostic only)
+
+There is no TV in CI, so the cast transport can be exercised against a
+local renderer on the LAN. Prefer the in-repo renderer, which implements the
+same AVTransport/ConnectionManager/RenderingControl calls the app makes:
+
+```bash
+just cast-local            # in-repo DMR + mpv, video/audio
+just cast-local-headless   # same, no video/audio
+just cast-address          # debug-only host:port if discovery misses it
+just cast-smoke            # headless HLS/SOAP smoke test, no phone needed
+```
+
+`cast-local` is `diagnostic only — not a deliverable`. It is implemented by
+`crates/beadline-cast/examples/local_renderer.rs`. For the phone to discover
+it, the PC firewall must allow **UDP 1900** (SSDP) and **TCP 49152**
+(description/control); with those open, the normal cast sheet discovers the
+renderer automatically. If the phone still cannot open a TCP connection to
+the PC (AP isolation or host firewall), forward a phone port over USB and
+enter `127.0.0.1` in the cast sheet. This is **debug-only** and hidden from
+profile/release builds; it is not the normal path and does not prove discovery:
+
+```bash
+adb reverse tcp:80 tcp:49152
+```
+
+`cast-smoke` still uses `gmediarender`; it generates an HLS fixture, starts a
+DMR and an HTTP server, pushes `SetAVTransportURI`/`Play`, and requires
+fetched segments and position progress. Both prove the DLNA/HLS plumbing, not
+picture/lyric fidelity or the real-TV latency gate. The smoke-test
+implementation is `scripts/dlna_smoke.py`; see
+`.opencode/skills/beadline-room/SKILL.md` for the cast constraints.
 
 ---
 
@@ -92,6 +133,8 @@ Run after modifying any `#[flutter_rust_bridge::frb]`-annotated Rust API in `cra
 ```bash
 flutter_rust_bridge_codegen generate
 ```
+
+**Note:** `flutter_rust_bridge_codegen` is a cargo-installed binary, NOT a `dart run` package. It requires `flutter` on PATH. Codegen runs `cargo metadata` from the repo root before entering `crates/ffi_beadline`; the root `rust-toolchain.toml` pins Rust 1.100.0 for that call. Without a pinned root toolchain the generated loader falls back to `stem: 'UNKNOWN'`.
 
 This regenerates `crates/ffi_beadline/src/frb_generated.rs` and the corresponding Dart bindings in `lib/src/rust/`.
 
@@ -178,7 +221,7 @@ Property tests live in `crates/beadline-core/tests/` and `crates/beadline-tags/t
 
 Direct distribution (split APKs by ABI, recommended):
 ```bash
-flutter build apk --release --split-per-abi --obfuscate --split-debug-info=debug-info/
+flutter build apk --release --split-per-abi --obfuscate --split-debug-info=debug-info --target-platform android-arm64,android-x64
 ```
 
 Only for arm64
