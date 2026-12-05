@@ -6,18 +6,22 @@
 //! - `/cast/media/{token}` - streams a local file with HTTP Range support
 //!   (mirrors `beadline-sharing`'s source proxy), or redirects to a remote
 //!   URL when the source is a URL origin.
-//! - `/cast/lyrics/{token}` - serves the pre-generated WebVTT lyric track,
-//!   fetched by the Cast receiver as a text track.
-//! - `/cast/hls/{token}/{file}` - serves files of a live HLS transcode
-//!   (`index.m3u8`, `init.mp4`, `seg_*.m4s`) when the source codec needs
-//!   transcoding for the receiver (see `transcode`).
+//! - `/cast/hls/{token}/{file}` - serves files from a legacy HLS directory
+//!   (unused when recording produces MPEG-TS directly).
 //!
 //! Tokens are opaque UUIDs, valid for the lifetime of a cast session.
+//!
+//! The former `/cast/lyrics/{token}` (timeline JSON) and `/cast/vtt/{token}`
+//! routes went with Google Cast: a DLNA renderer has no code path that could
+//! fetch either, so they were dead weight. The lyric document is now an
+//! input to the compositor, which draws it into the pixels served above.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{Path as AxumPath, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -29,6 +33,8 @@ use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio::sync::RwLock;
 use uuid::Uuid;
 
+use crate::state::LyricStyle;
+
 /// What a cast media token resolves to.
 #[derive(Debug, Clone)]
 pub struct MediaEntry {
@@ -36,17 +42,84 @@ pub struct MediaEntry {
     pub kind: String,
     /// Local file path or remote URL depending on `kind`.
     pub path_or_url: String,
-    /// Pre-generated WebVTT lyrics (None when the song has no lyrics).
-    pub lyrics_vtt: Option<String>,
+    /// BLRC-encoded lyrics to draw **into the picture**. A DLNA renderer
+    /// cannot render anything itself, so this is an input to the compositor,
+    /// never a payload handed to the TV.
+    pub lyrics_blrc: Option<String>,
+    /// Display source offset in milliseconds — shifts the composited lyrics
+    /// onto the video timeline the TV plays.
+    pub video_offset_ms: i64,
+    /// Lyric-layer style (`RoomSettings` subset) for the compositor.
+    pub style: Option<LyricStyle>,
+}
+
+impl MediaEntry {
+    /// Register media carrying a lyric layer.
+    ///
+    /// `lyrics_blrc` is parsed eagerly so a malformed payload degrades to "no
+    /// lyrics" instead of failing the cast (or a 500 on the TV's only content
+    /// source). The document is deliberately **not** serialised or rendered
+    /// here: a DLNA renderer has no code path that could consume a payload,
+    /// so the compositor will draw it into the served video instead.
+    ///
+    /// `video_offset_ms` shifts those composited lyrics onto the video
+    /// timeline the TV plays.
+    pub fn new(
+        kind: String,
+        path_or_url: String,
+        lyrics_blrc: Option<&str>,
+        style: Option<LyricStyle>,
+        video_offset_ms: i64,
+    ) -> Self {
+        let lyrics_blrc = lyrics_blrc
+            .filter(|b| !b.trim().is_empty())
+            .filter(|blrc| match beadline_lyrics::parse_lyrics(blrc) {
+                Ok(doc) if !doc.lines.is_empty() => true,
+                Ok(_) => {
+                    tracing::debug!("cast: lyric document has no lines; no lyric layer");
+                    false
+                }
+                Err(e) => {
+                    tracing::warn!(
+                        "cast: lyric layer failed to decode ({e}); casting without lyrics"
+                    );
+                    false
+                }
+            })
+            .map(str::to_string);
+
+        Self {
+            kind,
+            path_or_url,
+            lyrics_blrc,
+            video_offset_ms,
+            style,
+        }
+    }
+
+    /// Build an entry without a lyric layer (legacy / fallback path).
+    pub fn without_lyrics(kind: String, path_or_url: String) -> Self {
+        Self::new(kind, path_or_url, None, None, 0)
+    }
 }
 
 /// Shared HTTP server state: token store + bound address.
 #[derive(Clone, Default)]
 pub struct CastMediaServer {
     media: Arc<RwLock<HashMap<String, MediaEntry>>>,
-    /// Token → HLS transcode output dir (see `transcode::HlsTranscoder`).
+    /// Token → registered HLS dir (if any).
     hls: Arc<RwLock<HashMap<String, PathBuf>>>,
     addr: Arc<RwLock<Option<SocketAddr>>>,
+    /// Token for the **current cast session**, minted on the first
+    /// `register_media` and reused for every later one.
+    session_token: Arc<RwLock<Option<String>>>,
+    /// Fixed TCP port to bind, or `0` for an ephemeral port.
+    ///
+    /// A host firewall (e.g. NixOS `networking.firewall`) drops inbound on
+    /// ports it does not allow, and an ephemeral port changes every run — so
+    /// the TV silently never fetches the stream. Pinning this to a port the
+    /// firewall allows makes the cast reachable. Read once, on first bind.
+    preferred_port: Arc<AtomicU16>,
 }
 
 impl CastMediaServer {
@@ -54,17 +127,55 @@ impl CastMediaServer {
         Self::default()
     }
 
-    /// Bind to `0.0.0.0:<ephemeral>` and start serving. Returns the address.
+    /// Pin the media server to a fixed TCP port instead of an ephemeral one.
+    ///
+    /// `port == 0` (or `None`) restores the default ephemeral behaviour. This
+    /// only matters when a host firewall drops inbound on unlisted ports: an
+    /// ephemeral port changes every run, so the TV can never be allow-listed
+    /// ahead of time. Read on first bind — call before the first cast.
+    ///
+    /// When unset, the `BEADLINE_CAST_PORT` environment variable is consulted
+    /// (see [`Self::resolve_port`]).
+    pub fn set_preferred_port(&self, port: Option<u16>) {
+        self.preferred_port
+            .store(port.unwrap_or(0), Ordering::Relaxed);
+    }
+
+    /// The pinned port, or `0` for ephemeral.
+    pub fn preferred_port(&self) -> u16 {
+        self.preferred_port.load(Ordering::Relaxed)
+    }
+
+    /// The port the next bind will use.
+    ///
+    /// Precedence: the explicitly pinned port ([`Self::set_preferred_port`]),
+    /// then the `BEADLINE_CAST_PORT` environment variable, then `0` (let the
+    /// OS pick an ephemeral port — the original behaviour). An unparsable env
+    /// value is ignored rather than failing the cast.
+    fn resolve_port(&self) -> u16 {
+        match self.preferred_port() {
+            0 => std::env::var("BEADLINE_CAST_PORT")
+                .ok()
+                .and_then(|v| v.trim().parse::<u16>().ok())
+                .unwrap_or(0),
+            pinned => pinned,
+        }
+    }
+
+    /// Bind to `0.0.0.0:<port>` and start serving. Returns the address.
+    ///
+    /// The port is [`Self::resolve_port`]: pinned, env-configured, or
+    /// ephemeral.
     pub async fn start(&self) -> Result<SocketAddr, String> {
-        self.start_on(SocketAddr::from(([0, 0, 0, 0], 0))).await
+        let port = self.resolve_port();
+        self.start_on(SocketAddr::from(([0, 0, 0, 0], port))).await
     }
 
     /// Start serving on an explicit bind address (tests bind 127.0.0.1).
     pub async fn start_on(&self, bind: SocketAddr) -> Result<SocketAddr, String> {
         let app = Router::new()
-            .route("/cast/media/:token", get(serve_media))
-            .route("/cast/lyrics/:token", get(serve_lyrics))
-            .route("/cast/hls/:token/:file", get(serve_hls_file))
+            .route("/cast/media/{token}", get(serve_media))
+            .route("/cast/hls/{token}/{file}", get(serve_hls_file))
             .with_state(self.clone());
 
         let listener = tokio::net::TcpListener::bind(bind)
@@ -87,26 +198,75 @@ impl CastMediaServer {
     }
 
     /// Register media for casting, returning its opaque token.
+    ///
+    /// The token is **session-scoped**, not per-media: the first call in a
+    /// session mints one, and every later call — a song-unit change, a
+    /// playback-settings change, a re-cast on the same device — reuses it and
+    /// replaces the entry behind it.
+    ///
+    /// That keeps `http://<phone>/cast/media/{token}` constant for the whole
+    /// session. A renderer that is handed a *new* URI has to drop its buffer
+    /// and re-buffer from zero, which is a visible wait; a renderer that keeps
+    /// reading the same URI can pick up the new bytes without one. This is
+    /// what makes requirements 2 and 3 (no waiting after startup, live
+    /// propagation of in-app changes) achievable at all — see
+    /// `end_session` for when a fresh URL *is* wanted.
     pub async fn register_media(&self, entry: MediaEntry) -> String {
-        let token = Uuid::new_v4().simple().to_string();
-        tracing::debug!(
-            "cast: registered media token {token} (kind={}, has_lyrics={})",
-            entry.kind,
-            entry.lyrics_vtt.is_some()
-        );
+        let token = {
+            let mut session = self.session_token.write().await;
+            match session.as_ref() {
+                Some(existing) => existing.clone(),
+                None => {
+                    let minted = Uuid::new_v4().simple().to_string();
+                    tracing::debug!("cast: minting session token {minted}");
+                    *session = Some(minted.clone());
+                    minted
+                }
+            }
+        };
+        tracing::debug!("cast: registered media token {token} (kind={})", entry.kind,);
         self.media.write().await.insert(token.clone(), entry);
         token
     }
 
-    /// Remove a token and its associated media (on disconnect).
+    /// End the current session so the next `register_media` mints a fresh
+    /// token.
+    ///
+    /// Called from `cast_stop` — and only from there. A renderer may cache a
+    /// URI or still hold it open, so a *new* cast must start from a URL it
+    /// has never seen; but a settings change or song change inside one cast
+    /// must keep the URL it already has.
+    pub async fn end_session(&self) {
+        let token = self.session_token.write().await.take();
+        match token {
+            Some(t) => {
+                tracing::debug!("cast: ended session, token {t} retired");
+                self.media.write().await.remove(&t);
+                self.hls.write().await.remove(&t);
+            }
+            None => tracing::trace!("cast: end_session with no active session"),
+        }
+    }
+
+    /// The session-scoped token, if a session is currently open.
+    pub async fn session_token(&self) -> Option<String> {
+        self.session_token.read().await.clone()
+    }
+
+    /// Remove a token and its associated media.
+    ///
+    /// Deliberately does **not** end the session: this also runs from
+    /// `disconnect_session`, which `cast_start` calls first thing to free a
+    /// stale target — and a re-entering `cast_start` must keep the URL it
+    /// already pushed. Use [`Self::end_session`] to retire the URL.
     pub async fn remove_media(&self, token: &str) {
         tracing::debug!("cast: removing media token {token}");
         self.media.write().await.remove(token);
         self.hls.write().await.remove(token);
     }
 
-    /// Register the HLS transcode output dir for a media token. The receiver
-    /// then fetches `/cast/hls/{token}/index.m3u8` and its segments.
+    /// Register a directory for a media token (legacy HLS, unused).
+    /// The receiver then fetches `/cast/hls/{token}/index.m3u8` and its segments.
     pub async fn register_hls(&self, token: &str, dir: PathBuf) {
         tracing::debug!(
             "cast: registered hls dir for token {token}: {}",
@@ -118,16 +278,6 @@ impl CastMediaServer {
     /// The HLS output dir registered for a token, if any.
     pub async fn hls_dir(&self, token: &str) -> Option<PathBuf> {
         self.hls.read().await.get(token).cloned()
-    }
-
-    /// Whether a registered token carries a WebVTT lyrics track.
-    pub async fn has_lyrics(&self, token: &str) -> bool {
-        self.media
-            .read()
-            .await
-            .get(token)
-            .and_then(|e| e.lyrics_vtt.as_ref())
-            .is_some()
     }
 
     pub async fn bound_addr(&self) -> Option<SocketAddr> {
@@ -224,33 +374,68 @@ async fn serve_local_file(file_path: &str, headers: &HeaderMap) -> Response {
     }
 }
 
-async fn serve_lyrics(
-    AxumPath(token): AxumPath<String>,
-    State(state): State<CastMediaServer>,
-) -> Response {
-    let vtt = state
-        .media
-        .read()
-        .await
-        .get(&token)
-        .and_then(|e| e.lyrics_vtt.clone());
-    tracing::debug!("cast HTTP: GET /cast/lyrics/{token}");
-    match vtt {
-        Some(vtt) => (
-            StatusCode::OK,
-            [
-                ("content-type", "text/vtt; charset=utf-8"),
-                ("cache-control", "no-store"),
-                ("access-control-allow-origin", "*"),
-            ],
-            vtt.into_bytes(),
-        )
-            .into_response(),
-        None => StatusCode::NOT_FOUND.into_response(),
+/// `true` for the MPEG-TS segment names the picture pipeline actually writes.
+///
+/// The segmenter emits `seg{:05}.ts` (see `beadline-picture/src/segment.rs`),
+/// so the whitelist matches that exact shape — `seg` + decimal digits + `.ts`.
+/// Matching the producer's real naming is what keeps the route serving every
+/// segment the pipeline emits; the previous `starts_with("seg_")` check (with
+/// an underscore) rejected every real segment, so a renderer fetched a valid
+/// `index.m3u8` and then 404'd on each `seg00000.ts`. Any digit count is
+/// accepted so a sequence past 99999 still serves.
+fn is_mpegts_segment(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("seg") else {
+        return false;
+    };
+    let Some(digits) = rest.strip_suffix(".ts") else {
+        return false;
+    };
+    !digits.is_empty() && digits.chars().all(|c| c.is_ascii_digit())
+}
+
+/// How long a first `index.m3u8` request waits for the producer to publish a
+/// segment. The pipeline writes an empty-but-well-formed playlist at `open`
+/// so the URL exists immediately (requirement 2), but a strict HLS client —
+/// GStreamer's `hlsdemux` is one — rejects a media playlist with no
+/// `#EXTINF` entries. Serving the empty manifest at the instant
+/// `SetAVTransportURI` is pushed therefore fails the first play on those
+/// devices; holding the request for the first segment costs the client
+/// nothing (it would have to wait for that segment anyway) and makes every
+/// served playlist playable.
+const HLS_PLAYLIST_READY_WAIT: Duration = Duration::from_secs(2);
+const HLS_PLAYLIST_POLL: Duration = Duration::from_millis(20);
+
+/// `true` once a playlist has something a client can play, or the producer
+/// has declared the stream complete (an ENDLIST with no segments is empty,
+/// not unready).
+fn hls_playlist_is_ready(bytes: &[u8]) -> bool {
+    let text = String::from_utf8_lossy(bytes);
+    text.contains("#EXTINF:") || text.contains("#EXT-X-ENDLIST")
+}
+
+/// Read `index.m3u8`, waiting briefly for its first segment.
+///
+/// Only used for a live playlist: once the file has a segment (the normal
+/// case for every re-fetch and every settings change) this is a single read.
+async fn read_live_playlist(path: &Path) -> std::io::Result<Vec<u8>> {
+    let deadline = tokio::time::Instant::now() + HLS_PLAYLIST_READY_WAIT;
+    loop {
+        match tokio::fs::read(path).await {
+            Ok(data) if hls_playlist_is_ready(&data) => return Ok(data),
+            Ok(data) if tokio::time::Instant::now() >= deadline => return Ok(data),
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                if tokio::time::Instant::now() >= deadline {
+                    return Err(e);
+                }
+            }
+            Err(e) => return Err(e),
+        }
+        tokio::time::sleep(HLS_PLAYLIST_POLL).await;
     }
 }
 
-/// Serve one file of an HLS transcode output. File names are whitelisted so
+/// Serve one file from a legacy HLS directory. File names are whitelisted so
 /// arbitrary files cannot be reached via `/cast/hls/:token/:file`.
 async fn serve_hls_file(
     AxumPath((token, file)): AxumPath<(String, String)>,
@@ -261,17 +446,27 @@ async fn serve_hls_file(
         return StatusCode::NOT_FOUND.into_response();
     };
 
+    // The MIME has to match the container the renderer is being asked to
+    // decode: a `.ts` segment is MPEG-TS, not MP4. A renderer that trusts the
+    // header will refuse or stall the picture otherwise.
     let content_type = match file.as_str() {
         "index.m3u8" => "application/vnd.apple.mpegurl",
         "init.mp4" => "video/mp4",
-        name if name.starts_with("seg_") && (name.ends_with(".ts") || name.ends_with(".m4s")) => {
-            "video/mp4"
-        }
+        name if name.ends_with(".m4s") => "video/iso.segment",
+        // Must match the segmenter's real naming (`seg{:05}.ts`) — see
+        // `is_mpegts_segment`. The old `seg_` prefix rejected every real
+        // segment, 404'ing the picture on a live cast.
+        name if is_mpegts_segment(name) => "video/mp2t",
         _ => return StatusCode::NOT_FOUND.into_response(),
     };
 
     let path = dir.join(&file);
-    match tokio::fs::read(&path).await {
+    let body = if file == "index.m3u8" {
+        read_live_playlist(&path).await
+    } else {
+        tokio::fs::read(&path).await
+    };
+    match body {
         Ok(data) => (
             StatusCode::OK,
             [
@@ -347,6 +542,68 @@ mod tests {
         (status, headers, body.to_vec())
     }
 
+    /// Serialises tests that read or write `BEADLINE_CAST_PORT`, which is a
+    /// process-global env var — the other port tests pin explicitly so they
+    /// short-circuit `resolve_port` and never touch it.
+    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+    #[test]
+    fn preferred_port_roundtrips() {
+        let server = CastMediaServer::new();
+        // Default is ephemeral.
+        assert_eq!(server.preferred_port(), 0);
+
+        server.set_preferred_port(Some(8791));
+        assert_eq!(server.preferred_port(), 8791);
+
+        // None restores ephemeral.
+        server.set_preferred_port(None);
+        assert_eq!(server.preferred_port(), 0);
+    }
+
+    #[test]
+    fn resolve_port_prefers_pinned_over_env() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        std::env::set_var("BEADLINE_CAST_PORT", "9000");
+
+        let server = CastMediaServer::new();
+        // Pinned wins over the env var.
+        server.set_preferred_port(Some(8791));
+        assert_eq!(server.resolve_port(), 8791);
+
+        // Unpinned falls through to the env var.
+        server.set_preferred_port(None);
+        assert_eq!(server.resolve_port(), 9000);
+
+        std::env::remove_var("BEADLINE_CAST_PORT");
+    }
+
+    #[test]
+    fn resolve_port_ignores_unparsable_env() {
+        let _guard = ENV_LOCK.lock().unwrap();
+        std::env::set_var("BEADLINE_CAST_PORT", "not-a-port");
+
+        let server = CastMediaServer::new();
+        // An unparsable env value degrades to ephemeral, never a panic.
+        assert_eq!(server.resolve_port(), 0);
+
+        std::env::remove_var("BEADLINE_CAST_PORT");
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn start_binds_the_pinned_port() {
+        // Ask the OS for a free port, release it, then pin the server to it.
+        let free = {
+            let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            l.local_addr().unwrap().port()
+        };
+
+        let server = CastMediaServer::new();
+        server.set_preferred_port(Some(free));
+        let addr = server.start().await.unwrap();
+        assert_eq!(addr.port(), free, "server must bind the pinned port");
+    }
+
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn media_server_streams_local_file_with_range() {
         // Create a temp file with known contents.
@@ -359,11 +616,10 @@ mod tests {
         let server = CastMediaServer::new();
         let addr = server.start_on(test_addr()).await.unwrap();
         let token = server
-            .register_media(MediaEntry {
-                kind: "local".into(),
-                path_or_url: path.to_str().unwrap().into(),
-                lyrics_vtt: None,
-            })
+            .register_media(MediaEntry::without_lyrics(
+                "local".into(),
+                path.to_str().unwrap().into(),
+            ))
             .await;
 
         // Full GET.
@@ -406,13 +662,16 @@ mod tests {
         .unwrap();
         std::fs::write(dir.join("init.mp4"), b"init").unwrap();
         std::fs::write(dir.join("seg_00000.m4s"), b"seg").unwrap();
+        // The name the picture pipeline actually writes — `seg{:05}.ts`, no
+        // underscore. This is the regression guard for the whitelist bug where
+        // `starts_with("seg_")` 404'd every real segment.
+        std::fs::write(dir.join("seg00001.ts"), b"\x47ts").unwrap();
 
         let token = server
-            .register_media(MediaEntry {
-                kind: "local".into(),
-                path_or_url: "/nope.mp4".into(),
-                lyrics_vtt: None,
-            })
+            .register_media(MediaEntry::without_lyrics(
+                "local".into(),
+                "/nope.mp4".into(),
+            ))
             .await;
         server.register_hls(&token, dir.clone()).await;
 
@@ -428,6 +687,16 @@ mod tests {
         assert_eq!(status, 200);
         assert_eq!(body, b"seg");
 
+        // An MPEG-TS segment must be declared as MPEG-TS, not as MP4 — a
+        // renderer that trusts the header refuses or stalls the picture. The
+        // path uses the segmenter's real name (`seg00001.ts`), which is what
+        // a live cast actually requests.
+        let (status, headers, body) =
+            http_get(&addr, &format!("/cast/hls/{token}/seg00001.ts"), None);
+        assert_eq!(status, 200);
+        assert_eq!(body, b"\x47ts");
+        assert!(headers.iter().any(|h| h == "content-type:video/mp2t"));
+
         // Unknown / disallowed file names are rejected (no path traversal).
         let (status, _, _) = http_get(&addr, &format!("/cast/hls/{token}/other.txt"), None);
         assert_eq!(status, 404);
@@ -437,36 +706,243 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
+    /// A renderer may fetch `index.m3u8` the instant `SetAVTransportURI` is
+    /// pushed — before the pipeline has produced its first segment. The route
+    /// must not answer with the empty manifest: strict clients (GStreamer's
+    /// `hlsdemux` among them) reject it outright. It waits for the first
+    /// `#EXTINF` and then serves a playable playlist.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn media_server_serves_vtt_and_redirects_urls() {
+    async fn media_server_waits_for_first_hls_segment() {
+        let server = CastMediaServer::new();
+        let addr = server.start_on(test_addr()).await.unwrap();
+        let dir = std::env::temp_dir().join(format!(
+            "beadline_cast_hls_wait_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("index.m3u8"),
+            "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-PLAYLIST-TYPE:EVENT\n",
+        )
+        .unwrap();
+
+        let token = server
+            .register_media(MediaEntry::without_lyrics(
+                "local".into(),
+                "/nope.mp4".into(),
+            ))
+            .await;
+        server.register_hls(&token, dir.clone()).await;
+
+        let dir_for_writer = dir.clone();
+        let writer = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(150));
+            std::fs::write(
+                dir_for_writer.join("index.m3u8"),
+                "#EXTM3U\n#EXT-X-VERSION:3\n#EXT-X-TARGETDURATION:1\n#EXT-X-PLAYLIST-TYPE:EVENT\n#EXTINF:1.000,\nseg00000.ts\n",
+            )
+            .unwrap();
+            std::fs::write(dir_for_writer.join("seg00000.ts"), b"\x47").unwrap();
+        });
+
+        let (status, headers, body) =
+            http_get(&addr, &format!("/cast/hls/{token}/index.m3u8"), None);
+        writer.join().unwrap();
+        assert_eq!(status, 200);
+        let text = String::from_utf8_lossy(&body);
+        assert!(
+            text.contains("#EXTINF:"),
+            "the first playlist response must not be the empty manifest: {text}"
+        );
+        assert!(headers
+            .iter()
+            .any(|h| h == "content-type:application/vnd.apple.mpegurl"));
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn media_server_redirects_urls() {
         let server = CastMediaServer::new();
         let addr = server.start_on(test_addr()).await.unwrap();
 
-        let token = server
-            .register_media(MediaEntry {
-                kind: "local".into(),
-                path_or_url: "/nonexistent.mp4".into(),
-                lyrics_vtt: Some("WEBVTT\n\n00:00:00.500 --> 00:00:02.500\nHello\n".into()),
-            })
-            .await;
-        let (status, headers, body) = http_get(&addr, &format!("/cast/lyrics/{token}"), None);
-        assert_eq!(status, 200);
-        assert!(String::from_utf8_lossy(&body).starts_with("WEBVTT"));
-        assert!(headers
-            .iter()
-            .any(|h| h.starts_with("content-type:text/vtt")));
-
         let url_token = server
-            .register_media(MediaEntry {
-                kind: "url".into(),
-                path_or_url: "https://example.com/video.mp4".into(),
-                lyrics_vtt: None,
-            })
+            .register_media(MediaEntry::without_lyrics(
+                "url".into(),
+                "https://example.com/video.mp4".into(),
+            ))
             .await;
         let (status, headers, _) = http_get(&addr, &format!("/cast/media/{url_token}"), None);
         assert_eq!(status, 302);
         assert!(headers
             .iter()
             .any(|h| h.contains("location:https://example.com/video.mp4")));
+    }
+
+    /// A DLNA renderer has no code path that could fetch a lyric payload, so
+    /// the entry keeps the BLRC *raw* for the compositor rather than
+    /// serialising it. What must still hold is the degradation: a malformed
+    /// document becomes "no lyrics" instead of failing the cast.
+    #[test]
+    fn entry_keeps_raw_blrc_and_degrades_bad_payloads() {
+        let blrc = "###\n[meta]\ntitle = \"T\"\n###\n[0:00.000] hello\n";
+        let good = MediaEntry::new(
+            "local".into(),
+            "/nope.mp4".into(),
+            Some(blrc),
+            Some(LyricStyle::default()),
+            42,
+        );
+        assert_eq!(good.lyrics_blrc.as_deref(), Some(blrc));
+        assert_eq!(good.video_offset_ms, 42);
+
+        // No lyrics at all, and the legacy no-lyrics constructor.
+        assert!(MediaEntry::without_lyrics("local".into(), "/x.mp4".into())
+            .lyrics_blrc
+            .is_none());
+
+        // Undecodable BLRC degrades to "no lyrics", not an error.
+        let broken = MediaEntry::new(
+            "local".into(),
+            "/nope.mp4".into(),
+            Some("###\nnot a lyric document at all\n"),
+            None,
+            0,
+        );
+        assert!(broken.lyrics_blrc.is_none());
+    }
+
+    // -----------------------------------------------------------------------
+    // Session-scoped token — requirements 2 and 3
+    //
+    // A song change or a settings change re-enters `cast_start`, which mints a
+    // fresh registration. If that also mints a fresh *URL*, the renderer has to
+    // drop its buffer and re-buffer, which is a visible wait. These pin the
+    // invariant the rest of the pipeline relies on: one session, one URL.
+    // -----------------------------------------------------------------------
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn media_token_is_stable_for_the_whole_session() {
+        let server = CastMediaServer::new();
+
+        let first = server
+            .register_media(MediaEntry::without_lyrics("local".into(), "/a.mp4".into()))
+            .await;
+        let song_change = server
+            .register_media(MediaEntry::without_lyrics("local".into(), "/b.mp4".into()))
+            .await;
+        let settings_change = server
+            .register_media(MediaEntry::without_lyrics("local".into(), "/c.mp4".into()))
+            .await;
+
+        assert_eq!(
+            first, song_change,
+            "a song-unit change must not change the URL"
+        );
+        assert_eq!(
+            first, settings_change,
+            "a playback-settings change must not change the URL"
+        );
+        assert_eq!(
+            server.session_token().await.as_deref(),
+            Some(first.as_str())
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn end_session_retires_the_url_so_the_next_cast_gets_a_fresh_one() {
+        let server = CastMediaServer::new();
+        let first = server
+            .register_media(MediaEntry::without_lyrics("local".into(), "/a.mp4".into()))
+            .await;
+
+        server.end_session().await;
+        assert_eq!(server.session_token().await, None);
+        assert!(
+            server.media.read().await.get(&first).is_none(),
+            "a retired session must not leave its media entry behind"
+        );
+
+        let second = server
+            .register_media(MediaEntry::without_lyrics("local".into(), "/a.mp4".into()))
+            .await;
+        assert_ne!(
+            first, second,
+            "a new cast must not reuse a URL the renderer may have cached or still hold open"
+        );
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn remove_media_does_not_end_the_session() {
+        // `disconnect_session` runs first thing in every `cast_start` and
+        // removes the previous session's media. If that retired the token, the
+        // very next registration would mint a new URL and the invariant above
+        // would never hold in practice.
+        let server = CastMediaServer::new();
+        let token = server
+            .register_media(MediaEntry::without_lyrics("local".into(), "/a.mp4".into()))
+            .await;
+
+        server.remove_media(&token).await;
+
+        assert_eq!(
+            server.session_token().await.as_deref(),
+            Some(token.as_str()),
+            "remove_media must not retire the session URL"
+        );
+        let again = server
+            .register_media(MediaEntry::without_lyrics("local".into(), "/b.mp4".into()))
+            .await;
+        assert_eq!(again, token);
+    }
+
+    /// The mechanism behind requirements 2 and 3: the *bytes* behind an already
+    /// open URL change while the URL itself does not.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn bytes_behind_a_stable_url_are_replaced_without_a_new_url() {
+        let dir = std::env::temp_dir().join(format!(
+            "beadline_cast_session_{}_{}",
+            std::process::id(),
+            uuid::Uuid::new_v4().simple()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let song_a = dir.join("a.mp4");
+        let song_b = dir.join("b.mp4");
+        std::fs::write(&song_a, b"FIRST SONG").unwrap();
+        std::fs::write(&song_b, b"SECOND SONG").unwrap();
+
+        let server = CastMediaServer::new();
+        let addr = server.start_on(test_addr()).await.unwrap();
+
+        let token = server
+            .register_media(MediaEntry::without_lyrics(
+                "local".into(),
+                song_a.to_str().unwrap().into(),
+            ))
+            .await;
+        let path = format!("/cast/media/{token}");
+
+        let (status, _, body) = http_get(&addr, &path, None);
+        assert_eq!(status, 200);
+        assert_eq!(body, b"FIRST SONG");
+
+        // Song change: same token, different bytes.
+        let token_b = server
+            .register_media(MediaEntry::without_lyrics(
+                "local".into(),
+                song_b.to_str().unwrap().into(),
+            ))
+            .await;
+        assert_eq!(token_b, token, "the URL must not move on a song change");
+
+        let (status, _, body) = http_get(&addr, &path, None);
+        assert_eq!(status, 200);
+        assert_eq!(
+            body, b"SECOND SONG",
+            "the bytes behind the open URL must already be the new song"
+        );
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

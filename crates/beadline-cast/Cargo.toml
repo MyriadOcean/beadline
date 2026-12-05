@@ -6,16 +6,23 @@ edition = "2021"
 [dependencies]
 beadline-sharing = { path = "../beadline-sharing" }
 beadline-lyrics = { path = "../beadline-lyrics" }
-axum = "0.7"
-tokio = { workspace = true, features = ["net", "io-util", "time", "sync", "fs", "macros", "rt-multi-thread", "process"] }
+axum = "0.8"
+# `process` is used only by the `container_probe` example (spawns ffmpeg).
+tokio = { workspace = true, features = ["net", "io-util", "time", "sync", "fs", "process", "macros", "rt-multi-thread"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
 uuid = { workspace = true }
-thiserror = { workspace = true }
-chrono = { workspace = true }
 tracing = { workspace = true }
-mdns-sd = "0.20"
-cast-sender = { path = "../cast-sender" }
+# UPnP device descriptions / SOAP responses are XML; used by `dlna`.
+quick-xml = "0.42"
+# SSDP discovery needs SO_REUSEADDR/SO_REUSEPORT and IP_MULTICAST_IF, which
+# std's UdpSocket does not expose.
+socket2 = { version = "0.6", features = ["all"] }
+# Interface enumeration for per-interface SSDP sockets (same crate the
+# sharing discovery already uses).
+local-ip-address = "0.6"
 
 [dev-dependencies]
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Used only by the `container_probe` example (diagnostic, not linked into the app).
+futures-util = "0.3"
