@@ -33,7 +33,7 @@ async fn test_db() -> DatabaseConnection {
     init_song_units_schema(&conn)
         .await
         .expect("init song_units schema failed");
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         "PRAGMA foreign_keys = OFF".to_owned(),
     ))
@@ -47,7 +47,7 @@ async fn insert_dummy_song_unit(conn: &DatabaseConnection, id: &str) {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs() as i64;
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         format!(
             "INSERT OR IGNORE INTO song_units (id, metadata_json, sources_json, preferences_json, hash, is_temporary, created_at, updated_at) \
@@ -61,7 +61,7 @@ async fn insert_dummy_song_unit(conn: &DatabaseConnection, id: &str) {
 
 async fn count_junction_entries(conn: &DatabaseConnection, tag_id: &str) -> i32 {
     let rows = conn
-        .query_all(Statement::from_string(
+        .query_all_raw(Statement::from_string(
             DbBackend::Sqlite,
             format!(
                 "SELECT COUNT(*) as cnt FROM song_unit_tags WHERE tag_id = '{}'",
@@ -75,7 +75,7 @@ async fn count_junction_entries(conn: &DatabaseConnection, tag_id: &str) -> i32 
 
 async fn count_junction_entries_for_song_unit(conn: &DatabaseConnection, su_id: &str) -> i32 {
     let rows = conn
-        .query_all(Statement::from_string(
+        .query_all_raw(Statement::from_string(
             DbBackend::Sqlite,
             format!(
                 "SELECT COUNT(*) as cnt FROM song_unit_tags WHERE song_unit_id = '{}'",

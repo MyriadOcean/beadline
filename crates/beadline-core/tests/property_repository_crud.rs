@@ -426,7 +426,7 @@ proptest! {
 
             // Verify no tag associations remain
             let tag_rows = conn
-                .query_all(Statement::from_string(
+                .query_all_raw(Statement::from_string(
                     DbBackend::Sqlite,
                     format!(
                         "SELECT COUNT(*) as cnt FROM song_unit_tags WHERE song_unit_id = '{}'",

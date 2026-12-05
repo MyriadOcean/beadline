@@ -19,7 +19,10 @@ use crate::model::source::SourceOrigin;
 pub fn calculate_hash(song_unit: &SongUnit) -> String {
     let json_string = build_hash_json(song_unit);
     let digest = Sha256::digest(json_string.as_bytes());
-    format!("{:x}", digest)
+    digest
+        .iter()
+        .map(|b| format!("{:02x}", b))
+        .collect::<String>()
 }
 
 /// Build the JSON string for hashing, with key ordering matching Dart's `calculateHash()`.

@@ -1,0 +1,12 @@
+[package]
+name = "beadline-mux"
+version = "0.1.0"
+edition = "2021"
+description = "Correct, testable MPEG-TS muxing for beadline — used by desktop capture and the live cast stream."
+
+[dependencies]
+anyhow = "1"
+tracing = { workspace = true }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

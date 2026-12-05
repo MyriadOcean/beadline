@@ -36,7 +36,7 @@ pub async fn open_database(db_path: &str) -> Result<DatabaseConnection, DbError>
 
 /// Close the database connection.
 pub async fn close_database(conn: DatabaseConnection) -> Result<(), DbError> {
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         "PRAGMA optimize".to_owned(),
     ))
@@ -54,7 +54,7 @@ pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
         .create_table_from_entity(tag::Entity)
         .if_not_exists()
         .to_owned();
-    conn.execute(conn.get_database_backend().build(&stmt))
+    conn.execute(&stmt)
         .await
         .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
 
@@ -63,7 +63,7 @@ pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
         .create_table_from_entity(tag_alias::Entity)
         .if_not_exists()
         .to_owned();
-    conn.execute(conn.get_database_backend().build(&stmt))
+    conn.execute(&stmt)
         .await
         .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
 
@@ -72,7 +72,7 @@ pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
         .create_table_from_entity(collection::Entity)
         .if_not_exists()
         .to_owned();
-    conn.execute(conn.get_database_backend().build(&stmt))
+    conn.execute(&stmt)
         .await
         .map_err(|e| DbError::MigrationFailed(e.to_string()))?;
 
@@ -80,7 +80,7 @@ pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
     // SQLite's ALTER TABLE ADD COLUMN is a no-op error if the column already exists,
     // so we check PRAGMA table_info first.
     if !column_exists(conn, "tags", "key").await? {
-        conn.execute(Statement::from_string(
+        conn.execute_raw(Statement::from_string(
             DbBackend::Sqlite,
             "ALTER TABLE tags ADD COLUMN key TEXT".to_owned(),
         ))
@@ -96,7 +96,7 @@ pub async fn run_migrations(conn: &DatabaseConnection) -> Result<(), DbError> {
     {
         // SQLite doesn't support ALTER TABLE RENAME COLUMN before 3.25.0,
         // but modern SQLite (bundled with most systems) does.
-        conn.execute(Statement::from_string(
+        conn.execute_raw(Statement::from_string(
             DbBackend::Sqlite,
             "ALTER TABLE tags RENAME COLUMN type TO tag_type".to_owned(),
         ))
@@ -163,7 +163,7 @@ async fn column_exists(
     column: &str,
 ) -> Result<bool, DbError> {
     let rows = conn
-        .query_all(Statement::from_string(
+        .query_all_raw(Statement::from_string(
             DbBackend::Sqlite,
             format!("PRAGMA table_info({})", table),
         ))
@@ -234,7 +234,7 @@ mod tests {
 
         // Verify tags table exists and has rows.
         let rows: Vec<QueryResult> = conn
-            .query_all(Statement::from_string(
+            .query_all_raw(Statement::from_string(
                 DbBackend::Sqlite,
                 "SELECT id, key, name, tag_type FROM tags WHERE tag_type = 'builtin'".to_owned(),
             ))
@@ -259,7 +259,7 @@ mod tests {
         // that calling init twice on a fresh DB doesn't panic or duplicate.
         let conn = test_db().await;
         let rows: Vec<QueryResult> = conn
-            .query_all(Statement::from_string(
+            .query_all_raw(Statement::from_string(
                 DbBackend::Sqlite,
                 "SELECT COUNT(*) as cnt FROM tags WHERE tag_type = 'builtin'".to_owned(),
             ))
@@ -281,7 +281,7 @@ mod tests {
         let conn = test_db().await;
         // Insert an alias to verify the table works.
         let rows: Vec<QueryResult> = conn
-            .query_all(Statement::from_string(
+            .query_all_raw(Statement::from_string(
                 DbBackend::Sqlite,
                 "SELECT id FROM tags WHERE tag_type = 'builtin' LIMIT 1".to_owned(),
             ))
@@ -290,7 +290,7 @@ mod tests {
 
         let tag_id: String = rows[0].try_get("", "id").unwrap();
 
-        conn.execute(Statement::from_string(
+        conn.execute_raw(Statement::from_string(
             DbBackend::Sqlite,
             format!(
                 "INSERT INTO tag_aliases (alias_name, primary_tag_id) VALUES ('test_alias', '{}')",
@@ -301,7 +301,7 @@ mod tests {
         .unwrap();
 
         let alias_rows: Vec<QueryResult> = conn
-            .query_all(Statement::from_string(
+            .query_all_raw(Statement::from_string(
                 DbBackend::Sqlite,
                 "SELECT alias_name FROM tag_aliases WHERE alias_name = 'test_alias'".to_owned(),
             ))

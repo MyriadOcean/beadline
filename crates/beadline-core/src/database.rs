@@ -10,15 +10,13 @@ pub async fn init_song_units_schema(conn: &DatabaseConnection) -> Result<(), Cor
         .create_table_from_entity(song_unit::Entity)
         .if_not_exists()
         .to_owned();
-    conn.execute(conn.get_database_backend().build(&stmt))
-        .await?;
+    conn.execute(&stmt).await?;
 
     let stmt = schema
         .create_table_from_entity(song_unit_tag::Entity)
         .if_not_exists()
         .to_owned();
-    conn.execute(conn.get_database_backend().build(&stmt))
-        .await?;
+    conn.execute(&stmt).await?;
 
     Ok(())
 }

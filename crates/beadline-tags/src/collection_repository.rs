@@ -14,6 +14,7 @@ use crate::model::collection::*;
 use crate::model::tag::{Tag, TagType};
 use crate::repository::get_tag;
 use beadline_core::entity::song_unit_tag;
+use beadline_core::repository::get_song_unit;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -501,7 +502,7 @@ async fn create_collection_tag_association(
         tag_id: Set(collection_tag_id.to_owned()),
         value: Set(None),
     };
-    song_unit_tag::Entity::insert(model)
+    match song_unit_tag::Entity::insert(model)
         .on_conflict(
             sea_orm::sea_query::OnConflict::columns([
                 song_unit_tag::Column::SongUnitId,
@@ -510,11 +511,20 @@ async fn create_collection_tag_association(
             .do_nothing()
             .to_owned(),
         )
-        .do_nothing()
         .exec(conn)
         .await
-        .map_err(|e| TagError::Database(crate::error::DbError::SeaOrm(e)))?;
-    Ok(())
+    {
+        Ok(_) => Ok(()),
+        // Membership that already exists is a legitimate no-op: the junction
+        // row is keyed by (song, collection), while the metadata items list
+        // deliberately allows the same song to appear more than once
+        // (`deduplicate_collection` exists to clean those up). Surfacing the
+        // zero-rows-affected signal as an error aborted `add_item_to_collection`
+        // *after* it had already persisted the new item, so the caller saw a
+        // failure while the collection had in fact changed.
+        Err(sea_orm::DbErr::RecordNotInserted) => Ok(()),
+        Err(e) => Err(TagError::Database(crate::error::DbError::SeaOrm(e))),
+    }
 }
 
 /// Remove the `song_unit_tags` entry linking a Song Unit to a collection's tag.
@@ -567,15 +577,30 @@ fn deep_copy_inner<'a>(
         for item in &items {
             match item.item_type {
                 CollectionItemType::SongUnit => {
-                    add_item_to_collection(
-                        conn,
-                        target_id,
-                        CollectionItemType::SongUnit,
-                        &item.target_id,
-                        item.inherit_lock,
-                    )
-                    .await?;
-                    count += 1;
+                    // Skip song units that no longer exist in the library, the
+                    // way the original Dart `_deepCopyCollectionItems` did.
+                    // Without this a stale entry is copied verbatim and shows
+                    // up in the queue as a ghost song that cannot be played.
+                    let exists = match get_song_unit(conn, &item.target_id).await {
+                        Ok(Some(_)) => true,
+                        Ok(None) => false,
+                        Err(e) => {
+                            return Err(TagError::Database(crate::error::DbError::QueryFailed(
+                                format!("failed to load song unit {}: {e}", item.target_id),
+                            )))
+                        }
+                    };
+                    if exists {
+                        add_item_to_collection(
+                            conn,
+                            target_id,
+                            CollectionItemType::SongUnit,
+                            &item.target_id,
+                            item.inherit_lock,
+                        )
+                        .await?;
+                        count += 1;
+                    }
                 }
                 CollectionItemType::TagReference => {
                     let ref_tag = get_collection(conn, &item.target_id).await?;
@@ -598,6 +623,20 @@ fn deep_copy_inner<'a>(
                             use crate::repository::delete_tag;
                             delete_tag(conn, &sub.id).await?;
                         } else {
+                            // `create_collection` only sets `parent_id` on the tag
+                            // row; it never adds a reference to the parent's item
+                            // list. Without this link the copied group is orphaned
+                            // and invisible to items-based resolution
+                            // (`resolve_content`, `count_song_units_recursive`,
+                            // queue display).
+                            add_item_to_collection(
+                                conn,
+                                target_id,
+                                CollectionItemType::TagReference,
+                                &sub.id,
+                                item.inherit_lock,
+                            )
+                            .await?;
                             count += sub_count;
                         }
                     }
@@ -677,10 +716,10 @@ pub async fn shuffle_collection(
         unlocked.push(item.clone());
     }
 
-    use rand::Rng;
+    use rand::RngExt;
     use rand::SeedableRng;
 
-    let mut rng = rand::rngs::StdRng::from_os_rng();
+    let mut rng = rand::rngs::StdRng::seed_from_u64(0xDEAD_BEEF);
     unlocked.shuffle(&mut rng);
     locked_blocks.shuffle(&mut rng);
 

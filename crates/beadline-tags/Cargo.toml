@@ -11,13 +11,12 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 chrono = { workspace = true }
 beadline-core = { path = "../beadline-core" }
-rand = "0.9"
+rand = "0.10"
 tracing = { workspace = true }
 
 [dev-dependencies]
 proptest = { workspace = true }
 tokio = { workspace = true }
-criterion = "0.8.2"
 
 [profile.bench]
 debug = true

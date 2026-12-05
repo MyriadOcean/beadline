@@ -21,7 +21,7 @@ async fn init_schema_is_idempotent_preserves_data() {
         .unwrap();
 
     // Insert a song unit via raw SQL
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         r#"INSERT INTO song_units (id, metadata_json, sources_json, preferences_json, hash, is_temporary, created_at, updated_at)
            VALUES ('su-1', '{"title":"Test"}', '{}', '{}', 'abc123', 0, '2026-08-06T14:00:00Z', '2026-08-06T14:00:00Z')"#
@@ -31,7 +31,7 @@ async fn init_schema_is_idempotent_preserves_data() {
     .unwrap();
 
     // Insert a tag association
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         r#"INSERT INTO song_unit_tags (song_unit_id, tag_id, value)
            VALUES ('su-1', 'tag-1', 'hello')"#
@@ -52,7 +52,7 @@ async fn init_schema_is_idempotent_preserves_data() {
 
     // Verify song unit is still there and unchanged
     let rows = conn
-        .query_all(Statement::from_string(
+        .query_all_raw(Statement::from_string(
             DbBackend::Sqlite,
             "SELECT id, metadata_json, hash, is_temporary, created_at FROM song_units".to_owned(),
         ))
@@ -75,7 +75,7 @@ async fn init_schema_is_idempotent_preserves_data() {
 
     // Verify tag association is still there
     let tag_rows = conn
-        .query_all(Statement::from_string(
+        .query_all_raw(Statement::from_string(
             DbBackend::Sqlite,
             "SELECT song_unit_id, tag_id, value FROM song_unit_tags".to_owned(),
         ))
@@ -102,7 +102,7 @@ async fn init_schema_on_fresh_db_succeeds() {
         .unwrap();
 
     // Tables should exist — verify by inserting
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         r#"INSERT INTO song_units (id, metadata_json, sources_json, preferences_json, hash, is_temporary, created_at, updated_at)
            VALUES ('su-fresh', '{}', '{}', '{}', '', 0, '2026-08-06T14:00:00Z', '2026-08-06T14:00:00Z')"#
@@ -111,7 +111,7 @@ async fn init_schema_on_fresh_db_succeeds() {
     .await
     .unwrap();
 
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         r#"INSERT INTO song_unit_tags (song_unit_id, tag_id, value)
            VALUES ('su-fresh', 'tag-x', NULL)"#

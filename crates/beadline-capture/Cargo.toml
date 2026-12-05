@@ -1,0 +1,37 @@
+[package]
+name = "beadline-capture"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+beadline-lyrics = { path = "../beadline-lyrics" }
+beadline-mux = { path = "../beadline-mux" }
+chrono = { workspace = true }
+anyhow = "1"
+thiserror = "2"
+tracing = { workspace = true }
+
+# H.264 software encoding (cross-platform fallback)
+openh264 = "0.9"
+
+# Text rendering for lyric frames
+ab_glyph = "0.2"
+tiny-skia = "0.12"
+
+# Async support for background capture thread
+tokio = { workspace = true }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62", features = [
+    "Win32_Media_MediaFoundation",
+    "Win32_System_Com",
+] }
+
+[dev-dependencies]
+# Local fidelity harness only (`tests/lyric_fidelity.rs`): writes the subject
+# and diff images so the comparison can be eyeballed, not just counted.
+# Already in the workspace lockfile transitively, so no new external dependency.
+png = "0.18"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

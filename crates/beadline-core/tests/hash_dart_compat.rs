@@ -17,7 +17,10 @@ use beadline_core::model::source_collection::SourceCollection;
 /// Helper: compute SHA-256 hex digest of a string, matching Dart's sha256.convert(utf8.encode(s)).
 fn sha256_hex(s: &str) -> String {
     let digest = Sha256::digest(s.as_bytes());
-    format!("{:x}", digest)
+    digest
+        .iter()
+        .map(|b| format!("{:02x}", b))
+        .collect::<String>()
 }
 
 fn empty_prefs() -> PlaybackPreferences {

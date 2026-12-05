@@ -1,0 +1,70 @@
+[package]
+name = "beadline-picture"
+version = "0.1.0"
+edition = "2021"
+
+# The picture pipeline: demux a source file, decode its video, composite the
+# lyric layer over it with the same renderer the in-app display uses, encode
+# the result and cut it into HLS. Pure Rust end to end — a KTV room has no
+# `ffmpeg` binary to shell out to.
+
+[dependencies]
+beadline-capture = { path = "../beadline-capture" }
+beadline-lyrics = { path = "../beadline-lyrics" }
+beadline-mux = { path = "../beadline-mux" }
+anyhow = "1"
+tracing = { workspace = true }
+# Row-parallel colour conversion and compositing — the frame loop's two
+# per-pixel stages (measured ~68–75 % of wall). Rows are independent, so
+# workers recompute *the same scalar bytes* on disjoint output: faster by
+# construction, never different (byte-identity oracles in `yuvconv`'s and
+# `composite`'s test modules). More RTF is always better (requirement 5).
+rayon = "1"
+
+# Software video decode — the counterpart to the `H264Encoder` in
+# `beadline-capture`. No hardware decoder: it would be platform-specific
+# and would make the composite non-reproducible.
+openh264 = "0.9"
+# AV1 decode (dav1d's Rust port, BSD-2). Default features enable the x86
+# SIMD (`nasm`, in the nix shell) — without them the build silently takes
+# the slow path and requirement-5 RTF numbers are measured on the worst case.
+#
+# Git, pinned, not crates.io: the crates.io package's `exclude` strips every
+# `*.h` file (memorysafety/rav1d#1449), so its `.S` files can't find
+# `src/arm/asm-offsets.h` and any aarch64 build (Android arm64) dies in the
+# build script. Git checkouts include the headers. Rev = main @ 2026-10-16.
+rav1d = { git = "https://github.com/memorysafety/rav1d", rev = "0c851fa046d6a36430570459283e5886fbdd8a66" }
+
+# Accompaniment transcode — a FLAC (or other) backing track is decoded here
+# and re-encoded to AAC-LC so it can ride the same ADTS → TS path the
+# pass-through MP4/AAC case uses. Refusing non-AAC accompaniments made cast
+# fail outright for them (the TV got nothing), which fails requirement 1 no
+# matter how honest the refusal is: the room must hear the *same* track the
+# phone plays.
+#
+# symphonia — FLAC demux + decode. Pure Rust, MPL-2.0 (weak, file-level
+# copyleft: compatible with this AGPL-3.0 repo; the MPL files stay MPL).
+symphonia = "0.6"
+# rusty_aac — the AAC-LC encoder. Apache-2.0, zero dependencies, no C/FFI,
+# so the Android build needs no extra toolchain and the desktop fixture
+# tests exercise the same code path the phone runs. (fdk-aac was rejected:
+# its license is not GPL-compatible, and this repo is AGPL-3.0.) Exact pin —
+# young crate, API still moving between minors.
+rusty_aac = "=2.0.1"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[features]
+# Desktop GPU encode. Off by default: the crate links libnvidia-encode,
+# libnvcuvid and CUDA, so enabling it makes the Linux build require an NVIDIA
+# driver. Turn it on for a Linux desktop build on an NVIDIA machine:
+#   NVIDIA_VIDEO_CODEC_SDK_PATH=/run/opengl-driver cargo build --features nvenc
+nvenc = ["dep:nvidia-video-codec-sdk", "dep:cudarc"]
+
+[target.'cfg(target_os = "linux")'.dependencies]
+nvidia-video-codec-sdk = { version = "0.4", optional = true }
+cudarc = { version = "0.16.6", optional = true, default-features = false, features = ["std", "driver", "dynamic-loading", "cuda-12090"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+ndk-sys = { version = "0.6.0", features = ["media"] }

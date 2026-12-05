@@ -22,7 +22,7 @@ async fn test_db() -> DatabaseConnection {
     init_song_units_schema(&conn)
         .await
         .expect("init song_units schema failed");
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         "PRAGMA foreign_keys = OFF".to_owned(),
     ))
@@ -36,7 +36,7 @@ async fn insert_dummy_song_unit(conn: &DatabaseConnection, id: &str) {
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
         .as_secs() as i64;
-    conn.execute(Statement::from_string(
+    conn.execute_raw(Statement::from_string(
         DbBackend::Sqlite,
         format!(
             "INSERT OR IGNORE INTO song_units (id, metadata_json, sources_json, preferences_json, hash, is_temporary, created_at, updated_at) \
