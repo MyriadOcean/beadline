@@ -18,7 +18,7 @@ subprojects {
 
 // Pin every subproject — including transitive plugins such as `jni` — to the
 // exact SDK component versions the read-only Nix SDK ships (flake:
-// ndkVersions = ["27.2.12479018"], buildToolsVersions = ["36.0.0"],
+// ndkVersions = ["30.0.16248370"], buildToolsVersions = ["37.0.0"],
 // platformVersions = ["36"]). Plugins hardcode other versions
 // (`ndkVersion flutter.ndkVersion` = 28.2.x in jni, `compileSdk 35` in jni /
 // jni_flutter / flutter_native_splash / permission_handler_android,
@@ -34,11 +34,16 @@ subprojects {
     fun pin() {
         val android = extensions.findByName("android")
             as? com.android.build.api.dsl.CommonExtension ?: return
-        android.ndkVersion = "27.2.12479018"
-        android.buildToolsVersion = "36.0.0"
+        android.ndkVersion = "30.0.16248370"
+        android.buildToolsVersion = "37.0.0"
         // 36 is backward compatible for every library module here; :app
         // also pins itself in its own build file.
         android.compileSdk = 36
+        // jni's AGP CMake build has no explicit version; AGP's default
+        // (3.22.1) is not in the Nix SDK, so point it at the shipped CMake.
+        (android as? com.android.build.api.dsl.LibraryExtension)?.let {
+            it.externalNativeBuild.cmake.version = "3.31.6"
+        }
     }
     if (state.executed) {
         // Defensive: already evaluated — only the values AGP has not
@@ -46,8 +51,11 @@ subprojects {
         val android = extensions.findByName("android")
             as? com.android.build.api.dsl.CommonExtension
         if (android != null) {
-            android.ndkVersion = "27.2.12479018"
-            android.buildToolsVersion = "36.0.0"
+            android.ndkVersion = "30.0.16248370"
+            android.buildToolsVersion = "37.0.0"
+            (android as? com.android.build.api.dsl.LibraryExtension)?.let {
+                it.externalNativeBuild.cmake.version = "3.31.6"
+            }
         }
     } else {
         afterEvaluate { pin() }

@@ -45,13 +45,13 @@
         # Android toolchain for `flutter build apk` / `flutter run -d <device>`.
         # abiFilters in android/app: arm64-v8a (prod) + x86_64 (emulator).
         androidComposition = pkgsAndroid.androidenv.composeAndroidPackages {
-          buildToolsVersions = ["36.0.0"];
+          buildToolsVersions = ["37.0.0"];
           platformVersions = ["36"];
           abiVersions = ["arm64-v8a" "x86_64"];
-          cmakeVersions = ["3.22.1"];
+          cmakeVersions = ["3.31.6"];
           includeNDK = true;
-          ndkVersions = ["27.2.12479018"];
-          cmdLineToolsVersion = "11.0";
+          ndkVersions = ["30.0.16248370"];
+          cmdLineToolsVersion = "23.0";
         };
 
         androidSdk = androidComposition.androidsdk;

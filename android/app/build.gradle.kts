@@ -18,12 +18,12 @@ plugins {
 }
 
 // Pinned to the SDK components the Nix shell ships (flake:
-// ndkVersions = ["27.2.12479018"], buildToolsVersions = ["36.0.0"],
+// ndkVersions = ["30.0.16248370"], buildToolsVersions = ["37.0.0"],
 // platformVersions = ["36"]). AGP would otherwise try to install its defaults
 // into the read-only /nix/store SDK.
 val pinnedCompileSdk = 36
-val pinnedBuildToolsVersion = "36.0.0"
-val pinnedNdkVersion = "27.2.12479018"
+val pinnedBuildToolsVersion = "37.0.0"
+val pinnedNdkVersion = "30.0.16248370"
 val pinnedAbis = listOf("arm64-v8a", "x86_64")
 
 extensions.configure<ApplicationExtension> {
