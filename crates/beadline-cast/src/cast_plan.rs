@@ -297,24 +297,20 @@ pub fn plan_cast(facts: &CastFacts) -> CastPlan {
         .shape
         .needs_downscale_to(facts.geometry.pipeline_height)
         .then_some(facts.geometry.pipeline_height);
-    let needs_pipeline = facts.has_lyrics || height.is_some();
 
-    let audio = match (&facts.audio, needs_pipeline) {
-        (SelectedAudio::VideoTrack, _) => AudioPlan::VideoTrack,
-        (SelectedAudio::Local(path), true) => AudioPlan::Mux(path.clone()),
-        // Without a picture stream there is nothing to mux into, and the
-        // renderer would play the video's own track — a silent divergence
-        // from what the app is playing.
-        (SelectedAudio::Local(path), false) => AudioPlan::Refused(format!(
-            "the selected audio {} cannot be muxed into this cast: there is no lyric layer \
-             to attach it to",
-            path.display()
-        )),
-        (SelectedAudio::Remote(url), _) => AudioPlan::Refused(format!(
+    // Selected audio that is not the video's own track *requires* the
+    // pipeline: it is the only thing that can mux it. Serving the plain file
+    // would leave the TV playing the video's track while the app plays the
+    // accompaniment, which is the divergence this rule exists to prevent.
+    let audio = match &facts.audio {
+        SelectedAudio::VideoTrack => AudioPlan::VideoTrack,
+        SelectedAudio::Local(path) => AudioPlan::Mux(path.clone()),
+        SelectedAudio::Remote(url) => AudioPlan::Refused(format!(
             "the selected audio is a remote URL ({url}); only a local file can be muxed into \
              the cast stream"
         )),
     };
+    let needs_pipeline = facts.has_lyrics || height.is_some() || matches!(audio, AudioPlan::Mux(_));
 
     CastPlan {
         source: if needs_pipeline {
@@ -380,6 +376,19 @@ mod tests {
     }
 
     #[test]
+    fn geometry_ceiling_matches_the_cap_rule() {
+        // The rule that used to live in cast_api: 4K and 1440 panels are
+        // capped to 1080, a 1080 panel stays 1080, a 720 panel keeps 720,
+        // and odd/small values normalise to even, at-least-2.
+        assert_eq!(geometry(2160).pipeline_height, 1080);
+        assert_eq!(geometry(1440).pipeline_height, 1080);
+        assert_eq!(geometry(1080).pipeline_height, 1080);
+        assert_eq!(geometry(720).pipeline_height, 720);
+        assert_eq!(geometry(0).pipeline_height, 2);
+        assert_eq!(geometry(721).pipeline_height, 720);
+    }
+
+    #[test]
     fn geometry_keeps_a_smaller_renderer() {
         let g = geometry(720);
         assert_eq!(g.renderer_height, 720);
@@ -420,9 +429,14 @@ mod tests {
     }
 
     #[test]
-    fn a_local_accompaniment_without_a_pipeline_is_refused_not_silently_dropped() {
+    fn a_local_accompaniment_forces_a_pipeline_so_it_can_be_muxed() {
+        // 1080p source on a 1080p renderer with no lyrics would otherwise be
+        // served as the plain file — and the TV would play the video's own
+        // track while the app played the accompaniment.
         let plan = plan_cast(&facts(FHD, SelectedAudio::Local(PathBuf::from("/a.m4a"))));
-        assert!(plan.audio_refusal().is_some());
+        assert_eq!(plan.source, CastSource::Live);
+        assert_eq!(plan.audio, AudioPlan::Mux(PathBuf::from("/a.m4a")));
+        assert!(plan.audio_refusal().is_none());
     }
 
     #[test]

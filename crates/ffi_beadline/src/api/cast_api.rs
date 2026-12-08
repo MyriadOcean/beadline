@@ -25,20 +25,26 @@
 
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use beadline_capture::renderer::{Layout, StyleConfig};
-use beadline_cast::dlna::{build_didl_lite, query_max_video_height, upnp_class_for, AvTransport};
+use beadline_cast::cast_plan::{
+    CachedRendition, CastFacts, CastGeometry, CastSource, SelectedAudio, SourceShape, plan_cast,
+};
+use beadline_cast::dlna::{AvTransport, build_didl_lite, query_max_video_height, upnp_class_for};
 use beadline_cast::server::{CastMediaServer, MediaEntry};
 use beadline_picture::encode::HwOptions;
 use beadline_picture::pipeline::{
-    validate_cast_source_for_output, LiveStyle, Options, PicturePipeline, SharedLive, SourceSwap,
-    SwapReport, LEAD_SECONDS, STYLE_REWIND_MARGIN_SECONDS,
+    LEAD_SECONDS, LiveStyle, Options, PicturePipeline, STYLE_REWIND_MARGIN_SECONDS, SharedLive,
+    SourceSwap, SwapReport, validate_cast_source_for_output,
 };
 use tokio::sync::broadcast;
 
+use beadline_cache::{CacheSelection, PrefixHit};
+
+use crate::api::{cache_api, cache_key};
 use crate::frb_generated::StreamSink;
 
 // Re-export the cast crate's types so FRB mirrors them.
@@ -600,6 +606,8 @@ struct PipelineHandle {
     /// source swap must match both; a different shape needs a fresh stream.
     dims: (u32, u32),
     fps: u32,
+    /// Shared lead (ms) the look-ahead scheduler gates on.
+    headroom: Arc<AtomicI64>,
 }
 
 /// How a source change may reach the running stream.
@@ -770,9 +778,76 @@ const FALLBACK_TARGET_HEIGHT: u32 = 1080;
 /// get 720p because the cap is a `min`.
 const MAX_CAST_OUTPUT_HEIGHT: u32 = 1080;
 
-/// Normalise an advertised height to an even, at-least-2, capped output.
-fn effective_output_height(advertised: u32) -> u32 {
-    (advertised.max(2) & !1).min(MAX_CAST_OUTPUT_HEIGHT)
+/// The renderer's ceiling and the height the live pipeline encodes at.
+///
+/// These are deliberately different values. The cache is queried at the
+/// renderer's *advertised* height so a cached 2160 rendition can be served to
+/// a 4K panel byte for byte; anything this phone has to encode stays inside
+/// [`MAX_CAST_OUTPUT_HEIGHT`].
+fn cast_geometry_for(advertised: u32) -> CastGeometry {
+    CastGeometry::with_cap(advertised, MAX_CAST_OUTPUT_HEIGHT)
+}
+
+/// Cooperative look-ahead switch, pushed from the app settings. When a queue
+/// pre-render is allowed, the live producer keeps a larger lead so the 3 s
+/// headroom gate has room to run a background render without starving the TV.
+static PRE_RENDER_ENABLED: AtomicBool = AtomicBool::new(false);
+const PRE_RENDER_LEAD_SECONDS: f64 = 4.0;
+
+fn cast_lead_seconds() -> f64 {
+    if PRE_RENDER_ENABLED.load(Ordering::Relaxed) {
+        PRE_RENDER_LEAD_SECONDS
+    } else {
+        LEAD_SECONDS
+    }
+}
+
+/// Enable/disable the larger live lead used by queued pre-render.
+pub fn cast_set_pre_render(enabled: bool) {
+    PRE_RENDER_ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+/// Live-cast headroom for the cooperative look-ahead scheduler.
+pub struct CastHeadroom {
+    pub active: bool,
+    pub paused: bool,
+    pub done: bool,
+    pub lead_ms: i64,
+    /// Output height the live pipeline was built for (0 when inactive).
+    pub height: u32,
+}
+
+/// How far the live producer is ahead of the renderer, in ms.
+///
+/// `active` is false when no pipeline is running. The scheduler only renders a
+/// background prefix while `active && !paused && !done && lead_ms >= 3000`.
+pub fn cast_pipeline_headroom() -> CastHeadroom {
+    let core = cast_core();
+    let Ok(slot) = core.pipeline.lock() else {
+        return CastHeadroom {
+            active: false,
+            paused: false,
+            done: true,
+            lead_ms: 0,
+            height: 0,
+        };
+    };
+    match slot.as_ref() {
+        Some(handle) => CastHeadroom {
+            active: !handle.done.load(Ordering::Relaxed),
+            paused: handle.pause.load(Ordering::Relaxed),
+            done: handle.done.load(Ordering::Relaxed),
+            lead_ms: handle.headroom.load(Ordering::Relaxed),
+            height: handle.dims.1,
+        },
+        None => CastHeadroom {
+            active: false,
+            paused: false,
+            done: true,
+            lead_ms: 0,
+            height: 0,
+        },
+    }
 }
 
 /// Ask the renderer for its largest video height, caching the answer.
@@ -781,12 +856,23 @@ fn effective_output_height(advertised: u32) -> u32 {
 /// it falls back to [`FALLBACK_TARGET_HEIGHT`]. A SOAP failure is logged and
 /// treated the same way — the TV still gets a playable stream.
 async fn resolve_output_height(core: &CastCore, device: &CastDevice) -> Option<u32> {
+    resolve_cast_geometry(core, device)
+        .await
+        .map(|geometry| geometry.pipeline_height)
+}
+
+/// Resolve the renderer's ceiling once per renderer (cached by UUID).
+///
+/// Unlike [`resolve_output_height`], this keeps the *advertised* height: the
+/// cache is queried at that height, so a cached 2160 rendition can be served to
+/// a 4K panel untouched. The pipeline cap lives in the returned geometry.
+async fn resolve_cast_geometry(core: &CastCore, device: &CastDevice) -> Option<CastGeometry> {
     if let Ok(cache) = core.target_heights.lock() {
-        if let Some(height) = cache.get(&device.uuid) {
-            return Some(*height);
+        if let Some(advertised) = cache.get(&device.uuid) {
+            return Some(cast_geometry_for(*advertised));
         }
     }
-    let height = match device.connection_manager_url.as_deref() {
+    let advertised = match device.connection_manager_url.as_deref() {
         Some(url) => match query_max_video_height(url).await {
             Ok(Some(height)) => height,
             Ok(None) => {
@@ -815,20 +901,25 @@ async fn resolve_output_height(core: &CastCore, device: &CastDevice) -> Option<u
             FALLBACK_TARGET_HEIGHT
         }
     };
-    let advertised = height.max(2) & !1;
-    let height = effective_output_height(advertised);
-    if height != advertised {
-        tracing::info!(
-            "cast: '{}' advertises {}p; using {}p (current default ceiling)",
-            device.friendly_name,
-            advertised,
-            height
-        );
-    }
+    let advertised = advertised.max(2) & !1;
     if let Ok(mut cache) = core.target_heights.lock() {
-        cache.insert(device.uuid.clone(), height);
+        cache.insert(device.uuid.clone(), advertised);
     }
-    Some(height)
+    Some(cast_geometry_for(advertised))
+}
+
+/// The source's picture size, probed once per cast.
+fn probe_shape(media: &CastMedia) -> SourceShape {
+    if media.kind != "local" {
+        return SourceShape::Unknown;
+    }
+    match beadline_picture::pipeline::probe_source(&media.path_or_url) {
+        Ok(probe) => SourceShape::Probed {
+            width: probe.width,
+            height: probe.height,
+        },
+        Err(_) => SourceShape::Unknown,
+    }
 }
 
 /// Build or refresh the picture pipeline for this cast.
@@ -847,9 +938,33 @@ async fn prepare_picture_pipeline(
     base_url: &str,
     start_at_ms: i64,
     output_height: Option<u32>,
+    swap_mode: SwapMode,
+) -> Result<Prepared, PrepareError> {
+    prepare_picture_pipeline_with(
+        core,
+        media,
+        token,
+        base_url,
+        start_at_ms,
+        output_height,
+        swap_mode,
+        None,
+    )
+    .await
+}
+
+async fn prepare_picture_pipeline_with(
+    core: &CastCore,
+    media: &CastMedia,
+    token: &str,
+    base_url: &str,
+    start_at_ms: i64,
+    output_height: Option<u32>,
     // How this change may reach the running stream, decided (and validated)
     // by `can_swap_in_place` before any teardown.
     swap_mode: SwapMode,
+    // A warm look-ahead prefix to serve as the stream's first seconds.
+    warm_prefix: Option<&PrefixHit>,
 ) -> Result<Prepared, PrepareError> {
     if media.kind != "local" {
         // A remote URL is not ours to decode, so the TV gets it directly.
@@ -1090,6 +1205,15 @@ async fn prepare_picture_pipeline(
         swap_report: None,
     }));
 
+    // A warm prefix is only usable from the very start of the song. It makes
+    // the live producer begin at the prefix's end, with an output-PTS shift so
+    // the playlist stays one continuous timeline on the same URL.
+    let warm = warm_prefix.filter(|_| start_at_ms == 0);
+    let start_at_ms = match warm {
+        Some(hit) => hit.entry.duration_ms.max(0),
+        None => start_at_ms,
+    };
+
     let mut pipeline = PicturePipeline::open(
         &media.path_or_url,
         doc,
@@ -1105,7 +1229,7 @@ async fn prepare_picture_pipeline(
             start_at_ms,
             out_dir: dir,
             segment_target_s: 1.0,
-            lead_seconds: LEAD_SECONDS,
+            lead_seconds: cast_lead_seconds(),
             style_rewind_margin_s: STYLE_REWIND_MARGIN_SECONDS,
             // Auto after the on-device A/B went green: hardware decode+encode
             // everywhere the box takes it (measured on the reference phone:
@@ -1131,12 +1255,26 @@ async fn prepare_picture_pipeline(
     )
     .map_err(|e| PrepareError::refused(format!("picture pipeline: {e}"), false))?;
 
+    if let Some(hit) = warm {
+        pipeline
+            .preload_prefix(&hit.dir, hit.entry.duration_ms.max(0))
+            .map_err(|e| {
+                PrepareError::refused(format!("preload look-ahead prefix: {e:#}"), false)
+            })?;
+    }
+
     // The muxer anchors PTS at zero, so remember where this stream's zero
     // sits on the song and how long the song is; `cast_start_dlna` uses both
     // for the app's seek bar. `CastMedia.duration_ms` is the unit's own
     // duration (audio-authoritative), not the display source's container
     // duration — those differ by the video offset on some songs.
-    let start_ms = pipeline.start_position_ms();
+    // A warm prefix means stream time zero is song time zero, not the live
+    // producer's start (which is the prefix's end).
+    let start_ms = if warm.is_some() {
+        0
+    } else {
+        pipeline.start_position_ms()
+    };
     let duration_ms = media
         .duration_ms
         .filter(|d| *d > 0)
@@ -1166,6 +1304,8 @@ async fn prepare_picture_pipeline(
     // an in-place source swap must match it.
     let dims = pipeline.dims();
     let fps = pipeline.frame_rate();
+    let headroom = Arc::new(AtomicI64::new(0));
+    pipeline.set_headroom_signal(Arc::clone(&headroom));
     let stop = Arc::new(AtomicBool::new(false));
     let stop_reason: Arc<Mutex<Option<&'static str>>> = Arc::new(Mutex::new(None));
     let pause = Arc::new(AtomicBool::new(false));
@@ -1213,6 +1353,7 @@ async fn prepare_picture_pipeline(
         duration_ms,
         dims,
         fps,
+        headroom,
     });
     Ok(Prepared::Hls(hls_playlist_url(base_url, token)))
 }
@@ -1471,11 +1612,104 @@ pub async fn cast_start(
         }
     }
 
-    // A local file may be taller than the TV accepts. Ask once per renderer
-    // (cached by UUID) and use the answer to size the pipeline; a remote URL
-    // is never decoded here, so it needs no query.
-    let output_height = if media.kind == "local" {
-        resolve_output_height(core, &device).await
+    // What to serve is a pure decision (`beadline_cast::cast_plan`); this
+    // function only gathers the facts it needs. A remote URL is never decoded
+    // here, so it takes the direct path without a probe or a capability query.
+    let geometry = if media.kind == "local" {
+        resolve_cast_geometry(core, &device)
+            .await
+            .unwrap_or_else(|| cast_geometry_for(FALLBACK_TARGET_HEIGHT))
+    } else {
+        cast_geometry_for(FALLBACK_TARGET_HEIGHT)
+    };
+
+    let mut cached_height: Option<u32> = None;
+    let cached = if media.kind == "local" {
+        // The lookup uses the renderer's ceiling, not the pipeline cap: an
+        // exact 2160 rendition is servable untouched to a 4K panel.
+        cache_key::content_key_for_cast(&media).and_then(|key| {
+            match cache_api::lookup_for_cast(&key, geometry.renderer_height) {
+                CacheSelection::Exact(hit) => Some(CachedRendition::Exact { path: hit.path }),
+                CacheSelection::Taller(hit) => {
+                    cached_height = Some(hit.entry.height);
+                    Some(CachedRendition::Taller {
+                        path: hit.path,
+                        height: hit.entry.height,
+                    })
+                }
+                CacheSelection::None => None,
+            }
+        })
+    } else {
+        None
+    };
+
+    let plan = plan_cast(&CastFacts {
+        geometry,
+        // One probe for the whole cast. `Unknown` (a file we cannot open)
+        // asks for the pipeline, whose `open` reports the real error.
+        shape: probe_shape(&media),
+        has_lyrics: lyrics_present(&media),
+        audio: SelectedAudio::from_media_path(media.audio_path_or_url.as_deref()),
+        cached,
+        is_local: media.kind == "local",
+    });
+
+    // Audio the song unit selected and this cast cannot honour is refused
+    // before anything is torn down: a quiet fallback to the video's own
+    // track would leave the TV playing different audio from the app.
+    if let Some(reason) = plan.audio_refusal() {
+        return Err(reason.to_string());
+    }
+
+    let output_height = plan.encode_height();
+
+    let (cached_exact, pipeline_media) = match &plan.source {
+        CastSource::CachedExact { path } => {
+            tracing::info!("cast: serving cached rendition {}", path.display());
+            stop_picture_pipeline(core, "serving cached rendition");
+            (Some(path.clone()), None)
+        }
+        CastSource::CachedTaller { path } => {
+            tracing::info!(
+                "cast: downscaling cached rendition {}p -> {}p",
+                cached_height.unwrap_or(0),
+                output_height.unwrap_or(0)
+            );
+            let mut derived = media.clone();
+            derived.path_or_url = path.display().to_string();
+            derived.lyrics_blrc = None;
+            derived.style = None;
+            derived.audio_path_or_url = None;
+            derived.video_offset_ms = 0;
+            derived.audio_offset_ms = 0;
+            derived.lyric_offset_ms = 0;
+            derived.smooth_source_switch = false;
+            derived.smooth_song_switch = false;
+            derived.media_id = String::new();
+            (None, Some(derived))
+        }
+        CastSource::Direct | CastSource::Live => (None, None),
+    };
+
+    // A warm look-ahead prefix is usable only when the song starts at zero and
+    // no whole-video rendition already answers the request. It supplies the
+    // first seconds on the same URL; the live producer continues from there.
+    let warm_prefix = if start_position_ms.unwrap_or(0) == 0
+        && cached_exact.is_none()
+        && pipeline_media.is_none()
+    {
+        output_height
+            .filter(|height| *height > 0)
+            .and_then(|target| {
+                let song_ms = media.duration_ms.unwrap_or(0);
+                cache_key::content_key_for_cast(&media)
+                    .and_then(|key| cache_api::lookup_prefix(&key, target))
+                    // A prefix that reaches the end would leave the live
+                    // producer nothing to continue with; use the normal
+                    // stream instead.
+                    .filter(|hit| song_ms <= 0 || hit.entry.duration_ms + 1000 < song_ms)
+            })
     } else {
         None
     };
@@ -1487,14 +1721,21 @@ pub async fn cast_start(
     // the new stream from the old one.
     // A seamless source change reuses the live URL and token, so it must be
     // known before any teardown or token renewal below.
-    let swap_mode = can_swap_in_place(core, &media, output_height).await;
+    let swap_mode = if pipeline_media.is_some() {
+        // A cache-derived source already has lyrics burned in; handing it to
+        // the running producer would composite them a second time.
+        SwapMode::Off
+    } else {
+        can_swap_in_place(core, &media, output_height).await
+    };
     let swap_in_place = swap_mode != SwapMode::Off;
-    let same_live_stream = media_pipeline_key(&media, output_height)
-        .zip(core.pipeline.lock().ok().and_then(|slot| {
-            slot.as_ref()
-                .map(|h| (h.key.clone(), !h.done.load(Ordering::Relaxed)))
-        }))
-        .is_some_and(|(key, (live_key, live))| live && key == live_key);
+    let same_live_stream = cached_exact.is_none()
+        && media_pipeline_key(&media, output_height)
+            .zip(core.pipeline.lock().ok().and_then(|slot| {
+                slot.as_ref()
+                    .map(|h| (h.key.clone(), !h.done.load(Ordering::Relaxed)))
+            }))
+            .is_some_and(|(key, (live_key, live))| live && key == live_key);
     if same_live_stream {
         tracing::info!("cast: settings change reusing the live stream URL");
     } else if !swap_in_place {
@@ -1504,9 +1745,13 @@ pub async fn cast_start(
         core.media_server.end_session().await;
     }
 
+    let served_path = cached_exact
+        .as_ref()
+        .map(|path| path.display().to_string())
+        .unwrap_or_else(|| media.path_or_url.clone());
     let entry = MediaEntry::new(
         media.kind.clone(),
-        media.path_or_url.clone(),
+        served_path,
         media.lyrics_blrc.as_deref(),
         media.style.clone(),
         media.video_offset_ms,
@@ -1524,44 +1769,52 @@ pub async fn cast_start(
     // DLNA renderer has no code path that could draw text, so requirement 1
     // can only be met by the pixels arriving already burned in.
     let start_at_ms = start_position_ms.unwrap_or(0).max(0);
-    let hls = match prepare_picture_pipeline(
-        core,
-        &media,
-        &media_token,
-        &base_url,
-        start_at_ms,
-        output_height,
-        swap_mode,
-    )
-    .await
-    {
-        Ok(hls) => hls,
-        Err(PrepareError {
-            message,
-            session_survived,
-        }) => {
-            tracing::error!(
-                "cast: cannot build the picture stream: {message} \
-                 (session_survived={session_survived})"
-            );
-            // The refused media's own registration always goes. A surviving
-            // session keeps its pipeline, its route and its token — a
-            // rejection costs the rejection alone, and the old cleanup undid
-            // exactly that from one layer up: it stopped the pipeline that
-            // was still serving the renderer and removed the media it was
-            // playing.
-            core.media_server.remove_media(&media_token).await;
-            if !session_survived {
-                // The previous producer was already retired inside `prepare`
-                // (or there was nothing to survive): stop anything
-                // half-started and drop the stale token so the next start
-                // re-registers cleanly.
-                stop_picture_pipeline(core, "failed start");
-                if let Some(stale) = core.media_token.write().await.take() {
-                    core.media_server.remove_media(&stale).await;
+    let prepare_media = pipeline_media.as_ref().unwrap_or(&media);
+    let hls = if cached_exact.is_some() {
+        // Exact-height rendition: the registered media entry already points at
+        // the cached MP4, so the plain file URL is the whole answer.
+        Prepared::Plain
+    } else {
+        match prepare_picture_pipeline_with(
+            core,
+            prepare_media,
+            &media_token,
+            &base_url,
+            start_at_ms,
+            output_height,
+            swap_mode,
+            warm_prefix.as_ref(),
+        )
+        .await
+        {
+            Ok(hls) => hls,
+            Err(PrepareError {
+                message,
+                session_survived,
+            }) => {
+                tracing::error!(
+                    "cast: cannot build the picture stream: {message} \
+                     (session_survived={session_survived})"
+                );
+                // The refused media's own registration always goes. A surviving
+                // session keeps its pipeline, its route and its token — a
+                // rejection costs the rejection alone, and the old cleanup undid
+                // exactly that from one layer up: it stopped the pipeline that
+                // was still serving the renderer and removed the media it was
+                // playing.
+                core.media_server.remove_media(&media_token).await;
+                if !session_survived {
+                    // The previous producer was already retired inside `prepare`
+                    // (or there was nothing to survive): stop anything
+                    // half-started and drop the stale token so the next start
+                    // re-registers cleanly.
+                    stop_picture_pipeline(core, "failed start");
+                    if let Some(stale) = core.media_token.write().await.take() {
+                        core.media_server.remove_media(&stale).await;
+                    }
                 }
+                return Err(message);
             }
-            return Err(message);
         }
     };
     // Seamless source change: the running stream is already the answer. The
@@ -1588,7 +1841,11 @@ pub async fn cast_start(
         Prepared::Hls(url) => (url, "application/vnd.apple.mpegurl".to_string()),
         _ => (
             format!("{base_url}/cast/media/{media_token}"),
-            content_type_for(&media).to_string(),
+            if cached_exact.is_some() {
+                "video/mp4".to_string()
+            } else {
+                content_type_for(&media).to_string()
+            },
         ),
     };
     tracing::info!("cast: media URL {content_url} (type {content_type})");
@@ -3034,28 +3291,20 @@ mod tests {
     }
 
     #[test]
-    fn output_height_is_1080_by_default_and_keeps_smaller_tvs() {
-        assert_eq!(FALLBACK_TARGET_HEIGHT, 1080);
-        assert_eq!(effective_output_height(2160), 1080);
-        assert_eq!(effective_output_height(1440), 1080);
-        assert_eq!(effective_output_height(1080), 1080);
-        assert_eq!(effective_output_height(720), 720);
-        // Odd/zero answers are still a playable even geometry.
-        assert_eq!(effective_output_height(0), 2);
-        assert_eq!(effective_output_height(721), 720);
-    }
-
     // --- check_source_castable ---------------------------------------------
-
     #[tokio::test]
     async fn remote_sources_are_always_castable() {
         // The renderer fetches URLs itself; the compositor never sees them.
-        assert!(check_source_castable("http://192.168.1.9/x.mp4".into())
-            .await
-            .is_ok());
-        assert!(check_source_castable("https://example.com/x.mp4".into())
-            .await
-            .is_ok());
+        assert!(
+            check_source_castable("http://192.168.1.9/x.mp4".into())
+                .await
+                .is_ok()
+        );
+        assert!(
+            check_source_castable("https://example.com/x.mp4".into())
+                .await
+                .is_ok()
+        );
     }
 
     #[tokio::test]
