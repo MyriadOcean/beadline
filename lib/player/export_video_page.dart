@@ -269,6 +269,52 @@ class _ExportVideoPageState extends ConsumerState<ExportVideoPage> {
                   ),
               ],
             ),
+            const SizedBox(height: 16),
+            Text(
+              t.export.codec,
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              children: [
+                ChoiceChip(
+                  label: Text(t.export.codecAvc),
+                  selected: state.cacheCodec != 'av1',
+                  onSelected: state.busy
+                      ? null
+                      : (_) => vm.setCacheCodec('avc'),
+                ),
+                ChoiceChip(
+                  label: Text(t.export.codecAv1),
+                  selected: false,
+                  onSelected: null,
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.video_library_outlined),
+              title: Text(t.export.saveToCache),
+              value: state.cacheToVideo,
+              onChanged: state.busy ? null : vm.setCacheToVideo,
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: state.busy ? null : vm.cacheVideo,
+                icon: const Icon(Icons.bolt),
+                label: Text(t.export.cacheThisSong),
+              ),
+            ),
+            if (state.cacheHit) ...[
+              const SizedBox(height: 8),
+              Chip(
+                avatar: const Icon(Icons.bolt, size: 16),
+                label: Text(t.export.fromCache),
+              ),
+            ],
             const SizedBox(height: 24),
             if (state.busy) ...[
               LinearProgressIndicator(value: state.progress == 0 ? null : state.progress),

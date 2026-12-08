@@ -20,6 +20,7 @@ import '../src/rust/api/sharing_api.dart' show LyricsMode;
 
 import 'encoder_preference.dart';
 import 'player_engine.dart';
+import 'video_cache_service.dart';
 import 'player_view_model.dart' show playerViewModelProvider;
 
 /// Cast UI state. Plain immutable class (no freezed) - the Dart layer stays
@@ -765,6 +766,8 @@ class CastNotifier extends Notifier<CastUiState> {
         '[CastVM] _startCast: FRB call succeeded, clearing connectingDeviceId',
       );
       state = state.copyWith(clearConnectingDeviceId: true);
+      // A cast is live: allow the look-ahead scheduler to warm the queue.
+      ref.read(videoCacheServiceProvider).startLookAhead();
     } catch (e, st) {
       debugPrint('[CastVM] _startCast: EXCEPTION: $e');
       debugPrint('[CastVM] _startCast: stacktrace: $st');
@@ -826,6 +829,14 @@ class CastNotifier extends Notifier<CastUiState> {
     // local playback restore. In case it never arrives (e.g. stream hiccup),
     // restore here as well — the session is gone either way.
     _restoreLocalPlayback(snapshot);
+
+    // Auto-cache the song that was cast, now that the TV has released it.
+    final unit = _engine?.currentState.currentUnit;
+    if (unit != null) {
+      unawaited(
+        ref.read(videoCacheServiceProvider).maybeAutoCacheAfterCast(unit),
+      );
+    }
   }
 
   // --- Remote control --------------------------------------------------------
@@ -889,6 +900,8 @@ class CastNotifier extends Notifier<CastUiState> {
   /// Resume local playback where it left off, synced to the TV's final
   /// position. Runs when the cast session ends (disconnect / failure / stop).
   void _restoreLocalPlayback(CastStatusSnapshot? snapshot) {
+    // The session is over; stop warming the queue.
+    ref.read(videoCacheServiceProvider).stopLookAhead();
     final engine = _engine;
     final shouldResume = _resumeAfterCast && _tvPlayingAtEnd;
     _resumeAfterCast = false;

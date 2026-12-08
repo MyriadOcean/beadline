@@ -52,6 +52,9 @@ class ExportUiState {
     this.progress = 0,
     this.exportError,
     this.exportedPath,
+    this.cacheToVideo = false,
+    this.cacheCodec = 'avc',
+    this.cacheHit = false,
   });
 
   /// Local file the export would decode; null until [ExportNotifier.prepare]
@@ -117,6 +120,13 @@ class ExportUiState {
   /// Finished file, ready to save.
   final String? exportedPath;
 
+  /// Store the finished render in the video cache.
+  final bool cacheToVideo;
+  /// 'avc' (implemented) or 'av1' (disabled seam).
+  final String cacheCodec;
+  /// The export/widget was served from the cache without rendering.
+  final bool cacheHit;
+
   bool get busy => renderingPreview || exporting;
 
   ExportUiState copyWith({
@@ -152,6 +162,9 @@ class ExportUiState {
     double? progress,
     String? exportError,
     String? exportedPath,
+    bool? cacheToVideo,
+    String? cacheCodec,
+    bool? cacheHit,
     bool clearPreviewError = false,
     bool clearExportError = false,
   }) {
@@ -186,6 +199,9 @@ class ExportUiState {
       progress: progress ?? this.progress,
       exportError: clearExportError ? null : (exportError ?? this.exportError),
       exportedPath: exportedPath ?? this.exportedPath,
+      cacheToVideo: cacheToVideo ?? this.cacheToVideo,
+      cacheCodec: cacheCodec ?? this.cacheCodec,
+      cacheHit: cacheHit ?? this.cacheHit,
     );
   }
 }
@@ -219,6 +235,7 @@ class ExportNotifier extends Notifier<ExportUiState> {
   bool _isPlayingSong = false;
   int _startMs = 0;
   String _title = 'export';
+  String _songId = '';
 
   @override
   ExportUiState build() {
@@ -342,20 +359,31 @@ class ExportNotifier extends Notifier<ExportUiState> {
         countdownDotSize: settings.countdownDotSize,
       );
       _title = song.metadata.title;
+      _songId = song.id;
       _durationMs = song.metadata.duration.inMilliseconds;
       _startMs =
           isPlayingSong ? engine.currentState.position.inMilliseconds : 0;
       _applySelection(display, activeAudio);
       _applyHover(hover);
+      // "Auto-cache after cast/export": an export of a single-source song is
+      // stored in the cache by default when the setting is on. The switch on
+      // the page still overrides it.
+      final appSettings = await ref
+          .read(settingsRepositoryProvider)
+          .loadSettings();
       state = ExportUiState(
         sourcePath: _sourcePath,
+        cacheToVideo:
+            appSettings.videoCacheAuto && displayOptions.length == 1,
         displayOptions: displayOptions,
         displaySourceId: display.id,
         audioOptions: audioOptions,
         audioSourceId: activeAudio?.id,
         hoverOptions: hoverOptions,
         hoverSourceId: hover?.id,
-        height: state.height,
+        // A 4K source defaults to 1080p: 4K is still selectable, but an
+        // accidental 4K software transcode is not.
+        height: state.height ?? 1080,
         bitrateBps: state.bitrateBps,
         hwEncode: encoderMode,
         previewLyrics: loaded?.$1,
@@ -599,7 +627,10 @@ class ExportNotifier extends Notifier<ExportUiState> {
       exportedPath: null,
     );
     try {
-      await exportStart(request: _request(out, startMs: 0, durationMs: 0));
+      final info = await exportStart(
+        request: _request(out, startMs: 0, durationMs: 0),
+      );
+      state = state.copyWith(cacheHit: info.framesTotal == BigInt.zero);
       _watch(
         onDone: (path) {
           state = state.copyWith(exporting: false, exportedPath: path, progress: 1);
@@ -611,6 +642,23 @@ class ExportNotifier extends Notifier<ExportUiState> {
     } catch (e) {
       state = state.copyWith(exporting: false, exportError: e.toString());
     }
+  }
+
+  /// Render straight into the cache (no save prompt).
+  Future<void> cacheVideo() async {
+    if (state.busy || state.unavailableReason != null) return;
+    if (!state.cacheToVideo) {
+      state = state.copyWith(cacheToVideo: true);
+    }
+    await exportVideo();
+  }
+
+  void setCacheToVideo(bool value) {
+    state = state.copyWith(cacheToVideo: value);
+  }
+
+  void setCacheCodec(String codec) {
+    state = state.copyWith(cacheCodec: codec);
   }
 
   Future<void> cancel() async {
@@ -627,7 +675,7 @@ class ExportNotifier extends Notifier<ExportUiState> {
       lyricsBlrc: _blrc ?? '',
       fontData: Uint8List.fromList(_fontData),
       style: _style!,
-      enableProgress: true,
+      enableProgress: _style?.enableProgress ?? true,
       videoOffsetMs: PlatformInt64Util.from(_videoOffsetMs),
       accompaniment: _accompanimentPath,
       audioOffsetMs: PlatformInt64Util.from(_audioOffsetMs),
@@ -638,6 +686,14 @@ class ExportNotifier extends Notifier<ExportUiState> {
       hwEncode: state.hwEncode,
       startMs: PlatformInt64Util.from(startMs),
       durationMs: PlatformInt64Util.from(durationMs),
+      // Whole songs only: never store or serve a cache entry for a preview
+      // clip or a seek-based export.
+      cache: state.cacheToVideo && durationMs == 0 && startMs == 0,
+      preferCache: durationMs == 0 && startMs == 0,
+      cacheTitle: _title,
+      cacheSongId: _songId,
+      cacheMaxHeight: 0,
+      cacheCodec: state.cacheCodec == 'av1' ? 2 : 1,
     );
   }
 
