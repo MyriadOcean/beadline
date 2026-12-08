@@ -25,7 +25,7 @@ use anyhow::{anyhow, Context, Result};
 use cudarc::driver::CudaContext;
 use nvidia_video_codec_sdk::{
     sys::nvEncodeAPI::{
-        NV_ENC_BUFFER_FORMAT, NV_ENC_CODEC_H264_GUID, NV_ENC_PARAMS_RC_MODE, NV_ENC_PIC_TYPE,
+        NV_ENC_BUFFER_FORMAT, NV_ENC_CODEC_H264_GUID, NV_ENC_PARAMS_RC_MODE,
         NV_ENC_PRESET_P3_GUID, NV_ENC_TUNING_INFO,
     },
     Bitstream, Buffer, EncodePictureParams, Encoder, EncoderInitParams, Session,

@@ -101,7 +101,7 @@ struct LayerPixels {
 
 impl PayloadProvider<BoxedPixelData> for LayerPixels {
     fn get_payload(&self) -> BoxedPixelData {
-        let (width, height, mut data) = {
+        let (width, height, data) = {
             let buffer = self.buffer.lock().expect("lyric layer buffer");
             (buffer.width, buffer.height, buffer.rgba.clone())
         };

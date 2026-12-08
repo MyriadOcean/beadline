@@ -14,6 +14,8 @@ beadline-sharing = { path = "../beadline-sharing" }
 beadline-cast = { path = "../beadline-cast" }
 beadline-capture = { path = "../beadline-capture" }
 beadline-picture = { path = "../beadline-picture" }
+beadline-cache = { path = "../beadline-cache" }
+beadline-mux = { path = "../beadline-mux" }
 chrono = { workspace = true }
 sea-orm = { workspace = true, features = ["sqlx-sqlite", "runtime-tokio"] }
 serde_json = { workspace = true }

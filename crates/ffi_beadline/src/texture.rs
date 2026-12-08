@@ -23,7 +23,7 @@ struct FramePixels {
 
 impl PayloadProvider<BoxedPixelData> for FramePixels {
     fn get_payload(&self) -> BoxedPixelData {
-        let (width, height, mut data) = {
+        let (width, height, data) = {
             let buffer = self.buffer.lock().expect("display buffer");
             let (w, h) = buffer.size();
             (w as i32, h as i32, buffer.rgba().to_vec())
@@ -101,7 +101,6 @@ impl FrameSink for DisplayTexture {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use irondash_texture::PixelDataProvider;
 
     /// A zero-sized payload cannot be wrapped as a texture — Impeller rejects
     /// it and logs an engine error on every attempt — so the provider must
