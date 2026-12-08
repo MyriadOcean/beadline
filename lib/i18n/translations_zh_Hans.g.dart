@@ -71,6 +71,7 @@ class TranslationsZhHans extends Translations with BaseTranslations<AppLocale, T
 	@override late final Translations$song_unit_editor$zh_Hans song_unit_editor = Translations$song_unit_editor$zh_Hans.internal(_root);
 	@override late final Translations$room$zh_Hans room = Translations$room$zh_Hans.internal(_root);
 	@override late final Translations$export$zh_Hans export = Translations$export$zh_Hans.internal(_root);
+	@override late final Translations$videoCache$zh_Hans videoCache = Translations$videoCache$zh_Hans.internal(_root);
 }
 
 // Path: common
@@ -1090,6 +1091,46 @@ class Translations$export$zh_Hans extends Translations$export$en {
 	@override String get audioSource => '音频来源';
 	@override String get lyricSource => '歌词来源';
 	@override String get originalAudio => '原声（视频音轨）';
+	@override String get saveToCache => '存入视频缓存';
+	@override String get cacheThisSong => '缓存这首歌';
+	@override String get fromCache => '来自缓存';
+	@override String get codec => '编码';
+	@override String get codecAvc => 'AVC (H.264)';
+	@override String get codecAv1 => 'AV1（即将支持）';
+}
+
+// Path: videoCache
+class Translations$videoCache$zh_Hans extends Translations$videoCache$en {
+	Translations$videoCache$zh_Hans.internal(TranslationsZhHans root) : this._root = root, super.internal(root);
+
+	final TranslationsZhHans _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => '视频缓存';
+	@override String get enabled => '缓存渲染视频';
+	@override String get enabledHint => '在投屏与导出之间复用已烧录歌词的视频。';
+	@override String get auto => '投屏/导出后自动缓存';
+	@override String get autoHint => '仅限只有一个本地画面源的歌曲。';
+	@override String get preRenderNext => '投屏时预渲染后续歌曲';
+	@override String get preRenderNextHint => '投屏需要 CPU 时自动暂停。';
+	@override String get preRenderPrefix => '预渲染长度';
+	@override String get maxSize => '缓存上限';
+	@override String get resolution => '缓存分辨率';
+	@override String get codec => '编码';
+	@override String get unlimited => '不限';
+	@override String get sourceSize => '原始尺寸';
+	@override String get manage => '管理缓存';
+	@override String get used => '已用';
+	@override String get items => '项';
+	@override String get empty => '还没有缓存视频。';
+	@override String get emptyHint => '投屏或导出带歌词的歌曲后即可缓存。';
+	@override String get clearAll => '全部清除';
+	@override String get clearConfirm => '删除所有缓存视频？';
+	@override String get delete => '删除';
+	@override String get cachedAt => '缓存于';
+	@override String get prefix => '预读';
+	@override String get partial => '部分';
+	@override String get av1Soon => 'AV1（即将支持）';
 }
 
 // Path: library.actions
@@ -1987,6 +2028,37 @@ extension on TranslationsZhHans {
 			'export.audioSource' => '音频来源',
 			'export.lyricSource' => '歌词来源',
 			'export.originalAudio' => '原声（视频音轨）',
+			'export.saveToCache' => '存入视频缓存',
+			'export.cacheThisSong' => '缓存这首歌',
+			'export.fromCache' => '来自缓存',
+			'export.codec' => '编码',
+			'export.codecAvc' => 'AVC (H.264)',
+			'export.codecAv1' => 'AV1（即将支持）',
+			'videoCache.title' => '视频缓存',
+			'videoCache.enabled' => '缓存渲染视频',
+			'videoCache.enabledHint' => '在投屏与导出之间复用已烧录歌词的视频。',
+			'videoCache.auto' => '投屏/导出后自动缓存',
+			'videoCache.autoHint' => '仅限只有一个本地画面源的歌曲。',
+			'videoCache.preRenderNext' => '投屏时预渲染后续歌曲',
+			'videoCache.preRenderNextHint' => '投屏需要 CPU 时自动暂停。',
+			'videoCache.preRenderPrefix' => '预渲染长度',
+			'videoCache.maxSize' => '缓存上限',
+			'videoCache.resolution' => '缓存分辨率',
+			'videoCache.codec' => '编码',
+			'videoCache.unlimited' => '不限',
+			'videoCache.sourceSize' => '原始尺寸',
+			'videoCache.manage' => '管理缓存',
+			'videoCache.used' => '已用',
+			'videoCache.items' => '项',
+			'videoCache.empty' => '还没有缓存视频。',
+			'videoCache.emptyHint' => '投屏或导出带歌词的歌曲后即可缓存。',
+			'videoCache.clearAll' => '全部清除',
+			'videoCache.clearConfirm' => '删除所有缓存视频？',
+			'videoCache.delete' => '删除',
+			'videoCache.cachedAt' => '缓存于',
+			'videoCache.prefix' => '预读',
+			'videoCache.partial' => '部分',
+			'videoCache.av1Soon' => 'AV1（即将支持）',
 			_ => null,
 		};
 	}

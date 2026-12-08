@@ -73,6 +73,7 @@ class Translations with BaseTranslations<AppLocale, Translations> {
 	late final Translations$song_unit_editor$en song_unit_editor = Translations$song_unit_editor$en.internal(_root);
 	late final Translations$room$en room = Translations$room$en.internal(_root);
 	late final Translations$export$en export = Translations$export$en.internal(_root);
+	late final Translations$videoCache$en videoCache = Translations$videoCache$en.internal(_root);
 }
 
 // Path: common
@@ -2544,6 +2545,108 @@ class Translations$export$en {
 
 	/// en: 'Original (video audio)'
 	String get originalAudio => 'Original (video audio)';
+
+	/// en: 'Save to video cache'
+	String get saveToCache => 'Save to video cache';
+
+	/// en: 'Cache this song'
+	String get cacheThisSong => 'Cache this song';
+
+	/// en: 'Served from cache'
+	String get fromCache => 'Served from cache';
+
+	/// en: 'Codec'
+	String get codec => 'Codec';
+
+	/// en: 'AVC (H.264)'
+	String get codecAvc => 'AVC (H.264)';
+
+	/// en: 'AV1 (coming soon)'
+	String get codecAv1 => 'AV1 (coming soon)';
+}
+
+// Path: videoCache
+class Translations$videoCache$en {
+	Translations$videoCache$en.internal(this._root);
+
+	final Translations _root; // ignore: unused_field
+
+	// Translations
+
+	/// en: 'Video cache'
+	String get title => 'Video cache';
+
+	/// en: 'Cache rendered videos'
+	String get enabled => 'Cache rendered videos';
+
+	/// en: 'Reuse burned-in renders across casts and exports.'
+	String get enabledHint => 'Reuse burned-in renders across casts and exports.';
+
+	/// en: 'Auto-cache after cast/export'
+	String get auto => 'Auto-cache after cast/export';
+
+	/// en: 'Only songs with a single local display source.'
+	String get autoHint => 'Only songs with a single local display source.';
+
+	/// en: 'Pre-render next songs while casting'
+	String get preRenderNext => 'Pre-render next songs while casting';
+
+	/// en: 'Paused automatically if the cast needs the CPU.'
+	String get preRenderNextHint => 'Paused automatically if the cast needs the CPU.';
+
+	/// en: 'Pre-render length'
+	String get preRenderPrefix => 'Pre-render length';
+
+	/// en: 'Maximum cache size'
+	String get maxSize => 'Maximum cache size';
+
+	/// en: 'Cache resolution'
+	String get resolution => 'Cache resolution';
+
+	/// en: 'Encoding'
+	String get codec => 'Encoding';
+
+	/// en: 'Unlimited'
+	String get unlimited => 'Unlimited';
+
+	/// en: 'Source size'
+	String get sourceSize => 'Source size';
+
+	/// en: 'Manage cache'
+	String get manage => 'Manage cache';
+
+	/// en: 'Used'
+	String get used => 'Used';
+
+	/// en: 'items'
+	String get items => 'items';
+
+	/// en: 'No cached videos yet.'
+	String get empty => 'No cached videos yet.';
+
+	/// en: 'Cast or export a song with lyrics to fill the cache.'
+	String get emptyHint => 'Cast or export a song with lyrics to fill the cache.';
+
+	/// en: 'Clear all'
+	String get clearAll => 'Clear all';
+
+	/// en: 'Delete every cached video?'
+	String get clearConfirm => 'Delete every cached video?';
+
+	/// en: 'Delete'
+	String get delete => 'Delete';
+
+	/// en: 'Cached'
+	String get cachedAt => 'Cached';
+
+	/// en: 'Look-ahead'
+	String get prefix => 'Look-ahead';
+
+	/// en: 'Partial'
+	String get partial => 'Partial';
+
+	/// en: 'AV1 (coming soon)'
+	String get av1Soon => 'AV1 (coming soon)';
 }
 
 // Path: library.actions
@@ -3532,6 +3635,37 @@ extension on Translations {
 			'export.audioSource' => 'Audio source',
 			'export.lyricSource' => 'Lyric source',
 			'export.originalAudio' => 'Original (video audio)',
+			'export.saveToCache' => 'Save to video cache',
+			'export.cacheThisSong' => 'Cache this song',
+			'export.fromCache' => 'Served from cache',
+			'export.codec' => 'Codec',
+			'export.codecAvc' => 'AVC (H.264)',
+			'export.codecAv1' => 'AV1 (coming soon)',
+			'videoCache.title' => 'Video cache',
+			'videoCache.enabled' => 'Cache rendered videos',
+			'videoCache.enabledHint' => 'Reuse burned-in renders across casts and exports.',
+			'videoCache.auto' => 'Auto-cache after cast/export',
+			'videoCache.autoHint' => 'Only songs with a single local display source.',
+			'videoCache.preRenderNext' => 'Pre-render next songs while casting',
+			'videoCache.preRenderNextHint' => 'Paused automatically if the cast needs the CPU.',
+			'videoCache.preRenderPrefix' => 'Pre-render length',
+			'videoCache.maxSize' => 'Maximum cache size',
+			'videoCache.resolution' => 'Cache resolution',
+			'videoCache.codec' => 'Encoding',
+			'videoCache.unlimited' => 'Unlimited',
+			'videoCache.sourceSize' => 'Source size',
+			'videoCache.manage' => 'Manage cache',
+			'videoCache.used' => 'Used',
+			'videoCache.items' => 'items',
+			'videoCache.empty' => 'No cached videos yet.',
+			'videoCache.emptyHint' => 'Cast or export a song with lyrics to fill the cache.',
+			'videoCache.clearAll' => 'Clear all',
+			'videoCache.clearConfirm' => 'Delete every cached video?',
+			'videoCache.delete' => 'Delete',
+			'videoCache.cachedAt' => 'Cached',
+			'videoCache.prefix' => 'Look-ahead',
+			'videoCache.partial' => 'Partial',
+			'videoCache.av1Soon' => 'AV1 (coming soon)',
 			_ => null,
 		};
 	}

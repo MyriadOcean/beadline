@@ -71,6 +71,7 @@ class TranslationsZhHant extends Translations with BaseTranslations<AppLocale, T
 	@override late final Translations$song_unit_editor$zh_Hant song_unit_editor = Translations$song_unit_editor$zh_Hant.internal(_root);
 	@override late final Translations$room$zh_Hant room = Translations$room$zh_Hant.internal(_root);
 	@override late final Translations$export$zh_Hant export = Translations$export$zh_Hant.internal(_root);
+	@override late final Translations$videoCache$zh_Hant videoCache = Translations$videoCache$zh_Hant.internal(_root);
 }
 
 // Path: common
@@ -1090,6 +1091,46 @@ class Translations$export$zh_Hant extends Translations$export$en {
 	@override String get audioSource => '音訊來源';
 	@override String get lyricSource => '歌詞來源';
 	@override String get originalAudio => '原聲（影片音軌）';
+	@override String get saveToCache => '存入影片快取';
+	@override String get cacheThisSong => '快取這首歌';
+	@override String get fromCache => '來自快取';
+	@override String get codec => '編碼';
+	@override String get codecAvc => 'AVC (H.264)';
+	@override String get codecAv1 => 'AV1（即將支援）';
+}
+
+// Path: videoCache
+class Translations$videoCache$zh_Hant extends Translations$videoCache$en {
+	Translations$videoCache$zh_Hant.internal(TranslationsZhHant root) : this._root = root, super.internal(root);
+
+	final TranslationsZhHant _root; // ignore: unused_field
+
+	// Translations
+	@override String get title => '影片快取';
+	@override String get enabled => '快取渲染影片';
+	@override String get enabledHint => '在投放與匯出之間重複使用已燒錄歌詞的影片。';
+	@override String get auto => '投放/匯出後自動快取';
+	@override String get autoHint => '僅限只有一個本機畫面來源的歌曲。';
+	@override String get preRenderNext => '投放時預先渲染後續歌曲';
+	@override String get preRenderNextHint => '投放需要 CPU 時自動暫停。';
+	@override String get preRenderPrefix => '預先渲染長度';
+	@override String get maxSize => '快取上限';
+	@override String get resolution => '快取解析度';
+	@override String get codec => '編碼';
+	@override String get unlimited => '不限';
+	@override String get sourceSize => '原始尺寸';
+	@override String get manage => '管理快取';
+	@override String get used => '已用';
+	@override String get items => '項';
+	@override String get empty => '還沒有快取影片。';
+	@override String get emptyHint => '投放或匯出帶歌詞的歌曲後即可快取。';
+	@override String get clearAll => '全部清除';
+	@override String get clearConfirm => '刪除所有快取影片？';
+	@override String get delete => '刪除';
+	@override String get cachedAt => '快取於';
+	@override String get prefix => '預讀';
+	@override String get partial => '部分';
+	@override String get av1Soon => 'AV1（即將支援）';
 }
 
 // Path: library.actions
@@ -1987,6 +2028,37 @@ extension on TranslationsZhHant {
 			'export.audioSource' => '音訊來源',
 			'export.lyricSource' => '歌詞來源',
 			'export.originalAudio' => '原聲（影片音軌）',
+			'export.saveToCache' => '存入影片快取',
+			'export.cacheThisSong' => '快取這首歌',
+			'export.fromCache' => '來自快取',
+			'export.codec' => '編碼',
+			'export.codecAvc' => 'AVC (H.264)',
+			'export.codecAv1' => 'AV1（即將支援）',
+			'videoCache.title' => '影片快取',
+			'videoCache.enabled' => '快取渲染影片',
+			'videoCache.enabledHint' => '在投放與匯出之間重複使用已燒錄歌詞的影片。',
+			'videoCache.auto' => '投放/匯出後自動快取',
+			'videoCache.autoHint' => '僅限只有一個本機畫面來源的歌曲。',
+			'videoCache.preRenderNext' => '投放時預先渲染後續歌曲',
+			'videoCache.preRenderNextHint' => '投放需要 CPU 時自動暫停。',
+			'videoCache.preRenderPrefix' => '預先渲染長度',
+			'videoCache.maxSize' => '快取上限',
+			'videoCache.resolution' => '快取解析度',
+			'videoCache.codec' => '編碼',
+			'videoCache.unlimited' => '不限',
+			'videoCache.sourceSize' => '原始尺寸',
+			'videoCache.manage' => '管理快取',
+			'videoCache.used' => '已用',
+			'videoCache.items' => '項',
+			'videoCache.empty' => '還沒有快取影片。',
+			'videoCache.emptyHint' => '投放或匯出帶歌詞的歌曲後即可快取。',
+			'videoCache.clearAll' => '全部清除',
+			'videoCache.clearConfirm' => '刪除所有快取影片？',
+			'videoCache.delete' => '刪除',
+			'videoCache.cachedAt' => '快取於',
+			'videoCache.prefix' => '預讀',
+			'videoCache.partial' => '部分',
+			'videoCache.av1Soon' => 'AV1（即將支援）',
 			_ => null,
 		};
 	}

@@ -9,6 +9,7 @@ import 'dart:ffi' as ffi;
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
+import 'api/cache_api.dart';
 import 'api/cast_api.dart';
 import 'api/collection_api.dart';
 import 'api/database_api.dart';
@@ -278,7 +279,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BreakType dco_decode_break_type(dynamic raw);
 
   @protected
+  CacheEntryInfo dco_decode_cache_entry_info(dynamic raw);
+
+  @protected
+  CacheStatsInfo dco_decode_cache_stats_info(dynamic raw);
+
+  @protected
   CastDevice dco_decode_cast_device(dynamic raw);
+
+  @protected
+  CastHeadroom dco_decode_cast_headroom(dynamic raw);
 
   @protected
   CastMedia dco_decode_cast_media(dynamic raw);
@@ -372,6 +382,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BreakEvent> dco_decode_list_break_event(dynamic raw);
+
+  @protected
+  List<CacheEntryInfo> dco_decode_list_cache_entry_info(dynamic raw);
 
   @protected
   List<CastDevice> dco_decode_list_cast_device(dynamic raw);
@@ -823,7 +836,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BreakType sse_decode_break_type(SseDeserializer deserializer);
 
   @protected
+  CacheEntryInfo sse_decode_cache_entry_info(SseDeserializer deserializer);
+
+  @protected
+  CacheStatsInfo sse_decode_cache_stats_info(SseDeserializer deserializer);
+
+  @protected
   CastDevice sse_decode_cast_device(SseDeserializer deserializer);
+
+  @protected
+  CastHeadroom sse_decode_cast_headroom(SseDeserializer deserializer);
 
   @protected
   CastMedia sse_decode_cast_media(SseDeserializer deserializer);
@@ -927,6 +949,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<BreakEvent> sse_decode_list_break_event(SseDeserializer deserializer);
+
+  @protected
+  List<CacheEntryInfo> sse_decode_list_cache_entry_info(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<CastDevice> sse_decode_list_cast_device(SseDeserializer deserializer);
@@ -1488,7 +1515,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_break_type(BreakType self, SseSerializer serializer);
 
   @protected
+  void sse_encode_cache_entry_info(
+    CacheEntryInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_cache_stats_info(
+    CacheStatsInfo self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_cast_device(CastDevice self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_cast_headroom(CastHeadroom self, SseSerializer serializer);
 
   @protected
   void sse_encode_cast_media(CastMedia self, SseSerializer serializer);
@@ -1613,6 +1655,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_list_break_event(
     List<BreakEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_cache_entry_info(
+    List<CacheEntryInfo> self,
     SseSerializer serializer,
   );
 

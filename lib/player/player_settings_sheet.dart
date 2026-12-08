@@ -9,6 +9,7 @@ import '../sharing/room_view_model.dart';
 import '../src/rust/api/sharing_api.dart';
 import '../tags/tag_view_model.dart';
 import 'export_video_page.dart';
+import 'video_cache_service.dart';
 import 'playback_mode.dart';
 import 'player_engine.dart';
 import 'player_view_model.dart';
@@ -198,6 +199,21 @@ class PlayerSettingsSheet extends ConsumerWidget {
               onTap: () {
                 Navigator.of(context).pop();
                 context.push(ExportVideoPage.route);
+              },
+            ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: const Icon(Icons.video_library_outlined),
+              title: Text(context.t.export.cacheThisSong),
+              subtitle: Text(context.t.videoCache.enabledHint),
+              onTap: () async {
+                final unit = ref.read(playerViewModelProvider).currentSongUnit;
+                Navigator.of(context).pop();
+                if (unit != null) {
+                  await ref
+                      .read(videoCacheServiceProvider)
+                      .cacheSong(unit);
+                }
               },
             ),
           ],

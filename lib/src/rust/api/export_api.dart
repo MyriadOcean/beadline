@@ -8,7 +8,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import '../frb_generated.dart';
 import 'cast_api.dart';
 
-// These functions are ignored because they are not marked as `pub`: `slot`
+// These functions are ignored because they are not marked as `pub`: `completed`, `slot`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Job`
 
 /// Start an export. Returns once the pipeline is open (so a bad source or an
@@ -24,6 +24,13 @@ Future<ExportProgress> exportProgress() =>
 /// Ask the running export to stop. The thread notices between frames.
 Future<void> exportCancel() =>
     RustLib.instance.api.crateApiExportApiExportCancel();
+
+/// Freeze or resume the running export between frames.
+///
+/// The look-ahead scheduler pauses a background render whenever the live cast
+/// needs the CPU; pausing is a no-op when nothing is running.
+Future<void> exportSetPaused({required bool paused}) =>
+    RustLib.instance.api.crateApiExportApiExportSetPaused(paused: paused);
 
 /// Whether a job is still producing.
 Future<bool> exportIsActive() =>
@@ -99,6 +106,12 @@ class ExportVideoRequest {
     required this.bitrateBps,
     required this.startMs,
     required this.durationMs,
+    required this.cache,
+    required this.preferCache,
+    required this.cacheTitle,
+    required this.cacheSongId,
+    required this.cacheMaxHeight,
+    required this.cacheCodec,
   });
   final String source;
   final String lyricsBlrc;
@@ -122,6 +135,22 @@ class ExportVideoRequest {
   final PlatformInt64 startMs;
   final PlatformInt64 durationMs;
 
+  /// Store the finished file in the rendered-video cache.
+  final bool cache;
+
+  /// If an exact-height rendition is already cached, return it without
+  /// rendering. (Never a taller or shorter one: the caller asked for this
+  /// height.)
+  final bool preferCache;
+  final String cacheTitle;
+  final String cacheSongId;
+
+  /// Cache rendition height cap; 0 = the request height / source height.
+  final int cacheMaxHeight;
+
+  /// 1 = AVC, 2 = AV1. AV1 encoding is not implemented yet and is refused.
+  final int cacheCodec;
+
   @override
   int get hashCode =>
       source.hashCode ^
@@ -138,7 +167,13 @@ class ExportVideoRequest {
       height.hashCode ^
       bitrateBps.hashCode ^
       startMs.hashCode ^
-      durationMs.hashCode;
+      durationMs.hashCode ^
+      cache.hashCode ^
+      preferCache.hashCode ^
+      cacheTitle.hashCode ^
+      cacheSongId.hashCode ^
+      cacheMaxHeight.hashCode ^
+      cacheCodec.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -159,5 +194,11 @@ class ExportVideoRequest {
           height == other.height &&
           bitrateBps == other.bitrateBps &&
           startMs == other.startMs &&
-          durationMs == other.durationMs;
+          durationMs == other.durationMs &&
+          cache == other.cache &&
+          preferCache == other.preferCache &&
+          cacheTitle == other.cacheTitle &&
+          cacheSongId == other.cacheSongId &&
+          cacheMaxHeight == other.cacheMaxHeight &&
+          cacheCodec == other.cacheCodec;
 }

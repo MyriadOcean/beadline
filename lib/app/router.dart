@@ -15,6 +15,7 @@ import '../models/configuration_mode.dart';
 import '../search/search_view.dart';
 import '../settings/online_providers_settings_page.dart';
 import '../settings/settings_view.dart';
+import '../settings/video_cache_management_page.dart';
 import '../sharing/participant_list_view.dart';
 import '../sharing/room_join_view.dart';
 import '../sharing/room_settings_view.dart';
@@ -58,6 +59,10 @@ GoRouter createAppRouter(ProviderContainer container) {
       GoRoute(path: '/search', builder: (_, _) => const SearchView()),
       GoRoute(path: '/tags', builder: (_, _) => const TagManagementView()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsView()),
+      GoRoute(
+        path: VideoCacheManagementPage.route,
+        builder: (_, _) => const VideoCacheManagementPage(),
+      ),
       GoRoute(
         path: ExportVideoPage.route,
         builder: (_, state) => ExportVideoPage(unit: state.extra as SongUnit?),

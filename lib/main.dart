@@ -34,6 +34,7 @@ import 'settings/settings_view_model.dart';
 import 'room/room_extensions.dart';
 import 'sharing/room_view_model.dart';
 import 'src/rust/api/cast_api.dart';
+import 'src/rust/api/cache_api.dart' as rust_cache;
 import 'src/rust/api/database_api.dart' as rust_db;
 import 'src/rust/api/sharing_api.dart';
 import 'src/rust/frb_generated.dart';
@@ -78,6 +79,18 @@ Future<ProviderContainer> initializeBeadline(List<String> args) async {
     await settingsStorage.migrateFromLegacyDocuments('beadline_tags.db');
     await settingsStorage.migrateFromLegacyDocuments('rooms.json');
     await rust_db.initDatabase(dbPath: p.join(appDataDir, 'beadline_tags.db'));
+    // Rendered-video cache: pass the real directory once. Later settings
+    // changes only adjust limits (dir = null).
+    final initialSettings = await settingsStorage.loadSettings();
+    await rust_cache.cacheSetConfig(
+      dir: p.join(appDataDir, 'cache', 'video'),
+      enabled: initialSettings.videoCacheEnabled,
+      maxBytes: BigInt.from(initialSettings.videoCacheMaxBytes),
+      codec: initialSettings.videoCacheCodec == 'av1' ? 2 : 1,
+    );
+    castSetPreRender(
+      enabled: initialSettings.videoCachePreRenderNextCount > 0,
+    );
     // Persist the room (and with it its settings: display mode, lyrics mode,
     // audio mode, ...) in the app data directory so they survive app
     // restarts. Must run before the room is initialized.

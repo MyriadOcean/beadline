@@ -7,7 +7,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import '../frb_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `active_dlna`, `advance_stream_clock`, `can_swap_in_place`, `cast_core`, `cast_start_dlna`, `cleanup_failed_start`, `content_type_for`, `disconnect_session`, `downscale_needed`, `fingerprint`, `freeze_when_playable`, `has_live_pipeline`, `hls_playlist_url`, `lyrics_present`, `media_pipeline_key`, `needs_picture_pipeline`, `needs_uri_push`, `phase_from_player_state`, `player_state_from_transport`, `prepare_picture_pipeline`, `preview_core`, `publish_dlna_state`, `push_status`, `recast_at`, `refused`, `resolve_output_height`, `set_pipeline_paused`, `should_disconnect`, `should_hold_idle_before_stream_clock`, `should_use_stream_clock`, `song_position`, `spawn_dlna_poller`, `state_for_poll`, `stop_picture_pipeline`, `style_config`, `sync_song_seam`, `wait_for_segments`
+// These functions are ignored because they are not marked as `pub`: `active_dlna`, `advance_stream_clock`, `can_swap_in_place`, `cast_core`, `cast_lead_seconds`, `cast_start_dlna`, `cleanup_failed_start`, `content_type_for`, `disconnect_session`, `downscale_needed`, `effective_output_height`, `fingerprint`, `freeze_when_playable`, `has_live_pipeline`, `hls_playlist_url`, `lyrics_present`, `media_pipeline_key`, `needs_picture_pipeline`, `needs_uri_push`, `phase_from_player_state`, `player_state_from_transport`, `prepare_picture_pipeline_with`, `prepare_picture_pipeline`, `preview_core`, `publish_dlna_state`, `push_status`, `recast_at`, `refused`, `resolve_output_height`, `set_pipeline_paused`, `should_disconnect`, `should_hold_idle_before_stream_clock`, `should_use_stream_clock`, `song_position`, `spawn_dlna_poller`, `state_for_poll`, `stop_picture_pipeline`, `style_config`, `sync_song_seam`, `wait_for_segments`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `CastCore`, `DlnaTarget`, `PipelineHandle`, `PipelineKey`, `PrepareError`, `Prepared`, `PushedUri`, `SongSeam`, `StreamClock`, `StreamTimeline`, `SwapMode`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `assert_fields_are_eq`, `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`
 
@@ -61,12 +61,13 @@ void castForgetDevices() =>
 Future<void> castStopDiscovery() =>
     RustLib.instance.api.crateApiCastApiCastStopDiscovery();
 
-/// Probe one host directly for a DLNA renderer, bypassing SSDP.
+/// Debug-only: probe one host directly for a DLNA renderer, bypassing SSDP.
 ///
-/// The manual-connect fallback for networks where multicast discovery is
-/// blocked (hotels, KTV rooms, isolated Wi-Fi): SSDP renderers are invisible
-/// to `discover_cast_devices`, but a unicast TCP probe still reaches them —
-/// the same reachability `cast_start` relies on once a control URL is known.
+/// This is for local-renderer development and `adb reverse`; it is not the
+/// normal cast path and release builds do not expose an address field. On a
+/// network where `discover_cast_devices` fails, the correct fix is to restore
+/// discovery reachability (AP isolation/host firewall), not to ask the user
+/// for the TV's IP.
 ///
 /// `target` may be a bare host (`192.168.1.50`), `host:port`, or a full
 /// description URL; the common description paths are tried on the usual
@@ -102,17 +103,28 @@ Future<(int, int)?> probeVideoResolution({required String path}) =>
 /// good, so a bad file never blanks the stream).
 ///
 /// Remote URLs are always castable — the renderer plays them directly — so
-/// only local files are judged, on exactly the conditions a mid-session
-/// switch is refused for: missing file, no video track, a codec the
-/// compositor cannot decode (anything other than H.264/AV1), or a source
-/// outside the measured real-time cast envelope (H.264 up to 96 Mpx/s, e.g.
-/// 1920x818@60 or 1080p30; AV1 up to 720p30). The queue skips such a song instead of
-/// starting a stream the phone cannot produce faster than the TV consumes
-/// it. Font/lyric and DLNA failures are app-state or network problems, not
-/// properties of the song, so they are deliberately not this function's
-/// business.
+/// only local files are judged, on the conditions a mid-session switch is
+/// refused for: missing file, no video track, a codec the compositor cannot
+/// decode (anything other than H.264/AV1), more than 60 fps, or an output
+/// larger than 1920 px per side after fitting to a 1080p ceiling. A 4K source
+/// is therefore queued — the pipeline downscales it to the selected TV's
+/// ceiling. Files above the software pixel-rate measurement only log a
+/// warning; the hardware decoder is the measured path. Font/lyric and DLNA
+/// failures are app-state or network problems, not properties of the song,
+/// so they are deliberately not this function's business.
 Future<void> checkSourceCastable({required String path}) =>
     RustLib.instance.api.crateApiCastApiCheckSourceCastable(path: path);
+
+/// Enable/disable the larger live lead used by queued pre-render.
+Future<void> castSetPreRender({required bool enabled}) =>
+    RustLib.instance.api.crateApiCastApiCastSetPreRender(enabled: enabled);
+
+/// How far the live producer is ahead of the renderer, in ms.
+///
+/// `active` is false when no pipeline is running. The scheduler only renders a
+/// background prefix while `active && !paused && !done && lead_ms >= 3000`.
+Future<CastHeadroom> castPipelineHeadroom() =>
+    RustLib.instance.api.crateApiCastApiCastPipelineHeadroom();
 
 Future<void> castStart({
   required CastDevice device,
@@ -199,6 +211,43 @@ class CastDevice {
           protocol == other.protocol &&
           controlUrl == other.controlUrl &&
           connectionManagerUrl == other.connectionManagerUrl;
+}
+
+/// Live-cast headroom for the cooperative look-ahead scheduler.
+class CastHeadroom {
+  const CastHeadroom({
+    required this.active,
+    required this.paused,
+    required this.done,
+    required this.leadMs,
+    required this.height,
+  });
+  final bool active;
+  final bool paused;
+  final bool done;
+  final PlatformInt64 leadMs;
+
+  /// Output height the live pipeline was built for (0 when inactive).
+  final int height;
+
+  @override
+  int get hashCode =>
+      active.hashCode ^
+      paused.hashCode ^
+      done.hashCode ^
+      leadMs.hashCode ^
+      height.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is CastHeadroom &&
+          runtimeType == other.runtimeType &&
+          active == other.active &&
+          paused == other.paused &&
+          done == other.done &&
+          leadMs == other.leadMs &&
+          height == other.height;
 }
 
 class CastMedia {
