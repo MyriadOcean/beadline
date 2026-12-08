@@ -27,6 +27,7 @@
 //! The crate is UI-agnostic; `ffi_beadline::api::cast_api` exposes it to the
 //! Flutter shell.
 
+pub mod cast_plan;
 pub mod discovery;
 pub mod dlna;
 mod mdns;

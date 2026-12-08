@@ -19,15 +19,15 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU16, Ordering};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU16, Ordering};
 use std::time::Duration;
 
+use axum::Router;
 use axum::extract::{Path as AxumPath, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
-use axum::Router;
 use beadline_sharing::source_proxy::SourceProxy;
 use tokio::io::{AsyncReadExt, AsyncSeekExt};
 use tokio::sync::RwLock;
@@ -153,13 +153,10 @@ impl CastMediaServer {
     /// OS pick an ephemeral port — the original behaviour). An unparsable env
     /// value is ignored rather than failing the cast.
     fn resolve_port(&self) -> u16 {
-        match self.preferred_port() {
-            0 => std::env::var("BEADLINE_CAST_PORT")
-                .ok()
-                .and_then(|v| v.trim().parse::<u16>().ok())
-                .unwrap_or(0),
-            pinned => pinned,
-        }
+        pick_port(
+            self.preferred_port(),
+            std::env::var(BEADLINE_CAST_PORT).ok().as_deref(),
+        )
     }
 
     /// Bind to `0.0.0.0:<port>` and start serving. Returns the address.
@@ -491,6 +488,27 @@ async fn read_file_range(path: &str, start: u64, end: u64) -> Result<Vec<u8>, st
     Ok(buf)
 }
 
+/// Environment variable that overrides the cast media server's port.
+const BEADLINE_CAST_PORT: &str = "BEADLINE_CAST_PORT";
+
+/// Resolve the port to bind, from the pinned value and the raw env string.
+///
+/// Pure so the precedence can be tested without mutating the process
+/// environment (edition 2024 made `set_var` unsafe, and a test that does it
+/// race with every other test in the binary).
+///
+/// Precedence: a non-zero pinned port wins; otherwise a parsable
+/// `BEADLINE_CAST_PORT`; otherwise `0`, which lets the OS choose.
+fn pick_port(pinned: u16, env_value: Option<&str>) -> u16 {
+    match pinned {
+        0 => env_value
+            .map(str::trim)
+            .and_then(|value| value.parse::<u16>().ok())
+            .unwrap_or(0),
+        pinned => pinned,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -542,11 +560,6 @@ mod tests {
         (status, headers, body.to_vec())
     }
 
-    /// Serialises tests that read or write `BEADLINE_CAST_PORT`, which is a
-    /// process-global env var — the other port tests pin explicitly so they
-    /// short-circuit `resolve_port` and never touch it.
-    static ENV_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
     #[test]
     fn preferred_port_roundtrips() {
         let server = CastMediaServer::new();
@@ -562,32 +575,24 @@ mod tests {
     }
 
     #[test]
-    fn resolve_port_prefers_pinned_over_env() {
-        let _guard = ENV_LOCK.lock().unwrap();
-        std::env::set_var("BEADLINE_CAST_PORT", "9000");
-
-        let server = CastMediaServer::new();
+    fn pick_port_prefers_pinned_over_env() {
         // Pinned wins over the env var.
-        server.set_preferred_port(Some(8791));
-        assert_eq!(server.resolve_port(), 8791);
-
-        // Unpinned falls through to the env var.
-        server.set_preferred_port(None);
-        assert_eq!(server.resolve_port(), 9000);
-
-        std::env::remove_var("BEADLINE_CAST_PORT");
+        assert_eq!(pick_port(8791, Some("9000")), 8791);
     }
 
     #[test]
-    fn resolve_port_ignores_unparsable_env() {
-        let _guard = ENV_LOCK.lock().unwrap();
-        std::env::set_var("BEADLINE_CAST_PORT", "not-a-port");
+    fn pick_port_falls_through_to_env_when_unpinned() {
+        assert_eq!(pick_port(0, Some("9000")), 9000);
+        assert_eq!(pick_port(0, Some(" 9000 ")), 9000);
+    }
 
-        let server = CastMediaServer::new();
+    #[test]
+    fn pick_port_ignores_unparsable_env() {
         // An unparsable env value degrades to ephemeral, never a panic.
-        assert_eq!(server.resolve_port(), 0);
-
-        std::env::remove_var("BEADLINE_CAST_PORT");
+        assert_eq!(pick_port(0, Some("not-a-port")), 0);
+        assert_eq!(pick_port(0, Some("")), 0);
+        assert_eq!(pick_port(0, Some("70000")), 0);
+        assert_eq!(pick_port(0, None), 0);
     }
 
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -679,9 +684,11 @@ mod tests {
             http_get(&addr, &format!("/cast/hls/{token}/index.m3u8"), None);
         assert_eq!(status, 200);
         assert!(String::from_utf8_lossy(&body).starts_with("#EXTM3U"));
-        assert!(headers
-            .iter()
-            .any(|h| h == "content-type:application/vnd.apple.mpegurl"));
+        assert!(
+            headers
+                .iter()
+                .any(|h| h == "content-type:application/vnd.apple.mpegurl")
+        );
 
         let (status, _, body) = http_get(&addr, &format!("/cast/hls/{token}/seg_00000.m4s"), None);
         assert_eq!(status, 200);
@@ -755,9 +762,11 @@ mod tests {
             text.contains("#EXTINF:"),
             "the first playlist response must not be the empty manifest: {text}"
         );
-        assert!(headers
-            .iter()
-            .any(|h| h == "content-type:application/vnd.apple.mpegurl"));
+        assert!(
+            headers
+                .iter()
+                .any(|h| h == "content-type:application/vnd.apple.mpegurl")
+        );
 
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -775,9 +784,11 @@ mod tests {
             .await;
         let (status, headers, _) = http_get(&addr, &format!("/cast/media/{url_token}"), None);
         assert_eq!(status, 302);
-        assert!(headers
-            .iter()
-            .any(|h| h.contains("location:https://example.com/video.mp4")));
+        assert!(
+            headers
+                .iter()
+                .any(|h| h.contains("location:https://example.com/video.mp4"))
+        );
     }
 
     /// A DLNA renderer has no code path that could fetch a lyric payload, so
@@ -798,9 +809,11 @@ mod tests {
         assert_eq!(good.video_offset_ms, 42);
 
         // No lyrics at all, and the legacy no-lyrics constructor.
-        assert!(MediaEntry::without_lyrics("local".into(), "/x.mp4".into())
-            .lyrics_blrc
-            .is_none());
+        assert!(
+            MediaEntry::without_lyrics("local".into(), "/x.mp4".into())
+                .lyrics_blrc
+                .is_none()
+        );
 
         // Undecodable BLRC degrades to "no lyrics", not an error.
         let broken = MediaEntry::new(
