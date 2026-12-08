@@ -5,6 +5,35 @@
  Everyone is permitted to copy and distribute verbatim copies
  of this license document, but changing it is not allowed.
 
+================================================================================
+SCOPE
+================================================================================
+
+This license covers Beadline's own source code.
+
+It does NOT cover third-party components bundled with, linked into, or
+downloaded by Beadline. Each of those keeps the license its authors gave it;
+see THIRD_PARTY_NOTICES.md in this directory for the full inventory, the
+notice texts those licenses require, and the two vendored copies under
+third_party/irondash_engine_context/.
+
+In short:
+
+  * MIT            irondash_engine_context, CargoKit, media_kit, and most
+                   Dart/Flutter packages
+  * LGPL-3.0+      libmpv and the FFmpeg libraries inside it (dynamically
+                   loaded, unmodified, replaceable by the user)
+  * BSD-2-Clause   OpenH264, dav1d / rav1d
+  * BSD-3-Clause   tiny-skia
+  * MPL-2.0        the symphonia crates (file-level copyleft, unmodified)
+  * MIT OR Apache-2.0, and similar permissive terms, for the remaining
+                   Rust dependencies (299 dual-licensed, 91 MIT, 17 Apache-2.0)
+
+Third-party source that has been modified for this project is identified as
+such in THIRD_PARTY_NOTICES.md.
+
+================================================================================
+
                             Preamble
 
   The GNU Affero General Public License is a free, copyleft license for
