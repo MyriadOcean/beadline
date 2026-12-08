@@ -265,12 +265,17 @@ fn check(st: ffi::media_status_t, what: &str) {
 /// software fallback codec.
 unsafe fn print_name(codec: *mut ffi::AMediaCodec, tag: &str) {
     let mut name: *mut std::os::raw::c_char = std::ptr::null_mut();
-    if ffi::AMediaCodec_getName(codec, &mut name).0 == 0 && !name.is_null() {
-        say!(
-            "  {tag} component: {}",
-            CStr::from_ptr(name).to_string_lossy()
-        );
-        ffi::AMediaCodec_releaseName(codec, name);
+    // SAFETY: the caller guarantees `codec` is a live AMediaCodec; `name` is
+    // only read after a success status and a non-null check, and released
+    // through the same codec.
+    unsafe {
+        if ffi::AMediaCodec_getName(codec, &mut name).0 == 0 && !name.is_null() {
+            say!(
+                "  {tag} component: {}",
+                CStr::from_ptr(name).to_string_lossy()
+            );
+            ffi::AMediaCodec_releaseName(codec, name);
+        }
     }
 }
 

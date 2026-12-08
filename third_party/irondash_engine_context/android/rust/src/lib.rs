@@ -25,11 +25,11 @@ static mut MAIN_LOOPER: *mut c_void = core::ptr::null_mut();
 static mut CLASS_LOADER: jobject = core::ptr::null_mut();
 
 #[link(name = "android")]
-extern "C" {
+unsafe extern "C" {
     pub fn ALooper_forThread() -> *mut c_void;
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(non_snake_case)]
 #[allow(clippy::missing_safety_doc)]
 pub unsafe extern "C" fn JNI_OnLoad(vm: *mut jni_sys::JavaVM, _reserved: *mut c_void) -> i32 {
@@ -58,19 +58,19 @@ pub unsafe extern "C" fn JNI_OnLoad(vm: *mut jni_sys::JavaVM, _reserved: *mut c_
     jni_sys::JNI_VERSION_1_6
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::missing_safety_doc)]
 pub unsafe extern "C" fn irondash_engine_context_get_java_vm() -> *mut jni_sys::JavaVM {
     unsafe { SHARED_VM }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::missing_safety_doc)]
 pub unsafe extern "C" fn irondash_engine_context_get_class_loader() -> jobject {
     unsafe { CLASS_LOADER }
 }
 
-#[no_mangle]
+#[unsafe(no_mangle)]
 #[allow(clippy::missing_safety_doc)]
 pub unsafe extern "C" fn irondash_engine_context_get_main_looper() -> *mut c_void {
     unsafe { MAIN_LOOPER }

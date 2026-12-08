@@ -11,12 +11,12 @@
 //! marks the report file as running before the survey starts, and always
 //! writes the final report — including panic payloads — to it.
 
-use jni_sys::{jboolean, jint, jobject, jstring, JNIEnv};
-use std::panic::{catch_unwind, AssertUnwindSafe};
+use jni_sys::{JNIEnv, jboolean, jint, jobject, jstring};
+use std::panic::{AssertUnwindSafe, catch_unwind};
 
 /// `com.example.beadline.HwSurveyReceiver#survey` — Kotlin `external` instance
 /// method, so the second argument is the receiver instance.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_example_beadline_HwSurveyReceiver_survey(
     env: *mut JNIEnv,
     _this: jobject,
@@ -60,7 +60,7 @@ pub unsafe extern "system" fn Java_com_example_beadline_HwSurveyReceiver_survey(
 /// are impractical on the phone, so the proof runs in-process and writes the
 /// report to `outPath`. Marks the file running first; always replaces it at
 /// the end — panic payloads included.
-#[no_mangle]
+#[unsafe(no_mangle)]
 pub unsafe extern "system" fn Java_com_example_beadline_HwSurveyReceiver_convSelftest(
     env: *mut JNIEnv,
     _this: jobject,
@@ -88,23 +88,32 @@ pub unsafe extern "system" fn Java_com_example_beadline_HwSurveyReceiver_convSel
     let _ = std::fs::write(&out, report);
 }
 
-/// Read a `jstring` as UTF-8. `GetStringUTFChars`/`ReleaseStringUTFChars`
-/// are vtable entries — plain `Option<fn>` fields in jni-sys 0.3.
-unsafe fn jstring_to_string(env: *mut JNIEnv, s: jstring) -> Option<String> {
+/// Read a `jstring` as UTF-8.
+///
+/// `GetStringUTFChars`/`ReleaseStringUTFChars` are vtable entries — plain
+/// `Option<fn>` fields in jni-sys 0.3, so this is safe to call: both pointers
+/// are null-checked before any vtable access, and a bad handle yields `None`
+/// rather than undefined behaviour.
+fn jstring_to_string(env: *mut JNIEnv, s: jstring) -> Option<String> {
     if env.is_null() || s.is_null() {
         return None;
     }
-    let table = *env; // *const JNINativeInterface_
-    let get = (*table).GetStringUTFChars?;
-    let chars = get(env, s, std::ptr::null_mut());
-    if chars.is_null() {
-        return None;
+    // SAFETY: `env` is the JNI environment the caller passed in for this
+    // thread; the null checks above cover both pointers, and the vtable
+    // entries below are called only when present.
+    unsafe {
+        let table = *env; // *const JNINativeInterface_
+        let get = (*table).GetStringUTFChars?;
+        let chars = get(env, s, std::ptr::null_mut());
+        if chars.is_null() {
+            return None;
+        }
+        let text = std::ffi::CStr::from_ptr(chars)
+            .to_string_lossy()
+            .into_owned();
+        if let Some(release) = (*table).ReleaseStringUTFChars {
+            release(env, s, chars);
+        }
+        Some(text)
     }
-    let text = std::ffi::CStr::from_ptr(chars)
-        .to_string_lossy()
-        .into_owned();
-    if let Some(release) = (*table).ReleaseStringUTFChars {
-        release(env, s, chars);
-    }
-    Some(text)
 }

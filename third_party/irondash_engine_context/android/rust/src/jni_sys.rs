@@ -1487,7 +1487,7 @@ impl Clone for JNIInvokeInterface_ {
     }
 }
 
-extern "system" {
+unsafe extern "system" {
     pub fn JNI_GetDefaultJavaVMInitArgs(args: *mut c_void) -> jint;
     pub fn JNI_CreateJavaVM(
         pvm: *mut *mut JavaVM,
