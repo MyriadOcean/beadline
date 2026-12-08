@@ -8,6 +8,7 @@ import '../library/library_view_model.dart';
 import 'settings_section_about.dart';
 import 'settings_section_appearance.dart';
 import 'settings_section_library.dart';
+import 'settings_section_video_cache.dart';
 import 'settings_section_online.dart';
 import 'settings_section_room.dart';
 import 'settings_view_model.dart';
@@ -177,6 +178,12 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
     }
   }
 
+  /// Below this width the page uses the original stacked-group layout; at or
+  /// above it a left tab rail and a single settings pane are used.
+  static const double _wideBreakpoint = 900;
+
+  int _selectedTab = 0;
+
   @override
   Widget build(BuildContext context) {
     final viewModel = ref.watch(settingsViewModelProvider);
@@ -189,25 +196,149 @@ class _SettingsViewState extends ConsumerState<SettingsView> {
       return _buildErrorState(context, viewModel);
     }
 
-    return Stack(
+    return SafeArea(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= _wideBreakpoint;
+          return Stack(
+            fit: StackFit.expand,
+            children: [
+              wide ? _buildWide(context) : _buildNarrow(context),
+              if (viewModel.isMigrating)
+                _buildMigrationOverlay(context, viewModel),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  /// Narrow layout: a drill-down list of the top-level categories. Selecting
+  /// one opens its options on a nested page, instead of expanding every group
+  /// on the settings root.
+  Widget _buildNarrow(BuildContext context) {
+    final categories = _categories(context);
+    return ListView(
+      padding: const EdgeInsets.all(16),
       children: [
-        ListView(
-          padding: const EdgeInsets.all(16),
-          children: const [
-            SettingsSectionRoom(),
-            SizedBox(height: 24),
-            SettingsSectionAppearance(),
-            SizedBox(height: 24),
-            SettingsSectionLibrary(),
-            SizedBox(height: 24),
-            SettingsSectionOnline(),
-            SizedBox(height: 24),
-            SettingsSectionAbout(),
-          ],
-        ),
-        if (viewModel.isMigrating) _buildMigrationOverlay(context, viewModel),
+        for (final category in categories)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Card(
+              margin: EdgeInsets.zero,
+              child: ListTile(
+                leading: Icon(category.icon),
+                title: Text(category.label),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openCategory(context, category),
+              ),
+            ),
+          ),
       ],
     );
+  }
+
+  void _openCategory(BuildContext context, _SettingsCategory category) {
+    if (!context.mounted) return;
+    Navigator.of(context).push(_SettingsPageRoute(category));
+  }
+
+  /// Wide layout: a category rail on the left, the selected options on the
+  /// right.
+  Widget _buildWide(BuildContext context) {
+    final categories = _categories(context);
+    final selected = _selectedTab.clamp(0, categories.length - 1);
+    final theme = Theme.of(context);
+
+    return Row(
+      children: [
+        Container(
+          width: 240,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.surfaceContainerLow,
+            border: Border(
+              right: BorderSide(color: theme.dividerColor),
+            ),
+          ),
+          child: ListView(
+            padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
+            children: [
+              for (var i = 0; i < categories.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: ListTile(
+                    selected: i == selected,
+                    selectedTileColor: theme.colorScheme.secondaryContainer,
+                    selectedColor: theme.colorScheme.onSecondaryContainer,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    leading: Icon(categories[i].icon),
+                    title: Text(
+                      categories[i].label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    onTap: () => setState(() => _selectedTab = i),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.all(24),
+            children: [
+              Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 760),
+                  child: categories[selected].builder(context),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The top-level settings categories, shared by the mobile drill-down list
+  /// and the wide tab rail. Playback and casting live inside Room, matching
+  /// the previous grouped settings page.
+  List<_SettingsCategory> _categories(BuildContext context) {
+    return [
+      _SettingsCategory(
+        icon: Icons.meeting_room_outlined,
+        label: context.t.room.title,
+        builder: (_) => const SettingsSectionRoom(),
+      ),
+      _SettingsCategory(
+        icon: Icons.palette_outlined,
+        label: context.t.settings.appearance,
+        builder: (_) => const SettingsSectionAppearance(),
+      ),
+      _SettingsCategory(
+        icon: Icons.folder_outlined,
+        label: context.t.nav.library,
+        builder: (_) => const SettingsSectionLibrary(),
+      ),
+      _SettingsCategory(
+        icon: Icons.video_library_outlined,
+        label: context.t.videoCache.title,
+        builder: (_) => const SettingsSectionVideoCache(),
+      ),
+      _SettingsCategory(
+        icon: Icons.cloud_outlined,
+        label: context.t.onlineProviders.title,
+        builder: (_) => const SettingsSectionOnline(),
+      ),
+      _SettingsCategory(
+        icon: Icons.info_outline,
+        label: context.t.settings.about,
+        builder: (_) => const SettingsSectionAbout(),
+      ),
+    ];
   }
 
   Widget _buildMigrationOverlay(BuildContext context, SettingsState viewModel) {
@@ -351,6 +482,70 @@ class _AutoDiscoveryProgressDialogState
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// One top-level settings category. The mobile root lists these and pushes a
+/// detail page; the wide layout shows them in the left rail.
+class _SettingsCategory {
+  const _SettingsCategory({
+    required this.icon,
+    required this.label,
+    required this.builder,
+  });
+
+  final IconData icon;
+  final String label;
+  final WidgetBuilder builder;
+}
+
+/// Slide-only route: no fade, no scale. The cross-fade of the default Material
+/// route is uncomfortable for users sensitive to motion, so the drill-down
+/// opens with a plain horizontal slide instead.
+class _SettingsPageRoute extends PageRouteBuilder<void> {
+  _SettingsPageRoute(this.category)
+      : super(
+          transitionDuration: const Duration(milliseconds: 220),
+          reverseTransitionDuration: const Duration(milliseconds: 180),
+          pageBuilder: (context, animation, secondaryAnimation) =>
+              _SettingsDetailPage(category: category),
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOutCubic,
+              reverseCurve: Curves.easeInCubic,
+            );
+            return SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0.06, 0),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            );
+          },
+        );
+
+  final _SettingsCategory category;
+}
+
+/// A nested settings page (mobile drill-down).
+class _SettingsDetailPage extends StatelessWidget {
+  const _SettingsDetailPage({required this.category});
+
+  final _SettingsCategory category;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(category.label)),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [category.builder(context)],
+        ),
       ),
     );
   }

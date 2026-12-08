@@ -55,7 +55,7 @@ class SettingsSectionRoom extends ConsumerWidget {
 
     return buildSectionCard(
       context: context,
-      title: 'Room',
+      title: context.t.room.roomSettings,
       icon: Icons.meeting_room,
       children: [
         ListTile(
@@ -337,7 +337,7 @@ class SettingsSectionRoom extends ConsumerWidget {
 
     return buildSectionCard(
       context: context,
-      title: 'Playback',
+      title: context.t.settings.playback,
       icon: Icons.play_circle,
       children: [
         if (isGuest)
