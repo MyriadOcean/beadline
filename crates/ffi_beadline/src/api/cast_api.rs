@@ -754,10 +754,23 @@ fn downscale_needed(media: &CastMedia, output_height: u32) -> bool {
 /// Whether this media must be served through the composited pipeline.
 ///
 /// Lyrics need it to burn the layer in; a source taller than the renderer's
-/// ceiling needs it to downscale. A remote URL is never decoded here.
+/// ceiling needs it to downscale; selected audio needs it to be muxed. A
+/// remote URL is never decoded here.
 fn needs_picture_pipeline(media: &CastMedia, output_height: Option<u32>) -> bool {
     lyrics_present(media)
+        || selected_audio_needs_mux(media)
         || (media.kind == "local" && output_height.is_some_and(|h| downscale_needed(media, h)))
+}
+
+/// Whether the song unit picked audio other than the video's own track.
+///
+/// A remote accompaniment counts too: `plan_cast` refuses it, and until that
+/// refusal the cast must not be treated as "serve the plain file".
+fn selected_audio_needs_mux(media: &CastMedia) -> bool {
+    media
+        .audio_path_or_url
+        .as_deref()
+        .is_some_and(|path| !path.is_empty())
 }
 
 /// Conservative height used when the renderer will not tell us its ceiling.
@@ -972,7 +985,13 @@ async fn prepare_picture_pipeline_with(
     }
     let wants_lyrics = lyrics_present(media);
     let wants_downscale = output_height.is_some_and(|h| downscale_needed(media, h));
-    if !wants_lyrics && !wants_downscale {
+    // Selected audio that is not the video's own track has to be muxed, and
+    // only the pipeline can mux. Without this the plain file would be served
+    // and the TV would play the video's track while the app played the
+    // accompaniment. A remote URL is refused by `plan_cast` before we get
+    // here; a local one is validated below.
+    let wants_mux = selected_audio_needs_mux(media);
+    if !wants_lyrics && !wants_downscale && !wants_mux {
         // The app draws no lyrics and the TV can take the source as-is: the
         // plain file is the identical display.
         return Ok(Prepared::Plain);
@@ -1008,7 +1027,7 @@ async fn prepare_picture_pipeline_with(
         // renderer draw nothing even though the pipeline still composites.
         None => super::display_api::empty_document(),
     };
-    if doc.lines.is_empty() && !wants_downscale {
+    if doc.lines.is_empty() && !wants_downscale && !wants_mux {
         return Ok(Prepared::Plain);
     }
 
@@ -2742,6 +2761,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn selected_audio_is_detected_as_needing_a_mux() {
+        // Without this, a 1080p source on a 1080p renderer with no lyrics is
+        // "serve the plain file" — and the TV plays the video's own track
+        // while the app plays the chosen accompaniment.
+        let mut m = media("/v/a.mp4", "a");
+        assert!(!selected_audio_needs_mux(&m));
+
+        m.audio_path_or_url = Some("/a/accompaniment.m4a".into());
+        assert!(selected_audio_needs_mux(&m));
+    }
+
+    #[test]
+    fn a_remote_accompaniment_also_counts_as_needing_a_mux() {
+        // It is refused by the planner before any pipeline opens, but the
+        // guard must not classify it as "nothing to do" in the meantime.
+        let mut m = media("/v/a.mp4", "a");
+        m.audio_path_or_url = Some("https://x/a.m4a".into());
+        assert!(selected_audio_needs_mux(&m));
+    }
+
+    #[test]
+    fn an_empty_audio_path_means_the_video_track() {
+        let mut m = media("/v/a.mp4", "a");
+        m.audio_path_or_url = Some(String::new());
+        assert!(!selected_audio_needs_mux(&m));
+    }
+
     fn pushed(content_url: &str, path: &str, title: &str) -> PushedUri {
         PushedUri {
             content_url: content_url.into(),
@@ -3290,7 +3337,6 @@ mod tests {
         assert!(should_disconnect(Some(&next), &next, false));
     }
 
-    #[test]
     // --- check_source_castable ---------------------------------------------
     #[tokio::test]
     async fn remote_sources_are_always_castable() {
