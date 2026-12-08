@@ -8,6 +8,7 @@ import '../app/providers.dart';
 import '../models/app_settings.dart';
 import '../models/configuration_mode.dart';
 import '../models/online_provider_config.dart';
+import '../src/rust/api/cache_api.dart' show cacheSetConfig;
 import '../src/rust/api/cast_api.dart';
 import '../src/rust/api/sharing_api.dart';
 import '../sharing/online_source_provider.dart';
@@ -42,6 +43,16 @@ abstract class SettingsState with _$SettingsState {
   ConfigurationMode get configMode =>
       settings?.configMode ?? ConfigurationMode.centralized;
   bool get isConfigured => settings?.isConfigured ?? false;
+
+  bool get videoCacheEnabled => settings?.videoCacheEnabled ?? true;
+  bool get videoCacheAuto => settings?.videoCacheAuto ?? false;
+  int get videoCacheMaxBytes => settings?.videoCacheMaxBytes ?? 2147483648;
+  int get videoCacheMaxHeight => settings?.videoCacheMaxHeight ?? 0;
+  String get videoCacheCodec => settings?.videoCacheCodec ?? 'avc';
+  int get videoCachePreRenderNextCount =>
+      settings?.videoCachePreRenderNextCount ?? 0;
+  int get videoCachePreRenderPrefixSeconds =>
+      settings?.videoCachePreRenderPrefixSeconds ?? 20;
 }
 
 class SettingsNotifier extends Notifier<SettingsState> {
@@ -114,6 +125,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
     _settingsWriteSeq++;
     state = state.copyWith(settings: s);
     _pushCastMediaPort(s);
+    _pushVideoCacheConfig(s);
   }
 
   /// Mirror the persisted cast media port into the Rust media server.
@@ -132,6 +144,27 @@ class SettingsNotifier extends Notifier<SettingsState> {
       // unit tests that never call `RustLib.init()`). The port is still
       // persisted; it will be pushed on the next real apply once Rust is up.
       debugPrint('[SettingsVM] castSetMediaPort skipped: $e');
+    }
+  }
+
+  /// Mirror the persisted cache limits into the Rust store.
+  ///
+  /// The directory is passed once at startup (`main.dart`); settings changes
+  /// keep it and only adjust the limits. Fire-and-forget for the same reason
+  /// as [_pushCastMediaPort]: the value is already persisted.
+  void _pushVideoCacheConfig(AppSettings s) {
+    try {
+      cacheSetConfig(
+        dir: null,
+        enabled: s.videoCacheEnabled,
+        maxBytes: BigInt.from(s.videoCacheMaxBytes),
+        codec: s.videoCacheCodec == 'av1' ? 2 : 1,
+      ).catchError((Object e) {
+        debugPrint('[SettingsVM] cacheSetConfig failed: $e');
+      });
+      castSetPreRender(enabled: s.videoCachePreRenderNextCount > 0);
+    } catch (e) {
+      debugPrint('[SettingsVM] video cache config skipped: $e');
     }
   }
 
@@ -206,6 +239,16 @@ class SettingsNotifier extends Notifier<SettingsState> {
   ConfigurationMode get configMode =>
       state.settings?.configMode ?? ConfigurationMode.centralized;
   bool get isConfigured => state.settings?.isConfigured ?? false;
+  bool get videoCacheEnabled => state.settings?.videoCacheEnabled ?? true;
+  bool get videoCacheAuto => state.settings?.videoCacheAuto ?? false;
+  int get videoCacheMaxBytes =>
+      state.settings?.videoCacheMaxBytes ?? 2147483648;
+  int get videoCacheMaxHeight => state.settings?.videoCacheMaxHeight ?? 0;
+  String get videoCacheCodec => state.settings?.videoCacheCodec ?? 'avc';
+  int get videoCachePreRenderNextCount =>
+      state.settings?.videoCachePreRenderNextCount ?? 0;
+  int get videoCachePreRenderPrefixSeconds =>
+      state.settings?.videoCachePreRenderPrefixSeconds ?? 20;
   bool get isLoading => state.isLoading;
   bool get isMigrating => state.isMigrating;
   String get migrationProgress => state.migrationProgress;
@@ -519,6 +562,62 @@ class SettingsNotifier extends Notifier<SettingsState> {
       if (before != null) {
         _applySettings(before); // roll back the optimistic flip
       }
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> setVideoCacheEnabled(bool enabled) async {
+    try {
+      await _repo.setVideoCacheEnabled(enabled);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> setVideoCacheAuto(bool enabled) async {
+    try {
+      await _repo.setVideoCacheAuto(enabled);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> setVideoCacheMaxBytes(int bytes) async {
+    try {
+      await _repo.setVideoCacheMaxBytes(bytes);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> setVideoCacheMaxHeight(int height) async {
+    try {
+      await _repo.setVideoCacheMaxHeight(height);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> setVideoCacheCodec(String codec) async {
+    try {
+      await _repo.setVideoCacheCodec(codec);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> setVideoCachePreRenderNextCount(int count) async {
+    try {
+      await _repo.setVideoCachePreRenderNextCount(count);
+    } catch (e) {
+      state = state.copyWith(error: e.toString());
+    }
+  }
+
+  Future<void> setVideoCachePreRenderPrefixSeconds(int seconds) async {
+    try {
+      await _repo.setVideoCachePreRenderPrefixSeconds(seconds);
+    } catch (e) {
       state = state.copyWith(error: e.toString());
     }
   }

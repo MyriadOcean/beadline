@@ -34,6 +34,16 @@ _AppSettings _$AppSettingsFromJson(Map<String, dynamic> json) => _AppSettings(
   providerSharePlaylists: json['providerSharePlaylists'] as bool? ?? false,
   castMediaPort:
       (json['castMediaPort'] as num?)?.toInt() ?? kDefaultCastMediaPort,
+  videoCacheEnabled: json['videoCacheEnabled'] as bool? ?? true,
+  videoCacheAuto: json['videoCacheAuto'] as bool? ?? false,
+  videoCacheMaxBytes:
+      (json['videoCacheMaxBytes'] as num?)?.toInt() ?? 2147483648,
+  videoCacheMaxHeight: (json['videoCacheMaxHeight'] as num?)?.toInt() ?? 0,
+  videoCacheCodec: json['videoCacheCodec'] as String? ?? 'avc',
+  videoCachePreRenderNextCount:
+      (json['videoCachePreRenderNextCount'] as num?)?.toInt() ?? 0,
+  videoCachePreRenderPrefixSeconds:
+      (json['videoCachePreRenderPrefixSeconds'] as num?)?.toInt() ?? 20,
 );
 
 Map<String, dynamic> _$AppSettingsToJson(
@@ -55,6 +65,13 @@ Map<String, dynamic> _$AppSettingsToJson(
   'providerShareSongs': instance.providerShareSongs,
   'providerSharePlaylists': instance.providerSharePlaylists,
   'castMediaPort': instance.castMediaPort,
+  'videoCacheEnabled': instance.videoCacheEnabled,
+  'videoCacheAuto': instance.videoCacheAuto,
+  'videoCacheMaxBytes': instance.videoCacheMaxBytes,
+  'videoCacheMaxHeight': instance.videoCacheMaxHeight,
+  'videoCacheCodec': instance.videoCacheCodec,
+  'videoCachePreRenderNextCount': instance.videoCachePreRenderNextCount,
+  'videoCachePreRenderPrefixSeconds': instance.videoCachePreRenderPrefixSeconds,
 };
 
 const _$ConfigurationModeEnumMap = {

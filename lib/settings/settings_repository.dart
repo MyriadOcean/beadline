@@ -180,6 +180,62 @@ class SettingsRepository {
     await saveSettings(current.copyWith(castMediaPort: port));
   }
 
+  /// Cache rendered videos (lookups, writes and look-ahead).
+  Future<void> setVideoCacheEnabled(bool enabled) async {
+    await updateSetting(
+      value: enabled,
+      updater: (s, v) => s.copyWith(videoCacheEnabled: v),
+    );
+  }
+
+  /// Cache automatically after a cast/export (single local source only).
+  Future<void> setVideoCacheAuto(bool enabled) async {
+    await updateSetting(
+      value: enabled,
+      updater: (s, v) => s.copyWith(videoCacheAuto: v),
+    );
+  }
+
+  /// Maximum video-cache bytes; 0 = unlimited.
+  Future<void> setVideoCacheMaxBytes(int bytes) async {
+    await updateSetting(
+      value: bytes,
+      updater: (s, v) => s.copyWith(videoCacheMaxBytes: v),
+    );
+  }
+
+  /// Cache rendition height cap; 0 = source (capped at 2160).
+  Future<void> setVideoCacheMaxHeight(int height) async {
+    await updateSetting(
+      value: height,
+      updater: (s, v) => s.copyWith(videoCacheMaxHeight: v),
+    );
+  }
+
+  /// 'avc' (implemented) or 'av1' (seam only).
+  Future<void> setVideoCacheCodec(String codec) async {
+    await updateSetting(
+      value: codec,
+      updater: (s, v) => s.copyWith(videoCacheCodec: v),
+    );
+  }
+
+  /// Number of queued songs to pre-render while casting (0 = off).
+  Future<void> setVideoCachePreRenderNextCount(int count) async {
+    await updateSetting(
+      value: count.clamp(0, 10),
+      updater: (s, v) => s.copyWith(videoCachePreRenderNextCount: v),
+    );
+  }
+
+  /// Seconds of each queued song to pre-render (5..60).
+  Future<void> setVideoCachePreRenderPrefixSeconds(int seconds) async {
+    await updateSetting(
+      value: seconds.clamp(5, 60),
+      updater: (s, v) => s.copyWith(videoCachePreRenderPrefixSeconds: v),
+    );
+  }
+
   /// Change configuration mode with migration
   /// When switching modes, this method handles migrating entry point files
   /// Requirements: 3.5

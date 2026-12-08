@@ -47,6 +47,21 @@ abstract class AppSettings with _$AppSettings {
     /// the `0` sentinel) survives a JSON round-trip — a nullable field with a
     /// default cannot distinguish "absent" from an explicit "automatic".
     @Default(kDefaultCastMediaPort) int castMediaPort,
+    /// Cache rendered videos at all (lookups, writes, look-ahead).
+    @Default(true) bool videoCacheEnabled,
+    /// Cache automatically after a cast/export when the song has one local
+    /// display source.
+    @Default(false) bool videoCacheAuto,
+    /// Maximum bytes on disk; 0 = unlimited.
+    @Default(2147483648) int videoCacheMaxBytes,
+    /// Cache rendition height cap; 0 = source height (capped at 2160).
+    @Default(0) int videoCacheMaxHeight,
+    /// Cache/export output codec: 'avc' (implemented) or 'av1' (seam only).
+    @Default('avc') String videoCacheCodec,
+    /// While casting, pre-render the first N queued songs (0 = off).
+    @Default(0) int videoCachePreRenderNextCount,
+    /// Seconds of each queued song to pre-render (look-ahead prefix).
+    @Default(20) int videoCachePreRenderPrefixSeconds,
   }) = _AppSettings;
   const AppSettings._();
 
