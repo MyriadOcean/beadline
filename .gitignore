@@ -49,8 +49,9 @@ app.*.map.json
 # (android/app/build.gradle.kts); this dir must stay empty — never re-add them
 /android/app/src/main/jniLibs/
 
-# Rust
-/target/
+# Rust. `/target/` alone is root-anchored, so nested crate targets - e.g.
+# `third_party/irondash_engine_context/android/rust/target/` - were tracked.
+target/
 
 # AI
 .kiro
