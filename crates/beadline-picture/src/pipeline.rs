@@ -26,7 +26,7 @@
 
 use std::io::Write;
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -717,6 +717,10 @@ pub struct PicturePipeline {
     applied_generation: u64,
     /// [`LiveStyle::swap_id`] already applied, so a request lands once.
     applied_swap_id: u64,
+    /// Shift added to every muxed PTS. Zero for a normal stream; a warm
+    /// look-ahead prefix sets it to the prefix length so the live producer
+    /// continues the prefix timeline instead of restarting at zero.
+    output_offset_us: i64,
     /// Output time of the last picture handed to the encoder. A source swap
     /// resumes one frame after it, keeping the encoder's input clock monotonic
     /// across the change.
@@ -741,6 +745,9 @@ pub struct PicturePipeline {
     /// Per-stage wall time so far — see [`Stages`]. Diagnostic only; the
     /// shipped loop keeps it updated but the cast path never reads it.
     stages: Stages,
+    /// Shared lead (produced media time minus wall time, ms) for the
+    /// cooperative look-ahead scheduler. `None` producers never update it.
+    headroom_ms: Arc<AtomicI64>,
     /// Last [`crate::encode::FrameEncoder::convert_ns`] reading — same
     /// delta contract for [`Stages::encode_convert`].
     last_enc_convert_ns: u64,
@@ -1118,6 +1125,7 @@ impl PicturePipeline {
             force_first_idr,
             applied_generation: first_generation,
             applied_swap_id: 0,
+            output_offset_us: 0,
             last_fed_out_us: 0,
             applied_font,
             frames: 0,
@@ -1127,6 +1135,7 @@ impl PicturePipeline {
             paused_us: Arc::new(AtomicU64::new(0)),
             finished: false,
             stages: Stages::default(),
+            headroom_ms: Arc::new(AtomicI64::new(0)),
             last_enc_convert_ns: 0,
             frame_sink: None,
             frames_only: false,
@@ -1152,6 +1161,47 @@ impl PicturePipeline {
     /// shipped loop keeps it up to date but the cast path never reads it.
     pub fn stages(&self) -> Stages {
         self.stages
+    }
+
+    /// Point the pipeline at the lead signal the look-ahead scheduler reads.
+    ///
+    /// Called by the cast session before the pipeline moves to its thread.
+    pub fn set_headroom_signal(&mut self, signal: Arc<AtomicI64>) {
+        self.headroom_ms = signal;
+    }
+
+    /// Media seconds produced so far. The look-ahead producer stops once this
+    /// reaches the requested prefix length.
+    pub fn produced_seconds(&self) -> f64 {
+        self.produced_end_out_us as f64 / 1_000_000.0
+    }
+
+    /// Continue a warm look-ahead prefix: copy its segments into this session,
+    /// move the write head after them, and shift the live PTS so the first new
+    /// segment starts where the prefix ended.
+    pub fn preload_prefix(&mut self, dir: &std::path::Path, offset_ms: i64) -> Result<u64> {
+        let count = self.segmenter.preload(dir)?;
+        self.output_offset_us = offset_ms.saturating_mul(1000);
+        self.last_cut_out_us = self.output_offset_us;
+        // The prefix already covers the first `offset` seconds. Wind the
+        // pacing clock back by that much, or `paced_step` would see itself
+        // "ahead" and idle for the whole prefix before producing the live
+        // continuation.
+        if offset_ms > 0 {
+            let offset = std::time::Duration::from_millis(offset_ms as u64);
+            if let Some(adjusted) = std::time::Instant::now().checked_sub(offset) {
+                self.started = adjusted;
+            }
+        }
+        Ok(count)
+    }
+
+    /// Publish the current lead: produced media time minus active wall time.
+    fn update_headroom(&self) {
+        let lead_us = self
+            .produced_end_out_us
+            .saturating_sub(self.active_elapsed_us());
+        self.headroom_ms.store(lead_us / 1000, Ordering::Relaxed);
     }
 
     /// Which decode/encode backends this pipeline actually opened — the
@@ -1841,7 +1891,10 @@ impl PicturePipeline {
             framed.extend_from_slice(&head);
             framed.extend_from_slice(&raw);
             self.mux
-                .write_audio_sample(&framed, dts + a.offset_us - self.start_display_us)?;
+                .write_audio_sample(
+                    &framed,
+                    dts + a.offset_us - self.start_display_us + self.output_offset_us,
+                )?;
             self.pending.extend(self.mux.writer_mut().drain());
         }
         Ok(())
@@ -1849,7 +1902,7 @@ impl PicturePipeline {
 
     /// Stream (output) time of a presentation time from the current source.
     fn to_output_us(&self, source_pts_us: i64) -> i64 {
-        source_pts_us - self.source_zero_us
+        source_pts_us - self.source_zero_us + self.output_offset_us
     }
 
     /// Earliest output time a picture may carry, in stream time.
@@ -2393,13 +2446,16 @@ impl PicturePipeline {
     /// out so a caller can interleave something else (a settings change, a
     /// stop check) without giving up the pacing contract.
     pub fn paced_step(&mut self) -> Result<bool> {
+        self.update_headroom();
         if self.opts.overlap {
             // The worker paces itself against the same lead budget before
             // each feed, so the control thread's only job here is consuming —
             // and the caller still gets control back once per frame to check
             // its stop flag or poll state, exactly as the serial branch does.
             self.engine_paced = true;
-            return self.step_overlap();
+            let result = self.step_overlap();
+            self.update_headroom();
+            return result;
         }
         use std::time::Duration;
         let lead_us = (self.opts.lead_seconds * 1_000_000.0) as i64;
@@ -2411,9 +2467,12 @@ impl PicturePipeline {
         let budget = self.active_elapsed_us().saturating_add(lead_us);
         if produced_us >= budget {
             std::thread::sleep(Duration::from_millis(20));
+            self.update_headroom();
             return Ok(true);
         }
-        self.step()
+        let result = self.step();
+        self.update_headroom();
+        result
     }
 
     /// Emit the pictures the decoder still holds when the source runs out —

@@ -20,6 +20,7 @@
 
 pub mod adts;
 pub mod mp4;
+pub mod mp4_faststart;
 pub mod mp4_writer;
 pub mod nal;
 

@@ -201,13 +201,53 @@ impl Exporter {
         self.total
     }
 
+    /// Which decode/encode backends actually opened (after any `Auto`
+    /// fallback). The export preflight uses these to refuse a software 4K
+    /// transcode, which would otherwise run for hours (and look like a crash).
+    pub fn backends(&self) -> (&'static str, &'static str) {
+        (self.decoder.backend(), self.encoder.backend())
+    }
+
+    pub fn source_size(&self) -> (u32, u32) {
+        (self.source_w, self.source_h)
+    }
+
+    pub fn output_size(&self) -> (u32, u32) {
+        (self.out_w, self.out_h)
+    }
+
     /// Produce the file. `progress` is advanced once per published picture;
     /// `cancel` stops between frames and leaves a partial file behind (the
     /// caller deletes it).
-    pub fn run(mut self, progress: &AtomicU64, cancel: &AtomicBool) -> Result<ExportStats> {
+    pub fn run(self, progress: &AtomicU64, cancel: &AtomicBool) -> Result<ExportStats> {
+        let pause = AtomicBool::new(false);
+        self.run_with_pause(progress, cancel, &pause)
+    }
+
+    /// Same as [`Self::run`], but freezes between frames while `pause` is set.
+    ///
+    /// The look-ahead scheduler pauses a background render whenever the live
+    /// cast's lead buffer drops, so the two never compete for the CPU past real
+    /// time.
+    pub fn run_with_pause(
+        mut self,
+        progress: &AtomicU64,
+        cancel: &AtomicBool,
+        pause: &AtomicBool,
+    ) -> Result<ExportStats> {
         let mut frames = 0u64;
         let mut cancelled = false;
         while self.next_sample < self.last_sample {
+            while pause.load(Ordering::Relaxed) {
+                if cancel.load(Ordering::Relaxed) {
+                    cancelled = true;
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            if cancelled {
+                break;
+            }
             if cancel.load(Ordering::Relaxed) {
                 cancelled = true;
                 break;
@@ -279,27 +319,44 @@ impl Exporter {
         let pts_out = display_us - self.start_display_us;
         // Full-frame RGBA: export does not need the cast path's band-limited
         // YUV round-trip, and a straight copy keeps the composite exact.
+        // The hardware decoder returns YUV planes in `frame.yuv` and leaves
+        // `frame.rgba` empty. The conversion writes *into* the output slice,
+        // so it must be sized first — passing the just-cleared Vec wrote
+        // nothing, and `scale_rgba` then aborted on a 0-byte source buffer
+        // (the 4K export crash).
         self.rgba.clear();
+        let (frame_w, frame_h) = (frame.width, frame.height);
         if let Some(yuv) = frame.yuv.as_ref() {
+            self.rgba
+                .resize(frame_w as usize * frame_h as usize * 4, 0);
             yuv420_to_rgba(
                 &yuv.y,
                 &yuv.chroma_view(),
                 yuv.y_stride,
-                self.source_w as usize,
-                self.source_h as usize,
+                frame_w as usize,
+                frame_h as usize,
                 &mut self.rgba,
             );
         } else {
             self.rgba.extend_from_slice(&frame.rgba);
         }
+        let expected = frame_w as usize * frame_h as usize * 4;
+        if self.rgba.len() != expected {
+            self.decoder.recycle(frame);
+            bail!(
+                "decoder returned {} bytes for a {frame_w}x{frame_h} frame \
+                 (expected {expected}); refusing to scale a malformed picture",
+                self.rgba.len()
+            );
+        }
         self.decoder.recycle(frame);
 
-        let scaled = (self.out_w, self.out_h) != (self.source_w, self.source_h);
+        let scaled = (self.out_w, self.out_h) != (frame_w, frame_h);
         if scaled {
             scale::scale_rgba(
                 &self.rgba,
-                self.source_w,
-                self.source_h,
+                frame_w,
+                frame_h,
                 &mut self.scaled,
                 self.out_w,
                 self.out_h,

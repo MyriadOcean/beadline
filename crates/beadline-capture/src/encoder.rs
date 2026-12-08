@@ -42,6 +42,39 @@ const IDR_PERIOD_SECONDS: u32 = 1;
 /// The cast path's bitrate; the export can choose its own.
 pub const DEFAULT_BITRATE_BPS: u32 = 4_000_000;
 
+/// Pick an H.264 level that can actually carry `width x height @ fps`.
+///
+/// The old fixed Level 3.1 is 720p30: asking openh264 for 1080p or 4K under
+/// that level is out of spec and the encoder can fail (or, worse, emit a
+/// stream decoders reject). The levels below are the standard's own ceilings.
+fn h264_level(width: u32, height: u32, fps: u32) -> Level {
+    let fps = fps.max(1);
+    let (w, h) = (width.max(2), height.max(2));
+    if w <= 1280 && h <= 720 {
+        if fps <= 30 {
+            Level::Level_3_1
+        } else {
+            Level::Level_3_2
+        }
+    } else if w <= 1920 && h <= 1080 {
+        if fps <= 30 {
+            Level::Level_4_0
+        } else if fps <= 60 {
+            Level::Level_4_1
+        } else {
+            Level::Level_4_2
+        }
+    } else if w <= 3840 && h <= 2160 {
+        if fps <= 30 {
+            Level::Level_5_0
+        } else {
+            Level::Level_5_1
+        }
+    } else {
+        Level::Level_5_2
+    }
+}
+
 impl H264Encoder {
     pub fn new(width: u32, height: u32, fps: u32) -> Result<Self> {
         Self::with_bitrate(width, height, fps, DEFAULT_BITRATE_BPS)
@@ -60,11 +93,12 @@ impl H264Encoder {
             .map(|n| n.get().clamp(1, 8) as u16)
             .unwrap_or(1);
 
+        let level = h264_level(width, height, fps);
         let config = EncoderConfig::new()
             .bitrate(BitRate::from_bps(bitrate_bps.max(1)))
             .max_frame_rate(FrameRate::from_hz(fps as f32))
             .profile(Profile::Baseline)
-            .level(Level::Level_3_1)
+            .level(level)
             .intra_frame_period(intra_frame_period)
             .num_threads(threads);
 
@@ -79,6 +113,7 @@ impl H264Encoder {
             bitrate_bps,
             intra_frames = fps.max(1) * IDR_PERIOD_SECONDS,
             threads,
+            level = ?level,
             "H.264 encoder created (openh264)"
         );
 

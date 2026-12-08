@@ -40,6 +40,71 @@ impl Segmenter {
         Ok(s)
     }
 
+    /// Like [`Self::create`], but continue the sequence at `start_sequence`.
+    ///
+    /// Used when a warm look-ahead prefix already occupies `seg00000..`. The
+    /// playlist lists whatever segments are on disk and the next [`Self::push`]
+    /// writes `seg{start_sequence}`.
+    pub fn create_at(
+        dir: impl Into<PathBuf>,
+        target_duration_s: u64,
+        start_sequence: u64,
+    ) -> Result<Self> {
+        let mut s = Self::create(dir, target_duration_s)?;
+        s.sequence = start_sequence;
+        s.write_playlist()?;
+        Ok(s)
+    }
+
+    /// Copy an existing prefix directory's segments into this session and move
+    /// the write head after them.
+    pub fn preload(&mut self, src: &Path) -> Result<u64> {
+        let mut count = 0u64;
+        loop {
+            let name = format!("seg{count:05}.ts");
+            let source = src.join(&name);
+            if !source.is_file() {
+                break;
+            }
+            std::fs::copy(&source, self.dir.join(&name))
+                .with_context(|| format!("copy {}", source.display()))?;
+            let dur = src.join(format!("{name}.dur"));
+            if dur.is_file() {
+                std::fs::copy(&dur, self.dir.join(format!("{name}.dur")))
+                    .with_context(|| format!("copy {}", dur.display()))?;
+            }
+            count += 1;
+        }
+        self.sequence = count;
+        self.finished = false;
+        // A preloaded segment may be longer than the new session's target; a
+        // playlist whose TARGETDURATION is shorter than a segment is rejected
+        // by strict clients.
+        if let Ok(existing) = self.read_existing() {
+            let max = existing
+                .iter()
+                .map(|(_, duration)| duration.ceil().max(1.0) as u64)
+                .max()
+                .unwrap_or(0);
+            self.target_duration_s = self.target_duration_s.max(max);
+        }
+        self.write_playlist()?;
+        Ok(count)
+    }
+
+    pub fn dir(&self) -> &Path {
+        &self.dir
+    }
+
+    /// Sum of the published segments' durations, in seconds. The authoritative
+    /// HLS timeline (the `.dur` sidecars), used as the warm-start offset so the
+    /// live continuation does not overlap or gap the prefix.
+    pub fn total_duration_s(&self) -> f64 {
+        self.read_existing()
+            .map(|segments| segments.iter().map(|(_, duration)| *duration).sum())
+            .unwrap_or(0.0)
+    }
+
     pub fn playlist_path(&self) -> &Path {
         &self.playlist
     }
@@ -373,4 +438,26 @@ mod tests {
         assert!(!dir.join("index.m3u8.tmp").exists());
         let _ = std::fs::remove_dir_all(&dir);
     }
+    #[test]
+    fn preload_continues_after_the_prefix() {
+        let src = scratch("prefix-src");
+        let mut prefix = Segmenter::create(&src, 1).unwrap();
+        prefix.push(b"p0", 1.0).unwrap();
+        prefix.push(b"p1", 1.0).unwrap();
+        prefix.finish().unwrap();
+
+        let dst = scratch("prefix-dst");
+        let mut live = Segmenter::create(&dst, 1).unwrap();
+        let count = live.preload(&src).unwrap();
+        assert_eq!(count, 2);
+        assert_eq!(live.segment_count(), 2);
+
+        live.push(b"l2", 1.0).unwrap();
+        assert!(dst.join("seg00002.ts").exists());
+        let plist = read(&live.playlist_path());
+        assert!(!plist.contains("#EXT-X-ENDLIST"), "{plist}");
+        assert!(plist.contains("seg00000.ts"), "{plist}");
+        assert!(plist.contains("seg00002.ts"), "{plist}");
+    }
+
 }
