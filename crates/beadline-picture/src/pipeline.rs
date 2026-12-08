@@ -558,7 +558,7 @@ impl DecodePart {
             .pending_pts
             .iter()
             .enumerate()
-            .min_by_key(|(_, &p)| p)
+            .min_by_key(|&(_, &p)| p)
             .ok_or_else(|| anyhow!("decoder released a picture for no frame that was fed"))?;
         self.pending_pts.remove(idx);
         Ok(pts)

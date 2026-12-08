@@ -286,7 +286,7 @@ pub fn expected_frame_with(
 /// frames fed. Mirrors `PicturePipeline::pop_output_pts` so the reference is
 /// built the same way the pipeline is.
 fn release_pts(pending: &mut Vec<i64>) -> Option<i64> {
-    let (idx, &p) = pending.iter().enumerate().min_by_key(|(_, &x)| x)?;
+    let (idx, &p) = pending.iter().enumerate().min_by_key(|&(_, &x)| x)?;
     pending.remove(idx);
     Some(p)
 }
